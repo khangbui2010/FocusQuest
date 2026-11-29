@@ -2,11 +2,13 @@ import React from 'react';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 
 export const DEFAULT_DURATION_PRESETS: readonly number[] = [15, 25, 45, 60];
+export const BRONZE_COUNCIL_PRESETS: readonly number[] = [75, 90, 120];
 
 export interface DurationPresetChipsProps {
   selectedMinutes: number;
   onSelectMinutes: (minutes: number) => void;
   presets?: readonly number[];
+  councilPresets?: readonly number[];
   disabled?: boolean;
 }
 
@@ -14,6 +16,7 @@ export const DurationPresetChips: React.FC<DurationPresetChipsProps> = ({
   selectedMinutes,
   onSelectMinutes,
   presets = DEFAULT_DURATION_PRESETS,
+  councilPresets,
   disabled = false,
 }) => {
   const { t } = useTranslation();
@@ -45,6 +48,36 @@ export const DurationPresetChips: React.FC<DurationPresetChipsProps> = ({
           );
         })}
       </div>
+
+      {councilPresets && councilPresets.length > 0 && (
+        <div data-testid="bronze-council-preset-chips" className="pt-1 space-y-1">
+          <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+            {t('timer.setup.bronzeCouncilPresets')}
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {councilPresets.map((mins) => {
+              const isSelected = selectedMinutes === mins;
+              return (
+                <button
+                  key={mins}
+                  type="button"
+                  data-testid={`duration-preset-${mins}`}
+                  aria-pressed={isSelected}
+                  disabled={disabled}
+                  onClick={() => onSelectMinutes(mins)}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold tabular-nums border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isSelected
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                      : 'bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60 hover:border-amber-400 dark:hover:border-amber-500'
+                  }`}
+                >
+                  {`${mins}m`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

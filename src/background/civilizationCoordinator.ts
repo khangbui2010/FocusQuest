@@ -31,7 +31,7 @@ import {
   isValidCoordinate,
   isValidBuildingId,
 } from '../core/civilization/placementValidator.ts';
-import { extractCivilizationCoinBonuses } from '../core/civilization/civilizationBonusHelper.ts';
+import { extractCappedCivilizationCoinBonuses } from '../core/civilization/civilizationBonusHelper.ts';
 import { getVillagerBuffSummary } from '../core/civilization/villagerBuffs.ts';
 import {
   applyEraAdvance,
@@ -42,6 +42,7 @@ import {
 import {
   calculateBuildingDemolishRefund,
   canPlaceAnotherBuildingOfCategory,
+  evaluateBuildingUnlockRequirements,
   evaluateBuildingUpgrade,
 } from '../core/civilization/buildingUpgrade.ts';
 import {
@@ -112,11 +113,12 @@ export class CivilizationCoordinator {
   }
 
   private extractBonusesFromState(state: CivilizationState): readonly CoinBonus[] {
-    return extractCivilizationCoinBonuses(
+    return extractCappedCivilizationCoinBonuses(
       state.buildings,
       state.villagers,
       state.jobs,
-      state.founderRole
+      state.founderRole,
+      state.era
     );
   }
 
@@ -209,12 +211,24 @@ export class CivilizationCoordinator {
       building: BuildingInstance;
       job?: ConstructionJob;
     }>(({ economy, civilization, dailyStats, gridMap }) => {
-      // 1. Check player level requirement against fresh locked state
+      // 1-3b. Check player level, focus minutes, era, villager count, roles & prerequisite buildings
       const playerLevel = Math.min(
         economy.level ?? calculatePlayerLevel(economy.totalXP),
         calculatePlayerLevel(economy.totalXP)
       );
-      if (playerLevel < definition.unlockRequirements.minPlayerLevel) {
+      const lifetimeMinutes = calculateLifetimeFocusMinutes(dailyStats);
+      const unlockEval = evaluateBuildingUnlockRequirements({
+        definition,
+        playerLevel,
+        lifetimeFocusMinutes: lifetimeMinutes,
+        currentEra: civilization.era,
+        placedBuildings: civilization.buildings,
+        jobs: civilization.jobs,
+        villagers: civilization.villagers,
+        founderRole: civilization.founderRole,
+      });
+
+      if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
         throw new AppError(
           'CIV_REQUIRES_LEVEL',
           `Building "${definition.name}" requires Player Level ${definition.unlockRequirements.minPlayerLevel} (current: ${playerLevel})`,
@@ -226,9 +240,7 @@ export class CivilizationCoordinator {
         );
       }
 
-      // 2. Check lifetime focus minutes requirement
-      const lifetimeMinutes = calculateLifetimeFocusMinutes(dailyStats);
-      if (lifetimeMinutes < definition.unlockRequirements.minTotalFocusMinutes) {
+      if (unlockEval.reason === 'CIV_REQUIRES_FOCUS_MINUTES') {
         throw new AppError(
           'CIV_REQUIRES_FOCUS_MINUTES',
           `Building "${definition.name}" requires ${definition.unlockRequirements.minTotalFocusMinutes} lifetime focus minutes (current: ${lifetimeMinutes})`,
@@ -240,8 +252,7 @@ export class CivilizationCoordinator {
         );
       }
 
-      // 3. Check civilization era requirement
-      if (!isEraUnlocked(civilization.era, definition.unlockRequirements.minEra)) {
+      if (unlockEval.reason === 'CIV_REQUIRES_ERA') {
         throw new AppError(
           'CIV_REQUIRES_ERA',
           `Building "${definition.name}" requires Era ${definition.unlockRequirements.minEra} (current: ${civilization.era})`,
@@ -251,6 +262,40 @@ export class CivilizationCoordinator {
               ? { requiredEra: definition.unlockRequirements.minEra }
               : {}),
             currentEra: civilization.era,
+          }
+        );
+      }
+
+      if (unlockEval.reason === 'CIV_REQUIRES_VILLAGERS') {
+        throw new AppError(
+          'CIV_REQUIRES_VILLAGERS',
+          `Building "${definition.name}" requires ${unlockEval.requiredVillagers} villagers (current: ${unlockEval.totalVillagers})`,
+          {
+            buildingName: definition.name,
+            requiredVillagers: unlockEval.requiredVillagers,
+            currentVillagers: unlockEval.totalVillagers,
+          }
+        );
+      }
+
+      if (unlockEval.reason === 'CIV_REQUIRES_VILLAGER_ROLES') {
+        throw new AppError(
+          'CIV_REQUIRES_VILLAGER_ROLES',
+          `Building "${definition.name}" requires villager roles: ${unlockEval.missingRoles.join(', ')}`,
+          {
+            buildingName: definition.name,
+            missingRoles: unlockEval.missingRoles.join(','),
+          }
+        );
+      }
+
+      if (unlockEval.reason === 'CIV_REQUIRES_PREREQUISITE_BUILDING') {
+        throw new AppError(
+          'CIV_REQUIRES_PREREQUISITE_BUILDING',
+          `Building "${definition.name}" requires completed building(s): ${unlockEval.missingPrerequisites.join(', ')}`,
+          {
+            buildingName: definition.name,
+            missingBuildingIds: unlockEval.missingPrerequisites.join(','),
           }
         );
       }

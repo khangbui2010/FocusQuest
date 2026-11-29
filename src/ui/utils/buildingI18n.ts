@@ -13,6 +13,16 @@ const BUILDING_NAME_KEYS: Record<string, TranslationKey> = {
   stone_age_elder_hut: 'buildings.stone_age_elder_hut.name',
   stone_age_foraging_post: 'buildings.stone_age_foraging_post.name',
   stone_age_food_cache: 'buildings.stone_age_food_cache.name',
+  bronze_apiary: 'buildings.bronze_apiary.name',
+  bronze_watchtower: 'buildings.bronze_watchtower.name',
+  bronze_longhouse: 'buildings.bronze_longhouse.name',
+  bronze_scribe_hall: 'buildings.bronze_scribe_hall.name',
+  bronze_town_hall: 'buildings.bronze_town_hall.name',
+  bronze_market_stall: 'buildings.bronze_market_stall.name',
+  bronze_irrigated_field: 'buildings.bronze_irrigated_field.name',
+  bronze_grain_silo: 'buildings.bronze_grain_silo.name',
+  bronze_craft_workshop: 'buildings.bronze_craft_workshop.name',
+  bronze_forge: 'buildings.bronze_forge.name',
 };
 
 const BUILDING_DESC_KEYS: Record<string, TranslationKey> = {
@@ -22,6 +32,25 @@ const BUILDING_DESC_KEYS: Record<string, TranslationKey> = {
   stone_age_elder_hut: 'buildings.stone_age_elder_hut.description',
   stone_age_foraging_post: 'buildings.stone_age_foraging_post.description',
   stone_age_food_cache: 'buildings.stone_age_food_cache.description',
+  bronze_apiary: 'buildings.bronze_apiary.description',
+  bronze_watchtower: 'buildings.bronze_watchtower.description',
+  bronze_longhouse: 'buildings.bronze_longhouse.description',
+  bronze_scribe_hall: 'buildings.bronze_scribe_hall.description',
+  bronze_town_hall: 'buildings.bronze_town_hall.description',
+  bronze_market_stall: 'buildings.bronze_market_stall.description',
+  bronze_irrigated_field: 'buildings.bronze_irrigated_field.description',
+  bronze_grain_silo: 'buildings.bronze_grain_silo.description',
+  bronze_craft_workshop: 'buildings.bronze_craft_workshop.description',
+  bronze_forge: 'buildings.bronze_forge.description',
+};
+
+const VILLAGER_ROLE_KEYS: Record<string, TranslationKey> = {
+  elder: 'civ.villager.role.elder',
+  crafter: 'civ.villager.role.crafter',
+  woodworker: 'civ.villager.role.woodworker',
+  smith: 'civ.villager.role.smith',
+  merchant: 'civ.villager.role.merchant',
+  mason: 'civ.villager.role.mason',
 };
 
 const ERA_KEYS: Record<CivilizationEra, TranslationKey> = {
@@ -69,6 +98,17 @@ export function getLocalizedBuildingDescription(
     if (def?.description) return def.description;
   }
   return '';
+}
+
+export function getLocalizedVillagerRoleName(
+  locale: SupportedLocale,
+  role: string | null | undefined
+): string {
+  if (!role) return '';
+  if (role in VILLAGER_ROLE_KEYS) {
+    return translate(locale, VILLAGER_ROLE_KEYS[role]);
+  }
+  return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
 export function getLocalizedEraName(

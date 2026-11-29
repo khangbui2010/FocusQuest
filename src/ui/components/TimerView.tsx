@@ -42,14 +42,17 @@ import {
 } from '../../core/reward/rewardPreview.ts';
 import { formatRewardAmount } from '../utils/formatters.ts';
 import { soundEffects, isChimeEnabled, playPhaseTransitionChime } from '../services/soundEffects.ts';
-import { extractCivilizationCoinBonuses } from '../../core/civilization/civilizationBonusHelper.ts';
-import { aggregateCoinBonus } from '../../core/economy/coinBonus.ts';
+import { getCappedCivilizationCoinBonusRate } from '../../core/civilization/civilizationBonusHelper.ts';
 import { getCivilizationStateClient, sendExtensionMessage } from '../services/extensionClient.ts';
 import { getActiveTimeScale, notifySimTick } from '../services/devRuntimeBridge.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
-import { DurationPresetChips } from './DurationPresetChips.tsx';
+import { BRONZE_COUNCIL_PRESETS, DurationPresetChips } from './DurationPresetChips.tsx';
+import {
+  BRONZE_COUNCIL_PRESET_FEATURE_ID,
+  hasFocusFeatureUnlock,
+} from '../utils/focusStatUnlock.ts';
 import { FocusSceneArea, resolveFocusSceneState } from './FocusSceneArea.tsx';
 import { FocusJobAssignmentCard } from './FocusJobAssignmentCard.tsx';
 import { computeLiveSessionElapsedFocusSeconds } from './civilization/jobProjection.ts';
@@ -260,13 +263,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
     getCivilizationStateClient()
       .then((res) => {
         if (isMounted && res.success && res.data) {
-          const bonuses = extractCivilizationCoinBonuses(
-            res.data.buildings,
-            res.data.villagers,
-            res.data.jobs,
-            res.data.founderRole
-          );
-          const rate = aggregateCoinBonus(bonuses);
+          const rate = getCappedCivilizationCoinBonusRate(res.data);
           setInternalBonusRate(rate);
           if (propCivState === undefined) {
             setInternalCivState(res.data);
@@ -1275,6 +1272,15 @@ export const TimerView: React.FC<TimerViewProps> = ({
             <DurationPresetChips
               selectedMinutes={targetMinutes}
               onSelectMinutes={setTargetMinutes}
+              councilPresets={
+                hasFocusFeatureUnlock(
+                  effectiveCivState?.buildings,
+                  BRONZE_COUNCIL_PRESET_FEATURE_ID,
+                  effectiveCivState?.jobs
+                )
+                  ? BRONZE_COUNCIL_PRESETS
+                  : undefined
+              }
               disabled={isLoading}
             />
 

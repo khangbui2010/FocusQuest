@@ -14,7 +14,10 @@ import {
   getLocalizedBuildingName,
   getLocalizedEraName,
 } from '../../src/ui/utils/buildingI18n.ts';
-import { STONE_AGE_BUILDING_DEFINITIONS } from '../../src/core/civilization/buildingCatalog.ts';
+import {
+  ALL_BUILDING_DEFINITIONS,
+  STONE_AGE_BUILDING_DEFINITIONS,
+} from '../../src/core/civilization/buildingCatalog.ts';
 import { CIVILIZATION_ERAS } from '../../src/core/civilization/buildingTypes.ts';
 import { localizeErrorMessage } from '../../src/i18n/errorTranslator.ts';
 import {
@@ -168,8 +171,9 @@ test('Stage E UI SSR: RewardHelpModal, StatsView, CivilizationHeader, BuildingCa
   assert.ok(screenVi.includes('Đang tải bản đồ lãnh thổ...'));
 });
 
-test('Stage E i18n helpers: buildingI18n covers all 6 Stone Age buildings and all 8 CivilizationEra entries', () => {
-  for (const def of STONE_AGE_BUILDING_DEFINITIONS) {
+test('Stage E i18n helpers: buildingI18n covers all Stone & Bronze Age buildings and all 8 CivilizationEra entries', () => {
+  assert.ok(ALL_BUILDING_DEFINITIONS.length >= STONE_AGE_BUILDING_DEFINITIONS.length);
+  for (const def of ALL_BUILDING_DEFINITIONS) {
     const enName = getLocalizedBuildingName('en', def);
     const viName = getLocalizedBuildingName('vi', def);
     const enDesc = getLocalizedBuildingDescription('en', def);
@@ -401,6 +405,12 @@ test('Stage 6 errorTranslator: table-driven EN/VI check across ALL_KNOWN_ERROR_C
     CIV_REQUIRES_LEVEL: { buildingName: 'Standing Stone', requiredLevel: 2, currentLevel: 1 },
     CIV_REQUIRES_FOCUS_MINUTES: { buildingName: 'Rock Shelter', requiredMinutes: 60, currentMinutes: 10 },
     CIV_REQUIRES_ERA: { buildingName: 'Campfire', requiredEra: 'BRONZE_AGE', currentEra: 'STONE_AGE' },
+    CIV_REQUIRES_VILLAGERS: { buildingName: 'Watchtower', requiredVillagers: 11, currentVillagers: 8 },
+    CIV_REQUIRES_VILLAGER_ROLES: { buildingName: 'Bronze Forge', requiredRoles: 'smith' },
+    CIV_REQUIRES_PREREQUISITE_BUILDING: {
+      buildingName: 'Market Stall',
+      prerequisiteBuildings: 'bronze_longhouse',
+    },
     CIV_INSUFFICIENT_BUILDING_COINS: { buildingName: 'Rock Shelter', cost: 120, balance: 30 },
     CIV_CANNOT_PLACE_BUILDING: { reason: 'CELL_OCCUPIED' },
     CIV_GRID_PLACEMENT_FAILED: { reason: 'OUT_OF_BOUNDS' },

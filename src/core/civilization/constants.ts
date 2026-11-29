@@ -50,3 +50,14 @@ export const VILLAGER_COMPLETE_TRIBE_COIN_BONUS = 0.1;
 // Milestone 5C-2a: Era Advance feature switch (default OFF until Bronze Age content is ready)
 export const ERA_ADVANCE_ENABLED = false;
 
+// Milestone 5C-2c-1: Bronze Age building placement limits & Era CoinBonus caps
+export const MAX_BRONZE_APIARY_BUILDINGS = 2;
+export const MAX_BRONZE_WATCHTOWER_BUILDINGS = 2;
+export const MAX_BRONZE_LONGHOUSE_BUILDINGS = 1;
+export const MAX_BRONZE_SCRIBE_HALL_BUILDINGS = 1;
+export const MAX_BRONZE_TOWN_HALL_BUILDINGS = 1;
+export const MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS = 2;
+export const BRONZE_LONGHOUSE_SLOTS_PER_LEVEL = 2;
+export const STONE_AGE_COIN_BONUS_CAP = 1.5; // +150%
+export const BRONZE_AGE_COIN_BONUS_CAP = 2.5; // +250%
+

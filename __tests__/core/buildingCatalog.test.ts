@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_BUILDING_DEFINITIONS,
+  BRONZE_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
   getBuildingDefinition,
   hasBuildingDefinition,
@@ -34,12 +36,13 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
   assert.ok(focusSupport.length >= 2, 'Should have at least 2 focus support buildings');
   assert.ok(economyEffect.length >= 2, 'Should have at least 2 economy effect buildings');
 
-  // Verify era filtering
+  // Verify era filtering (Stage 5C-2c-1: 6 Stone Age + 10 Bronze Age = 16 total)
   const stoneAge = getBuildingDefinitionsByEra('STONE_AGE');
-  assert.strictEqual(stoneAge.length, getAllBuildingDefinitions().length);
+  assert.strictEqual(stoneAge.length, 6);
 
   const bronzeAge = getBuildingDefinitionsByEra('BRONZE_AGE');
-  assert.strictEqual(bronzeAge.length, 0, 'Bronze Age is not populated in Phase 5B.2');
+  assert.strictEqual(bronzeAge.length, 10);
+  assert.strictEqual(stoneAge.length + bronzeAge.length, getAllBuildingDefinitions().length);
 });
 
 test('BuildingCatalog: lookups return definitions correctly and handle unknown IDs safely', () => {
@@ -63,7 +66,7 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
   for (const def of getAllBuildingDefinitions()) {
     assert.ok(def.name.length > 0);
     assert.ok(def.description.length > 0);
-    assert.strictEqual(def.era, 'STONE_AGE');
+    assert.ok(def.era === 'STONE_AGE' || def.era === 'BRONZE_AGE');
 
     // Footprint
     assert.ok(Number.isInteger(def.footprint.width) && def.footprint.width >= 1);
@@ -71,7 +74,10 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
 
     // Costs
     assert.ok(Number.isInteger(def.baseCost) && def.baseCost > 0);
-    assert.ok(Number.isFinite(def.upgradeCostMultiplier) && def.upgradeCostMultiplier > 1);
+    assert.ok(
+      Number.isFinite(def.upgradeCostMultiplier) &&
+        (def.maxLevel > 1 ? def.upgradeCostMultiplier > 1 : def.upgradeCostMultiplier >= 1)
+    );
     assert.ok(Number.isInteger(def.maxLevel) && def.maxLevel >= 1);
 
     // Unlock requirements
@@ -107,6 +113,8 @@ test('BuildingCatalog: category rules strictly restrict CoinBonus to ECONOMY_EFF
 
 test('BuildingCatalog: master list is frozen and cannot be mutated externally', () => {
   assert.ok(Object.isFrozen(STONE_AGE_BUILDING_DEFINITIONS));
+  assert.ok(Object.isFrozen(BRONZE_AGE_BUILDING_DEFINITIONS));
+  assert.ok(Object.isFrozen(ALL_BUILDING_DEFINITIONS));
 });
 
 test('calculateUpgradeCost: computes progressive integer costs and returns 0 at max level', () => {

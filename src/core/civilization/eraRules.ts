@@ -25,6 +25,10 @@ import {
 import { ConstructionJob, isBuildingUnderConstruction } from './jobs.ts';
 import type { CivilizationState } from './civilizationState.ts';
 import { AppError } from '../../types/errors.ts';
+import {
+  BRONZE_AGE_COIN_BONUS_CAP,
+  STONE_AGE_COIN_BONUS_CAP,
+} from './constants.ts';
 
 function isValidEraLocal(era: unknown): era is CivilizationEra {
   return typeof era === 'string' && CIVILIZATION_ERAS.includes(era as CivilizationEra);
@@ -140,6 +144,18 @@ export function getEraUpgradeCap(era: CivilizationEra | unknown): number {
     return ERA_LEVEL_RULES[era].upgradeCap;
   }
   return ERA_LEVEL_RULES.STONE_AGE.upgradeCap;
+}
+
+/**
+ * Returns the maximum cumulative Focus CoinBonus fraction allowed during `era`
+ * (e.g. +150% = 1.5 for STONE_AGE, +250% = 2.5 for BRONZE_AGE).
+ * Falls back safely to STONE_AGE_COIN_BONUS_CAP (1.5) on invalid/unknown input.
+ */
+export function getEraCoinBonusCap(era: CivilizationEra | unknown): number {
+  if (!isValidEraLocal(era) || era === 'STONE_AGE') {
+    return STONE_AGE_COIN_BONUS_CAP;
+  }
+  return BRONZE_AGE_COIN_BONUS_CAP;
 }
 
 /**

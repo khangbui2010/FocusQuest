@@ -9,12 +9,12 @@
  */
 
 import {
+  BRONZE_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
   calculateUpgradeCost,
   getBuildingDefinition,
 } from '../src/core/civilization/buildingCatalog.ts';
 import {
-  BuildingCategory,
   BuildingDefinition,
   BuildingInstance,
   CivilizationEra,
@@ -27,19 +27,20 @@ import {
 } from '../src/core/civilization/buildingUpgrade.ts';
 import { extractCivilizationCoinBonuses } from '../src/core/civilization/civilizationBonusHelper.ts';
 import {
-  BUILDING_UPGRADE_PLAYER_LEVEL_STEP,
+  BRONZE_AGE_COIN_BONUS_CAP,
+  BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
   INITIAL_CHUNK_COUNT,
+  STONE_AGE_COIN_BONUS_CAP,
   VILLAGER_CAPACITY_PER_CAVE_LEVEL,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
   VILLAGER_ELDER_UPGRADE_DISCOUNT_RATE,
-  VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE,
 } from '../src/core/civilization/constants.ts';
 import {
-  ERA_LEVEL_RULES,
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   evaluateEraAdvance,
   getEffectiveMaxLevel,
+  getEraCoinBonusCap,
 } from '../src/core/civilization/eraRules.ts';
 import { GridMap } from '../src/core/civilization/gridMap.ts';
 import {
@@ -87,7 +88,7 @@ import {
 } from '../src/ui/components/civilization/spriteRegistry.ts';
 
 // ---------------------------------------------------------------------------
-// Proposed Bronze Age Catalog & Rules (Milestone 5C-2b Proposal)
+// Bronze Age Catalog & Rules (Imported from src/core/ + Bronze Villager Proposal 5C-2c-2)
 // ---------------------------------------------------------------------------
 
 export interface ProposedBronzeBuildingSpec {
@@ -96,20 +97,18 @@ export interface ProposedBronzeBuildingSpec {
   readonly buildLimit: number;
   readonly placeJob: JobSpec;
   readonly housingSlotsPerLevel?: number;
-  readonly requiredVillagers?: number;
-  readonly requiredRoles?: readonly (VillagerRole | BronzeVillagerRole)[];
-  readonly prerequisiteBuildingIds?: readonly string[];
   readonly floorMinCount: number;
   readonly floorMinLevel: number;
 }
 
-export const PROPOSED_BRONZE_GLOBAL_COIN_BONUS_CAP = 2.5; // +250% (+150% Stone + +100% Bronze)
+export const PROPOSED_BRONZE_GLOBAL_COIN_BONUS_CAP = BRONZE_AGE_COIN_BONUS_CAP; // +250% (+150% Stone + +100% Bronze)
 export const PROPOSED_BRONZE_BUILDING_COIN_BONUS_CAP = 0.7; // +70% from 5 Economy buildings
 export const PROPOSED_BRONZE_VILLAGER_BASE_COST = 120;
 export const PROPOSED_BRONZE_VILLAGER_COST_RATIO = 1.28;
-export const PROPOSED_BRONZE_HOUSING_SLOTS_PER_LEVEL = 2; // Longhouse Lv.1..5 -> 2..10 Bronze slots
+export const PROPOSED_BRONZE_HOUSING_SLOTS_PER_LEVEL = BRONZE_LONGHOUSE_SLOTS_PER_LEVEL; // Longhouse Lv.1..5 -> 2..10 Bronze slots
 
 // Role caps (orthogonal to Stone Age roles: Elder=upgrade cost, Crafter=CoinBonus, Woodworker=land cost)
+// Note: Bronze villager roles are planned for Milestone 5C-2c-2 and modeled here for full-era validation.
 export const PROPOSED_BRONZE_ROLE_BUFFS = {
   merchantCoinBonusRate: 0.05,
   merchantCoinBonusCap: 0.2, // max 4 Merchants = +20%
@@ -122,241 +121,53 @@ export const PROPOSED_BRONZE_ROLE_BUFFS = {
 
 export const PROPOSED_BRONZE_IRON_FEE_COINS = 1500;
 
-export const PROPOSED_BRONZE_SPECS: readonly ProposedBronzeBuildingSpec[] = [
-  // --- DECORATIVE (non-upgradeable) ---
-  {
-    def: {
-      id: 'bronze_apiary',
-      name: 'Apiary',
-      description: 'Wooden hives tended at the settlement edge for beeswax and honeycraft.',
-      era: 'BRONZE_AGE',
-      category: 'DECORATIVE',
-      footprint: { width: 2, height: 2 },
-      baseCost: 70,
-      upgradeCostMultiplier: 1.0,
-      maxLevel: 1,
-      unlockRequirements: { minPlayerLevel: 9, minTotalFocusMinutes: 540, minEra: 'BRONZE_AGE' },
-      effects: [],
-      iconIdentifier: 'hexagon',
-    },
-    nameVi: 'Trại Ong',
-    buildLimit: 2,
-    placeJob: { crew: 1, durationSeconds: 3600 },
-    floorMinCount: 1,
-    floorMinLevel: 1,
-  },
-  {
-    def: {
-      id: 'bronze_watchtower',
-      name: 'Watchtower',
-      description: 'Timber-and-stone lookout tower guarding expanded settlement borders.',
-      era: 'BRONZE_AGE',
-      category: 'DECORATIVE',
-      footprint: { width: 2, height: 3 },
-      baseCost: 110,
-      upgradeCostMultiplier: 1.0,
-      maxLevel: 1,
-      unlockRequirements: { minPlayerLevel: 12, minTotalFocusMinutes: 900, minEra: 'BRONZE_AGE' },
-      effects: [],
-      iconIdentifier: 'eye',
-    },
-    nameVi: 'Tháp Canh',
-    buildLimit: 2,
-    placeJob: { crew: 2, durationSeconds: 5400 },
-    requiredVillagers: 11,
-    floorMinCount: 1,
-    floorMinLevel: 1,
-  },
-
-  // --- FOCUS_SUPPORT ---
-  {
-    def: {
-      id: 'bronze_longhouse',
-      name: 'Bronze Longhouse',
-      description: 'Timber hall housing skilled Bronze Age specialists (+2 Bronze villager slots per level).',
-      era: 'BRONZE_AGE',
-      category: 'FOCUS_SUPPORT',
-      footprint: { width: 4, height: 2 },
-      baseCost: 120,
-      upgradeCostMultiplier: 1.55,
-      maxLevel: 5,
-      unlockRequirements: { minPlayerLevel: 10, minTotalFocusMinutes: 600, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'FOCUS_FEATURE_UNLOCK', featureId: 'bronze_villager_housing' }],
-      iconIdentifier: 'home',
-    },
+const BRONZE_SIM_META_BY_ID: Readonly<
+  Record<
+    string,
+    {
+      readonly nameVi: string;
+      readonly housingSlotsPerLevel?: number;
+      readonly floorMinCount: number;
+      readonly floorMinLevel: number;
+    }
+  >
+> = {
+  bronze_apiary: { nameVi: 'Trại Ong', floorMinCount: 1, floorMinLevel: 1 },
+  bronze_watchtower: { nameVi: 'Tháp Canh', floorMinCount: 1, floorMinLevel: 1 },
+  bronze_longhouse: {
     nameVi: 'Nhà Dài Đồng',
-    buildLimit: 1,
-    placeJob: { crew: 2, durationSeconds: 7200 },
-    housingSlotsPerLevel: PROPOSED_BRONZE_HOUSING_SLOTS_PER_LEVEL,
-    prerequisiteBuildingIds: ['stone_age_study_cave'],
+    housingSlotsPerLevel: BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
     floorMinCount: 1,
     floorMinLevel: 5,
   },
-  {
-    def: {
-      id: 'bronze_scribe_hall',
-      name: 'Scribe Hall',
-      description: 'Archive chamber unlocking Bronze-tier session mode and hourly Focus breakdowns.',
-      era: 'BRONZE_AGE',
-      category: 'FOCUS_SUPPORT',
-      footprint: { width: 2, height: 3 },
-      baseCost: 180,
-      upgradeCostMultiplier: 1.0,
-      maxLevel: 1,
-      unlockRequirements: { minPlayerLevel: 13, minTotalFocusMinutes: 1000, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'FOCUS_STAT_UNLOCK', statId: 'focus_metric_era_productivity' }],
-      iconIdentifier: 'scroll',
-    },
-    nameVi: 'Nhà Ghi chép',
-    buildLimit: 1,
-    placeJob: { crew: 2, durationSeconds: 7200 },
-    prerequisiteBuildingIds: ['stone_age_elder_hut'],
-    floorMinCount: 1,
-    floorMinLevel: 1,
-  },
-  {
-    def: {
-      id: 'bronze_town_hall',
-      name: 'Town Hall',
-      description: 'Civic council hall organizing Bronze Age deep-focus presets and settlement milestones.',
-      era: 'BRONZE_AGE',
-      category: 'FOCUS_SUPPORT',
-      footprint: { width: 4, height: 3 },
-      baseCost: 420,
-      upgradeCostMultiplier: 1.0,
-      maxLevel: 1,
-      unlockRequirements: { minPlayerLevel: 18, minTotalFocusMinutes: 1800, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'FOCUS_FEATURE_UNLOCK', featureId: 'focus_preset_bronze_council' }],
-      iconIdentifier: 'landmark',
-    },
-    nameVi: 'Tòa Thị chính',
-    buildLimit: 1,
-    placeJob: { crew: 4, durationSeconds: 14400 },
-    requiredVillagers: 14,
-    requiredRoles: ['smith', 'merchant', 'mason'],
-    prerequisiteBuildingIds: ['bronze_longhouse', 'bronze_scribe_hall'],
-    floorMinCount: 1,
-    floorMinLevel: 1,
-  },
+  bronze_scribe_hall: { nameVi: 'Nhà Ghi chép', floorMinCount: 1, floorMinLevel: 1 },
+  bronze_town_hall: { nameVi: 'Tòa Thị chính', floorMinCount: 1, floorMinLevel: 1 },
+  bronze_market_stall: { nameVi: 'Quầy Chợ Đồng', floorMinCount: 2, floorMinLevel: 8 },
+  bronze_irrigated_field: { nameVi: 'Ruộng Tưới tiêu', floorMinCount: 2, floorMinLevel: 8 },
+  bronze_grain_silo: { nameVi: 'Kho Ngũ cốc Đồng', floorMinCount: 2, floorMinLevel: 8 },
+  bronze_craft_workshop: { nameVi: 'Xưởng Thủ công', floorMinCount: 2, floorMinLevel: 8 },
+  bronze_forge: { nameVi: 'Lò đúc Đồng', floorMinCount: 2, floorMinLevel: 8 },
+};
 
-  // --- ECONOMY_EFFECT (capped per type, total +70% CoinBonus) ---
-  {
-    def: {
-      id: 'bronze_market_stall',
-      name: 'Market Stall',
-      description: 'Barter stall trading surplus goods (+0.5% additive Focus Coins per level).',
-      era: 'BRONZE_AGE',
-      category: 'ECONOMY_EFFECT',
-      footprint: { width: 2, height: 2 },
-      baseCost: 80,
-      upgradeCostMultiplier: 1.28,
-      maxLevel: 10,
-      unlockRequirements: { minPlayerLevel: 9, minTotalFocusMinutes: 600, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'COIN_BONUS', rate: 0.005 }],
-      iconIdentifier: 'store',
-    },
-    nameVi: 'Quầy Chợ Đồng',
-    buildLimit: 2,
-    placeJob: { crew: 1, durationSeconds: 3600 },
-    prerequisiteBuildingIds: ['bronze_longhouse'],
-    floorMinCount: 2,
-    floorMinLevel: 8,
-  },
-  {
-    def: {
-      id: 'bronze_irrigated_field',
-      name: 'Irrigated Field',
-      description: 'Canal-fed crop plot stabilizing harvests (+0.5% additive Focus Coins per level).',
-      era: 'BRONZE_AGE',
-      category: 'ECONOMY_EFFECT',
-      footprint: { width: 3, height: 3 },
-      baseCost: 100,
-      upgradeCostMultiplier: 1.28,
-      maxLevel: 10,
-      unlockRequirements: { minPlayerLevel: 11, minTotalFocusMinutes: 800, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'COIN_BONUS', rate: 0.005 }],
-      iconIdentifier: 'sprout',
-    },
-    nameVi: 'Ruộng Tưới tiêu',
-    buildLimit: 2,
-    placeJob: { crew: 2, durationSeconds: 7200 },
-    floorMinCount: 2,
-    floorMinLevel: 8,
-  },
-  {
-    def: {
-      id: 'bronze_grain_silo',
-      name: 'Bronze Grain Silo',
-      description: 'Reinforced silo storing irrigated harvests (+0.5% additive Focus Coins per level).',
-      era: 'BRONZE_AGE',
-      category: 'ECONOMY_EFFECT',
-      footprint: { width: 2, height: 3 },
-      baseCost: 120,
-      upgradeCostMultiplier: 1.28,
-      maxLevel: 10,
-      unlockRequirements: { minPlayerLevel: 13, minTotalFocusMinutes: 1000, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'COIN_BONUS', rate: 0.005 }],
-      iconIdentifier: 'warehouse',
-    },
-    nameVi: 'Kho Ngũ cốc Đồng',
-    buildLimit: 2,
-    placeJob: { crew: 2, durationSeconds: 7200 },
-    prerequisiteBuildingIds: ['bronze_irrigated_field'],
-    floorMinCount: 2,
-    floorMinLevel: 8,
-  },
-  {
-    def: {
-      id: 'bronze_craft_workshop',
-      name: 'Craft Workshop',
-      description: 'Artisan workshop shaping tools and pottery (+1% additive Focus Coins per level).',
-      era: 'BRONZE_AGE',
-      category: 'ECONOMY_EFFECT',
-      footprint: { width: 3, height: 2 },
-      baseCost: 150,
-      upgradeCostMultiplier: 1.3,
-      maxLevel: 10,
-      unlockRequirements: { minPlayerLevel: 15, minTotalFocusMinutes: 1300, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'COIN_BONUS', rate: 0.01 }],
-      iconIdentifier: 'hammer',
-    },
-    nameVi: 'Xưởng Thủ công',
-    buildLimit: 2,
-    placeJob: { crew: 3, durationSeconds: 9000 },
-    requiredRoles: ['smith'],
-    floorMinCount: 2,
-    floorMinLevel: 8,
-  },
-  {
-    def: {
-      id: 'bronze_forge',
-      name: 'Bronze Forge',
-      description: 'Smelting furnace casting bronze tools (+1% additive Focus Coins per level).',
-      era: 'BRONZE_AGE',
-      category: 'ECONOMY_EFFECT',
-      footprint: { width: 3, height: 2 },
-      baseCost: 190,
-      upgradeCostMultiplier: 1.3,
-      maxLevel: 10,
-      unlockRequirements: { minPlayerLevel: 18, minTotalFocusMinutes: 1600, minEra: 'BRONZE_AGE' },
-      effects: [{ type: 'COIN_BONUS', rate: 0.01 }],
-      iconIdentifier: 'flame',
-    },
-    nameVi: 'Lò đúc Đồng',
-    buildLimit: 2,
-    placeJob: { crew: 3, durationSeconds: 10800 },
-    requiredVillagers: 13,
-    requiredRoles: ['smith'],
-    floorMinCount: 2,
-    floorMinLevel: 8,
-  },
-];
+export const PROPOSED_BRONZE_SPECS: readonly ProposedBronzeBuildingSpec[] =
+  BRONZE_AGE_BUILDING_DEFINITIONS.map((def) => {
+    const meta = BRONZE_SIM_META_BY_ID[def.id] ?? {
+      nameVi: def.name,
+      floorMinCount: 1,
+      floorMinLevel: 1,
+    };
+    return {
+      def,
+      nameVi: meta.nameVi,
+      buildLimit: getBuildingPlacementLimit(def) ?? 1,
+      placeJob: getPlaceJobSpec(def.id),
+      ...(meta.housingSlotsPerLevel ? { housingSlotsPerLevel: meta.housingSlotsPerLevel } : {}),
+      floorMinCount: meta.floorMinCount,
+      floorMinLevel: meta.floorMinLevel,
+    };
+  });
 
 const BRONZE_SPEC_MAP = new Map(PROPOSED_BRONZE_SPECS.map((s) => [s.def.id, s]));
-
-function resolveAnyDef(id: string): BuildingDefinition | undefined {
-  return getBuildingDefinition(id) ?? BRONZE_SPEC_MAP.get(id)?.def;
-}
 
 function getBronzeRecruitCost(currentBronzeRecruited: number): number {
   return Math.round(
@@ -485,7 +296,8 @@ function runProfileSimulation(
 
   const getAllCoinBonuses = (): readonly CoinBonus[] => {
     const activeJobs = civState.jobs ?? [];
-    const stoneBonuses = extractCivilizationCoinBonuses(
+    // extractCivilizationCoinBonuses already includes all completed Stone + Bronze buildings + Stone villagers
+    const civBonuses = extractCivilizationCoinBonuses(
       civState.buildings,
       civState.villagers,
       activeJobs,
@@ -493,16 +305,6 @@ function runProfileSimulation(
     );
 
     const extra: CoinBonus[] = [];
-    for (const b of civState.buildings) {
-      if (isBuildingUnderConstruction(b.id, activeJobs)) continue;
-      const bSpec = BRONZE_SPEC_MAP.get(b.definitionId);
-      if (!bSpec) continue;
-      const rate = getBuildingCoinBonusRateAtLevel(bSpec.def, b.level);
-      if (rate > 0) {
-        extra.push({ id: `bronze_bldg:${b.id}`, source: 'BUILDING', rate });
-      }
-    }
-
     const merchants = countBronzeRole('merchant');
     const smiths = countBronzeRole('smith');
     const masons = countBronzeRole('mason');
@@ -521,13 +323,12 @@ function runProfileSimulation(
       });
     }
 
-    return [...stoneBonuses, ...extra];
+    return [...civBonuses, ...extra];
   };
 
   const getTotalCoinBonusRate = (): number => {
-    const raw = aggregateCoinBonus(getAllCoinBonuses());
-    const cap = era === 'STONE_AGE' ? 1.5 : PROPOSED_BRONZE_GLOBAL_COIN_BONUS_CAP;
-    return Math.min(cap, raw);
+    const cap = era === 'STONE_AGE' ? STONE_AGE_COIN_BONUS_CAP : getEraCoinBonusCap(era);
+    return aggregateCoinBonus(getAllCoinBonuses(), cap);
   };
 
   const isBronzeFloorReached = (): boolean => {
@@ -1051,13 +852,14 @@ function runProfileSimulation(
 
       for (const spec of PROPOSED_BRONZE_SPECS) {
         const instances = civState.buildings.filter((b) => b.definitionId === spec.def.id);
-        const prereqOk = (spec.prerequisiteBuildingIds ?? []).every((pid) => completedIds.has(pid));
-        const rolesOk = (spec.requiredRoles ?? []).every((r) =>
+        const reqs = spec.def.unlockRequirements;
+        const prereqOk = (reqs.prerequisiteBuildingIds ?? []).every((pid) => completedIds.has(pid));
+        const rolesOk = (reqs.requiredRoles ?? []).every((r) =>
           (BRONZE_VILLAGER_ROLES as readonly string[]).includes(r)
             ? countBronzeRole(r as BronzeVillagerRole) >= 1
             : countStoneRole(r as VillagerRole) >= 1
         );
-        const villOk = totalCrew >= (spec.requiredVillagers ?? 0);
+        const villOk = totalCrew >= (reqs.requiredVillagers ?? 0);
 
         if (
           instances.length < spec.buildLimit &&

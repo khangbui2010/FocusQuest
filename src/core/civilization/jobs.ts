@@ -55,6 +55,16 @@ export const CONSTRUCTION_PLACE_SPEC: Readonly<Record<string, JobSpec>> = Object
   stone_age_foraging_post: Object.freeze({ crew: 1, durationSeconds: 3600 }),
   stone_age_elder_hut: Object.freeze({ crew: 2, durationSeconds: 7200 }),
   stone_age_food_cache: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  bronze_apiary: Object.freeze({ crew: 1, durationSeconds: 3600 }),
+  bronze_watchtower: Object.freeze({ crew: 2, durationSeconds: 5400 }),
+  bronze_longhouse: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  bronze_scribe_hall: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  bronze_town_hall: Object.freeze({ crew: 4, durationSeconds: 14400 }),
+  bronze_market_stall: Object.freeze({ crew: 1, durationSeconds: 3600 }),
+  bronze_irrigated_field: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  bronze_grain_silo: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  bronze_craft_workshop: Object.freeze({ crew: 3, durationSeconds: 9000 }),
+  bronze_forge: Object.freeze({ crew: 3, durationSeconds: 10800 }),
 });
 
 /**

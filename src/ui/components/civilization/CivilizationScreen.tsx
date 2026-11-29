@@ -8,14 +8,13 @@ import {
 } from '../../../core/civilization/buildingTypes.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
-import { extractCivilizationCoinBonuses } from '../../../core/civilization/civilizationBonusHelper.ts';
+import { getCappedCivilizationCoinBonusRate } from '../../../core/civilization/civilizationBonusHelper.ts';
 import {
   getClearingOrigins,
   getCrewSummary,
   projectJobs,
 } from '../../../core/civilization/jobs.ts';
 import { Villager, findVillageCave } from '../../../core/civilization/villager.ts';
-import { aggregateCoinBonus } from '../../../core/economy/coinBonus.ts';
 import { calculatePlayerLevel } from '../../../core/economy/levelSystem.ts';
 import { PlayerEconomy } from '../../../types/economy.ts';
 import {
@@ -549,14 +548,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
   const activeBonusRate = useMemo(() => {
     if (!civState) return 0;
-    return aggregateCoinBonus(
-      extractCivilizationCoinBonuses(
-        civState.buildings,
-        civState.villagers,
-        civState.jobs,
-        civState.founderRole
-      )
-    );
+    return getCappedCivilizationCoinBonusRate(civState);
   }, [civState]);
 
   const playerLevel = useMemo(
@@ -1092,6 +1084,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         lifetimeFocusMinutes={effectiveLifetimeFocusMinutes}
         currentEra={civState?.era ?? 'STONE_AGE'}
         placedBuildings={civState?.buildings ?? []}
+        placedJobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
+        villagers={civState?.villagers ?? []}
+        founderRole={civState?.founderRole ?? null}
         totalCrew={crewSummary.totalCrew}
         onSelectBuilding={handleSelectBuildingForPlacement}
       />

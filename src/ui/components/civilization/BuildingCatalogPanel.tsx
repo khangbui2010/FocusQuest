@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Flame,
@@ -10,6 +10,14 @@ import {
   Lock,
   Coins,
   Hammer,
+  Hexagon,
+  Eye,
+  Home,
+  ScrollText,
+  Landmark,
+  Store,
+  Sprout,
+  Warehouse,
 } from 'lucide-react';
 import {
   BuildingCategory,
@@ -21,10 +29,11 @@ import {
 import { getAllBuildingDefinitions } from '../../../core/civilization/buildingCatalog.ts';
 import {
   canPlaceAnotherBuildingOfCategory,
+  evaluateBuildingUnlockRequirements,
   isBuildingDefinitionUpgradeable,
 } from '../../../core/civilization/buildingUpgrade.ts';
 import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
-import { getPlaceJobSpec } from '../../../core/civilization/jobs.ts';
+import { ConstructionJob, getPlaceJobSpec } from '../../../core/civilization/jobs.ts';
 import { VILLAGE_CAVE_DEFINITION_ID } from '../../../core/civilization/villager.ts';
 import { PixelSprite, getBuildingSprite } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
@@ -34,7 +43,13 @@ import { TranslationKey } from '../../../i18n/types.ts';
 import {
   getLocalizedBuildingDescription,
   getLocalizedBuildingName,
+  getLocalizedVillagerRoleName,
 } from '../../utils/buildingI18n.ts';
+import {
+  BRONZE_COUNCIL_PRESET_FEATURE_ID,
+  BRONZE_HOUSING_FEATURE_ID,
+  ERA_PRODUCTIVITY_STAT_ID,
+} from '../../utils/focusStatUnlock.ts';
 
 export interface BuildingCatalogPanelProps {
   isOpen: boolean;
@@ -44,11 +59,15 @@ export interface BuildingCatalogPanelProps {
   lifetimeFocusMinutes: number;
   currentEra?: CivilizationEra;
   placedBuildings?: readonly BuildingInstance[];
+  placedJobs?: readonly ConstructionJob[];
+  villagers?: readonly { role: string }[];
+  founderRole?: string | null;
   totalCrew?: number;
   onSelectBuilding: (def: BuildingDefinition) => void;
 }
 
 type CategoryFilter = 'ALL' | BuildingCategory;
+type CatalogEraTab = 'STONE_AGE' | 'BRONZE_AGE';
 
 const FILTER_TABS: readonly { id: CategoryFilter; labelKey: TranslationKey }[] = [
   { id: 'ALL', labelKey: 'civ.catalog.filter.all' },
@@ -77,6 +96,23 @@ export function renderBuildingIcon(iconIdentifier: string, className = 'w-4 h-4'
       return <Compass className={className} />;
     case 'archive':
       return <Archive className={className} />;
+    case 'hexagon':
+      return <Hexagon className={className} />;
+    case 'eye':
+      return <Eye className={className} />;
+    case 'home':
+      return <Home className={className} />;
+    case 'scroll':
+      return <ScrollText className={className} />;
+    case 'landmark':
+      return <Landmark className={className} />;
+    case 'store':
+      return <Store className={className} />;
+    case 'sprout':
+      return <Sprout className={className} />;
+    case 'warehouse':
+      return <Warehouse className={className} />;
+    case 'hammer':
     default:
       return <Hammer className={className} />;
   }
@@ -94,7 +130,16 @@ function getEffectSummary(
       return t('civ.catalog.effect.coinBonus', { rate: formatRewardAmount(eff.rate * 100) });
     }
     if (eff.type === 'FOCUS_FEATURE_UNLOCK') {
+      if (eff.featureId === BRONZE_HOUSING_FEATURE_ID) {
+        return t('civ.catalog.effect.longhouseHousing');
+      }
+      if (eff.featureId === BRONZE_COUNCIL_PRESET_FEATURE_ID) {
+        return t('civ.catalog.effect.bronzeCouncil');
+      }
       return t('civ.catalog.effect.focusPreset');
+    }
+    if (eff.statId === ERA_PRODUCTIVITY_STAT_ID) {
+      return t('civ.catalog.effect.eraProductivity');
     }
     return t('civ.catalog.effect.streakInsights');
   });
@@ -112,19 +157,36 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   lifetimeFocusMinutes,
   currentEra = 'STONE_AGE',
   placedBuildings = [],
+  placedJobs = [],
+  villagers = [],
+  founderRole = null,
   totalCrew,
   onSelectBuilding,
 }) => {
   const { locale, t } = useTranslation();
+  const isBronzeUnlocked = isEraUnlocked(currentEra, 'BRONZE_AGE');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
+  const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
+    isBronzeUnlocked ? 'BRONZE_AGE' : 'STONE_AGE'
+  );
+
+  useEffect(() => {
+    if (!isBronzeUnlocked) {
+      setSelectedEra('STONE_AGE');
+    } else if (isOpen) {
+      setSelectedEra((prev) => (prev === 'STONE_AGE' ? prev : 'BRONZE_AGE'));
+    }
+  }, [isBronzeUnlocked, isOpen]);
 
   if (!isOpen) return null;
 
+  const effectiveEraTab: CatalogEraTab = isBronzeUnlocked ? selectedEra : 'STONE_AGE';
   const allBuildings = getAllBuildingDefinitions();
+  const eraBuildings = allBuildings.filter((b) => b.era === effectiveEraTab);
   const filteredBuildings =
     activeFilter === 'ALL'
-      ? allBuildings
-      : allBuildings.filter((b) => b.category === activeFilter);
+      ? eraBuildings
+      : eraBuildings.filter((b) => b.category === activeFilter);
 
   return (
     <div
@@ -166,8 +228,33 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
           </button>
         </div>
 
-        {/* Category Filter Tabs */}
-        <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 shrink-0">
+        {/* Era Tabs (shown only when Bronze Age is unlocked) & Category Filter Tabs */}
+        <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 shrink-0 space-y-1.5">
+          {isBronzeUnlocked && (
+            <div
+              data-testid="catalog-era-tabs"
+              className="grid grid-cols-2 gap-1 p-1 bg-amber-100/60 dark:bg-amber-950/40 rounded-lg"
+            >
+              {(['STONE_AGE', 'BRONZE_AGE'] as const).map((eraTab) => (
+                <button
+                  key={eraTab}
+                  type="button"
+                  data-testid={`catalog-era-tab-${eraTab}`}
+                  onClick={() => setSelectedEra(eraTab)}
+                  className={`py-1 px-2 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
+                    effectiveEraTab === eraTab
+                      ? 'bg-white dark:bg-slate-800 text-amber-800 dark:text-amber-200 shadow-2xs'
+                      : 'text-amber-900/70 dark:text-amber-300/70 hover:text-amber-900 dark:hover:text-amber-200'
+                  }`}
+                >
+                  {eraTab === 'STONE_AGE'
+                    ? t('civ.catalog.era.STONE_AGE')
+                    : t('civ.catalog.era.BRONZE_AGE')}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
             {FILTER_TABS.map((tab) => (
               <button
@@ -189,32 +276,51 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
         {/* Building List */}
         <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
           {filteredBuildings.map((def) => {
-            const levelLocked = playerLevel < def.unlockRequirements.minPlayerLevel;
-            const focusLocked = lifetimeFocusMinutes < def.unlockRequirements.minTotalFocusMinutes;
-            const eraLocked = def.unlockRequirements.minEra
-              ? !isEraUnlocked(currentEra, def.unlockRequirements.minEra)
-              : false;
+            const unlockEval = evaluateBuildingUnlockRequirements({
+              definition: def,
+              playerLevel,
+              lifetimeFocusMinutes,
+              currentEra,
+              placedBuildings,
+              jobs: placedJobs,
+              villagers,
+              founderRole,
+            });
             const limitCheck = canPlaceAnotherBuildingOfCategory(def, placedBuildings);
             const capReached = !limitCheck.allowed;
             const placeSpec = getPlaceJobSpec(def.id);
             const crewShort =
               totalCrew !== undefined && placeSpec.crew > 0 && totalCrew < placeSpec.crew;
             const insufficientCoins = playerCoins < def.baseCost;
-            const isLocked = levelLocked || focusLocked || eraLocked;
+            const isLocked = !unlockEval.unlocked;
             const canBuild = !isLocked && !capReached && !crewShort && !insufficientCoins;
 
             const baseCostFormatted = formatRewardAmount(def.baseCost);
             let actionLabel = t('civ.catalog.buildBtn');
-            if (levelLocked) {
+            if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
               actionLabel = t('civ.catalog.lockedLevel', {
                 level: def.unlockRequirements.minPlayerLevel,
               });
-            } else if (focusLocked) {
+            } else if (unlockEval.reason === 'CIV_REQUIRES_FOCUS_MINUTES') {
               actionLabel = t('civ.catalog.lockedFocus', {
                 minutes: def.unlockRequirements.minTotalFocusMinutes,
               });
-            } else if (eraLocked) {
+            } else if (unlockEval.reason === 'CIV_REQUIRES_ERA') {
               actionLabel = t('civ.catalog.lockedEra');
+            } else if (unlockEval.reason === 'CIV_REQUIRES_VILLAGERS') {
+              actionLabel = t('civ.catalog.lockedVillagers', {
+                count: unlockEval.requiredVillagers,
+              });
+            } else if (unlockEval.reason === 'CIV_REQUIRES_VILLAGER_ROLES') {
+              const roleNames = unlockEval.missingRoles
+                .map((role) => getLocalizedVillagerRoleName(locale, role))
+                .join(', ');
+              actionLabel = t('civ.catalog.lockedRoles', { roles: roleNames });
+            } else if (unlockEval.reason === 'CIV_REQUIRES_PREREQUISITE_BUILDING') {
+              const buildingNames = unlockEval.missingPrerequisites
+                .map((id) => getLocalizedBuildingName(locale, id))
+                .join(', ');
+              actionLabel = t('civ.catalog.lockedPrereq', { buildings: buildingNames });
             } else if (capReached && limitCheck.limit !== null) {
               actionLabel = t('civ.catalog.economyCapReachedBtn', {
                 current: limitCheck.currentCount,
@@ -238,9 +344,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             const thumbScale = sprite
               ? sprite.width === 16 && sprite.height === 16
                 ? 2
-                : sprite.height > 32
-                ? 36 / sprite.height
-                : 1
+                : Math.min(1, 36 / sprite.width, 36 / sprite.height)
               : 1;
 
             const localizedName = getLocalizedBuildingName(locale, def, def.name);
@@ -250,9 +354,14 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               def.description
             );
 
+            const prereqIds = def.unlockRequirements.prerequisiteBuildingIds ?? [];
+            const reqRoles = def.unlockRequirements.requiredRoles ?? [];
+            const reqVillagers = def.unlockRequirements.requiredVillagers;
+
             return (
               <div
                 key={def.id}
+                data-testid={`catalog-card-${def.id}`}
                 className={`p-3 rounded-xl border transition-colors ${
                   isLocked
                     ? 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800'
@@ -336,6 +445,55 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                       {localizedDescription}
                     </p>
 
+                    {(prereqIds.length > 0 || reqRoles.length > 0 || reqVillagers !== undefined) && (
+                      <div
+                        data-testid={`catalog-reqs-${def.id}`}
+                        className="mt-1 flex flex-wrap gap-1 text-[10px]"
+                      >
+                        {prereqIds.length > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded ${
+                              unlockEval.missingPrerequisites.length > 0
+                                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                                : 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {t('civ.catalog.prereqHint', {
+                              buildings: prereqIds
+                                .map((id) => getLocalizedBuildingName(locale, id))
+                                .join(', '),
+                            })}
+                          </span>
+                        )}
+                        {reqVillagers !== undefined && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded tabular-nums ${
+                              unlockEval.totalVillagers < reqVillagers
+                                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                                : 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {t('civ.catalog.villagersHint', { count: reqVillagers })}
+                          </span>
+                        )}
+                        {reqRoles.length > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded ${
+                              unlockEval.missingRoles.length > 0
+                                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                                : 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {t('civ.catalog.rolesHint', {
+                              roles: reqRoles
+                                .map((role) => getLocalizedVillagerRoleName(locale, role))
+                                .join(', '),
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span
                         className={`text-[10px] font-medium ${
@@ -353,14 +511,14 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                         type="button"
                         disabled={!canBuild}
                         onClick={() => onSelectBuilding(def)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[165px] truncate ${
                           canBuild
                             ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
                         }`}
                       >
                         {isLocked && <Lock className="w-3 h-3 shrink-0" />}
-                        <span>{actionLabel}</span>
+                        <span className="truncate">{actionLabel}</span>
                       </button>
                     </div>
                   </div>

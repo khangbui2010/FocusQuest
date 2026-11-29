@@ -153,9 +153,257 @@ export const STONE_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Obj
   },
 ]);
 
+/**
+ * Master catalog list of Bronze Age building definitions (Milestone 5C-2c-1).
+ * Matches docs/BRONZE_AGE_DESIGN.md §1.1–1.2.
+ */
+export const BRONZE_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze([
+  // --- Category: DECORATIVE ---
+  {
+    id: 'bronze_apiary',
+    name: 'Apiary',
+    description: 'Wooden hives tended at the settlement edge for beeswax and honeycraft.',
+    era: 'BRONZE_AGE',
+    category: 'DECORATIVE',
+    footprint: { width: 2, height: 2 },
+    baseCost: 70,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 9,
+      minTotalFocusMinutes: 540,
+      minEra: 'BRONZE_AGE',
+    },
+    effects: [],
+    iconIdentifier: 'hexagon',
+  },
+  {
+    id: 'bronze_watchtower',
+    name: 'Watchtower',
+    description: 'Timber-and-stone lookout tower guarding expanded settlement borders.',
+    era: 'BRONZE_AGE',
+    category: 'DECORATIVE',
+    footprint: { width: 2, height: 3 },
+    baseCost: 110,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 12,
+      minTotalFocusMinutes: 900,
+      minEra: 'BRONZE_AGE',
+      requiredVillagers: 11,
+    },
+    effects: [],
+    iconIdentifier: 'eye',
+  },
+
+  // --- Category: FOCUS_SUPPORT ---
+  {
+    id: 'bronze_longhouse',
+    name: 'Bronze Longhouse',
+    description: 'Timber hall housing skilled Bronze Age specialists (+2 Bronze villager slots per level).',
+    era: 'BRONZE_AGE',
+    category: 'FOCUS_SUPPORT',
+    footprint: { width: 4, height: 2 },
+    baseCost: 120,
+    upgradeCostMultiplier: 1.55,
+    maxLevel: 5,
+    unlockRequirements: {
+      minPlayerLevel: 10,
+      minTotalFocusMinutes: 600,
+      minEra: 'BRONZE_AGE',
+      prerequisiteBuildingIds: ['stone_age_study_cave'],
+    },
+    effects: [
+      {
+        type: 'FOCUS_FEATURE_UNLOCK',
+        featureId: 'bronze_villager_housing',
+      },
+    ],
+    iconIdentifier: 'home',
+  },
+  {
+    id: 'bronze_scribe_hall',
+    name: 'Scribe Hall',
+    description: 'Archive chamber unlocking Era Focus productivity breakdowns by session length.',
+    era: 'BRONZE_AGE',
+    category: 'FOCUS_SUPPORT',
+    footprint: { width: 2, height: 3 },
+    baseCost: 180,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 13,
+      minTotalFocusMinutes: 1000,
+      minEra: 'BRONZE_AGE',
+      prerequisiteBuildingIds: ['stone_age_elder_hut'],
+    },
+    effects: [
+      {
+        type: 'FOCUS_STAT_UNLOCK',
+        statId: 'focus_metric_era_productivity',
+      },
+    ],
+    iconIdentifier: 'scroll',
+  },
+  {
+    id: 'bronze_town_hall',
+    name: 'Town Hall',
+    description: 'Civic council hall organizing Bronze Age deep-focus presets and settlement milestones.',
+    era: 'BRONZE_AGE',
+    category: 'FOCUS_SUPPORT',
+    footprint: { width: 4, height: 3 },
+    baseCost: 420,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 18,
+      minTotalFocusMinutes: 1800,
+      minEra: 'BRONZE_AGE',
+      requiredVillagers: 14,
+      requiredRoles: ['smith', 'merchant', 'mason'],
+      prerequisiteBuildingIds: ['bronze_longhouse', 'bronze_scribe_hall'],
+    },
+    effects: [
+      {
+        type: 'FOCUS_FEATURE_UNLOCK',
+        featureId: 'focus_preset_bronze_council',
+      },
+    ],
+    iconIdentifier: 'landmark',
+  },
+
+  // --- Category: ECONOMY_EFFECT ---
+  {
+    id: 'bronze_market_stall',
+    name: 'Market Stall',
+    description: 'Barter stall trading surplus goods (+0.5% additive Focus Coins per level).',
+    era: 'BRONZE_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 2, height: 2 },
+    baseCost: 80,
+    upgradeCostMultiplier: 1.28,
+    maxLevel: 10,
+    unlockRequirements: {
+      minPlayerLevel: 9,
+      minTotalFocusMinutes: 600,
+      minEra: 'BRONZE_AGE',
+      prerequisiteBuildingIds: ['bronze_longhouse'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.005,
+      },
+    ],
+    iconIdentifier: 'store',
+  },
+  {
+    id: 'bronze_irrigated_field',
+    name: 'Irrigated Field',
+    description: 'Canal-fed crop plot stabilizing harvests (+0.5% additive Focus Coins per level).',
+    era: 'BRONZE_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 3 },
+    baseCost: 100,
+    upgradeCostMultiplier: 1.28,
+    maxLevel: 10,
+    unlockRequirements: {
+      minPlayerLevel: 11,
+      minTotalFocusMinutes: 800,
+      minEra: 'BRONZE_AGE',
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.005,
+      },
+    ],
+    iconIdentifier: 'sprout',
+  },
+  {
+    id: 'bronze_grain_silo',
+    name: 'Bronze Grain Silo',
+    description: 'Reinforced silo storing irrigated harvests (+0.5% additive Focus Coins per level).',
+    era: 'BRONZE_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 2, height: 3 },
+    baseCost: 120,
+    upgradeCostMultiplier: 1.28,
+    maxLevel: 10,
+    unlockRequirements: {
+      minPlayerLevel: 13,
+      minTotalFocusMinutes: 1000,
+      minEra: 'BRONZE_AGE',
+      prerequisiteBuildingIds: ['bronze_irrigated_field'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.005,
+      },
+    ],
+    iconIdentifier: 'warehouse',
+  },
+  {
+    id: 'bronze_craft_workshop',
+    name: 'Craft Workshop',
+    description: 'Artisan workshop shaping tools and pottery (+1% additive Focus Coins per level).',
+    era: 'BRONZE_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 2 },
+    baseCost: 150,
+    upgradeCostMultiplier: 1.3,
+    maxLevel: 10,
+    unlockRequirements: {
+      minPlayerLevel: 15,
+      minTotalFocusMinutes: 1300,
+      minEra: 'BRONZE_AGE',
+      requiredRoles: ['smith'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.01,
+      },
+    ],
+    iconIdentifier: 'hammer',
+  },
+  {
+    id: 'bronze_forge',
+    name: 'Bronze Forge',
+    description: 'Smelting furnace casting bronze tools (+1% additive Focus Coins per level).',
+    era: 'BRONZE_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 2 },
+    baseCost: 190,
+    upgradeCostMultiplier: 1.3,
+    maxLevel: 10,
+    unlockRequirements: {
+      minPlayerLevel: 18,
+      minTotalFocusMinutes: 1600,
+      minEra: 'BRONZE_AGE',
+      requiredVillagers: 13,
+      requiredRoles: ['smith'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.01,
+      },
+    ],
+    iconIdentifier: 'flame',
+  },
+]);
+
+export const ALL_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze([
+  ...STONE_AGE_BUILDING_DEFINITIONS,
+  ...BRONZE_AGE_BUILDING_DEFINITIONS,
+]);
+
 /** Fast lookup map indexed by definition ID */
 const DEFINITION_MAP: ReadonlyMap<string, BuildingDefinition> = new Map(
-  STONE_AGE_BUILDING_DEFINITIONS.map((def) => [def.id, def])
+  ALL_BUILDING_DEFINITIONS.map((def) => [def.id, def])
 );
 
 /**
@@ -175,19 +423,19 @@ export function hasBuildingDefinition(id: string): boolean {
 
 /** Get all registered building definitions */
 export function getAllBuildingDefinitions(): readonly BuildingDefinition[] {
-  return STONE_AGE_BUILDING_DEFINITIONS;
+  return ALL_BUILDING_DEFINITIONS;
 }
 
 /** Filter building definitions by civilization era */
 export function getBuildingDefinitionsByEra(era: CivilizationEra): readonly BuildingDefinition[] {
-  return STONE_AGE_BUILDING_DEFINITIONS.filter((def) => def.era === era);
+  return ALL_BUILDING_DEFINITIONS.filter((def) => def.era === era);
 }
 
 /** Filter building definitions by functional category */
 export function getBuildingDefinitionsByCategory(
   category: BuildingCategory
 ): readonly BuildingDefinition[] {
-  return STONE_AGE_BUILDING_DEFINITIONS.filter((def) => def.category === category);
+  return ALL_BUILDING_DEFINITIONS.filter((def) => def.category === category);
 }
 
 /**

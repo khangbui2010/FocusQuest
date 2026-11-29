@@ -14,6 +14,12 @@
 import {
   BUILDING_DEMOLISH_REFUND_RATE,
   BUILDING_UPGRADE_PLAYER_LEVEL_STEP,
+  MAX_BRONZE_APIARY_BUILDINGS,
+  MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS,
+  MAX_BRONZE_LONGHOUSE_BUILDINGS,
+  MAX_BRONZE_SCRIBE_HALL_BUILDINGS,
+  MAX_BRONZE_TOWN_HALL_BUILDINGS,
+  MAX_BRONZE_WATCHTOWER_BUILDINGS,
   MAX_CAMPFIRE_BUILDINGS,
   MAX_ECONOMY_EFFECT_BUILDINGS,
   MAX_ELDER_HUT_BUILDINGS,
@@ -26,6 +32,7 @@ import {
   BuildingInstance,
   CIVILIZATION_ERAS,
   CivilizationEra,
+  isEraUnlocked,
 } from './buildingTypes.ts';
 import { calculateUpgradeCost, getBuildingDefinition } from './buildingCatalog.ts';
 import { getEffectiveMaxLevel } from './eraRules.ts';
@@ -90,21 +97,19 @@ export function isBuildingDefinitionUpgradeable(
 ): boolean {
   return (
     isBuildingCategoryUpgradeable(definition.category) ||
-    definition.id === 'stone_age_study_cave'
+    definition.id === 'stone_age_study_cave' ||
+    definition.id === 'bronze_longhouse'
   );
 }
 
 /**
  * Returns the maximum number of active instances allowed per building type,
  * or null when unlimited.
- * - `stone_age_campfire`: capped at MAX_CAMPFIRE_BUILDINGS (3)
- * - `stone_age_totem`: capped at MAX_TOTEM_BUILDINGS (3)
- * - `stone_age_elder_hut`: capped at MAX_ELDER_HUT_BUILDINGS (2)
- * - `stone_age_study_cave`: capped at MAX_VILLAGE_CAVES (1)
- * - `ECONOMY_EFFECT`: capped independently at MAX_ECONOMY_EFFECT_BUILDINGS (4)
+ * - Stone Age limits: campfire(3), totem(3), elder_hut(2), study_cave(1), ECONOMY_EFFECT(4)
+ * - Bronze Age limits: apiary(2), watchtower(2), longhouse(1), scribe_hall(1), town_hall(1), ECONOMY_EFFECT(2)
  */
 export function getBuildingPlacementLimit(
-  definition: Pick<BuildingDefinition, 'id' | 'category'>
+  definition: Pick<BuildingDefinition, 'id' | 'category'> & { readonly era?: CivilizationEra }
 ): number | null {
   switch (definition.id) {
     case 'stone_age_campfire':
@@ -115,8 +120,23 @@ export function getBuildingPlacementLimit(
       return MAX_ELDER_HUT_BUILDINGS;
     case 'stone_age_study_cave':
       return MAX_VILLAGE_CAVES;
+    case 'bronze_apiary':
+      return MAX_BRONZE_APIARY_BUILDINGS;
+    case 'bronze_watchtower':
+      return MAX_BRONZE_WATCHTOWER_BUILDINGS;
+    case 'bronze_longhouse':
+      return MAX_BRONZE_LONGHOUSE_BUILDINGS;
+    case 'bronze_scribe_hall':
+      return MAX_BRONZE_SCRIBE_HALL_BUILDINGS;
+    case 'bronze_town_hall':
+      return MAX_BRONZE_TOWN_HALL_BUILDINGS;
     default:
-      return definition.category === 'ECONOMY_EFFECT' ? MAX_ECONOMY_EFFECT_BUILDINGS : null;
+      if (definition.category === 'ECONOMY_EFFECT') {
+        const isBronze =
+          definition.era === 'BRONZE_AGE' || definition.id.startsWith('bronze_');
+        return isBronze ? MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS : MAX_ECONOMY_EFFECT_BUILDINGS;
+      }
+      return null;
   }
 }
 
@@ -158,7 +178,7 @@ export function getPlacedEconomyBuildingsCount(
  * counting per building type (`definition.id`) independently.
  */
 export function canPlaceAnotherBuildingOfCategory(
-  definition: Pick<BuildingDefinition, 'id' | 'category'>,
+  definition: Pick<BuildingDefinition, 'id' | 'category'> & { readonly era?: CivilizationEra },
   existingBuildings: readonly BuildingInstance[]
 ): EconomyPlacementLimitCheck {
   const limit = getBuildingPlacementLimit(definition);
@@ -535,5 +555,123 @@ export function applyBuildingUpgrade(instance: BuildingInstance): BuildingInstan
   return {
     ...instance,
     level: instance.level + 1,
+  };
+}
+
+export type BuildingUnlockFailureReason =
+  | 'CIV_REQUIRES_LEVEL'
+  | 'CIV_REQUIRES_FOCUS_MINUTES'
+  | 'CIV_REQUIRES_ERA'
+  | 'CIV_REQUIRES_VILLAGERS'
+  | 'CIV_REQUIRES_VILLAGER_ROLES'
+  | 'CIV_REQUIRES_PREREQUISITE_BUILDING';
+
+export interface EvaluateBuildingUnlockInput {
+  readonly definition: BuildingDefinition;
+  readonly playerLevel: number;
+  readonly lifetimeFocusMinutes: number;
+  readonly currentEra: CivilizationEra;
+  readonly placedBuildings: readonly BuildingInstance[];
+  readonly jobs?: readonly ConstructionJob[] | null;
+  readonly villagers?: readonly { readonly role: string }[] | null;
+  readonly founderRole?: string | null;
+}
+
+export interface BuildingUnlockEvaluation {
+  readonly unlocked: boolean;
+  readonly reason: BuildingUnlockFailureReason | null;
+  readonly levelLocked: boolean;
+  readonly focusLocked: boolean;
+  readonly eraLocked: boolean;
+  readonly villagersLocked: boolean;
+  readonly missingRoles: readonly string[];
+  readonly missingPrerequisites: readonly string[];
+  readonly totalVillagers: number;
+  readonly requiredVillagers: number;
+}
+
+/**
+ * Pure evaluator checking all building unlock gates:
+ * minPlayerLevel, minTotalFocusMinutes, minEra, requiredVillagers, requiredRoles,
+ * and prerequisiteBuildingIds (must exist on map and NOT be under construction).
+ */
+export function evaluateBuildingUnlockRequirements(
+  input: EvaluateBuildingUnlockInput
+): BuildingUnlockEvaluation {
+  const {
+    definition,
+    playerLevel,
+    lifetimeFocusMinutes,
+    currentEra,
+    placedBuildings,
+    jobs,
+    villagers,
+    founderRole,
+  } = input;
+
+  const req = definition.unlockRequirements;
+  const levelLocked = playerLevel < req.minPlayerLevel;
+  const focusLocked = lifetimeFocusMinutes < req.minTotalFocusMinutes;
+  const eraLocked = req.minEra ? !isEraUnlocked(currentEra, req.minEra) : false;
+
+  const validVillagers = Array.isArray(villagers) ? villagers : [];
+  const totalVillagers =
+    validVillagers.length +
+    (typeof founderRole === 'string' && founderRole.length > 0 ? 1 : 0);
+  const requiredVillagers =
+    typeof req.requiredVillagers === 'number' && req.requiredVillagers > 0
+      ? req.requiredVillagers
+      : 0;
+  const villagersLocked = requiredVillagers > 0 && totalVillagers < requiredVillagers;
+
+  const presentRoles = new Set<string>();
+  for (const v of validVillagers) {
+    if (v && typeof v.role === 'string' && v.role.length > 0) {
+      presentRoles.add(v.role);
+    }
+  }
+  if (typeof founderRole === 'string' && founderRole.length > 0) {
+    presentRoles.add(founderRole);
+  }
+  const missingRoles = Array.isArray(req.requiredRoles)
+    ? req.requiredRoles.filter((r) => !presentRoles.has(r))
+    : [];
+
+  const completedDefIds = new Set<string>();
+  for (const b of placedBuildings) {
+    if (!b || typeof b.definitionId !== 'string') continue;
+    if (isBuildingUnderConstruction(b.id, jobs)) continue;
+    completedDefIds.add(b.definitionId);
+  }
+  const missingPrerequisites = Array.isArray(req.prerequisiteBuildingIds)
+    ? req.prerequisiteBuildingIds.filter((id) => !completedDefIds.has(id))
+    : [];
+
+  let reason: BuildingUnlockFailureReason | null = null;
+  if (levelLocked) {
+    reason = 'CIV_REQUIRES_LEVEL';
+  } else if (focusLocked) {
+    reason = 'CIV_REQUIRES_FOCUS_MINUTES';
+  } else if (eraLocked) {
+    reason = 'CIV_REQUIRES_ERA';
+  } else if (villagersLocked) {
+    reason = 'CIV_REQUIRES_VILLAGERS';
+  } else if (missingRoles.length > 0) {
+    reason = 'CIV_REQUIRES_VILLAGER_ROLES';
+  } else if (missingPrerequisites.length > 0) {
+    reason = 'CIV_REQUIRES_PREREQUISITE_BUILDING';
+  }
+
+  return {
+    unlocked: reason === null,
+    reason,
+    levelLocked,
+    focusLocked,
+    eraLocked,
+    villagersLocked,
+    missingRoles,
+    missingPrerequisites,
+    totalVillagers,
+    requiredVillagers,
   };
 }

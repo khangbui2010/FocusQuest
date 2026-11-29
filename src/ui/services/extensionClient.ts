@@ -95,6 +95,7 @@ import {
 import {
   calculateBuildingDemolishRefund,
   canPlaceAnotherBuildingOfCategory,
+  evaluateBuildingUnlockRequirements,
   evaluateBuildingUpgrade,
 } from '../../core/civilization/buildingUpgrade.ts';
 import {
@@ -121,7 +122,7 @@ import {
 import { isVillagerRole } from '../components/civilization/spriteRegistry.ts';
 import { calculatePlayerLevel } from '../../core/economy/levelSystem.ts';
 import { DEFAULT_REWARD_CONFIG, RewardEngine } from '../../core/reward/rewardEngine.ts';
-import { extractCivilizationCoinBonuses } from '../../core/civilization/civilizationBonusHelper.ts';
+import { extractCappedCivilizationCoinBonuses } from '../../core/civilization/civilizationBonusHelper.ts';
 import { getVillagerBuffSummary } from '../../core/civilization/villagerBuffs.ts';
 import {
   applyEraAdvance,
@@ -958,11 +959,12 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           currentSession.targetMinutes * 60 * 1000 +
           currentSession.totalPauseMs;
         if (now >= targetFinish && !currentSession.rewardProcessed) {
-          const coinBonuses = extractCivilizationCoinBonuses(
+          const coinBonuses = extractCappedCivilizationCoinBonuses(
             mockCivilizationState.buildings,
             mockCivilizationState.villagers,
             mockCivilizationState.jobs,
-            mockCivilizationState.founderRole
+            mockCivilizationState.founderRole,
+            mockCivilizationState.era
           );
           const rewardResult = rewardEngine.calculateReward({
             mode: 'COUNTDOWN',
@@ -1123,11 +1125,12 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         const cycles = validatedPomoConfig.numberOfCycles ?? 3;
         const totalQuestMinutes = intervalDuration * intervalsPerCycle * cycles;
         lockedMultiplier = MultiplierRules.getCountdownMultiplier(totalQuestMinutes);
-        const coinBonuses = extractCivilizationCoinBonuses(
+        const coinBonuses = extractCappedCivilizationCoinBonuses(
           mockCivilizationState.buildings,
           mockCivilizationState.villagers,
           mockCivilizationState.jobs,
-          mockCivilizationState.founderRole
+          mockCivilizationState.founderRole,
+          mockCivilizationState.era
         );
         const coinBonusFactor = getCoinBonusMultiplier(coinBonuses);
         initialCoins =
@@ -1220,11 +1223,12 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       if (ps.currentPhase === 'FOCUS') {
         const completed = ps.completedFocusCount + 1;
         const newTotalFocus = completed * focusDuration;
-        const coinBonuses = extractCivilizationCoinBonuses(
+        const coinBonuses = extractCappedCivilizationCoinBonuses(
           mockCivilizationState.buildings,
           mockCivilizationState.villagers,
           mockCivilizationState.jobs,
-          mockCivilizationState.founderRole
+          mockCivilizationState.founderRole,
+          mockCivilizationState.era
         );
         const coinBonusFactor = getCoinBonusMultiplier(coinBonuses);
 
@@ -1554,11 +1558,12 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         pauseHistory.push(pRecord);
       }
 
-      const coinBonuses = extractCivilizationCoinBonuses(
+      const coinBonuses = extractCappedCivilizationCoinBonuses(
         mockCivilizationState.buildings,
         mockCivilizationState.villagers,
         mockCivilizationState.jobs,
-        mockCivilizationState.founderRole
+        mockCivilizationState.founderRole,
+        mockCivilizationState.era
       );
       let coinsEarned = 0;
       let xpEarned = 0;
@@ -2054,7 +2059,19 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       }
 
       const currentLevel = calculatePlayerLevel(mockState.economy.totalXP);
-      if (currentLevel < def.unlockRequirements.minPlayerLevel) {
+      const lifetimeMinutes = mockState.lifetimeFocusMinutes ?? 0;
+      const unlockEval = evaluateBuildingUnlockRequirements({
+        definition: def,
+        playerLevel: currentLevel,
+        lifetimeFocusMinutes: lifetimeMinutes,
+        currentEra: mockCivilizationState.era,
+        placedBuildings: mockCivilizationState.buildings,
+        jobs: mockCivilizationState.jobs,
+        villagers: mockCivilizationState.villagers,
+        founderRole: mockCivilizationState.founderRole,
+      });
+
+      if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
         return {
           success: false,
           error: `Building "${def.name}" requires Player Level ${def.unlockRequirements.minPlayerLevel} (current: ${currentLevel})`,
@@ -2067,8 +2084,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
 
-      const lifetimeMinutes = mockState.lifetimeFocusMinutes ?? 0;
-      if (lifetimeMinutes < def.unlockRequirements.minTotalFocusMinutes) {
+      if (unlockEval.reason === 'CIV_REQUIRES_FOCUS_MINUTES') {
         return {
           success: false,
           error: `Building "${def.name}" requires ${def.unlockRequirements.minTotalFocusMinutes} lifetime focus minutes (current: ${lifetimeMinutes})`,
@@ -2081,18 +2097,54 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
 
-      if (
-        def.unlockRequirements.minEra &&
-        !isEraUnlocked(mockCivilizationState.era, def.unlockRequirements.minEra)
-      ) {
+      if (unlockEval.reason === 'CIV_REQUIRES_ERA') {
         return {
           success: false,
           error: `Building "${def.name}" requires Era ${def.unlockRequirements.minEra} (current: ${mockCivilizationState.era})`,
           errorCode: 'CIV_REQUIRES_ERA',
           errorParams: {
             buildingName: def.name,
-            requiredEra: def.unlockRequirements.minEra,
+            ...(def.unlockRequirements.minEra !== undefined
+              ? { requiredEra: def.unlockRequirements.minEra }
+              : {}),
             currentEra: mockCivilizationState.era,
+          },
+        };
+      }
+
+      if (unlockEval.reason === 'CIV_REQUIRES_VILLAGERS') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires ${unlockEval.requiredVillagers} villagers (current: ${unlockEval.totalVillagers})`,
+          errorCode: 'CIV_REQUIRES_VILLAGERS',
+          errorParams: {
+            buildingName: def.name,
+            requiredVillagers: unlockEval.requiredVillagers,
+            currentVillagers: unlockEval.totalVillagers,
+          },
+        };
+      }
+
+      if (unlockEval.reason === 'CIV_REQUIRES_VILLAGER_ROLES') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires villager roles: ${unlockEval.missingRoles.join(', ')}`,
+          errorCode: 'CIV_REQUIRES_VILLAGER_ROLES',
+          errorParams: {
+            buildingName: def.name,
+            missingRoles: unlockEval.missingRoles.join(','),
+          },
+        };
+      }
+
+      if (unlockEval.reason === 'CIV_REQUIRES_PREREQUISITE_BUILDING') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires completed building(s): ${unlockEval.missingPrerequisites.join(', ')}`,
+          errorCode: 'CIV_REQUIRES_PREREQUISITE_BUILDING',
+          errorParams: {
+            buildingName: def.name,
+            missingBuildingIds: unlockEval.missingPrerequisites.join(','),
           },
         };
       }
@@ -3621,7 +3673,8 @@ export async function markAwardsSeenClient(
  */
 export function seedMockCivilizationForTest(
   civState: CivilizationState,
-  economyPatch?: Partial<PlayerEconomy>
+  economyPatch?: Partial<PlayerEconomy>,
+  lifetimeFocusMinutes?: number
 ): void {
   mockCivilizationState = civState;
   mockGridMap = GridMap.fromSnapshot(civState.grid);
@@ -3630,6 +3683,9 @@ export function seedMockCivilizationForTest(
       ...mockState.economy,
       ...economyPatch,
     };
+  }
+  if (typeof lifetimeFocusMinutes === 'number' && Number.isFinite(lifetimeFocusMinutes)) {
+    mockState.lifetimeFocusMinutes = lifetimeFocusMinutes;
   }
 }
 

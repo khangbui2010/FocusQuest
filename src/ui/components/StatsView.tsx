@@ -11,6 +11,7 @@ import {
   Flame,
   Lock,
   RefreshCw,
+  ScrollText,
 } from 'lucide-react';
 import { BuildingInstance } from '../../core/civilization/buildingTypes.ts';
 import { ConstructionJob } from '../../core/civilization/jobs.ts';
@@ -31,6 +32,7 @@ import {
 } from '../services/extensionClient.ts';
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
 import {
+  ERA_PRODUCTIVITY_STAT_ID,
   STREAK_ANALYSIS_STAT_ID,
   getUnlockingBuildingDefinition,
   hasFocusStatUnlock,
@@ -187,6 +189,44 @@ export const StatsView: React.FC<StatsViewProps> = ({
     locale,
     unlockingBuildingDef ?? 'stone_age_elder_hut'
   );
+  const isProductivityUnlocked = hasFocusStatUnlock(
+    effectiveBuildings,
+    ERA_PRODUCTIVITY_STAT_ID,
+    effectiveJobs
+  );
+  const productivityBuildingDef = getUnlockingBuildingDefinition(ERA_PRODUCTIVITY_STAT_ID);
+  const productivityBuildingName = getLocalizedBuildingName(
+    locale,
+    productivityBuildingDef ?? 'bronze_scribe_hall'
+  );
+  const eraProductivity = useMemo(() => {
+    let totalFocusMinutes = 0;
+    let totalCompleted = 0;
+    let totalAbandoned = 0;
+    for (const rec of Object.values(effectiveDailyStats)) {
+      if (!rec) continue;
+      if (Number.isFinite(rec.totalFocusMinutes) && rec.totalFocusMinutes > 0) {
+        totalFocusMinutes += rec.totalFocusMinutes;
+      }
+      if (Number.isFinite(rec.completedSessions) && rec.completedSessions > 0) {
+        totalCompleted += rec.completedSessions;
+      }
+      if (Number.isFinite(rec.abandonedSessions) && rec.abandonedSessions > 0) {
+        totalAbandoned += rec.abandonedSessions;
+      }
+    }
+    const totalAttempts = totalCompleted + totalAbandoned;
+    const avgSessionMinutes =
+      totalCompleted > 0 ? Math.round((totalFocusMinutes / totalCompleted) * 10) / 10 : 0;
+    const completionRatePercent =
+      totalAttempts > 0 ? Math.round((totalCompleted / totalAttempts) * 100) : null;
+    return {
+      totalFocusMinutes,
+      totalCompleted,
+      avgSessionMinutes,
+      completionRatePercent,
+    };
+  }, [effectiveDailyStats]);
   const focusStreak = useMemo(
     () => calculateFocusStreak(effectiveDailyStats, todayDateKey),
     [effectiveDailyStats, todayDateKey]
@@ -733,6 +773,91 @@ export const StatsView: React.FC<StatsViewProps> = ({
             className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
           >
             {t('stats.streak.lockedHint', { building: unlockingBuildingName })}
+          </p>
+        )}
+      </section>
+
+      {/* Era Focus Productivity Card (Scribe Hall FOCUS_STAT_UNLOCK gate) */}
+      <section
+        data-testid="stats-era-productivity-card"
+        data-unlocked={isProductivityUnlocked ? 'true' : 'false'}
+        className={`rounded-lg border p-3 space-y-1.5 ${
+          isProductivityUnlocked
+            ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-200/90 dark:border-slate-700/80'
+            : 'bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-800 opacity-85'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+            {isProductivityUnlocked ? (
+              <ScrollText className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            ) : (
+              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            )}
+            <span>{t('stats.productivity.title')}</span>
+          </div>
+          <span
+            className={`text-[11px] font-semibold ${
+              isProductivityUnlocked
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {isProductivityUnlocked
+              ? t('stats.productivity.unlockedBadge')
+              : t('stats.productivity.lockedBadge')}
+          </span>
+        </div>
+
+        {isProductivityUnlocked ? (
+          <div className="grid grid-cols-3 gap-2 pt-0.5">
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {t('stats.productivity.avgSessionLabel')}
+              </div>
+              <div
+                data-testid="stats-era-productivity-avg"
+                className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+              >
+                {t('stats.productivity.minsPerSessionValue', {
+                  mins: formatRewardAmount(eraProductivity.avgSessionMinutes),
+                })}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {t('stats.productivity.completionRateLabel')}
+              </div>
+              <div
+                data-testid="stats-era-productivity-rate"
+                className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+              >
+                {eraProductivity.completionRatePercent === null
+                  ? t('stats.noRateValue')
+                  : `${eraProductivity.completionRatePercent}%`}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {t('stats.productivity.totalSessionsLabel')}
+              </div>
+              <div
+                data-testid="stats-era-productivity-total"
+                className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+              >
+                {eraProductivity.totalFocusMinutes}{' '}
+                <span className="text-[10px] font-normal text-slate-500 font-sans">
+                  {t('stats.minsUnit')}
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p
+            data-testid="stats-era-productivity-locked-hint"
+            className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
+          >
+            {t('stats.productivity.lockedHint', { building: productivityBuildingName })}
           </p>
         )}
       </section>

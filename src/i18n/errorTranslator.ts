@@ -3,6 +3,7 @@ import { AppError, ErrorCode, ErrorParams, extractCodedError } from '../types/er
 import {
   getLocalizedBuildingName,
   getLocalizedEraName,
+  getLocalizedVillagerRoleName,
 } from '../ui/utils/buildingI18n.ts';
 import { SupportedLocale } from './types.ts';
 
@@ -102,6 +103,9 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_REQUIRES_LEVEL',
   'CIV_REQUIRES_FOCUS_MINUTES',
   'CIV_REQUIRES_ERA',
+  'CIV_REQUIRES_VILLAGERS',
+  'CIV_REQUIRES_VILLAGER_ROLES',
+  'CIV_REQUIRES_PREREQUISITE_BUILDING',
   'CIV_INSUFFICIENT_BUILDING_COINS',
   'CIV_CANNOT_PLACE_BUILDING',
   'CIV_GRID_PLACEMENT_FAILED',
@@ -717,6 +721,44 @@ function translateByErrorCode(
       return isVi
         ? `Công trình "${bName}" yêu cầu Thời đại ${reqEra} (hiện tại: ${curEra}).`
         : `Building "${bName}" requires Era ${reqEra || str('requiredEra')} (current: ${curEra || str('currentEra')})`;
+    }
+    case 'CIV_REQUIRES_VILLAGERS': {
+      const bName = resolveBuildingDisplayByRawName(locale, str('buildingName', 'Building'));
+      const req = str('requiredVillagers', '?');
+      const cur = str('currentVillagers', '?');
+      return isVi
+        ? `Công trình "${bName}" yêu cầu tối thiểu ${req} dân làng (hiện tại: ${cur}).`
+        : `Building "${bName}" requires at least ${req} villagers (current: ${cur}).`;
+    }
+    case 'CIV_REQUIRES_VILLAGER_ROLES': {
+      const bName = resolveBuildingDisplayByRawName(locale, str('buildingName', 'Building'));
+      const rawRoles = str('missingRoles');
+      const rolesDisplay = rawRoles
+        ? rawRoles
+            .split(',')
+            .map((r) => r.trim())
+            .filter(Boolean)
+            .map((r) => getLocalizedVillagerRoleName(locale, r))
+            .join(', ')
+        : '?';
+      return isVi
+        ? `Công trình "${bName}" yêu cầu dân làng vai trò: ${rolesDisplay}.`
+        : `Building "${bName}" requires villager role(s): ${rolesDisplay}.`;
+    }
+    case 'CIV_REQUIRES_PREREQUISITE_BUILDING': {
+      const bName = resolveBuildingDisplayByRawName(locale, str('buildingName', 'Building'));
+      const rawIds = str('missingBuildingIds');
+      const prereqDisplay = rawIds
+        ? rawIds
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean)
+            .map((id) => resolveBuildingDisplayByRawName(locale, id))
+            .join(', ')
+        : '?';
+      return isVi
+        ? `Công trình "${bName}" yêu cầu hoàn thành trước: ${prereqDisplay}.`
+        : `Building "${bName}" requires completed building(s): ${prereqDisplay}.`;
     }
     case 'CIV_INSUFFICIENT_BUILDING_COINS': {
       const eraRaw = str('eraName');

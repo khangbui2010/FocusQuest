@@ -37,8 +37,7 @@ import { PlayerEconomy } from './types/economy.ts';
 import { DailyStatRecord, UserSettings } from './types/storageSchema.ts';
 import { BuildingInstance, CivilizationEra } from './core/civilization/buildingTypes.ts';
 import { CivilizationState } from './core/civilization/civilizationState.ts';
-import { extractCivilizationCoinBonuses } from './core/civilization/civilizationBonusHelper.ts';
-import { aggregateCoinBonus } from './core/economy/coinBonus.ts';
+import { getCappedCivilizationCoinBonusRate } from './core/civilization/civilizationBonusHelper.ts';
 import { MusicPlayerState, MusicTrack, RepeatMode } from './types/music.ts';
 import { I18nProvider, useTranslation } from './i18n/I18nContext.tsx';
 import { SupportedLocale, TranslationKey } from './i18n/types.ts';
@@ -556,16 +555,7 @@ export const App: React.FC<AppProps> = ({
             setCivEra(civRes.data.era);
           }
           setCivBuildings(civRes.data.buildings);
-          setCivBonusRate(
-            aggregateCoinBonus(
-              extractCivilizationCoinBonuses(
-                civRes.data.buildings,
-                civRes.data.villagers,
-                civRes.data.jobs,
-                civRes.data.founderRole
-              )
-            )
-          );
+          setCivBonusRate(getCappedCivilizationCoinBonusRate(civRes.data));
         }
       });
 

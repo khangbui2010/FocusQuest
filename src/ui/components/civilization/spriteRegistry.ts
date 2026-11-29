@@ -11,7 +11,7 @@ import {
 import {
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
-  getConstructionSprite,
+  getConstructionSprite as getStoneConstructionSprite,
   getConstructionStageIndex,
 } from './constructionSpriteData.ts';
 import {
@@ -64,7 +64,6 @@ export {
   getAwardToolKind,
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
-  getConstructionSprite,
   getConstructionStageIndex,
   BRONZE_AGE_SPRITE_DATA,
   BRONZE_CONSTRUCTION_STAGE_COUNT,
@@ -187,14 +186,14 @@ export interface TerrainTileSelection {
 }
 
 /**
- * Safely returns the pixel-art sprite matrix for a registered building ID.
- * Returns null for unrecognized IDs so callers can gracefully fall back to icons.
+ * Safely returns the pixel-art sprite matrix for a registered building ID
+ * (Stone Age or Bronze Age). Returns null for unrecognized IDs so callers fall back to icons.
  */
 export function getBuildingSprite(buildingId: string): PixelSpriteMatrix | null {
   if (typeof buildingId !== 'string' || buildingId.length === 0) {
     return null;
   }
-  return STONE_AGE_SPRITE_DATA[buildingId] ?? null;
+  return STONE_AGE_SPRITE_DATA[buildingId] ?? BRONZE_AGE_SPRITE_DATA[buildingId] ?? null;
 }
 
 export const BRONZE_AGE_BUILDING_IDS: readonly string[] = Object.freeze(
@@ -202,7 +201,7 @@ export const BRONZE_AGE_BUILDING_IDS: readonly string[] = Object.freeze(
 );
 
 /**
- * Isolated asset lookup for Milestone 5G Bronze Age building sprites (preview-only until 5C-2).
+ * Isolated asset lookup for Milestone 5G Bronze Age building sprites.
  */
 export function getBronzeBuildingSprite(buildingId: string): PixelSpriteMatrix | null {
   if (typeof buildingId !== 'string' || buildingId.length === 0) {
@@ -212,7 +211,7 @@ export function getBronzeBuildingSprite(buildingId: string): PixelSpriteMatrix |
 }
 
 /**
- * Isolated asset lookup for Milestone 5G Bronze Age 4-stage construction sprites (preview-only until 5C-2).
+ * Asset lookup for Milestone 5G Bronze Age 4-stage construction sprites.
  */
 export function getBronzeConstructionSprite(
   buildingId: string,
@@ -234,6 +233,23 @@ export function getBronzeConstructionSprite(
     stageIndex = Math.max(0, Math.min(stages.length - 1, rawIdx));
   }
   return stages[stageIndex] ?? stages[0] ?? null;
+}
+
+/**
+ * Unified 4-stage construction sprite resolver across Stone Age and Bronze Age buildings.
+ */
+export function getConstructionSprite(
+  buildingId: string,
+  remaining: number,
+  total: number
+): PixelSpriteMatrix | null {
+  if (typeof buildingId !== 'string' || buildingId.length === 0) {
+    return null;
+  }
+  return (
+    getStoneConstructionSprite(buildingId, remaining, total) ??
+    getBronzeConstructionSprite(buildingId, remaining, total)
+  );
 }
 
 /**

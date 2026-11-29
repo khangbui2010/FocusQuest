@@ -77,6 +77,12 @@ export interface BuildingUnlockRequirements {
   readonly minTotalFocusMinutes: number;
   /** Minimum era reached */
   readonly minEra?: CivilizationEra;
+  /** Minimum total villagers (recruited + founder) required */
+  readonly requiredVillagers?: number;
+  /** Distinct villager roles required across village + founder */
+  readonly requiredRoles?: readonly string[];
+  /** Completed building definition IDs required on the map */
+  readonly prerequisiteBuildingIds?: readonly string[];
 }
 
 /**

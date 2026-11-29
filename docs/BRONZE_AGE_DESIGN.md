@@ -25,7 +25,7 @@ Toàn bộ `id` và `footprint` dưới đây khớp 100% với `BRONZE_AGE_SPRI
 | 9 | `bronze_craft_workshop` | **Craft Workshop** / **Xưởng Thủ công** | `3×2` (`6`) | `ECONOMY_EFFECT` | `2` | `150` | `1.30` | `10` | `15` | `1,300` | `3` thợ · `9,000s` (`2.5h`) | `COIN_BONUS`: `+1.0%/cấp` (`+10.0%` tại Lv.10; `2` cái = `+20.0%`) |
 | 10 | `bronze_forge` | **Bronze Forge** / **Lò đúc Đồng** | `3×2` (`6`) | `ECONOMY_EFFECT` | `2` | `190` | `1.30` | `10` | `18` | `1,600` | `3` thợ · `10,800s` (`3.0h`) | `COIN_BONUS`: `+1.0%/cấp` (`+10.0%` tại Lv.10; `2` cái = `+20.0%`) |
 
-> **Quy mô tổng thể Bronze Age:** `16` công trình đặt mới tối đa (`108` ô bản đồ; cộng `73` ô tối đa từ `17` công trình Stone Age = `181` ô xây dựng, cần mở rộng bản đồ lên khoảng `13–15` chunks = `208–240` ô tính cả khoảng trống chèn footprint `4×3`/`4×2`). Tổng chi phí gộp tối đa (`maxGross`) là **`54,836 Coins`**; sau giảm giá Smith/Elder thực tế (`maxNet`) khoảng **`38,743 Coins`**.
+> **Quy mô tổng thể Bronze Age:** `16` công trình đặt mới tối đa (`108` ô bản đồ; cộng `63` ô tối đa từ `17` công trình Stone Age = `171` ô xây dựng, cần mở rộng bản đồ lên khoảng `13–15` chunks = `208–240` ô tính cả khoảng trống chèn footprint `4×3`/`4×2`). Tổng chi phí gộp tối đa (`maxGross`) là **`54,836 Coins`**; sau giảm giá Smith/Elder thực tế (`maxNet`) khoảng **`38,743 Coins`**.
 
 ---
 

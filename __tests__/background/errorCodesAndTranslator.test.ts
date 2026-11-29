@@ -43,6 +43,12 @@ const SAMPLE_PARAMS_BY_CODE: Partial<Record<ErrorCode, ErrorParams>> = {
   CIV_REQUIRES_LEVEL: { buildingName: 'Campfire', requiredLevel: 3, currentLevel: 1 },
   CIV_REQUIRES_FOCUS_MINUTES: { buildingName: 'Library', requiredMinutes: 120, currentMinutes: 45 },
   CIV_REQUIRES_ERA: { buildingName: 'Town Hall', requiredEra: 'BRONZE_AGE', currentEra: 'STONE_AGE' },
+  CIV_REQUIRES_VILLAGERS: { buildingName: 'Watchtower', requiredVillagers: 11, currentVillagers: 8 },
+  CIV_REQUIRES_VILLAGER_ROLES: { buildingName: 'Bronze Forge', requiredRoles: 'smith' },
+  CIV_REQUIRES_PREREQUISITE_BUILDING: {
+    buildingName: 'Market Stall',
+    prerequisiteBuildings: 'bronze_longhouse',
+  },
   CIV_INSUFFICIENT_BUILDING_COINS: { buildingName: 'Campfire', cost: 100, balance: 20 },
   CIV_CANNOT_PLACE_BUILDING: { reason: 'OCCUPIED' },
   CIV_GRID_PLACEMENT_FAILED: { reason: 'OUT_OF_BOUNDS' },

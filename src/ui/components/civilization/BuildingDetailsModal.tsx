@@ -18,6 +18,7 @@ import {
   evaluateBuildingUpgrade,
 } from '../../../core/civilization/buildingUpgrade.ts';
 import {
+  BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -140,9 +141,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const thumbScale = sprite
     ? sprite.width === 16 && sprite.height === 16
       ? 2
-      : sprite.height > 32
-      ? 36 / sprite.height
-      : 1
+      : Math.min(1, 36 / sprite.width, 36 / sprite.height)
     : 1;
   const name = getLocalizedBuildingName(
     locale,
@@ -177,6 +176,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const nextUpgradeSpec = getUpgradeJobSpec(upgradeEval.currentLevel);
 
   const isCave = def?.id === VILLAGE_CAVE_DEFINITION_ID;
+  const isLonghouse = def?.id === 'bronze_longhouse';
+  const longhouseSlots = isLonghouse ? building.level * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL : 0;
   const caveCapacity = isCave ? getVillagerCapacity(building) : 0;
   const currentVillagerCount = villagers.length;
   const isUpgradeBusy = isSubmitting || inFlightBuildingId === building.id;
@@ -481,6 +482,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
               {isCave ? (
                 <p className="text-indigo-700 dark:text-indigo-400">
                   {t('civ.details.effectCaveSupport', { capacity: caveCapacity })}
+                </p>
+              ) : isLonghouse ? (
+                <p className="text-indigo-700 dark:text-indigo-400">
+                  {t('civ.details.effectLonghouse', { slots: longhouseSlots })}
+                </p>
+              ) : def?.id === 'bronze_scribe_hall' ? (
+                <p className="text-indigo-700 dark:text-indigo-400">
+                  {t('civ.details.effectScribeHall')}
+                </p>
+              ) : def?.id === 'bronze_town_hall' ? (
+                <p className="text-indigo-700 dark:text-indigo-400">
+                  {t('civ.details.effectTownHall')}
                 </p>
               ) : activeBonusPercent ? (
                 <p className="text-emerald-700 dark:text-emerald-400">
@@ -868,6 +881,19 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                           next: getVillagerCapacity({
                             level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
                           }),
+                        })}
+                      </div>
+                    )}
+                    {isLonghouse && (
+                      <div
+                        data-testid="longhouse-upgrade-slots-preview"
+                        className="text-indigo-700 dark:text-indigo-400 font-medium"
+                      >
+                        {t('civ.details.upgradeLonghousePreview', {
+                          current: longhouseSlots,
+                          next:
+                            (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) *
+                            BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
                         })}
                       </div>
                     )}

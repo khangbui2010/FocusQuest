@@ -120,7 +120,7 @@ test('Milestone 5G Assets: all 10 Bronze Age building matrices and 4-stage const
     const validation = validatePixelSpriteData(sprite);
     assert.equal(validation.valid, true, `${id} validation errors: ${validation.errors.join('; ')}`);
     assert.equal(getBronzeBuildingSprite(id), sprite);
-    assert.equal(getBuildingSprite(id), null, `${id} must NOT leak into Stone Age getBuildingSprite`);
+    assert.equal(getBuildingSprite(id), sprite, `${id} should resolve via unified getBuildingSprite in 5C-2c-1`);
 
     const stages = BRONZE_CONSTRUCTION_SPRITE_STAGES[id];
     assert.ok(stages, `Missing construction stages for ${id}`);

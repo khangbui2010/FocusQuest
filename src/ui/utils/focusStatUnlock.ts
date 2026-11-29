@@ -12,6 +12,9 @@ import {
 } from '../../core/civilization/jobs.ts';
 
 export const STREAK_ANALYSIS_STAT_ID = 'focus_metric_streak_analysis';
+export const ERA_PRODUCTIVITY_STAT_ID = 'focus_metric_era_productivity';
+export const BRONZE_HOUSING_FEATURE_ID = 'bronze_villager_housing';
+export const BRONZE_COUNCIL_PRESET_FEATURE_ID = 'focus_preset_bronze_council';
 
 export function hasFocusStatUnlock(
   buildings: readonly BuildingInstance[] | null | undefined,
@@ -39,6 +42,32 @@ export function hasFocusStatUnlock(
   });
 }
 
+export function hasFocusFeatureUnlock(
+  buildings: readonly BuildingInstance[] | null | undefined,
+  featureId: string,
+  jobs?: readonly ConstructionJob[] | null
+): boolean {
+  if (!Array.isArray(buildings) || typeof featureId !== 'string' || featureId.length === 0) {
+    return false;
+  }
+
+  return buildings.some((instance) => {
+    if (!instance || typeof instance.definitionId !== 'string') {
+      return false;
+    }
+    if (isBuildingUnderConstruction(instance.id, jobs)) {
+      return false;
+    }
+    const def = getBuildingDefinition(instance.definitionId);
+    if (!def) {
+      return false;
+    }
+    return def.effects.some(
+      (effect) => effect.type === 'FOCUS_FEATURE_UNLOCK' && effect.featureId === featureId
+    );
+  });
+}
+
 export function getUnlockingBuildingDefinition(
   statId: string
 ): BuildingDefinition | undefined {
@@ -48,6 +77,19 @@ export function getUnlockingBuildingDefinition(
   return getAllBuildingDefinitions().find((def) =>
     def.effects.some(
       (effect) => effect.type === 'FOCUS_STAT_UNLOCK' && effect.statId === statId
+    )
+  );
+}
+
+export function getFeatureUnlockingBuildingDefinition(
+  featureId: string
+): BuildingDefinition | undefined {
+  if (typeof featureId !== 'string' || featureId.length === 0) {
+    return undefined;
+  }
+  return getAllBuildingDefinitions().find((def) =>
+    def.effects.some(
+      (effect) => effect.type === 'FOCUS_FEATURE_UNLOCK' && effect.featureId === featureId
     )
   );
 }
