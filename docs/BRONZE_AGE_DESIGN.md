@@ -1,7 +1,7 @@
-# ĐẶC TẢ THIẾT KẾ & MÔ PHỎNG CÂN BẰNG BRONZE AGE (MILESTONE 5C — GIAI ĐOẠN 5C-2b)
+# ĐẶC TẢ THIẾT KẾ & MÔ PHỎNG CÂN BẰNG BRONZE AGE (MILESTONE 5C — 5C-2b / 5C-2c-1)
 
-> **Trạng thái tài liệu:** **BẢN ĐỀ XUẤT (PROPOSAL) — CHỜ DUYỆT TRƯỚC KHI TRIỂN KHAI 5C-2c.**  
-> **Ràng buộc phạm vi 5C-2b:** Chỉ đặc tả thiết kế & kiểm chứng bằng script mô phỏng (`scripts/simulateBronzeAge.ts`). Chưa chỉnh sửa bất kỳ mã nguồn sản phẩm nào trong `src/`, `public/`, hay `__tests__/`.  
+> **Trạng thái tài liệu:** **Phần Công trình (`5C-2c-1`: `10` công trình Bronze Age, `ERA_ADVANCE_ENABLED = false`) ĐÃ TRIỂN KHAI & ĐỐI SOÁT (`5C-2c-1b` / `5C-2c-1c`)**; phần **Dân làng Bronze (`smith`/`merchant`/`mason`) & Bật công tắc `ERA_ADVANCE_ENABLED = true` (`5C-2c-2`) CHƯA TRIỂN KHAI.**  
+> **Đồng bộ số liệu thật (`docs/design_numbers.json`):** Mọi số liệu chuẩn hóa trong tài liệu này khớp 100% với tệp canonical `docs/design_numbers.json` và được kiểm tra tự động qua `__tests__/core/designNumbersSync5c2c1c.test.ts` đối chiếu trực tiếp `src/core/civilization/` và `scripts/simulateBronzeAge.ts`.  
 > **Asset đã sẵn sàng từ Milestone 5G:** `src/ui/components/civilization/bronzeSpriteData.ts` (`10` công trình Bronze), `bronzeConstructionSpriteData.ts` (`40` sprite giai đoạn thi công), `public/assets/sprites/villagers/{smith,merchant,mason}.png` (`64×64`), và `public/assets/sprites/era/tool_skins_16.png` (hàng `1` = Bronze Age).
 
 ---
@@ -15,17 +15,17 @@ Toàn bộ `id` và `footprint` dưới đây khớp 100% với `BRONZE_AGE_SPRI
 | # | `definitionId` | Tên EN / VI | Footprint | Nhóm (`Category`) | Giới hạn đặt | `baseCost` | Hệ số nâng (`mult`) | `maxLevel` | `minPlayerLevel` | `minTotalFocusMinutes` | Thời gian xây đặt (`placeJob`) | Hiệu ứng theo cấp |
 |---|---|---|---|---|---:|---:|---:|---:|---:|---:|---|---|
 | 1 | `bronze_apiary` | **Apiary** / **Trại Ong** | `2×2` (`4`) | `DECORATIVE` | `2` | `70` | `1.00` *(không nâng)* | `1` | `9` | `540` | `1` thợ · `3,600s` (`1.0h`) | Trang trí, `0` CoinBonus, `0` XP |
-| 2 | `bronze_watchtower` | **Watchtower** / **Tháp Canh** | `2×3` (`6`) | `DECORATIVE` | `2` | `110` | `1.00` *(không nâng)* | `1` | `12` | `900` | `2` thợ · `5,400s` (`1.5h`) | Trang trí, `0` CoinBonus, `0` XP |
+| 2 | `bronze_watchtower` | **Watchtower** / **Chòi Canh** | `2×3` (`6`) | `DECORATIVE` | `2` | `110` | `1.00` *(không nâng)* | `1` | `12` | `900` | `2` thợ · `5,400s` (`1.5h`) | Trang trí, `0` CoinBonus, `0` XP |
 | 3 | `bronze_longhouse` | **Bronze Longhouse** / **Nhà Dài Đồng** | `4×2` (`8`) | `FOCUS_SUPPORT` | `1` | `120` | `1.55` | `5` | `10` | `600` | `2` thợ · `7,200s` (`2.0h`) | `FOCUS_FEATURE_UNLOCK`: `+2` suất dân làng Bronze / cấp (tối đa `10` dân Bronze ở Lv.5) |
 | 4 | `bronze_scribe_hall` | **Scribe Hall** / **Nhà Ghi chép** | `2×3` (`6`) | `FOCUS_SUPPORT` | `1` | `180` | `1.00` *(không nâng)* | `1` | `13` | `1,000` | `2` thợ · `7,200s` (`2.0h`) | `FOCUS_STAT_UNLOCK`: mở chỉ số năng suất theo giờ & Era (`focus_metric_era_productivity`) |
-| 5 | `bronze_town_hall` | **Town Hall** / **Tòa Thị chính** | `4×3` (`12`) | `FOCUS_SUPPORT` | `1` | `420` | `1.00` *(không nâng)* | `1` | `18` | `1,800` | `4` thợ · `14,400s` (`4.0h`) | `FOCUS_FEATURE_UNLOCK`: mở preset/kỷ luật Hội đồng Bronze (`focus_preset_bronze_council`) |
-| 6 | `bronze_market_stall` | **Market Stall** / **Quầy Chợ Đồng** | `2×2` (`4`) | `ECONOMY_EFFECT` | `2` | `80` | `1.28` | `10` | `9` | `600` | `1` thợ · `3,600s` (`1.0h`) | `COIN_BONUS`: `+0.5%/cấp` (`+5.0%` tại Lv.10; `2` cái = `+10.0%`) |
+| 5 | `bronze_town_hall` | **Town Hall** / **Nhà Hội đồng** | `4×3` (`12`) | `FOCUS_SUPPORT` | `1` | `420` | `1.00` *(không nâng)* | `1` | `18` | `1,800` | `4` thợ · `14,400s` (`4.0h`) | `FOCUS_FEATURE_UNLOCK`: mở preset/kỷ luật Hội đồng Bronze (`focus_preset_bronze_council`) |
+| 6 | `bronze_market_stall` | **Market Stall** / **Sạp Chợ** | `2×2` (`4`) | `ECONOMY_EFFECT` | `2` | `80` | `1.28` | `10` | `9` | `600` | `1` thợ · `3,600s` (`1.0h`) | `COIN_BONUS`: `+0.5%/cấp` (`+5.0%` tại Lv.10; `2` cái = `+10.0%`) |
 | 7 | `bronze_irrigated_field` | **Irrigated Field** / **Ruộng Tưới tiêu** | `3×3` (`9`) | `ECONOMY_EFFECT` | `2` | `100` | `1.28` | `10` | `11` | `800` | `2` thợ · `7,200s` (`2.0h`) | `COIN_BONUS`: `+0.5%/cấp` (`+5.0%` tại Lv.10; `2` cái = `+10.0%`) |
-| 8 | `bronze_grain_silo` | **Bronze Grain Silo** / **Kho Ngũ cốc Đồng** | `2×3` (`6`) | `ECONOMY_EFFECT` | `2` | `120` | `1.28` | `10` | `13` | `1,000` | `2` thợ · `7,200s` (`2.0h`) | `COIN_BONUS`: `+0.5%/cấp` (`+5.0%` tại Lv.10; `2` cái = `+10.0%`) |
+| 8 | `bronze_grain_silo` | **Bronze Grain Silo** / **Kho Thóc Đồng** | `2×3` (`6`) | `ECONOMY_EFFECT` | `2` | `120` | `1.28` | `10` | `13` | `1,000` | `2` thợ · `7,200s` (`2.0h`) | `COIN_BONUS`: `+0.5%/cấp` (`+5.0%` tại Lv.10; `2` cái = `+10.0%`) |
 | 9 | `bronze_craft_workshop` | **Craft Workshop** / **Xưởng Thủ công** | `3×2` (`6`) | `ECONOMY_EFFECT` | `2` | `150` | `1.30` | `10` | `15` | `1,300` | `3` thợ · `9,000s` (`2.5h`) | `COIN_BONUS`: `+1.0%/cấp` (`+10.0%` tại Lv.10; `2` cái = `+20.0%`) |
-| 10 | `bronze_forge` | **Bronze Forge** / **Lò đúc Đồng** | `3×2` (`6`) | `ECONOMY_EFFECT` | `2` | `190` | `1.30` | `10` | `18` | `1,600` | `3` thợ · `10,800s` (`3.0h`) | `COIN_BONUS`: `+1.0%/cấp` (`+10.0%` tại Lv.10; `2` cái = `+20.0%`) |
+| 10 | `bronze_forge` | **Bronze Forge** / **Lò Rèn Đồng** | `3×2` (`6`) | `ECONOMY_EFFECT` | `2` | `190` | `1.30` | `10` | `18` | `1,600` | `3` thợ · `10,800s` (`3.0h`) | `COIN_BONUS`: `+1.0%/cấp` (`+10.0%` tại Lv.10; `2` cái = `+20.0%`) |
 
-> **Quy mô tổng thể Bronze Age:** `16` công trình đặt mới tối đa (`108` ô bản đồ; cộng `63` ô tối đa từ `17` công trình Stone Age = `171` ô xây dựng, cần mở rộng bản đồ lên khoảng `13–15` chunks = `208–240` ô tính cả khoảng trống chèn footprint `4×3`/`4×2`). Tổng chi phí gộp tối đa (`maxGross`) là **`54,836 Coins`**; sau giảm giá Smith/Elder thực tế (`maxNet`) khoảng **`38,743 Coins`**.
+> **Quy mô tổng thể Bronze Age (`docs/design_numbers.json`):** **`17` công trình đặt mới tối đa** (`2+2+1+1+1+2+2+2+2+2 = 17` công trình, tổng **`108` ô** bản đồ; cộng **`63` ô** tối đa từ `17` công trình Stone Age = **`34` công trình / `171` ô** xây dựng). Khi nén bằng `GridMap` + `canPlaceBuilding`, tối thiểu lý thuyết & thực dụng ở `0%` đệm là **`k = 7` lần mở đất** (`11` chunks = `176` ô, dư `5` ô = `2.84%`), và ở mức **`10–15%` đệm đi lại cho dân làng** là **`k = 8` lần mở đất** (`12` chunks = `192` ô, dư `21` ô = `10.94%`, vừa đủ `21` ô trống cho tối đa `21` dân làng; `k = 9` đạt `208` ô, dư `37` ô = `17.79%`). Tổng chi phí công trình Bronze gộp tối đa (`maxGross`) là **`54,836 Coins`**; sau giảm giá Smith `-15%` / Elder `-30%` theo đúng `applyCostDiscount` từng bậc (`maxNetExact`) là **`38,752 Coins`** (ước lượng liên tục `×0.7`: `~38,743 Coins`). (Tham chiếu Stone Age: `buildingFloorGross = 3,907 Coins`, `buildingFullGross = 4,951 Coins`.)
 
 ---
 
@@ -39,7 +39,7 @@ Toàn bộ `id` và `footprint` dưới đây khớp 100% với `BRONZE_AGE_SPRI
   1. **`bronze_apiary` (Apiary / Trại Ong — `2×2`, `DECORATIVE`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.9`, `540m` Focus. Không có điều kiện dân làng hay tiền đề.
      - *Vai trò thiết kế:* Món trang trí đầu Bronze Age giá rẻ (`70C`, xây `1h`) giúp người chơi vừa lên Era có ngay công trình Bronze đầu tiên đặt quanh ruộng/nhà dân, tạo cảm giác thay đổi thị giác tức thì. Không thể nâng cấp (`maxLevel = 1`).
-  2. **`bronze_watchtower` (Watchtower / Tháp Canh — `2×3`, `DECORATIVE`):**
+  2. **`bronze_watchtower` (Watchtower / Chòi Canh — `2×3`, `DECORATIVE`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.12`, `900m` Focus, **tối thiểu `11` dân làng tổng** (`requiredVillagers = 11`).
      - *Vai trò thiết kế:* Điểm nhấn kiến trúc biên giới khu định cư (`110C`), khuyến khích người chơi lấp đầy dân số trước khi mở rộng ra nhiều chunk mới. Không thể nâng cấp (`maxLevel = 1`).
   3. **`bronze_longhouse` (Bronze Longhouse / Nhà Dài Đồng — `4×2`, `FOCUS_SUPPORT`):**
@@ -48,22 +48,22 @@ Toàn bộ `id` và `footprint` dưới đây khớp 100% với `BRONZE_AGE_SPRI
   4. **`bronze_scribe_hall` (Scribe Hall / Nhà Ghi chép — `2×3`, `FOCUS_SUPPORT`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.13`, `1,000m` Focus, **đã hoàn thành `stone_age_elder_hut`** (`prerequisiteBuildingIds: ['stone_age_elder_hut']`).
      - *Vai trò thiết kế:* Mở rộng giá trị từ `Elder's Hut` (đã mở `Focus Streak`), mở khóa thẻ thống kê mới (`FOCUS_STAT_UNLOCK`: `focus_metric_era_productivity` — hiệu suất theo khung giờ & tỷ trọng đóng góp giữa các kỷ nguyên trong `StatsView`). Xây xong 1 lần là hoàn thiện (`maxLevel = 1`, `180C`).
-  5. **`bronze_town_hall` (Town Hall / Tòa Thị chính — `4×3`, `FOCUS_SUPPORT`):**
+  5. **`bronze_town_hall` (Town Hall / Nhà Hội đồng — `4×3`, `FOCUS_SUPPORT`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.18`, `1,800m` Focus (`30h`), **tối thiểu `14` dân làng tổng**, **có đủ cả `3` vai trò Bronze** (`requiredRoles: ['smith', 'merchant', 'mason']`), và **đã hoàn thành `bronze_longhouse` + `bronze_scribe_hall`**.
      - *Vai trò thiết kế:* Công trình biểu tượng đỉnh giai đoạn Bronze (`420C`, `4` thợ, `4h` Focus xây). Mở `FOCUS_FEATURE_UNLOCK`: `focus_preset_bronze_council` (cho phép chọn các preset phiên sâu `75m / 90m / 120m` hoặc đánh dấu mốc hội đồng trong `TimerView`, **tuyệt đối không cộng Coin/XP thụ động**).
-  6. **`bronze_market_stall` (Market Stall / Quầy Chợ Đồng — `2×2`, `ECONOMY_EFFECT`):**
+  6. **`bronze_market_stall` (Market Stall / Sạp Chợ — `2×2`, `ECONOMY_EFFECT`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.9`, `600m` Focus, **đã hoàn thành `bronze_longhouse`**.
      - *Vai trò thiết kế:* Công trình kinh tế đầu tiên của Bronze Age (`80C`, `×1.28`, `1` thợ `1h`), `+0.5%` mỗi cấp (`+5.0%` ở Lv.10; `2` quầy = `+10.0%`). Tạo bước đệm kinh tế nhẹ nhàng khi người chơi vừa vào Bronze.
   7. **`bronze_irrigated_field` (Irrigated Field / Ruộng Tưới tiêu — `3×3`, `ECONOMY_EFFECT`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.11`, `800m` Focus.
      - *Vai trò thiết kế:* Công trình kinh tế nông nghiệp chiếm diện tích lớn (`3×3`), buộc người chơi mở đất hợp lý; `+0.5%` mỗi cấp (`2` ruộng Lv.10 = `+10.0%`).
-  8. **`bronze_grain_silo` (Bronze Grain Silo / Kho Ngũ cốc Đồng — `2×3`, `ECONOMY_EFFECT`):**
+  8. **`bronze_grain_silo` (Bronze Grain Silo / Kho Thóc Đồng — `2×3`, `ECONOMY_EFFECT`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.13`, `1,000m` Focus, **đã hoàn thành `bronze_irrigated_field`**.
-     - *Vai trò thiết kế:* Chuỗi phụ thuộc rõ ràng (`Ruộng Tưới tiêu -> Kho Ngũ cốc Đồng`), `+0.5%` mỗi cấp (`2` kho Lv.10 = `+10.0%`).
+     - *Vai trò thiết kế:* Chuỗi phụ thuộc rõ ràng (`Ruộng Tưới tiêu -> Kho Thóc Đồng`), `+0.5%` mỗi cấp (`2` kho Lv.10 = `+10.0%`).
   9. **`bronze_craft_workshop` (Craft Workshop / Xưởng Thủ công — `3×2`, `ECONOMY_EFFECT`):**
      - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.15`, `1,300m` Focus, **có tối thiểu `1 smith`**.
      - *Vai trò thiết kế:* Chuyển pha kinh tế giữa Bronze Age sang sản xuất công cụ; tỷ lệ `+1.0%` mỗi cấp (`2` xưởng Lv.10 = `+20.0%`), đòi hỏi `3` thợ và `2.5h` xây dựng.
-  10. **`bronze_forge` (Bronze Forge / Lò đúc Đồng — `3×2`, `ECONOMY_EFFECT`):**
+  10. **`bronze_forge` (Bronze Forge / Lò Rèn Đồng — `3×2`, `ECONOMY_EFFECT`):**
       - *Mở khóa:* `era >= BRONZE_AGE`, `Lv.18`, `1,600m` Focus, **tối thiểu `13` dân làng tổng** và **có tối thiểu `1 smith`**.
       - *Vai trò thiết kế:* Công trình kinh tế chủ lực cuối Bronze Age (`190C`, `×1.30`, `+1.0%/cấp`, `2` lò Lv.10 = `+20.0%`, tổng chi phí gộp `8,097C/cái`), đóng vai trò tiền đề tự nhiên để bước tiếp sang Iron Age sau này.
 
@@ -100,11 +100,19 @@ Toàn bộ `id` và `footprint` dưới đây khớp 100% với `BRONZE_AGE_SPRI
 | Suất tuyển mới | `2` suất / cấp (`2..10` dân Stone trả phí) | `2` suất / cấp (`2..10` dân Bronze trả phí) |
 | Dân đặc biệt | `Founder Villager` (`0` Coin, `0` suất Hang) | Không tạo thêm Founder thứ hai |
 | Trần dân theo Era | Tối đa `10` dân tuyển + `1` Founder = **`11`** | Tối đa `10` dân Stone + `1` Founder + `10` dân Bronze = **`21`** |
-| Công thức giá tuyển | `round(25 × 1.35^n)` (`n = 0..9`, tổng `2,850C`) | `round(120 × 1.28^n)` (`n = 0..9`, tổng **`4,633C`**) |
-| Bảng giá từng người | `[25, 34, 46, 62, 83, 112, 152, 205, 277, 373]` *(trên thực tế 10 người = `1,369C` tại `1.35^n`? Không: tính lại — `25..373` tổng `1,369C`)* | **`[120, 154, 197, 252, 322, 412, 528, 676, 865, 1,107]`** (tổng **`4,633C`**) |
+| Công thức giá tuyển | `round(25 × 1.35^n)` (`villager.ts:128-150`: `n = villagers.length + (founderRole ? 1 : 0)`) | `round(120 × 1.28^n)` *(đề xuất `5C-2c-2`, đếm riêng bể dân Longhouse `n = 0..9`)* |
+| Bảng giá từng người | **Có Founder (`n = 1..10`, đường chơi thật):** `[34, 46, 62, 83, 112, 151, 204, 276, 372, 503]` (**`1,843C`**)<br>*Không Founder (`n = 0..9`):* `[25, 34, 46, 62, 83, 112, 151, 204, 276, 372]` (**`1,365C`**) | **`[120, 154, 197, 252, 322, 412, 528, 676, 865, 1,107]`** (tổng **`4,633C`** cho `n = 0..9`) |
 | Spritesheet (`5G`) | `{elder,crafter,woodworker}.png` | `{smith,merchant,mason}.png` |
 
-*(Ghi chú: ở Stone Age, tổng giá 10 dân `round(25 × 1.35^n)` cho `n=0..9` đúng bằng `1,369 Coins`).*
+*(Kiểm chứng công thức `getVillagerRecruitCost(n) = Math.round(25 * Math.pow(1.35, n))` tại `src/core/civilization/villager.ts:128-150`: trong lối chơi thật, người chơi chọn `Founder` miễn phí trước khi tuyển nên `evaluateRecruitment` cộng thêm `+1` từ `founderRole` vào biến đếm `n`, khiến `10` dân trả phí đầu tiên đi qua `n = 1..10` với tổng `1,843 Coins`; còn dãy `n = 0..9` là `1,365 Coins`, không phải `1,369 Coins`. Ở `5C-2c-2`, bể tuyển dân Bronze tại Longhouse cần đếm `n = 0..9` độc lập với Stone/Founder để giữ tổng `4,633 Coins`.)*
+
+### 2.3. Kiểm Toán Sức Chứa Bản Đồ & Xếp Lưới (`GridMap` + `placementValidator`)
+
+- **Lý thuyết:** Tổng diện tích đặt tối đa = `63` ô (`17` công trình Stone) + `108` ô (`17` công trình Bronze) = **`171` ô** (`34` công trình). Với `64` ô ban đầu (`4` chunks `4×4`) + `16k` ô mỗi `k` lần mở rộng, ngưỡng lý thuyết tối thiểu là `k = ceil((171 - 64)/16) = 7` lần mở đất (`11` chunks = `176` ô).
+- **Xếp thực tế bằng `GridMap` + `canPlaceBuilding` (`__tests__/core/designNumbersSync5c2c1c.test.ts`):**
+  1. **Giả định `0%` đệm trống (xếp khít tối đa):** Đặt lọt toàn bộ `34` công trình ở **`k = 7` lần mở đất** (`11` chunks = `176` ô, `171` ô chiếm, dư **`5` ô = `2.84%`**).
+  2. **Giả định `10–15%` đệm trống cho dân làng đi lại:** Đặt lọt toàn bộ `34` công trình ở **`k = 8` lần mở đất** (`12` chunks = `192` ô, `171` ô chiếm, dư **`21` ô = `10.94%`** — vừa bằng `21` ô riêng biệt cho trần `21` dân làng). Nếu cần `>15%` đệm, **`k = 9`** (`13` chunks = `208` ô) cho dư **`37` ô = `17.79%`**.
+- **Chi phí Coin & Cổng Level cho từng bước mở đất (`1..12`):** `getExpansionRequiredLevel(k) = k + 2` (`Lv.3` cho `k=1` đến `Lv.14` cho `k=12`). Tại điểm vào Bronze (`Lv.14–17`), cổng Level của toàn bộ `k = 1..12` đã được đáp ứng. Tổng chi phí Coin gộp: `k = 1..3` (Stone) = `120C`; `k = 4..7` (`4` bước Bronze) = `305C` gộp (`290C` với `1 Woodworker`, `244C` với `4 Woodworkers`); `k = 4..8` (`5` bước Bronze) = `415C` gộp (`395C` / `332C`); `k = 4..10` (`7` bước Bronze) = `680C` gộp (`647C` / `544C`). Không có nghẽn sức chứa hay nghẽn tài nguyên ở mức `k = 7..9`.
 
 ### 2.2. Vai Trò, Buff, Trần Buff & Tương Tác Với Dân Stone Age
 
@@ -138,9 +146,9 @@ Toàn bộ `id` và `footprint` dưới đây khớp 100% với `BRONZE_AGE_SPRI
 1. **Bảo toàn 100% tài sản Stone Age:**
    - Khi trả phí nâng cấp Era (`500 Coins`) và đạt đủ điều kiện `STONE_TO_BRONZE_ADVANCE_REQUIREMENTS`, toàn bộ `<= 17` công trình Stone Age, lưới `GridMap` đã mở, `<= 10` dân Stone + `Founder Villager`, ví Coins, XP/Level và chuỗi Streak/Quests đều giữ nguyên vẹn, không xóa và không reset bản đồ.
 2. **Làm rõ `entryFloor = 5` và `upgradeCap = 10` (`src/core/civilization/eraRules.ts`):**
-   - Hiện `ERA_LEVEL_RULES.BRONZE_AGE` đã định nghĩa `{ upgradeCap: 10, entryFloor: 5, provisional: false }`.
+   - Hiện `ERA_LEVEL_RULES.BRONZE_AGE` (`eraRules.ts:46`) đã định nghĩa `{ upgradeCap: 10, entryFloor: 5, provisional: false }`, và hàm `getEntryLevel(era, carriedLevel)` (`eraRules.ts:197-206`) tính `min(max(carriedLevel, entryFloor), upgradeCap)`.
    - **`upgradeCap = 10`:** Cho phép các công trình Bronze `ECONOMY_EFFECT` đạt tới `Lv.10`, trong khi `STONE_AGE_BUILDING_DEFINITIONS` giữ nguyên `definition.maxLevel = 5` (hoặc `3` với Decorative). Vì `getEffectiveMaxLevel(def, 'BRONZE_AGE') = min(def.maxLevel, 10)`, **các công trình Stone Age vẫn dừng ở trần `Lv.5` / `Lv.3`**, ngăn việc nâng `Foraging Post` / `Granary` lên Lv.10 phá trần `+150%` Stone.
-   - **`entryFloor = 5` (`getEntryLevel`):** Khi bước vào Bronze Age, `Hang trú ẩn`, `4 Foraging Post`, `4 Granary` vốn đã bắt buộc đạt `Lv.5` để qua cổng `STONE_TO_BRONZE_ADVANCE_REQUIREMENTS`. Riêng `Elder's Hut` (`minLevel: 1` ở cổng lên Era, `maxLevel: 5`) và các `Campfire`/`Standing Stone` (`maxLevel: 3`) có thể đang ở `Lv.1–4`. *Chi tiết xử lý nâng thẳng lên floor hay giữ cấp thực tế được đưa vào Câu hỏi mở Mục 5.1 để chốt trước 5C-2c.*
+   - **Vị trí dùng `entryFloor` / `getEntryLevel` trong mã hiện tại:** Qua kiểm tra toàn bộ `src/`, `__tests__/`, `scripts/`, `entryFloor` và `getEntryLevel` hiện **CHỈ tồn tại trong `eraRules.ts:46, 197-206` và `__tests__/core/eraRules.test.ts:72, 105-119`** — hàm `applyEraAdvance` (`eraRules.ts:413-416`) và `CivilizationCoordinator.advanceEra` (`civilizationCoordinator.ts:1311`) **CHƯA gọi `getEntryLevel`** mà giữ nguyên `buildings` mang sang. Do `STONE_TO_BRONZE_ADVANCE_REQUIREMENTS` vốn bắt buộc `Cave/Foraging/Granary >= Lv.5`, điểm `5C-2c-2` phải chốt dứt khoát Phương án A (giữ cấp thực tế của `stone_age_elder_hut` và `Campfire/Standing Stone`, xem `entryFloor` là mức tham chiếu/deprecated) hoặc Phương án B (tự nâng `elder_hut` hoặc mọi công trình nâng được lên `Lv.5` khi chuyển Era) tại Mục 5.1.
 3. **Skin công cụ theo Era (`tool_skins_16.png` hàng `1`):**
    - Trong `5G`, `getEraToolSkinRow('BRONZE_AGE') = 1` và `FocusSceneArea` + `Awards` (`builder`, `master_builder`, `land_clearer`) đã nhận prop `era`. Khi `civilization.era` chuyển sang `'BRONZE_AGE'` ở `5C-2c`, toàn bộ dân làng trong cảnh Focus và 3 huy hiệu xây dựng tự động chuyển sang bộ công cụ đồng hàng `1` không cần thêm asset mới.
 4. **Hiển thị Catalog xây dựng & Tuyển dân trong Popup `400px`:**
@@ -226,7 +234,7 @@ Kết quả trích trực tiếp từ `RewardEngine.calculateReward(...)` với 
 
 ### 4.4. Bảng (d): Tổng Giây Focus Xây Dựng & Số Ngày Thực Tế Theo Số Thợ
 
-Tính trên toàn bộ khối lượng công việc tiêu chuẩn của Bronze Age: **`16` công trình đặt mới + `94` lượt nâng cấp** (`4` cấp cho Longhouse + `9×10 = 90` cấp cho `10` công trình kinh tế) **+ `7` lần mở đất** (`3600s/lần`), mô phỏng qua `assignJobsFifo` và `advanceJobs` (tôn trọng trần hệ thống **`MAX_ACTIVE_CONSTRUCTION_JOBS = 4`**):
+Tính trên toàn bộ khối lượng công việc tiêu chuẩn của Bronze Age: **`17` công trình đặt mới (`122,400s`) + `94` lượt nâng cấp (`138,000s`, gồm `4` cấp Longhouse + `9×10 = 90` cấp `10` công trình kinh tế) + `7` lần mở đất Bronze** (`25,200s`, từ `3` lên `10` mở rộng theo hành vi đặt tuần tự của simulator), mô phỏng qua `assignJobsFifo` và `advanceJobs` (tôn trọng trần hệ thống **`MAX_ACTIVE_CONSTRUCTION_JOBS = 4`**). *(Nếu chỉ mở đúng mức tối thiểu từ bài toán nén `GridMap`: `4` lần Bronze ở `k=7 / 0% đệm` giảm `-10,800s` JobSec còn `274,800s` @ Mason=0 / `60,975s` WallFocus @ Mason=3, Crew=10 = `8.5d` tại `2h/ngày`; `5` lần Bronze ở `k=8 / 10.94% đệm` giảm `-7,200s` còn `278,400s` @ Mason=0 / `61,005s` WallFocus @ Mason=3, Crew=10 = `8.5d` tại `2h/ngày` — chênh dưới `0.2–0.3` ngày so với mốc `8.7d` của `7` lần mở đất Bronze.)*
 
 | Mức giảm tốc `Mason` | Tổng công việc (`JobSeconds`) | Số thợ (`crew`) | Giờ Focus thực (`WallFocus`) | Song song hiệu dụng | `1h/ngày` | `1.5h/ngày` | `2h/ngày` | `3h/ngày` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -263,37 +271,24 @@ Tính trên toàn bộ khối lượng công việc tiêu chuẩn của Bronze A
    - **Mặc định khuyến nghị:** **Phương án (A)** — vì riêng định mức giới hạn xây + vai trò (`+150%` Stone và `+70% + 20% + 10% = +100%` Bronze) bản thân đã tách biệt 2 phần, một trần tổng theo Era (`2.50` ở Bronze) vừa đảm bảo bất biến kinh tế vừa tránh người chơi cảm giác bị "rơi mất bonus" nếu họ đổi cấu hình dân giữa Crafter và Merchant.
 
 5. **Phạm vi mở khóa UI thực tế của `bronze_scribe_hall` (`focus_metric_era_productivity`) & `bronze_town_hall` (`focus_preset_bronze_council`) trong `5C-2c`:**
-   - *Lựa chọn:* (A) Trong `5C-2c` nối đầy đủ logic hiệu lực `hasFocusStatUnlock` / `hasFocusFeatureUnlock` + hiển thị bảng/chip tinh gọn trong `StatsView` (thống kê theo khung giờ / Era) & `TimerView` (preset phiên sâu `90m`/`120m`); hoặc (B) Chỉ gắn cờ effect trong core & badge trạng thái đã mở ở `BuildingDetailsModal`, tách phần UI phân tích sâu sang `5C-2d`.
-   - **Mặc định khuyến nghị:** **Phương án (A)** ở mức tinh gọn (thẻ KPI phụ ở `StatsView` + 2 preset chip `90m / 120m` mở khóa trong `TimerView`) để hai công trình `FOCUS_SUPPORT` có giá trị sử dụng thật ngay khi xây xong.
+   - *Lựa chọn:* (A) Trong `5C-2c` nối đầy đủ logic hiệu lực `hasFocusStatUnlock` / `hasFocusFeatureUnlock` + hiển thị bảng/chip tinh gọn trong `StatsView` (thống kê theo khung giờ / Era) & `TimerView` (preset phiên sâu `75m / 90m / 120m`); hoặc (B) Chỉ gắn cờ effect trong core & badge trạng thái đã mở ở `BuildingDetailsModal`, tách phần UI phân tích sâu sang `5C-2d`.
+   - **Mặc định khuyến nghị (ĐÃ CHỐT & TRIỂN KHAI Ở `5C-2c-1`):** **Phương án (A)** — thẻ KPI `stats-era-productivity-card` ở `StatsView` + `3` preset chip `75m / 90m / 120m` (`BRONZE_COUNCIL_PRESETS`) mở khóa trong `DurationPresetChips` / `TimerView`.
 
 ---
 
-## MỤC 6. KẾ HOẠCH TRIỂN KHAI GIAI ĐOẠN 5C-2c (CHƯA BẮT ĐẦU)
+## MỤC 6. LỘ TRÌNH TRIỂN KHAI 5C-2c (CHIA LÀM 2 CHẶNG: `5C-2c-1` ĐÃ XONG, `5C-2c-2` KẾ TIẾP)
 
-### 6.1. Thứ Tự Các Bước Thực Hiện Đề Xuất
+### 6.1. Chặng Đã Hoàn Tất (`5C-2c-1` — Công trình Bronze Age, `ERA_ADVANCE_ENABLED = false`)
 
-1. **Bước 1 — Types, Hằng số & Catalog Core (`src/core/civilization/` & `src/types/`):**
-   - Mở rộng `BuildingUnlockRequirements` thêm các trường tùy chọn: `requiredVillagers?: number`, `requiredRoles?: readonly AnyVillagerRole[]`, `prerequisiteBuildingIds?: readonly string[]`.
-   - Thêm các hằng số Bronze vào `constants.ts` (giới hạn đặt từng loại Bronze, giá tuyển `120 × 1.28^n`, buff/cap `Smith`, `Merchant`, `Mason`, `Bronze Guild`, trần `CoinBonus` theo Era).
-   - Đăng ký `10` công trình Bronze vào `buildingCatalog.ts` (`BRONZE_AGE_BUILDING_DEFINITIONS` + `ALL_BUILDING_DEFINITIONS`), cập nhật `buildingUpgrade.ts` hỗ trợ limit từng loại Bronze.
-2. **Bước 2 — Villager Bronze, Job Duration & Era Advance (`src/core/civilization/`):**
-   - Mở rộng `villager.ts` & `villagerBuffs.ts` (hỗ trợ `BronzeVillagerRole`, sức chứa `bronze_longhouse`, hàm `evaluateBronzeRecruitment`, `getBronzeVillagerBuffSummary`, tính gộp `CoinBonus` kèm cap theo Era trong `civilizationBonusHelper.ts`).
-   - Cập nhật `jobs.ts` (`CONSTRUCTION_PLACE_SPEC` cho 10 công trình Bronze, `applyMasonTimeDiscount`, tính `totalCrew` bao gồm cả Stone + Founder + Bronze).
-   - Thêm hàm thực thi thuần `executeEraAdvance` / kiểm chứng điều kiện mở khóa mở rộng (villagers/roles/prerequisites) trong `eraRules.ts` & `buildingPlacement` validators.
-3. **Bước 3 — Storage Schema Migration (`src/storage/`):**
-   - Kiểm tra & nâng `CURRENT_SCHEMA_VERSION` (`7 → 8`) nếu lưu tách trường `bronzeVillagers` hoặc cập nhật validator `sanitizeCivilizationState` cho phép `villagers` mang cả vai trò Bronze (`smith | merchant | mason`) bảo toàn 100% save v7 cũ.
-4. **Bước 4 — Background Coordinators & Messaging (`src/background/`, `src/types/messages.ts`, `src/i18n/errorCodes.ts`):**
-   - Bổ sung message `ADVANCE_ERA` (và tùy chọn `RECRUIT_BRONZE_VILLAGER` hoặc mở rộng `RECRUIT_VILLAGER` kiểm tra đúng nhà ở `Cave` vs `Longhouse`), nối kiểm tra `Smith` discount vào `placeBuilding`, `Mason` discount vào `place/upgrade` job creation, cập nhật `cachedBonuses` + `SessionCoordinator`, và đồng bộ simulator `src/ui/services/extensionClient.ts`.
-5. **Bước 5 — Giao diện Civilization, Scene & Catalog (`src/ui/` & `src/i18n/`):**
-   - `BuildingCatalogPanel.tsx`: tab `Stone | Bronze`, badge điều kiện chưa đạt (Level, Focus minutes, dân làng, công trình tiền đề).
-   - `MapGridView.tsx` & `CivilizationScreen.tsx`: render `BRONZE_AGE_SPRITE_DATA` & `BRONZE_CONSTRUCTION_SPRITE_STAGES` qua `spriteRegistry.ts`, nút/modal **Tiến hóa Bronze Age** (`evaluateEraAdvance`), tuyển dân Bronze tại `bronze_longhouse` trong `BuildingDetailsModal.tsx`, dùng spritesheet Bronze trong `FocusSceneArea.tsx` & `MapGridView.tsx`.
-   - `StatsView.tsx` & `TimerView.tsx`: nối mở khóa `bronze_scribe_hall` & `bronze_town_hall` (theo Mục 5.5).
-   - Bổ sung đầy đủ khóa EN/VI (`100%` parity) + `ErrorCodes` mới.
-6. **Bước 6 — Kiểm định Toàn Diện:**
-   - Chạy `npm run lint`, `npm run clean && npm run build`, `npm test` (tuyệt đối không để `jsxDEV` / God Mode rò vào `dist/`).
+1. **Core & Catalog (`src/core/civilization/` & `src/types/`):** đã mở rộng `BuildingUnlockRequirements` (`requiredVillagers`, `requiredRoles`, `prerequisiteBuildingIds`), bổ sung `10` công trình Bronze vào `BRONZE_AGE_BUILDING_DEFINITIONS` + `ALL_BUILDING_DEFINITIONS`, `CONSTRUCTION_PLACE_SPEC` (`16` mục), giới hạn đặt từng loại (`BRONZE_AGE_BUILDING_LIMITS`), `getEraCoinBonusCap` (`+150%` Stone / `+250%` Bronze), và `evaluateBuildingUnlockRequirements`.
+2. **Coordinator, ErrorCodes & Simulator (`src/background/`, `src/i18n/`, `src/ui/`):** đã nối `civilizationCoordinator.ts`, `extensionClient.ts`, `139` ErrorCodes, `837` khóa EN/VI parity, sprite `bronzeSpriteData.ts` + `bronzeConstructionSpriteData.ts` qua `spriteRegistry.ts`, tab `Stone | Bronze` trong `BuildingCatalogPanel.tsx`, preview sức chứa `bronze_longhouse` trong `BuildingDetailsModal.tsx`, và hiệu ứng `bronze_scribe_hall` (`StatsView.tsx`) / `bronze_town_hall` (`DurationPresetChips.tsx` `[75, 90, 120]` + `TimerView.tsx`). Giữ nguyên `CURRENT_SCHEMA_VERSION = 7` và `ERA_ADVANCE_ENABLED = false`.
 
-### 6.2. Các Tệp Dự Kiến Bị Tác Động
+### 6.2. Chặng Kế Tiếp (`5C-2c-2` — 3 Vai trò Dân làng Bronze & Bật Công tắc Era — CHƯA TRIỂN KHAI)
 
+1. **Villager Bronze, Buff & Job Duration:** mở rộng `VILLAGER_ROLES` / `BronzeVillagerRole` (`smith`, `merchant`, `mason`), sức chứa `bronze_longhouse` (`evaluateBronzeRecruitment`, giá `120 × 1.28^n`), buff `Merchant` (`+5%`/người, cap `+20%`), `Bronze Guild` (`+10%`), `Smith` (`-5%`/người đặt mới, cap `-20%`), `Mason` (`-5%`/người thời gian `place/upgrade`, cap `-20%`, sàn `>= 60s`), và tuyển dân Bronze trong `BuildingDetailsModal.tsx` (Longhouse).
+2. **Bật Công tắc Era & Migration (nếu cần):** bật `ERA_ADVANCE_ENABLED = true` sau khi duyệt, rà soát bảo toàn save `v7` hiện hữu.
+
+#### Các tệp dự kiến tác động ở `5C-2c-2`
 - **Core:** `src/core/civilization/{buildingTypes,buildingCatalog,buildingUpgrade,constants,eraRules,jobs,villager,villagerBuffs,civilizationBonusHelper,civilizationState}.ts`, `src/core/economy/coinBonus.ts`.
 - **Storage & Types:** `src/types/{civilization,messages,errors}.ts`, `src/storage/{storageManager,migrations/v8_*}.ts`.
 - **Background & Simulator:** `src/background/{civilizationCoordinator,messageHandler,sessionCoordinator}.ts`, `src/ui/services/extensionClient.ts`.

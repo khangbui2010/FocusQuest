@@ -1,0 +1,73 @@
+{
+  "schema": {
+    "appSchemaVersion": 7,
+    "civilizationSchemaVersion": 2,
+    "eraAdvanceEnabled": false
+  },
+  "stoneAge": {
+    "buildingTypesCount": 6,
+    "maxNewBuildings": 17,
+    "maxBuildingCells": 63,
+    "coinBonusCapRate": 1.5,
+    "entryFloor": 1,
+    "upgradeCap": 5,
+    "buildingFloorGrossCoins": 3907,
+    "buildingFullGrossCoins": 4951,
+    "advanceRequirements": {
+      "feeCoins": 500,
+      "minPlayerLevel": 9,
+      "minTotalFocusMinutes": 500,
+      "minLandExpansions": 3
+    },
+    "villagerRecruitment": {
+      "maxPaidVillagers": 10,
+      "founderConsumesCaveSlots": 0,
+      "founderCountsInCostFormula": true,
+      "costsWithoutFounder_n0to9": [25, 34, 46, 62, 83, 112, 151, 204, 276, 372],
+      "totalWithoutFounder_n0to9": 1365,
+      "costsWithFounder_n1to10": [34, 46, 62, 83, 112, 151, 204, 276, 372, 503],
+      "totalWithFounder_n1to10": 1843
+    }
+  },
+  "bronzeAge": {
+    "buildingTypesCount": 10,
+    "maxNewBuildings": 17,
+    "maxBuildingCells": 108,
+    "coinBonusCapRate": 2.5,
+    "buildingCoinBonusMaxRate": 0.7,
+    "entryFloor": 5,
+    "upgradeCap": 10,
+    "longhouseSlotsPerLevel": 2,
+    "longhouseMaxSlots": 10,
+    "longhouseGrossCoins": 1734,
+    "buildingFullGrossCoins": 54836,
+    "buildingFullNetCoinsAtSmith15Elder30": 38752,
+    "totalPlaceJobSeconds": 122400,
+    "totalUpgradeJobSeconds": 138000,
+    "totalBuildingJobSeconds": 260400,
+    "villagerRecruitment5c2c2Proposal": {
+      "baseCost": 120,
+      "costRatio": 1.28,
+      "maxPaidVillagers": 10,
+      "costs_n0to9": [120, 154, 197, 252, 322, 412, 528, 676, 865, 1107],
+      "total_n0to9": 4633
+    }
+  },
+  "combinedSettlement": {
+    "totalMaxBuildings": 34,
+    "totalMaxBuildingCells": 171,
+    "initialChunks": 4,
+    "initialCells": 64,
+    "cellsPerChunk": 16,
+    "theoreticalMinExpansions": 7,
+    "practicalMinExpansionsZeroBuffer": 7,
+    "practicalMinExpansionsZeroBufferChunks": 11,
+    "practicalMinExpansionsZeroBufferCells": 176,
+    "practicalMinExpansionsTenToFifteenBuffer": 8,
+    "practicalMinExpansionsTenToFifteenBufferChunks": 12,
+    "practicalMinExpansionsTenToFifteenBufferCells": 192,
+    "practicalMinExpansionsTenToFifteenBufferEmptyCells": 21,
+    "expansionCostsGross_1to12": [30, 40, 50, 60, 70, 80, 95, 110, 125, 140, 155, 175],
+    "expansionRequiredLevels_1to12": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  }
+}

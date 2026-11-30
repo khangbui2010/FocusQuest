@@ -29,13 +29,20 @@ import { extractCivilizationCoinBonuses } from '../src/core/civilization/civiliz
 import {
   BRONZE_AGE_COIN_BONUS_CAP,
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
+  CHUNK_HEIGHT,
+  CHUNK_WIDTH,
   INITIAL_CHUNK_COUNT,
   STONE_AGE_COIN_BONUS_CAP,
   VILLAGER_CAPACITY_PER_CAVE_LEVEL,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
+  VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
+  VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP,
   VILLAGER_ELDER_UPGRADE_DISCOUNT_RATE,
+  VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
+  VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE,
 } from '../src/core/civilization/constants.ts';
+import { CURRENT_CIVILIZATION_SCHEMA_VERSION } from '../src/core/civilization/civilizationState.ts';
 import {
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   evaluateEraAdvance,
@@ -84,11 +91,13 @@ import { CoinBonus } from '../src/types/economy.ts';
 import {
   BRONZE_VILLAGER_ROLES,
   BronzeVillagerRole,
+  VILLAGER_ROLES,
   VillagerRole,
 } from '../src/ui/components/civilization/spriteRegistry.ts';
+import { getLocalizedBuildingName } from '../src/ui/utils/buildingI18n.ts';
 
 // ---------------------------------------------------------------------------
-// Bronze Age Catalog & Rules (Imported from src/core/ + Bronze Villager Proposal 5C-2c-2)
+// Bronze Age Catalog & Rules (Imported from src/core/ + 5C-2c-2 Villager Proposal)
 // ---------------------------------------------------------------------------
 
 export interface ProposedBronzeBuildingSpec {
@@ -101,94 +110,148 @@ export interface ProposedBronzeBuildingSpec {
   readonly floorMinLevel: number;
 }
 
-export const PROPOSED_BRONZE_GLOBAL_COIN_BONUS_CAP = BRONZE_AGE_COIN_BONUS_CAP; // +250% (+150% Stone + +100% Bronze)
-export const PROPOSED_BRONZE_BUILDING_COIN_BONUS_CAP = 0.7; // +70% from 5 Economy buildings
-export const PROPOSED_BRONZE_VILLAGER_BASE_COST = 120;
-export const PROPOSED_BRONZE_VILLAGER_COST_RATIO = 1.28;
-export const PROPOSED_BRONZE_HOUSING_SLOTS_PER_LEVEL = BRONZE_LONGHOUSE_SLOTS_PER_LEVEL; // Longhouse Lv.1..5 -> 2..10 Bronze slots
+// Derived directly from real src/core/ catalog & constants (zero duplication)
+export const REAL_BRONZE_GLOBAL_COIN_BONUS_CAP = BRONZE_AGE_COIN_BONUS_CAP;
+export const REAL_BRONZE_BUILDING_COIN_BONUS_CAP = BRONZE_AGE_BUILDING_DEFINITIONS.reduce(
+  (sum, def) =>
+    sum +
+    (getBuildingPlacementLimit(def) ?? 1) *
+      getBuildingCoinBonusRateAtLevel(def, getEffectiveMaxLevel(def, 'BRONZE_AGE')),
+  0
+);
 
-// Role caps (orthogonal to Stone Age roles: Elder=upgrade cost, Crafter=CoinBonus, Woodworker=land cost)
-// Note: Bronze villager roles are planned for Milestone 5C-2c-2 and modeled here for full-era validation.
-export const PROPOSED_BRONZE_ROLE_BUFFS = {
+/**
+ * Unimplemented Milestone 5C-2c-2 design proposals (not yet in src/core/).
+ * Kept explicitly isolated so 5C-2c-1b/1c audits distinguish implemented facts vs 5C-2c-2 targets.
+ */
+export const BRONZE_VILLAGER_5C2C2_PROPOSAL = {
+  recruitBaseCost: 120,
+  recruitCostRatio: 1.28,
   merchantCoinBonusRate: 0.05,
   merchantCoinBonusCap: 0.2, // max 4 Merchants = +20%
   bronzeGuildCoinBonus: 0.1, // >=1 smith, >=1 merchant, >=1 mason = +10%
   smithPlaceDiscountRate: 0.05,
   smithPlaceDiscountCap: 0.2, // max 4 Smiths = -20% on PLACE_BUILDING baseCost
   masonTimeDiscountRate: 0.05,
-  masonTimeDiscountCap: 0.2, // max 4 Masons = -20% on place/upgrade construction seconds (min 60s)
+  masonTimeDiscountCap: 0.2, // max 4 Masons = -20% on place/upgrade construction seconds
+  masonMinJobSecondsFloor: 60,
 } as const;
 
-export const PROPOSED_BRONZE_IRON_FEE_COINS = 1500;
-
-const BRONZE_SIM_META_BY_ID: Readonly<
-  Record<
-    string,
-    {
-      readonly nameVi: string;
-      readonly housingSlotsPerLevel?: number;
-      readonly floorMinCount: number;
-      readonly floorMinLevel: number;
-    }
-  >
+// Simulator-only milestone target definitions for reporting "Bronze Floor" days
+// (no BRONZE_TO_IRON_ADVANCE_REQUIREMENTS exists in src/core/ yet).
+const BRONZE_FLOOR_TARGET_BY_ID: Readonly<
+  Record<string, { readonly floorMinCount: number; readonly floorMinLevel: number }>
 > = {
-  bronze_apiary: { nameVi: 'Trại Ong', floorMinCount: 1, floorMinLevel: 1 },
-  bronze_watchtower: { nameVi: 'Tháp Canh', floorMinCount: 1, floorMinLevel: 1 },
+  bronze_apiary: { floorMinCount: 1, floorMinLevel: 1 },
+  bronze_watchtower: { floorMinCount: 1, floorMinLevel: 1 },
   bronze_longhouse: {
-    nameVi: 'Nhà Dài Đồng',
-    housingSlotsPerLevel: BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
     floorMinCount: 1,
-    floorMinLevel: 5,
+    floorMinLevel: getEffectiveMaxLevel(getBuildingDefinition('bronze_longhouse'), 'BRONZE_AGE'),
   },
-  bronze_scribe_hall: { nameVi: 'Nhà Ghi chép', floorMinCount: 1, floorMinLevel: 1 },
-  bronze_town_hall: { nameVi: 'Tòa Thị chính', floorMinCount: 1, floorMinLevel: 1 },
-  bronze_market_stall: { nameVi: 'Quầy Chợ Đồng', floorMinCount: 2, floorMinLevel: 8 },
-  bronze_irrigated_field: { nameVi: 'Ruộng Tưới tiêu', floorMinCount: 2, floorMinLevel: 8 },
-  bronze_grain_silo: { nameVi: 'Kho Ngũ cốc Đồng', floorMinCount: 2, floorMinLevel: 8 },
-  bronze_craft_workshop: { nameVi: 'Xưởng Thủ công', floorMinCount: 2, floorMinLevel: 8 },
-  bronze_forge: { nameVi: 'Lò đúc Đồng', floorMinCount: 2, floorMinLevel: 8 },
+  bronze_scribe_hall: { floorMinCount: 1, floorMinLevel: 1 },
+  bronze_town_hall: { floorMinCount: 1, floorMinLevel: 1 },
+  bronze_market_stall: { floorMinCount: 2, floorMinLevel: 8 },
+  bronze_irrigated_field: { floorMinCount: 2, floorMinLevel: 8 },
+  bronze_grain_silo: { floorMinCount: 2, floorMinLevel: 8 },
+  bronze_craft_workshop: { floorMinCount: 2, floorMinLevel: 8 },
+  bronze_forge: { floorMinCount: 2, floorMinLevel: 8 },
 };
 
 export const PROPOSED_BRONZE_SPECS: readonly ProposedBronzeBuildingSpec[] =
   BRONZE_AGE_BUILDING_DEFINITIONS.map((def) => {
-    const meta = BRONZE_SIM_META_BY_ID[def.id] ?? {
-      nameVi: def.name,
+    const floorTarget = BRONZE_FLOOR_TARGET_BY_ID[def.id] ?? {
       floorMinCount: 1,
       floorMinLevel: 1,
     };
     return {
       def,
-      nameVi: meta.nameVi,
+      nameVi: getLocalizedBuildingName('vi', def),
       buildLimit: getBuildingPlacementLimit(def) ?? 1,
       placeJob: getPlaceJobSpec(def.id),
-      ...(meta.housingSlotsPerLevel ? { housingSlotsPerLevel: meta.housingSlotsPerLevel } : {}),
-      floorMinCount: meta.floorMinCount,
-      floorMinLevel: meta.floorMinLevel,
+      ...(def.id === 'bronze_longhouse'
+        ? { housingSlotsPerLevel: BRONZE_LONGHOUSE_SLOTS_PER_LEVEL }
+        : {}),
+      floorMinCount: floorTarget.floorMinCount,
+      floorMinLevel: floorTarget.floorMinLevel,
     };
   });
 
 const BRONZE_SPEC_MAP = new Map(PROPOSED_BRONZE_SPECS.map((s) => [s.def.id, s]));
 
+const LONGHOUSE_SPEC = BRONZE_SPEC_MAP.get('bronze_longhouse')!;
+const MAX_BRONZE_VILLAGERS =
+  getEffectiveMaxLevel(LONGHOUSE_SPEC.def, 'BRONZE_AGE') * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL;
+
 function getBronzeRecruitCost(currentBronzeRecruited: number): number {
   return Math.round(
-    PROPOSED_BRONZE_VILLAGER_BASE_COST *
-      Math.pow(PROPOSED_BRONZE_VILLAGER_COST_RATIO, currentBronzeRecruited)
+    BRONZE_VILLAGER_5C2C2_PROPOSAL.recruitBaseCost *
+      Math.pow(BRONZE_VILLAGER_5C2C2_PROPOSAL.recruitCostRatio, currentBronzeRecruited)
   );
 }
 
 function getEffectiveBronzeJobDuration(baseSeconds: number, masonCount: number): number {
   if (baseSeconds <= 0) return 0;
   const discount = Math.min(
-    PROPOSED_BRONZE_ROLE_BUFFS.masonTimeDiscountCap,
-    masonCount * PROPOSED_BRONZE_ROLE_BUFFS.masonTimeDiscountRate
+    BRONZE_VILLAGER_5C2C2_PROPOSAL.masonTimeDiscountCap,
+    masonCount * BRONZE_VILLAGER_5C2C2_PROPOSAL.masonTimeDiscountRate
   );
-  return Math.max(60, Math.round(baseSeconds * (1 - discount)));
+  return Math.max(
+    BRONZE_VILLAGER_5C2C2_PROPOSAL.masonMinJobSecondsFloor,
+    Math.round(baseSeconds * (1 - discount))
+  );
+}
+
+function findCompactPlacement(
+  gridMap: GridMap,
+  footprint: { readonly width: number; readonly height: number }
+): GridCoordinate | null {
+  const bounds = gridMap.getBoundingBox();
+  let bestPos: GridCoordinate | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let y = bounds.minY; y <= bounds.maxY - footprint.height + 1; y += 1) {
+    for (let x = bounds.minX; x <= bounds.maxX - footprint.width + 1; x += 1) {
+      if (!gridMap.canPlaceBuilding({ x, y }, footprint).isValid) continue;
+      let adjWallsOrOcc = 0;
+      for (let dy = 0; dy < footprint.height; dy += 1) {
+        if (!gridMap.isCellUnlocked(x - 1, y + dy) || gridMap.getOccupyingBuilding(x - 1, y + dy)) {
+          adjWallsOrOcc += 1;
+        }
+        if (
+          !gridMap.isCellUnlocked(x + footprint.width, y + dy) ||
+          gridMap.getOccupyingBuilding(x + footprint.width, y + dy)
+        ) {
+          adjWallsOrOcc += 1;
+        }
+      }
+      for (let dx = 0; dx < footprint.width; dx += 1) {
+        if (!gridMap.isCellUnlocked(x + dx, y - 1) || gridMap.getOccupyingBuilding(x + dx, y - 1)) {
+          adjWallsOrOcc += 1;
+        }
+        if (
+          !gridMap.isCellUnlocked(x + dx, y + footprint.height) ||
+          gridMap.getOccupyingBuilding(x + dx, y + footprint.height)
+        ) {
+          adjWallsOrOcc += 1;
+        }
+      }
+      const score = (y - bounds.minY) * 100 + (x - bounds.minX) * 10 - adjWallsOrOcc * 15;
+      if (score < bestScore) {
+        bestScore = score;
+        bestPos = { x, y };
+      }
+    }
+  }
+  return bestPos;
 }
 
 function findFirstValidPlacement(
   gridMap: GridMap,
-  footprint: { readonly width: number; readonly height: number }
+  footprint: { readonly width: number; readonly height: number },
+  compactPacking = false
 ): GridCoordinate | null {
+  if (compactPacking) {
+    return findCompactPlacement(gridMap, footprint);
+  }
   const bounds = gridMap.getBoundingBox();
   for (let y = bounds.minY; y <= bounds.maxY - footprint.height + 1; y += 1) {
     for (let x = bounds.minX; x <= bounds.maxX - footprint.width + 1; x += 1) {
@@ -200,8 +263,18 @@ function findFirstValidPlacement(
   return null;
 }
 
-function getCombinedUpgradeCost(def: BuildingDefinition, currentLevel: number): number {
-  return calculateUpgradeCost(def, currentLevel);
+function selectExpansionSlot(gridMap: GridMap, compactPacking: boolean): GridCoordinate | undefined {
+  const slots = gridMap.getAvailableExpansionSlots();
+  if (!compactPacking || slots.length <= 1) {
+    return slots[0];
+  }
+  return [...slots].sort(
+    (a, b) =>
+      Math.hypot(a.x + CHUNK_WIDTH / 2 - 4, a.y + CHUNK_HEIGHT / 2 - 4) -
+        Math.hypot(b.x + CHUNK_WIDTH / 2 - 4, b.y + CHUNK_HEIGHT / 2 - 4) ||
+      a.y - b.y ||
+      a.x - b.x
+  )[0];
 }
 
 // ---------------------------------------------------------------------------
@@ -247,12 +320,14 @@ function runProfileSimulation(
     readonly maxDays?: number;
     readonly founderRole?: VillagerRole;
     readonly includeQuests?: boolean;
+    readonly compactExpansion?: boolean;
   } = {}
 ): SimSummaryRow {
   const completionRate = options.completionRate ?? 1.0;
   const maxDays = options.maxDays ?? 200;
   const founderRole: VillagerRole = options.founderRole ?? 'crafter';
   const includeQuests = options.includeQuests ?? true;
+  const compactExpansion = options.compactExpansion ?? false;
 
   let coins = 0;
   let totalXP = 0;
@@ -270,7 +345,7 @@ function runProfileSimulation(
   let bronzeMaxDaysAfterAdvance = -1;
 
   let civState: AdvanceableCivilizationState = {
-    schemaVersion: 2,
+    schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
     era: 'STONE_AGE',
     grid: new GridMap().toSnapshot(),
     buildings: [],
@@ -309,8 +384,8 @@ function runProfileSimulation(
     const smiths = countBronzeRole('smith');
     const masons = countBronzeRole('mason');
     const merchantRate = Math.min(
-      PROPOSED_BRONZE_ROLE_BUFFS.merchantCoinBonusCap,
-      merchants * PROPOSED_BRONZE_ROLE_BUFFS.merchantCoinBonusRate
+      BRONZE_VILLAGER_5C2C2_PROPOSAL.merchantCoinBonusCap,
+      merchants * BRONZE_VILLAGER_5C2C2_PROPOSAL.merchantCoinBonusRate
     );
     if (merchantRate > 0) {
       extra.push({ id: 'villager:merchant', source: 'OTHER', rate: merchantRate });
@@ -319,7 +394,7 @@ function runProfileSimulation(
       extra.push({
         id: 'villager:bronze_guild',
         source: 'OTHER',
-        rate: PROPOSED_BRONZE_ROLE_BUFFS.bronzeGuildCoinBonus,
+        rate: BRONZE_VILLAGER_5C2C2_PROPOSAL.bronzeGuildCoinBonus,
       });
     }
 
@@ -336,9 +411,6 @@ function runProfileSimulation(
     const completedBuildings = civState.buildings.filter(
       (b) => !isBuildingUnderConstruction(b.id, activeJobs)
     );
-    if (activeJobs.length > 0 && era === 'BRONZE_AGE') {
-      // require floor buildings themselves finished
-    }
     for (const spec of PROPOSED_BRONZE_SPECS) {
       const matching = completedBuildings.filter(
         (b) => b.definitionId === spec.def.id && b.level >= spec.floorMinLevel
@@ -358,12 +430,13 @@ function runProfileSimulation(
       (b) => !isBuildingUnderConstruction(b.id, activeJobs)
     );
     for (const spec of PROPOSED_BRONZE_SPECS) {
+      const targetMax = getEffectiveMaxLevel(spec.def, 'BRONZE_AGE');
       const matching = completedBuildings.filter(
-        (b) => b.definitionId === spec.def.id && b.level >= spec.def.maxLevel
+        (b) => b.definitionId === spec.def.id && b.level >= targetMax
       );
       if (matching.length < spec.buildLimit) return false;
     }
-    return bronzeVillagers.length >= 10 && activeJobs.length === 0;
+    return bronzeVillagers.length >= MAX_BRONZE_VILLAGERS && activeJobs.length === 0;
   };
 
   const spendStoneOptimal = (dayMs: number): void => {
@@ -454,8 +527,13 @@ function runProfileSimulation(
       const clearingCount = getClearingOrigins(activeJobs).length;
 
       // Cave
-      if (!caveAny && totalCrew >= 1 && totalFocusMinutes >= caveDef.unlockRequirements.minTotalFocusMinutes) {
-        const pos = findFirstValidPlacement(gridMap, caveDef.footprint);
+      const caveMaxLv = getEffectiveMaxLevel(caveDef, 'STONE_AGE');
+      if (
+        !caveAny &&
+        totalCrew >= getPlaceJobSpec(caveDef.id).crew &&
+        totalFocusMinutes >= caveDef.unlockRequirements.minTotalFocusMinutes
+      ) {
+        const pos = findFirstValidPlacement(gridMap, caveDef.footprint, compactExpansion);
         if (pos) {
           cands.push({
             roi: 0.25,
@@ -466,9 +544,9 @@ function runProfileSimulation(
       } else if (caveReady) {
         const effLv = getEffectiveTargetLevel(caveReady, activeJobs);
         if (
-          effLv < 5 &&
+          effLv < caveMaxLv &&
           totalCrew >= getUpgradeJobSpec(effLv).crew &&
-          playerLevel >= caveDef.unlockRequirements.minPlayerLevel + effLv
+          playerLevel >= getBuildingUpgradeRequiredPlayerLevel(caveDef, effLv)
         ) {
           const upCost = applyCostDiscount(
             calculateUpgradeCost(caveDef, effLv),
@@ -484,7 +562,7 @@ function runProfileSimulation(
         }
       }
 
-      // Stone villagers: target up to 2 elders, 2 crafters, 1 woodworker for fast Bronze advance
+      // Stone villagers: strategy targets 2 elders, 2 crafters, 1 woodworker for fast Bronze advance
       if (
         caveReady &&
         (civState.villagers?.length ?? 0) < caveReady.level * VILLAGER_CAPACITY_PER_CAVE_LEVEL
@@ -507,9 +585,7 @@ function runProfileSimulation(
           const unlockTwo = totalCrew === 1 ? 0.2 : 0;
           const tribe =
             countStoneRole(role) === 0 &&
-            (['elder', 'crafter', 'woodworker'] as VillagerRole[]).filter(
-              (r) => r !== role && countStoneRole(r) >= 1
-            ).length === 2
+            VILLAGER_ROLES.filter((r) => r !== role && countStoneRole(r) >= 1).length === 2
               ? VILLAGER_COMPLETE_TRIBE_COIN_BONUS
               : 0;
           const val =
@@ -536,14 +612,25 @@ function runProfileSimulation(
         }
       }
 
-      // 3 Land expansions
-      if (completedExpansions + clearingCount < 3 && totalCrew >= EXPAND_JOB_SPEC.crew) {
+      // Stone Land expansions required for Bronze Age advance (STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minLandExpansions)
+      if (
+        completedExpansions + clearingCount <
+          STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minLandExpansions &&
+        totalCrew >= EXPAND_JOB_SPEC.crew
+      ) {
         const expIdx = completedExpansions + clearingCount + 1;
         if (playerLevel >= getExpansionRequiredLevel(expIdx)) {
           const queued = new Set(getClearingOrigins(activeJobs).map((o) => `${o.x},${o.y}`));
-          const slot = gridMap
+          const availSlots = gridMap
             .getAvailableExpansionSlots()
-            .find((s) => !queued.has(`${s.x},${s.y}`));
+            .filter((s) => !queued.has(`${s.x},${s.y}`));
+          const slot = compactExpansion
+            ? availSlots.sort(
+                (a, b) =>
+                  Math.hypot(a.x + CHUNK_WIDTH / 2 - 4, a.y + CHUNK_HEIGHT / 2 - 4) -
+                  Math.hypot(b.x + CHUNK_WIDTH / 2 - 4, b.y + CHUNK_HEIGHT / 2 - 4)
+              )[0]
+            : availSlots[0];
           if (slot) {
             const expCost = applyCostDiscount(
               getExpansionCost(expIdx),
@@ -577,18 +664,20 @@ function runProfileSimulation(
         }
       }
 
-      // 4 Foraging Posts + 4 Granaries
-      for (const [def, list, limit] of [
-        [foragingDef, forageList, 4],
-        [granaryDef, granaryList, 4],
+      // Stone Economy buildings (placement limit & max level derived from catalog/eraRules)
+      for (const [def, list] of [
+        [foragingDef, forageList],
+        [granaryDef, granaryList],
       ] as const) {
+        const limit = getBuildingPlacementLimit(def) ?? 1;
+        const maxLv = getEffectiveMaxLevel(def, 'STONE_AGE');
         if (
           list.length < limit &&
           totalCrew >= getPlaceJobSpec(def.id).crew &&
           playerLevel >= def.unlockRequirements.minPlayerLevel &&
           totalFocusMinutes >= def.unlockRequirements.minTotalFocusMinutes
         ) {
-          const pos = findFirstValidPlacement(gridMap, def.footprint);
+          const pos = findFirstValidPlacement(gridMap, def.footprint, compactExpansion);
           if (pos) {
             const r = getBuildingCoinBonusRateAtLevel(def, 1);
             cands.push({
@@ -602,9 +691,9 @@ function runProfileSimulation(
           if (isBuildingUnderConstruction(inst.id, activeJobs)) continue;
           const eff = getEffectiveTargetLevel(inst, activeJobs);
           if (
-            eff < 5 &&
+            eff < maxLv &&
             totalCrew >= getUpgradeJobSpec(eff).crew &&
-            playerLevel >= def.unlockRequirements.minPlayerLevel + eff
+            playerLevel >= getBuildingUpgradeRequiredPlayerLevel(def, eff)
           ) {
             const uc = applyCostDiscount(
               calculateUpgradeCost(def, eff),
@@ -620,15 +709,20 @@ function runProfileSimulation(
         }
       }
 
-      // Campfire, Totem, Elder's Hut
+      // Campfire, Totem, Elder's Hut required counts from STONE_TO_BRONZE_ADVANCE_REQUIREMENTS
       for (const def of [campfireDef, totemDef, elderHutDef]) {
+        const minReqCount =
+          STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
+            (r) => r.definitionId === def.id
+          )?.minCount ?? 1;
+        const placedCount = civState.buildings.filter((b) => b.definitionId === def.id).length;
         if (
-          !civState.buildings.some((b) => b.definitionId === def.id) &&
+          placedCount < minReqCount &&
           totalCrew >= getPlaceJobSpec(def.id).crew &&
           playerLevel >= def.unlockRequirements.minPlayerLevel &&
           totalFocusMinutes >= def.unlockRequirements.minTotalFocusMinutes
         ) {
-          const pos = findFirstValidPlacement(gridMap, def.footprint);
+          const pos = findFirstValidPlacement(gridMap, def.footprint, compactExpansion);
           if (pos) {
             cands.push({
               roi: 0.00001 / def.baseCost,
@@ -655,8 +749,8 @@ function runProfileSimulation(
       const playerLevel = calculatePlayerLevel(totalXP);
       const stoneBuffs = getVillagerBuffSummary(civState.villagers, civState.founderRole);
       const smithDiscount = Math.min(
-        PROPOSED_BRONZE_ROLE_BUFFS.smithPlaceDiscountCap,
-        countBronzeRole('smith') * PROPOSED_BRONZE_ROLE_BUFFS.smithPlaceDiscountRate
+        BRONZE_VILLAGER_5C2C2_PROPOSAL.smithPlaceDiscountCap,
+        countBronzeRole('smith') * BRONZE_VILLAGER_5C2C2_PROPOSAL.smithPlaceDiscountRate
       );
       const masonCount = countBronzeRole('mason');
       const activeJobs = civState.jobs ?? [];
@@ -733,16 +827,25 @@ function runProfileSimulation(
         };
       };
 
-      // A. Recruit remaining Stone villagers up to 10 (5 Elders for -30% discount, 5 Crafters/Woodworkers)
+      // A. Recruit remaining Stone villagers up to Cave max (Elders hit upgrade discount cap)
       const caveReady = findVillageCave(civState.buildings, activeJobs);
       if (
         caveReady &&
         (civState.villagers?.length ?? 0) < caveReady.level * VILLAGER_CAPACITY_PER_CAVE_LEVEL
       ) {
+        const maxElderForCap = Math.round(
+          VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP / VILLAGER_ELDER_UPGRADE_DISCOUNT_RATE
+        );
+        const maxWoodworkerForCap = Math.round(
+          VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP / VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE
+        );
+        const maxCrafterForCap = Math.round(
+          VILLAGER_CRAFTER_COIN_BONUS_CAP / VILLAGER_CRAFTER_COIN_BONUS_RATE
+        );
         const targets: Array<[VillagerRole, number]> = [
-          ['elder', 5], // hit -30% upgrade discount cap
-          ['woodworker', 4], // -20% expansion discount
-          ['crafter', 8],
+          ['elder', maxElderForCap],
+          ['woodworker', Math.min(4, maxWoodworkerForCap)],
+          ['crafter', maxCrafterForCap],
         ];
         for (const [role, cap] of targets) {
           if (countStoneRole(role) >= cap) continue;
@@ -755,11 +858,7 @@ function runProfileSimulation(
           });
           if (!ev.canRecruit) continue;
           const val =
-            role === 'elder'
-              ? 0.04
-              : role === 'crafter'
-              ? 0.03
-              : 0.002;
+            role === 'elder' ? 0.04 : role === 'crafter' ? 0.03 : 0.002;
           cands.push({
             roi: val / ev.cost,
             cost: ev.cost,
@@ -777,25 +876,25 @@ function runProfileSimulation(
         }
       }
 
-      // B. Bronze Longhouse placement & upgrades (to Lv.5 -> 10 Bronze slots)
-      const longhouseSpec = BRONZE_SPEC_MAP.get('bronze_longhouse')!;
+      // B. Bronze Longhouse upgrades (up to effective max level -> MAX_BRONZE_VILLAGERS slots)
+      const longhouseMaxLv = getEffectiveMaxLevel(LONGHOUSE_SPEC.def, 'BRONZE_AGE');
       const longhouseReady = civState.buildings.find(
         (b) => b.definitionId === 'bronze_longhouse' && !isBuildingUnderConstruction(b.id, activeJobs)
       );
       if (longhouseReady) {
         const eff = getEffectiveTargetLevel(longhouseReady, activeJobs);
         if (
-          eff < longhouseSpec.def.maxLevel &&
+          eff < longhouseMaxLv &&
           totalCrew >= getUpgradeJobSpec(eff).crew &&
-          playerLevel >= getBuildingUpgradeRequiredPlayerLevel(longhouseSpec.def, eff)
+          playerLevel >= getBuildingUpgradeRequiredPlayerLevel(LONGHOUSE_SPEC.def, eff)
         ) {
           const uc = applyCostDiscount(
-            getCombinedUpgradeCost(longhouseSpec.def, eff),
+            calculateUpgradeCost(LONGHOUSE_SPEC.def, eff),
             stoneBuffs.upgradeDiscountRate
           );
           const needMoreBronzeSlots =
-            bronzeVillagers.length >= eff * PROPOSED_BRONZE_HOUSING_SLOTS_PER_LEVEL &&
-            bronzeVillagers.length < 10;
+            bronzeVillagers.length >= eff * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL &&
+            bronzeVillagers.length < MAX_BRONZE_VILLAGERS;
           cands.push({
             roi: (needMoreBronzeSlots ? 0.05 : 0.0005) / uc,
             cost: uc,
@@ -804,13 +903,17 @@ function runProfileSimulation(
         }
       }
 
-      // C. Recruit Bronze Villagers (target 4 merchants, 3 smiths, 3 masons = 10)
+      // C. Recruit Bronze Villagers (4 merchants cap, 3 smiths, 3 masons = 10)
       if (
         longhouseReady &&
-        bronzeVillagers.length < longhouseReady.level * PROPOSED_BRONZE_HOUSING_SLOTS_PER_LEVEL
+        bronzeVillagers.length < longhouseReady.level * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL
       ) {
+        const maxMerchantsForCap = Math.round(
+          BRONZE_VILLAGER_5C2C2_PROPOSAL.merchantCoinBonusCap /
+            BRONZE_VILLAGER_5C2C2_PROPOSAL.merchantCoinBonusRate
+        );
         const targets: Array<[BronzeVillagerRole, number]> = [
-          ['merchant', 4],
+          ['merchant', maxMerchantsForCap],
           ['smith', 3],
           ['mason', 3],
         ];
@@ -820,7 +923,7 @@ function runProfileSimulation(
           const completesGuild =
             countBronzeRole(role) === 0 &&
             BRONZE_VILLAGER_ROLES.filter((r) => r !== role && countBronzeRole(r) >= 1).length === 2
-              ? PROPOSED_BRONZE_ROLE_BUFFS.bronzeGuildCoinBonus
+              ? BRONZE_VILLAGER_5C2C2_PROPOSAL.bronzeGuildCoinBonus
               : 0;
           const roleScore =
             role === 'merchant' ? 0.05 : role === 'smith' ? 0.035 : 0.03;
@@ -870,7 +973,7 @@ function runProfileSimulation(
           playerLevel >= spec.def.unlockRequirements.minPlayerLevel &&
           totalFocusMinutes >= spec.def.unlockRequirements.minTotalFocusMinutes
         ) {
-          const pos = findFirstValidPlacement(gridMap, spec.def.footprint);
+          const pos = findFirstValidPlacement(gridMap, spec.def.footprint, compactExpansion);
           if (pos) {
             const pCost = applyCostDiscount(spec.def.baseCost, smithDiscount);
             const rate = getBuildingCoinBonusRateAtLevel(spec.def, 1);
@@ -893,16 +996,17 @@ function runProfileSimulation(
         }
 
         if (spec.def.category === 'ECONOMY_EFFECT') {
+          const specMaxLv = getEffectiveMaxLevel(spec.def, 'BRONZE_AGE');
           for (const inst of instances) {
             if (isBuildingUnderConstruction(inst.id, activeJobs)) continue;
             const eff = getEffectiveTargetLevel(inst, activeJobs);
             if (
-              eff < spec.def.maxLevel &&
+              eff < specMaxLv &&
               totalCrew >= getUpgradeJobSpec(eff).crew &&
               playerLevel >= getBuildingUpgradeRequiredPlayerLevel(spec.def, eff)
             ) {
               const uc = applyCostDiscount(
-                getCombinedUpgradeCost(spec.def, eff),
+                calculateUpgradeCost(spec.def, eff),
                 stoneBuffs.upgradeDiscountRate
               );
               const rate = getBuildingCoinBonusRateAtLevel(spec.def, 1);
@@ -916,11 +1020,14 @@ function runProfileSimulation(
         }
       }
 
-      // E. Expand Land whenever any Bronze footprint doesn't fit (or keep small buffer >= 20 free cells)
-      if ((needMoreLand || gridMap.getEmptyCellCount() < 16) && clearingCount === 0 && totalCrew >= 2) {
+      // E. Expand Land: compact mode only expands when needed; default baseline also ensures >=1 chunk buffer
+      const shouldExpand = compactExpansion
+        ? needMoreLand
+        : needMoreLand || gridMap.getEmptyCellCount() < CHUNK_WIDTH * CHUNK_HEIGHT;
+      if (shouldExpand && clearingCount === 0 && totalCrew >= EXPAND_JOB_SPEC.crew) {
         const expIdx = completedExpansions + 1;
         if (playerLevel >= getExpansionRequiredLevel(expIdx)) {
-          const slot = gridMap.getAvailableExpansionSlots()[0];
+          const slot = selectExpansionSlot(gridMap, compactExpansion);
           if (slot) {
             const expCost = applyCostDiscount(
               getExpansionCost(expIdx),
@@ -1177,39 +1284,50 @@ function main(): void {
 
   console.log('\n=== PROPOSED BRONZE AGE CATALOG COSTS ===');
   let totalFloorNet = 0;
-  let totalMaxNet = 0;
+  let totalMaxNetApprox = 0;
+  let totalMaxNetExact = 0;
   let totalMaxGross = 0;
   let totalBonus = 0;
   let totalCells = 0;
 
+  const avgSmithDiscount = 3 * BRONZE_VILLAGER_5C2C2_PROPOSAL.smithPlaceDiscountRate;
+  const elderDiscountFactor = 1 - VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP;
+
   for (const spec of PROPOSED_BRONZE_SPECS) {
     const def = spec.def;
-    const isUp = def.maxLevel > 1;
+    const effMaxLv = getEffectiveMaxLevel(def, 'BRONZE_AGE');
     let grossPerUnit = def.baseCost;
-    for (let lv = 1; lv < def.maxLevel; lv += 1) {
-      grossPerUnit += calculateUpgradeCost(def, lv);
+    let upNetPerUnitExact = 0;
+    for (let lv = 1; lv < effMaxLv; lv += 1) {
+      const uc = calculateUpgradeCost(def, lv);
+      grossPerUnit += uc;
+      upNetPerUnitExact += applyCostDiscount(uc, VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP);
     }
     const netPerUnit =
-      applyCostDiscount(def.baseCost, 0.15) +
-      (grossPerUnit - def.baseCost) * 0.7; // avg -15% Smith, -30% Elder
+      applyCostDiscount(def.baseCost, avgSmithDiscount) +
+      (grossPerUnit - def.baseCost) * elderDiscountFactor;
+    const netPerUnitExact =
+      applyCostDiscount(def.baseCost, avgSmithDiscount) + upNetPerUnitExact;
 
     let floorPerUnit = def.baseCost;
     for (let lv = 1; lv < spec.floorMinLevel; lv += 1) {
       floorPerUnit += calculateUpgradeCost(def, lv);
     }
     const floorNetPerUnit =
-      applyCostDiscount(def.baseCost, 0.15) + (floorPerUnit - def.baseCost) * 0.7;
+      applyCostDiscount(def.baseCost, avgSmithDiscount) +
+      (floorPerUnit - def.baseCost) * elderDiscountFactor;
 
     totalMaxGross += spec.buildLimit * grossPerUnit;
-    totalMaxNet += spec.buildLimit * netPerUnit;
+    totalMaxNetApprox += spec.buildLimit * netPerUnit;
+    totalMaxNetExact += spec.buildLimit * netPerUnitExact;
     totalFloorNet += spec.floorMinCount * floorNetPerUnit;
     totalCells += spec.buildLimit * def.footprint.width * def.footprint.height;
 
-    const rateMax = getBuildingCoinBonusRateAtLevel(def, def.maxLevel) * spec.buildLimit;
+    const rateMax = getBuildingCoinBonusRateAtLevel(def, effMaxLv) * spec.buildLimit;
     totalBonus += rateMax;
 
     console.log(
-      `  ${def.id.padEnd(24)} | ${def.category.padEnd(14)} | ${def.footprint.width}x${def.footprint.height} | lim=${spec.buildLimit} | maxLv=${def.maxLevel
+      `  ${def.id.padEnd(24)} | ${def.category.padEnd(14)} | ${def.footprint.width}x${def.footprint.height} | lim=${spec.buildLimit} | maxLv=${effMaxLv
         .toString()
         .padStart(2)} | base=${def.baseCost.toString().padStart(3)} | x${def.upgradeCostMultiplier.toFixed(
         2
@@ -1223,20 +1341,24 @@ function main(): void {
   console.log(
     `  TOTALS: cells=${totalCells}, buildingBonusMax=+${(totalBonus * 100).toFixed(
       1
-    )}%, floorNet~=${Math.round(totalFloorNet)}, maxGross=${Math.round(
+    )}% (REAL_BRONZE_BUILDING_COIN_BONUS_CAP=+${(REAL_BRONZE_BUILDING_COIN_BONUS_CAP * 100).toFixed(
+      1
+    )}%), floorNet~=${Math.round(totalFloorNet)}, maxGross=${Math.round(
       totalMaxGross
-    )}, maxNet~=${Math.round(totalMaxNet)}`
+    )}, maxNetExact=${totalMaxNetExact}, maxNet~=${Math.round(totalMaxNetApprox)}`
   );
 
-  console.log('\n=== BRONZE VILLAGER COSTS (n=0..9) ===');
+  console.log(`\n=== BRONZE VILLAGER COSTS (n=0..${MAX_BRONZE_VILLAGERS - 1}) ===`);
   let bvTotal = 0;
   const bvCosts: number[] = [];
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < MAX_BRONZE_VILLAGERS; i += 1) {
     const c = getBronzeRecruitCost(i);
     bvCosts.push(c);
     bvTotal += c;
   }
-  console.log(`  Costs: [${bvCosts.join(', ')}] -> Total 10 Bronze = ${bvTotal} Coins`);
+  console.log(
+    `  Costs: [${bvCosts.join(', ')}] -> Total ${MAX_BRONZE_VILLAGERS} Bronze = ${bvTotal} Coins`
+  );
 
   console.log('\n=== PROGRESSION SIMULATION (100% completion rate, with Daily/Weekly Quests) ===');
   const profiles: Array<readonly [string, readonly number[], number]> = [
@@ -1395,8 +1517,8 @@ function main(): void {
         id: `bq_${idx++}`,
         kind: 'expand',
         status: 'PENDING',
-        origin: { x: 100 + e * 4, y: 0 },
-        purchaseIndex: 4 + e,
+        origin: { x: 100 + e * CHUNK_WIDTH, y: 0 },
+        purchaseIndex: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minLandExpansions + 1 + e,
         crewRequired: EXPAND_JOB_SPEC.crew,
         totalSeconds: EXPAND_JOB_SPEC.durationSeconds,
         remainingSeconds: EXPAND_JOB_SPEC.durationSeconds,
@@ -1414,7 +1536,7 @@ function main(): void {
     const rawQueue = buildFullBronzeJobQueue(masonCount, expansionCount);
     const totalJobSeconds = rawQueue.reduce((sum, j) => sum + j.totalSeconds, 0);
     let state: AdvanceableCivilizationState = {
-      schemaVersion: 2,
+      schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
       era: 'BRONZE_AGE',
       grid: new GridMap().toSnapshot(),
       buildings: [],
@@ -1451,8 +1573,11 @@ function main(): void {
   ] as const) {
     const qBase = buildFullBronzeJobQueue(mCount, 7); // 7 typical Bronze expansions (from 3 to 10)
     const totSec = qBase.reduce((s, j) => s + j.totalSeconds, 0);
+    const placeCount = qBase.filter((j) => j.kind === 'place').length;
+    const upgradeCount = qBase.filter((j) => j.kind === 'upgrade').length;
+    const expandCount = qBase.filter((j) => j.kind === 'expand').length;
     console.log(
-      `  ${masonLabel.padEnd(16)} | TotalJobSec=${totSec}s (${(totSec / 3600).toFixed(2)}h, inc. 16 place + 94 upgrades + 7 exp)`
+      `  ${masonLabel.padEnd(16)} | TotalJobSec=${totSec}s (${(totSec / 3600).toFixed(2)}h, inc. ${placeCount} place + ${upgradeCount} upgrades + ${expandCount} exp)`
     );
     for (const crew of [4, 6, 8, 10, 14, 21]) {
       const res = simulateQueueDrainSeconds(mCount, crew, 7);
@@ -1466,6 +1591,18 @@ function main(): void {
         ).toFixed(1)}d | 2h/d=${(h / 2).toFixed(1)}d | 3h/d=${(h / 3).toFixed(1)}d`
       );
     }
+  }
+
+  console.log('\n=== COMPACT EXPANSION SENSITIVITY (minimum practical chunks without <16 early trigger) ===');
+  const rowsCompact = profiles.map(([label, sess, maxD]) =>
+    runProfileSimulation(label, sess, { completionRate: 1.0, maxDays: maxD, compactExpansion: true })
+  );
+  for (let i = 0; i < rowsCompact.length; i += 1) {
+    const r = rowsCompact[i];
+    const b = rows100[i];
+    console.log(
+      `${r.label.padEnd(20)} | S->B=${r.stoneToBronzeDays}d (d=${r.stoneToBronzeDays - b.stoneToBronzeDays}) | Floor=+${r.bronzeFloorDaysAfterAdvance}d (d=${r.bronzeFloorDaysAfterAdvance - b.bronzeFloorDaysAfterAdvance}) | Max=+${r.bronzeMaxDaysAfterAdvance}d (d=${r.bronzeMaxDaysAfterAdvance - b.bronzeMaxDaysAfterAdvance}) | Exp=${r.landExpansionsAtMax} (vs ${b.landExpansionsAtMax})`
+    );
   }
 }
 

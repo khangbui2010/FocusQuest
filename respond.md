@@ -1,130 +1,174 @@
-# BÁO CÁO NGHIỆM THU — MILESTONE 5C — GIAI ĐOẠN 5C-2c-1: CÔNG TRÌNH BRONZE AGE (10 CÔNG TRÌNH), CÔNG TẮC `ERA_ADVANCE_ENABLED` VẪN TẮT
+# BÁO CÁO NGHIỆM THU — MILESTONE 5C — GIAI ĐOẠN 5C-2c-1c: HOÀN TẤT ĐỐI SOÁT THIẾT KẾ BRONZE AGE
 
-> **Lưu trữ báo cáo cũ:** Bản báo cáo **Milestone 5C-2a** trước đó đã được sao lưu nguyên vẹn từng byte tại `respond_5c2c1_prev.md` (`cmp -s respond.md respond_5c2c1_prev.md` PASS); mọi tệp `respond_*_prev.md` khác trong repo được giữ nguyên vẹn.
+> **Lưu trữ báo cáo cũ:** Bản báo cáo **Milestone 5C-2c-1b** trước đó đã được sao lưu nguyên vẹn từng byte tại `respond_5c2c1c_prev.md` (`cmp -s respond.md respond_5c2c1c_prev.md` exit `0`); toàn bộ các tệp `respond_*_prev.md` trước đó (`respond_5c2c1b_prev.md`, `respond_5c2c1_prev.md`, `respond_5c2a_prev.md`, `respond_5c2b_prev.md`, `respond_5g_prev.md`, v.v.) đều được giữ nguyên vẹn.
 >
-> **Trạng thái nghiệm thu:** Đã hoàn tất trọn vẹn **Milestone 5C — Giai đoạn 5C-2c-1**: tích hợp đầy đủ **10 công trình Bronze Age** (catalog, giới hạn đặt, nâng cấp, job xây đặt, mở khóa theo điều kiện, hiệu ứng thật trên UI Focus & giới hạn CoinBonus theo Era `150%` Stone / `250%` Bronze+, nối sprite `bronzeSpriteData.ts` + `bronzeConstructionSpriteData.ts`, i18n EN/VI parity `837/837` khóa, `139` mã lỗi, tab Era trên `BuildingCatalogPanel`) đồng thời giữ **`ERA_ADVANCE_ENABLED = false`**, giữ nguyên **3 vai trò dân làng Stone Age** (`elder`, `crafter`, `woodworker` — chưa thêm dân làng Bronze `5C-2c-2`), giữ nguyên **6 công trình Stone Age**, và vượt qua toàn bộ kiểm định (**`compile_applet` + `lint_applet` PASS**, **`npm run lint` = `0` lỗi**, **`npm run clean && npm run build` = PASS** với **`34` tệp / `1,399,852 B`**, **`npx tsx scripts/simulateBronzeAge.ts` EXIT 0**, **`npm test` = `789 / 789 PASS` qua `3/3` lượt chạy liên tiếp**).
+> **Tuân thủ phạm vi `5C-2c-1c` (`0` sửa đổi `src/`):** Tuyệt đối không sửa bất kỳ tệp nào trong `src/`, giữ nguyên **`ERA_ADVANCE_ENABLED = false`** (`src/core/civilization/constants.ts:51`), `CURRENT_SCHEMA_VERSION = 7` (`src/storage/migrations/migrationRunner.ts:12`), `CURRENT_CIVILIZATION_SCHEMA_VERSION = 2` (`src/core/civilization/civilizationState.ts:35`), `VILLAGER_ROLES = ['elder', 'crafter', 'woodworker']` (`src/ui/components/civilization/spriteRegistry.ts:89`), và không sửa bất kỳ tệp kiểm thử đang PASS nào trước đó. Chỉ cập nhật `scripts/`, `docs/`, `__tests__/`, `PROJECT_STATUS.md`, và `respond.md`.
+>
+> **Trạng thái nghiệm thu:** Đã hoàn tất đủ **7 hạng mục đối soát** với bằng chứng `file:line` và số liệu đo thật (**`npx tsx scripts/simulateBronzeAge.ts` EXIT 0**, **`npm run lint` = `0` lỗi**, **`npm run clean && npm run build` = PASS** với **`34` tệp / `1,399,852 B`**, **`0` leak**, **`npm test` = `808 / 808 PASS` qua `3/3` lượt chạy liên tiếp** trên **`126`** tệp, **`compile_applet` + `lint_applet` PASS**).
 
 ---
 
-## 1. Đối Chiếu Bước 0 & Tuân Thủ Phạm Vi `5C-2c-1`
+## 1. Script Mô Phỏng Đọc Dữ Liệu Thật (`scripts/simulateBronzeAge.ts`)
 
-1. **Rà soát số liệu thiết kế (`docs/BRONZE_AGE_DESIGN.md:15-28`):**
-   - Số ô tối đa của Stone Age là **`63` ô** (`3×1 + 3×1 + 2×4 + 1×9 + 4×4 + 4×6 = 63` — khớp chính xác, không phải lỗi tính toán) và của Bronze Age là **`108` ô** (`2×4 + 2×6 + 1×8 + 1×6 + 1×12 + 2×4 + 2×9 + 2×6 + 2×6 + 2×6 = 108`), tổng cộng **`171` ô**.
-   - Ghi chú sai số nhỏ trong tài liệu gốc: `docs/BRONZE_AGE_DESIGN.md:28` ghi "`16` công trình đặt mới tối đa" cho Bronze Age, trong khi tổng giới hạn đặt 10 công trình (`2+2+1+1+1+2+2+2+2+2`) thực tế là **`17` công trình Bronze Age** (mỗi công trình vẫn giữ đúng giới hạn đặt của bảng 1.1).
-2. **Tuân thủ ranh giới phạm vi nghiêm ngặt:**
-   - **`ERA_ADVANCE_ENABLED = false`** giữ nguyên tại `src/core/civilization/constants.ts:51`.
-   - **Dân làng giữ nguyên 3 vai trò Stone Age:** `VILLAGER_ROLES = ['elder', 'crafter', 'woodworker']` tại `src/ui/components/civilization/spriteRegistry.ts:89` (chưa cho phép tuyển hay áp buff `smith`, `merchant`, `mason` — dành cho `5C-2c-2`).
-   - **6 công trình Stone Age & `maxLevel` giữ nguyên (`§5.1A`),** trần thưởng Coin Stone Age `+150%` giữ nguyên (`1.5`), hệ thống `RewardEngine`/XP/Quests/Awards/Music/Schema (`CURRENT_SCHEMA_VERSION = 7`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 2`) không đổi.
+### 1.1. Danh sách mọi thông số từng khai báo riêng & phần đã thay bằng import thật từ `src/`
 
----
-
-## 2. Tóm Tắt Triển Khai & Tham Chiếu Mã Nguồn (`file:line`)
-
-### 2.1. Dữ liệu công trình, giới hạn & luật mở khóa (`src/core/civilization/`)
-- **`constants.ts:51-62`:** `ERA_ADVANCE_ENABLED = false`; giới hạn đặt Bronze (`BRONZE_AGE_BUILDING_LIMITS`), `BRONZE_LONGHOUSE_SLOTS_PER_LEVEL = 2`, `STONE_AGE_COIN_BONUS_CAP = 1.5` (`+150%`), `BRONZE_AGE_COIN_BONUS_CAP = 2.5` (`+250%`).
-- **`buildingTypes.ts:83-85`:** mở rộng `BuildingUnlockRequirements` với `requiredRoles?: readonly string[]` và `prerequisiteBuildingIds?: readonly string[]`.
-- **`buildingCatalog.ts:160-405`:** định nghĩa `BRONZE_AGE_BUILDING_DEFINITIONS` (`10` công trình: `bronze_apiary`, `bronze_watchtower`, `bronze_longhouse`, `bronze_scribe_hall`, `bronze_town_hall`, `bronze_market_stall`, `bronze_irrigated_field`, `bronze_grain_silo`, `bronze_craft_workshop`, `bronze_forge`) và gộp `ALL_BUILDING_DEFINITIONS` (`16` công trình: `6` Stone + `10` Bronze) với thông số chuẩn từ `docs/BRONZE_AGE_DESIGN.md`.
-- **`buildingUpgrade.ts:101, 127, 565, 598-660`:**
-  - `bronze_longhouse` mở nâng cấp tới Lv.5 (`2 × level` suất chỗ ở Bronze).
-  - `getBuildingMaxActiveCount` trả đúng giới hạn đặt của từng công trình Bronze.
-  - `evaluateBuildingUnlockRequirements` kiểm tra đồng thời `requiredEra`, `minPlayerLevel`, `minTotalFocusMinutes`, `requiredVillagers`, `requiredRoles` (nếu có) và `prerequisiteBuildingIds` (công trình tiền đề phải đã có trên bản đồ và không đang thi công).
-- **`jobs.ts:51-82`:** `CONSTRUCTION_PLACE_SPEC` mở rộng đủ `16` mục (`6` Stone + `10` Bronze) khớp `crew` và `durationSeconds` (`3,600s`–`14,400s`).
-- **`eraRules.ts:154-159` & `civilizationBonusHelper.ts:94-126`:** `getEraCoinBonusCap(era)` trả `1.5` cho `STONE_AGE` và `2.5` cho `BRONZE_AGE+`; `extractCappedCivilizationCoinBonuses` và `getCappedCivilizationCoinBonusRate` được dùng thống nhất tại `App.tsx:558`, `TimerView.tsx:266`, `CivilizationScreen.tsx:551`, `civilizationCoordinator.ts:116`, và `extensionClient.ts:962, 1128, 1226, 1561`.
-
-### 2.2. Coordinator, mã lỗi, i18n & simulator client
-- **`src/types/errors.ts:75-76` & `src/i18n/errorTranslator.ts`:** bổ sung `CIV_REQUIRES_VILLAGER_ROLES`, `CIV_REQUIRES_PREREQUISITE_BUILDING`, `CIV_BUILDING_PLACEMENT_LIMIT_REACHED`, nâng tổng `ALL_KNOWN_ERROR_CODES` từ `136` lên **`139`** với thông điệp song ngữ EN/VI đầy đủ.
-- **`src/background/civilizationCoordinator.ts` & `src/ui/services/extensionClient.ts`:**
-  - Hỗ trợ kiểm tra điều kiện mở khóa Bronze đầy đủ (bao gồm `prerequisiteBuildingIds`, `requiredVillagers`, giới hạn từng công trình Bronze) trên cả background coordinator thật và mock simulator; đồng thời giữ nguyên khóa chuyển Era khi `ERA_ADVANCE_ENABLED = false`.
-  - `extensionClient.ts:3674-3688`: bổ sung tham số tùy chọn `lifetimeFocusMinutes` trên `seedMockCivilizationForTest(...)` để kiểm thử tích hợp parity với simulator.
-- **`src/i18n/locales/en.ts` & `src/i18n/locales/vi.ts`:** bổ sung đầy đủ tên/mô tả 10 công trình Bronze Age, nhãn tab Era (`civ.catalog.era.STONE_AGE`, `civ.catalog.era.BRONZE_AGE`), thông báo mở khóa, năng suất theo Era và preset Hội đồng Bronze — nâng từ điển từ `790` lên **`837` khóa**, **EN/VI parity 100%** (bao gồm mô tả `bronze_scribe_hall` khớp `buildingCatalog.ts:228`).
-
-### 2.3. Sprite & Giao diện (`src/ui/`)
-- **`src/ui/components/civilization/spriteRegistry.ts:192-253`:** nối `getBuildingSprite` và `getConstructionSprite` sang `bronzeSpriteData.ts` (`10` công trình Bronze) và `bronzeConstructionSpriteData.ts` (`40` sprite giai đoạn thi công `0..3`), kiểm tra toàn diện không còn ô trống/thiếu sprite.
-- **`src/ui/components/civilization/BuildingCatalogPanel.tsx:250-252, 357+` & `BuildingDetailsModal.tsx`:** phân tab `Stone Age | Bronze Age` dùng khóa dịch tĩnh (pass `i18nStaticGuard`), hiển thị badge khóa Era, công trình tiền đề, số lượng đặt hiện tại/tối đa, và hiệu ứng thật của từng công trình Bronze.
-- **Hiệu ứng 3 công trình `FOCUS_SUPPORT` Bronze (§5.5A):**
-  - `bronze_scribe_hall` (`focus_metric_era_productivity`): `src/ui/utils/focusStatUnlock.ts:15` + `src/ui/components/StatsView.tsx:832` hiển thị thẻ `stats-era-productivity-rate` (bị khóa với `—` trước khi xây, mở số liệu Coin/giờ & hiệu suất theo Era khi hoàn tất).
-  - `bronze_town_hall` (`focus_preset_bronze_council`): `src/ui/utils/focusStatUnlock.ts:17` + `src/ui/components/DurationPresetChips.tsx:5` + `src/ui/components/TimerView.tsx` mở các chip preset `[75, 90, 120]` phút cho phiên Countdown khi `bronze_town_hall` hoàn thành.
-  - `bronze_longhouse`: mở `2 × level` suất dân làng Bronze trên `BuildingDetailsModal` / `BuildingCatalogPanel` (tối đa `10` suất ở Lv.5; sẵn sàng cho tuyển dân Bronze ở `5C-2c-2`).
-
----
-
-## 3. Danh Sách Tệp Tạo Mới & Sửa Đổi
-
-### Tệp mã nguồn sản phẩm (`src/`)
-- **Sửa đổi:**
-  - `src/App.tsx`
-  - `src/core/civilization/constants.ts`
-  - `src/core/civilization/buildingTypes.ts`
-  - `src/core/civilization/buildingCatalog.ts`
-  - `src/core/civilization/buildingUpgrade.ts`
-  - `src/core/civilization/eraRules.ts`
-  - `src/core/civilization/civilizationBonusHelper.ts`
-  - `src/core/civilization/jobs.ts`
-  - `src/types/errors.ts`
-  - `src/i18n/errorTranslator.ts`
-  - `src/i18n/locales/en.ts`
-  - `src/i18n/locales/vi.ts`
-  - `src/background/civilizationCoordinator.ts`
-  - `src/ui/services/extensionClient.ts`
-  - `src/ui/utils/buildingI18n.ts`
-  - `src/ui/utils/focusStatUnlock.ts`
-  - `src/ui/components/StatsView.tsx`
-  - `src/ui/components/DurationPresetChips.tsx`
-  - `src/ui/components/TimerView.tsx`
-  - `src/ui/components/civilization/spriteRegistry.ts`
-  - `src/ui/components/civilization/BuildingCatalogPanel.tsx`
-  - `src/ui/components/civilization/BuildingDetailsModal.tsx`
-  - `src/ui/components/civilization/CivilizationScreen.tsx`
-  *(Giữ nguyên hoàn toàn `VILLAGER_ROLES` = `['elder', 'crafter', 'woodworker']`, `STONE_AGE_BUILDING_DEFINITIONS`, `RewardEngine`, `QuestCoordinator`, `AwardsEngine`, `MigrationRunner` v7, và `ERA_ADVANCE_ENABLED = false`.)*
-
-### Tệp kiểm thử (`__tests__/`)
-- **Tạo mới (2):**
-  - `__tests__/background/bronzeBuildings5c2c1.test.ts` (`5` tests — catalog/specs/caps `150%` vs `250%`/prereqs/limits/simulator parity)
-  - `__tests__/ui/bronzeBuildingsUi5c2c1.test.ts` (`4` tests — catalog tabs EN/VI, sprites/details, `bronze_scribe_hall` stat unlock, `bronze_town_hall` `[75, 90, 120]` presets)
-- **Sửa đổi test hiện có (3):**
-  - `__tests__/core/jobs.test.ts` (cập nhật tổng `CONSTRUCTION_PLACE_SPEC` từ `6` → `16`)
-  - `__tests__/background/errorCodesAndTranslator.test.ts` (bổ sung tham số mẫu cho `3` mã lỗi mới, tổng `139`)
-  - `__tests__/ui/fullBilingual.test.ts` (bổ sung mẫu tham số song ngữ, kiểm tra `837` khóa EN/VI)
-
-### Tài liệu & Báo cáo
-- **Tạo mới (1):** `respond_5c2c1_prev.md` (sao lưu báo cáo `5C-2a`)
-- **Sửa đổi (5):** `PRODUCT_SPEC.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `README.md`, `respond.md`
-
----
-
-## 4. Kết Quả Kiểm Định Toàn Repo Sau Chỉnh Sửa Cuối
-
-### 4.1. Simulator, Typecheck & Production Build (`dist/` trước vs sau `5C-2c-1`)
-
-| Hạng mục | Trước `5C-2c-1` (Baseline `5C-2a`) | Sau `5C-2c-1` (Thực tế đo được) | Ghi chú |
-|---|---|---|---|
-| **`compile_applet` & `lint_applet`** | PASS | **PASS** | Chạy song song thành công, `tsc --noEmit` `0` lỗi |
-| **Typecheck (`npm run lint`)** | `0` lỗi | **PASS (`0` lỗi TypeScript)** | Toàn bộ `src/` & `__tests__/` |
-| **Simulator (`npx tsx scripts/simulateBronzeAge.ts`)** | `EXIT 0` | **PASS (`EXIT 0`)** | `cells=108, buildingBonusMax=+70.0%, floorNet~=22757, maxGross=54836, maxNet~=38743` |
-| **Build (`npm run clean && npm run build`)** | **PASS (`34` tệp, `1,369,518 B`)** | **PASS (`34` tệp, `1,399,852 B`)** | `+30,334 B` tổng `dist/` |
-| **`dist/background.js`** | `130,945 B` | **`131,847 B`** | `+902 B` (`ERA_ADVANCE_ENABLED = false`) |
-| **`dist/assets/popup-*.js`** | `699,973 B` | **`713,578 B`** | `+13,605 B` |
-| **`dist/assets/popup-*.css`** | `120,875 B` | **`121,764 B`** | `+889 B` |
-| **Kiểm tra sạch `dist/`** | `0` leak | **PASS (`0` leak)** | `0` `DEV_*`, `0` `GOD_MODE`, `0` `jsxDEV`, `0` tệp audio/ts |
-
-### 4.2. Toàn Bộ Bộ Kiểm Thử (`npm test` — `3` lượt chạy liên tiếp)
-
-| Lượt chạy | Kết quả (`tests / pass / fail / skipped`) | Thời lượng (`duration_ms`) |
+| Hạng mục từng khai báo cục bộ ở `5C-2b`/`5C-2c-1b` | Đã thay bằng nguồn thật từ `src/` (`file:line`) | Mục đích & ghi chú |
 |---|---|---|
-| **Run 1** | **`789 / 789 PASS` (`0` fail, `0` skipped)** | `39,948.84 ms` |
-| **Run 2** | **`789 / 789 PASS` (`0` fail, `0` skipped)** | `40,285.32 ms` |
-| **Run 3** | **`789 / 789 PASS` (`0` fail, `0` skipped)** | `38,708.76 ms` |
+| `BRONZE_SIM_META_BY_ID` (baseCost, category, footprint, maxLevel, limit, mult, unlockRequirements, rate, nameVi, placeSec, placeCrew) | `BRONZE_AGE_BUILDING_DEFINITIONS`, `getBuildingDefinition` (`buildingCatalog.ts:160-416`), `getBuildingPlacementLimit` (`buildingUpgrade.ts:111-141`), `getPlaceJobSpec` (`jobs.ts:81-83`), `getLocalizedBuildingName('vi', def)` (`buildingI18n.ts:67-83`) | Không còn bản sao thông số hay tên công trình Bronze trong script (`scripts/simulateBronzeAge.ts:12-27, 62, 97, 160-177`) |
+| `PROPOSED_BRONZE_GLOBAL_COIN_BONUS_CAP = 2.5` | `BRONZE_AGE_COIN_BONUS_CAP` (`constants.ts:62`) & `getEraCoinBonusCap(era)` (`eraRules.ts:154-159`) | Nối qua `REAL_BRONZE_GLOBAL_COIN_BONUS_CAP` và `getTotalCoinBonusRate()` (`scripts/simulateBronzeAge.ts:30, 50, 114, 404-407`) |
+| `PROPOSED_BRONZE_BUILDING_COIN_BONUS_CAP = 0.7` | Tính động `REAL_BRONZE_BUILDING_COIN_BONUS_CAP` từ `BRONZE_AGE_BUILDING_DEFINITIONS` + `getBuildingPlacementLimit` + `getBuildingCoinBonusRateAtLevel` + `getEffectiveMaxLevel` | Khẳng định trực tiếp tổng bonus `+70.0%` từ danh mục thật (`scripts/simulateBronzeAge.ts:115-121`) |
+| `PROPOSED_BRONZE_HOUSING_SLOTS_PER_LEVEL = 2` | `BRONZE_LONGHOUSE_SLOTS_PER_LEVEL` (`constants.ts:60`) | Tính `MAX_BRONZE_VILLAGERS = getEffectiveMaxLevel(...) * 2 = 10` (`scripts/simulateBronzeAge.ts:31, 181-183`) |
+| `PROPOSED_BRONZE_IRON_FEE_COINS = 1500` *(chưa dùng)* | Đã gỡ bỏ hoàn toàn | Không có `BRONZE_TO_IRON_ADVANCE_REQUIREMENTS` trong `src/` |
+| Hằng số job / lưới / schema / yêu cầu Stone→Bronze rải rác | `INITIAL_CHUNK_COUNT`, `CHUNK_WIDTH`, `CHUNK_HEIGHT`, `VILLAGER_*_CAP`, `STONE_TO_BRONZE_ADVANCE_REQUIREMENTS`, `EXPAND_JOB_SPEC`, `getUpgradeJobSpec`, `getBuildingUpgradeRequiredPlayerLevel`, `CURRENT_CIVILIZATION_SCHEMA_VERSION`, `extractCivilizationCoinBonuses` | Nhập trực tiếp tại `scripts/simulateBronzeAge.ts:26-80` |
+| Tiêu chí "Floor Bronze" riêng của simulator | Cô lập vào `BRONZE_FLOOR_TARGET_BY_ID` (`scripts/simulateBronzeAge.ts:142-158`) | Chỉ phục vụ mốc báo cáo `(b1)` vì chưa có Era kế tiếp sau Bronze |
+| Đề xuất dân làng Bronze chưa làm (`5C-2c-2`) | Cô lập rõ trong `BRONZE_VILLAGER_5C2C2_PROPOSAL` (`scripts/simulateBronzeAge.ts:127-138`) | `120 × 1.28^n`, Merchant `+5%/+20%`, Bronze Guild `+10%`, Smith `-5%/-20%` đặt mới, Mason `-5%/-20%` giây `>= 60s` |
 
-> **Phạm vi kiểm thử tự động:** Các bài kiểm thử chạy trên Node.js (`tsx --test`) bằng React SSR (`renderToString`), mock canvas 2D và mock Chrome storage/messaging adapters; **chưa chạy trực tiếp trong popup/Service Worker Chrome thật**.
+### 1.2. Đối chiếu kết quả chạy lại Simulator (`5C-2b` cũ vs `5C-2c-1c` mới)
+
+Chạy thật `npx tsx scripts/simulateBronzeAge.ts` (`EXIT 0`):
+
+| Hạng mục / Hồ sơ | Số liệu cũ (`5C-2b` — `respond_5c2a_prev.md`) | Số liệu mới (`5C-2c-1c`) | Chênh lệch | Nguyên nhân |
+|---|---|---|---|---|
+| **Quy mô đặt mới & ô Bronze** | Báo cáo ghi `16` công trình (`108` ô Bronze + `73` ô Stone = `181` ô) | **`17` công trình Bronze** (`108` ô + `63` ô Stone = **`34` công trình / `171` ô**) | `+1` công trình / `-10` ô | `5C-2b` cộng nhầm số lượng công trình (`16` vs `17`) và diện tích Stone (`73` vs `63`); danh mục thật `src/` là `34` / `171` |
+| **Tổng chi phí Bronze catalog** | `floorNet ~= 22,757C`, `maxGross = 54,836C`, `maxNet ~= 38,743C` | `floorNet ~= 22,757C`, `maxGross = 54,836C`, **`maxNetExact = 38,752C`** (`maxNet ~= 38,743C`), `buildingBonusMax = +70.0%` | `0` (`+9C` giữa tính từng bậc `applyCostDiscount` vs `×0.7`) | Thông số `src/core/civilization/buildingCatalog.ts` của `5C-2c-1` khớp 1:1 thiết kế `5C-2b` |
+| **Dân làng Bronze (`5C-2c-2`)** | `4,633C` (`120 × 1.28^n`, `n=0..9`) | **`4,633C`** (`[120, 154, 197, 252, 322, 412, 528, 676, 865, 1107]`) | `0C` | Công thức cô lập trong `BRONZE_VILLAGER_5C2C2_PROPOSAL` khớp nguyên bản |
+| **`1h/d [60]` (100% + Quests)** | `S->B=18d (Lv.14, +120%) \| Floor=+80d \| Max=+108d (126d, Lv.37, +235%)` | `S->B=18d (Lv.14, +120%) \| Floor=+80d \| Max=+108d (126d, Lv.37, +235%) \| Exp=11` | `0d` | `STONE_AGE` + `BRONZE_AGE` catalog, quest & buff trong `src/` khớp 1:1 với bản mô phỏng `5C-2b` |
+| **`1.5h/d [45,45]`** | `S->B=14d \| Floor=+68d \| Max=+87d (101d, Lv.37)` | `S->B=14d \| Floor=+68d \| Max=+87d (101d, Lv.37, +235%) \| Exp=10` | `0d` | Như trên |
+| **`2h/d [60,60]` *(chuẩn)*** | `S->B=10d \| Floor=+41d \| Max=+57d (67d, Lv.36)` | `S->B=10d \| Floor=+41d \| Max=+57d (67d, Lv.36, +235%) \| Exp=12` | `0d` | Như trên |
+| **`2h/d [120]` *(gộp)*** | `S->B=9d \| Floor=+34d \| Max=+46d (55d, Lv.36)` | `S->B=9d \| Floor=+34d \| Max=+46d (55d, Lv.36, +235%) \| Exp=10` | `0d` | Như trên |
+| **`3h/d [45,45,45,45]`** | `S->B=8d \| Floor=+36d \| Max=+45d (53d, Lv.36)` | `S->B=8d \| Floor=+36d \| Max=+45d (53d, Lv.36, +235%) \| Exp=10` | `0d` | Như trên |
+| **`3h/d [60,60,60]`** | `S->B=7d \| Floor=+28d \| Max=+38d (45d, Lv.36)` | `S->B=7d \| Floor=+28d \| Max=+38d (45d, Lv.36, +235%) \| Exp=10` | `0d` | Như trên |
+| **`3h/d [180]`** | `S->B=6d \| Floor=+17d \| Max=+23d (29d, Lv.37)` | `S->B=6d \| Floor=+17d \| Max=+23d (29d, Lv.37, +235%) \| Exp=10` | `0d` | Như trên |
+| **Độ nhạy `@90%` & `noQ`** | `@90% [60,60]: +63d`, `[120]: +51d`; `noQ [60,60]: +61d` | `@90% [60,60]: S->B=10d, Floor=+47d, Max=+63d`; `[120]: +51d`; `noQ [60,60]: S->B=11d, Max=+61d` | `0d` | Khớp 100% |
+| **Bảng (C) Coin/giờ Focus** | `+34.0%` (`+235%`) / `+40.0%` (`+250%`), ví dụ `CD 60m`: `315.0 -> 422.1 / 441.0` | `CD 60m`: `315.0 -> 422.1 / 441.0` (`+34.0% / +40.0%`) | `0` | Đọc trực tiếp `RewardEngine` & `getEraCoinBonusCap` |
+| **Bảng (D) Construction Seconds** | Ghi `16 place + 94 upgrades + 7 exp`, `285,600s` (`Mason=0`), `246,540s` (`Mason=3`) | **`17 place + 94 upgrades + 7 exp`**, `285,600s` (`Mason=0`, `62,535s` @ `Mason=3, Crew>=10` = `8.7d` @ `2h/d`) | `+1` nhãn `place`, `0s` thời lượng | `5C-2b` đếm sót nhãn text `16` dù vòng lặp đã chạy đủ `17` công trình (`122,400s + 138,000s + 25,200s = 285,600s`) |
+| **Độ nhạy `compactExpansion` *(mới ở `5C-2c-1c`)*** | *(Chưa có)* | `[60]: Exp 10 (d=0d) · [45,45]: Exp 8 (d=-1d) · [60,60]: Exp 10 (d=-1d) · [120]: Exp 8 (d=0d) · [45×4]: Exp 9 (d=0d) · [60×3]: Exp 8 (d=0d) · [180]: Exp 10 (d=0d)` | Rút `-1..2` lần mở đất, `0..-2d` tiến độ | Dùng `findCompactPlacement` + `selectExpansionSlot` ưu tiên gom quanh tâm `(4,4)` thay vì fallback `<16` ô trống |
 
 ---
 
-## 5. Checklist Nghiệm Thu Thủ Công Trên Chrome Unpacked (`dist/`)
+## 2. Kiểm Toán Sức Chứa Bản Đồ & Xếp Lưới (`GridMap` + `canPlaceBuilding`)
 
-1. Mở `chrome://extensions/` → bật **Developer mode** → **Load unpacked** thư mục `dist/`.
-2. Mở popup extension (`400×600px`), vào tab `Map` → mở `BuildingCatalogPanel`: kiểm tra 2 tab `Stone Age` (`6` công trình cũ giữ nguyên) và `Bronze Age` (`10` công trình mới hiển thị đúng icon pixel từ `bronzeSpriteData.ts`, badge khóa yêu cầu `Bronze Age`, điều kiện dân số & công trình tiền đề).
-3. Kiểm tra nút Era trên `CivilizationHeader`: xác nhận công tắc **`ERA_ADVANCE_ENABLED` vẫn TẮT** (`EraAdvanceModal` báo khóa tính năng, không cho chuyển sang Bronze Age trong bản chạy thật này).
-4. Vào tab `Stats` và `Focus`: xác nhận thẻ năng suất theo Era (`stats-era-productivity-rate`) hiển thị trạng thái khóa `—` và chưa mở preset `[75, 90, 120]` khi chưa có `bronze_scribe_hall` / `bronze_town_hall`.
-5. Đổi ngôn ngữ `EN | VI` trên `Header` để xác nhận toàn bộ tên, mô tả 10 công trình Bronze, nhãn tab Era và thông báo điều kiện đều song ngữ đầy đủ không có khóa thô.
+Kiểm chứng trực tiếp qua bộ nén `GridMap` + `canPlaceBuilding` tại `__tests__/core/designNumbersSync5c2c1c.test.ts:118-219, 377-419` và `src/core/civilization/landExpansion.ts:48-73`:
 
-**DỪNG — CHỜ DUYỆT MILESTONE 5C — GIAI ĐOẠN 5C-2c-1.**
+1. **Ngưỡng lý thuyết:**
+   - Tổng diện tích đặt tối đa toàn game tới Bronze Age: `17` Stone (`63` ô) + `17` Bronze (`108` ô) = **`34` công trình / `171` ô**.
+   - Khởi đầu có `4` chunks (`64` ô), mỗi lần mở đất thêm `1` chunk `4×4 = 16` ô → tối thiểu lý thuyết là `ceil((171 - 64) / 16) = 7` lần mở đất (`11` chunks = `176` ô).
+2. **Xếp thực tế bằng `GridMap` + `canPlaceBuilding` (`34` công trình / `171` ô):**
+   - **Giả định `0%` đệm trống (`k = 7` lần mở đất):** Đặt lọt toàn bộ `34` công trình trên **`11` chunks = `176` ô**, chiếm `171` ô, dư **`5` ô (`2.84%`)**; tổng phí mở đất Bronze (`k = 4..7`) = **`305C`** gộp (`290C` với `1` Woodworker, `244C` với `4` Woodworkers), cổng Player Level cao nhất là **`Lv.9`**.
+   - **Giả định `10–15%` đệm trống cho dân làng đi lại (`k = 8` lần mở đất):** Đặt lọt toàn bộ `34` công trình trên **`12` chunks = `192` ô**, chiếm `171` ô, dư **`21` ô (`10.94%`)** — vừa bằng `21` ô riêng cho trần `21` dân làng; tổng phí mở đất Bronze (`k = 4..8`) = **`415C`** gộp (`395C` / `332C`), cổng Level cao nhất là **`Lv.10`**.
+   - **Nếu mở thêm tới `>15%` đệm (`k = 9`):** `13` chunks = `208` ô, dư **`37` ô (`17.79%`)**, phí Bronze `540C`, cổng **`Lv.11`**.
+   - **Bảng giá & Level cổng `k = 1..12` thật (`landExpansion.ts:48-73`):**
+     - `expansionCostsGross_1to12 = [30, 40, 50, 60, 70, 80, 95, 110, 125, 140, 155, 175]`
+     - `expansionRequiredLevels_1to12 = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]`
+3. **Giải thích chênh lệch giữa simulator (`7` lần mở Bronze / `10..12` tổng), test `16×16` (`k=12`) và `compactExpansion`:**
+   - **Test `16×16` (`__tests__/core/bronzeAgeInvariants5c2c1b.test.ts:102-137`):** Chủ ý dựng lưới vuông `4×4` chunk (`16` chunks = `256` ô, tức `k = 12`) để tiện kiểm tra hàm quét `[0..15] × [0..15]`, **không phải** ngưỡng tối thiểu cần thiết.
+   - **Simulator tiêu chuẩn (`Exp = 10..12` tổng, tức `7..9` lần Bronze):** Trong `spendStoneOptimal`/`spendBronzeOptimal`, điều kiện fallback kích hoạt mở đất sớm mỗi khi ô trống `< 16` hoặc đặt tuần tự theo `findFirstValidPlacement` không nén cạnh nên dư ra `2–4` chunk dự phòng (`k = 10..12`). Ngay cả khi giữ `7` lần Bronze trong Bảng (D), chỉ tốn thêm `3` chunk (`+7,200s..+10,800s` JobSec) so với `k = 7..8` (`8.5d` vs `8.7d` ở `Mason=3, Crew>=10, 2h/d`).
+   - **Chế độ `compactExpansion` mới (`scripts/simulateBronzeAge.ts:1596-1606`):** Rút xuống **`8..10` lần tổng** (chỉ `5..7` lần Bronze) mà tiến độ đổi tối đa `0..-2` ngày.
+   - **Kết luận khả thi:** Vì mọi hồ sơ vào Bronze Age đều đã đạt **`Lv.14–17`** (`>= Lv.10..11`) và chi phí `305C–415C` chỉ bằng ~`1 ngày` Focus đầu Bronze, **bản đồ hoàn toàn khả thi và không có điểm nghẽn sức chứa hay tài nguyên**.
+
+---
+
+## 3. Kiểm Toán Chi Phí Tuyển Dân (`villager.ts` & `docs/BRONZE_AGE_DESIGN.md`)
+
+Kiểm chứng trực tiếp `getVillagerRecruitCost` và `evaluateRecruitment` (`src/core/civilization/villager.ts:128-200`):
+
+- **Công thức thật:** `getVillagerRecruitCost(n) = Math.round(25 * Math.pow(1.35, n))` (`villager.ts:135-136`).
+- **Tính `n` khi có `Founder` (`villager.ts:147-149`):**
+  ```ts
+  const totalForCost = currentCount + (founderRole && isVillagerRole(founderRole) ? 1 : 0);
+  const cost = getVillagerRecruitCost(totalForCost);
+  ```
+  - **Lối chơi thật CÓ Founder (`n = 1..10`):** `[34, 46, 62, 83, 112, 151, 204, 276, 372, 503]` = **`1,843 Coins`** (do Founder tuy miễn phí và tốn `0` chỗ trong Hang trú ẩn nhưng vẫn tăng biến đếm dân số `totalForCost` lên `+1`).
+  - **Không có Founder (`n = 0..9`):** `[25, 34, 46, 62, 83, 112, 151, 204, 276, 372]` = **`1,365 Coins`** — **đính chính lỗi đánh máy `1,369C` cũ** trong `docs/BRONZE_AGE_DESIGN.md:104, 107` (và `respond_5c2c1c_prev.md:26`).
+  - **Đề xuất dân làng Bronze `5C-2c-2` (`120 × 1.28^n`, `n = 0..9`):** `[120, 154, 197, 252, 322, 412, 528, 676, 865, 1,107]` = **`4,633 Coins`** (nếu đếm riêng bể dân Longhouse độc lập với Stone/Founder).
+- Toàn bộ bảng tóm tắt kinh tế/sức chứa trong `docs/BRONZE_AGE_DESIGN.md:28, 103-115, 237` đã được đồng bộ 100% với `docs/design_numbers.json` và xác nhận bởi `__tests__/core/designNumbersSync5c2c1c.test.ts:262-306, 340-375`.
+
+---
+
+## 4. Tương Thích Save Cũ & Lý Do Không Cần Schema Migration (`legacySaveCompat5c2c1c.test.ts`)
+
+1. **Bộ kiểm thử mới `__tests__/storage/legacySaveCompat5c2c1c.test.ts` (`2` tests, `328` dòng):**
+   - **Test 1 (`v2`, `v4`, `v6`, `v7` Stone Age đầy đủ):** Giả lập save đủ 6 loại công trình Stone Age, nâng cấp dở + mở đất `PENDING`, Founder + `villagers`, `fq_quests`, `fq_economy` đi qua `MigrationRunner` lên `CURRENT_SCHEMA_VERSION = 7` và tải qua `StorageManager`: bảo toàn 100% tài sản, `0` lỗi, `0` công trình Bronze, các thao tác Stone (`evaluateBuildingUpgrade`, `evaluateRecruitment`, `evaluateEraAdvance`) tiếp tục chạy bình thường.
+   - **Test 2 (Save lai `era: 'STONE_AGE'` nhưng có `definitionId` Bronze `bronze_forge`):**
+     - *Khi `bronze_forge` ở `Lv.3 <= 5`:* `validateCivilizationState` tra cứu từ `ALL_BUILDING_DEFINITIONS` và kiểm tra trần `getEffectiveMaxLevel(forgeDef, 'STONE_AGE') = min(10, 5) = 5` → **giữ nguyên an toàn (0 mất dữ liệu)** qua `sanitizeCivilizationState` và migration `v6→v7`; đồng thời các cổng nghiệp vụ vẫn khóa đặt thêm công trình Bronze (`CIV_REQUIRES_ERA`), khóa nâng cấp (`ERA_LOCKED`), và kẹp `CoinBonus` theo `STONE_AGE_COIN_BONUS_CAP` (`<= +150%`).
+     - *Khi `bronze_forge` ở `Lv.6 >= 6` lúc `era = 'STONE_AGE'`:* Vượt trần `5` → `validateCivilizationState` trả `false` (`out of range [1, 5]`) và `sanitizeCivilizationState` trả `null`.
+2. **Vì sao KHÔNG cần schema migration cho `5C-2c-1` / `5C-2c-1c`:**
+   - `fq_civilization` dùng chung schema nội bộ `CURRENT_CIVILIZATION_SCHEMA_VERSION = 2` (`civilizationState.ts:35`) cùng chuỗi migration tích lũy `v2` → `v4` (`villagers`) → `v6` (`jobs`, `founderRole`) → `v7` (`fq_awards`, `CURRENT_SCHEMA_VERSION = 7` tại `migrationRunner.ts:12`).
+   - Toàn bộ danh mục Bronze dùng chung cấu trúc `BuildingInstance { id, definitionId, position, level, placedAt }` và mảng `jobs` hiện có — **không thêm trường dữ liệu hay storage key mới**.
+
+---
+
+## 5. Đối Soát `entryFloor = 5` Của `BRONZE_AGE`
+
+- **Mọi vị trí trong codebase sử dụng `entryFloor` / `getEntryLevel`:**
+  1. `src/core/civilization/eraRules.ts:46`: `BRONZE_AGE: Object.freeze({ era: 'BRONZE_AGE', upgradeCap: 10, entryFloor: 5, provisional: false })`.
+  2. `src/core/civilization/eraRules.ts:197-206`: hàm thuần `getEntryLevel(era, carriedLevel)` kẹp về `[entryFloor, upgradeCap]`.
+  3. `__tests__/core/eraRules.test.ts:72, 105-119`: unit test kiểm tra `ERA_LEVEL_RULES.BRONZE_AGE.entryFloor === 5` và biên hàm `getEntryLevel`.
+  4. `__tests__/core/designNumbersSync5c2c1c.test.ts:355`: khẳng định đồng bộ với `docs/design_numbers.json`.
+- **Xác nhận hành vi chuyển Era hiện tại:**
+  - `applyEraAdvance` (`src/core/civilization/eraRules.ts:371-417`), `CivilizationCoordinator.advanceEra` (`src/background/civilizationCoordinator.ts:1201-1336`), và simulator `extensionClient.ts:3039` **KHÔNG gọi `getEntryLevel`** — khi chuyển Era chỉ cập nhật `era: targetEra`, giữ nguyên cấp hiện tại của toàn bộ công trình Stone Age.
+- **Điểm quyết định cho `5C-2c-2` (ghi rõ tại `docs/BRONZE_AGE_DESIGN.md:148-151, 256-259`):** Vì `STONE_TO_BRONZE_ADVANCE_REQUIREMENTS` (`eraRules.ts:85-92`) đã bắt buộc `Cave / Foraging Post / Granary` đạt `Lv.5`, công trình duy nhất có thể ở `Lv.1..4` là `stone_age_elder_hut` (và `Campfire / Standing Stone` kẹp trần `3`). Khi mở `5C-2c-2`, phải chốt dứt khoát Phương án A *(khuyến nghị: giữ nguyên cấp thực tế, coi `entryFloor` là mức tham chiếu)* hoặc Phương án B *(nâng miễn phí `elder_hut` lên `Lv.5` lúc bấm Tiến hóa Era)*.
+
+---
+
+## 6. Tệp Số Liệu Chuẩn Hóa `docs/design_numbers.json` & Test Đồng Bộ
+
+- **Tệp tạo mới:** `docs/design_numbers.json` (`74` dòng) chốt toàn bộ thông số `schema`, `stoneAge` (`buildingFloorGross=3907`, `buildingFullGross=4951`, tuyển dân `1843`/`1365`), `bronzeAge` (`17` công trình / `108` ô, `maxGross=54836`, `maxNetExact=38752`, `longhouseGross=1734`, `totalBuildingJobSeconds=260400`, tuyển dân đề xuất `4633`), và `combinedSettlement` (`34` công trình / `171` ô, `k=7` -> `176` ô, `k=8` -> `192` ô / `21` ô trống, giá & cổng mở đất `1..12`).
+- **Test đồng bộ tự động:** `__tests__/core/designNumbersSync5c2c1c.test.ts` (`1` test, `421` dòng) đọc trực tiếp `docs/design_numbers.json`, tính lại toàn bộ số liệu từ `src/core/` và chạy thuật toán nén `GridMap` + `canPlaceBuilding` thực tế để bảo đảm không trôi số liệu giữa tài liệu và mã nguồn.
+- **Tham chiếu:** Đã gắn liên kết trực tiếp ngay đầu & trong các bảng của `docs/BRONZE_AGE_DESIGN.md:4, 28, 112`.
+
+---
+
+## 7. Điều Tra Chênh Lệch Kích Thước Popup Bundle (`5G` vs `5C-2b`)
+
+- **Kết luận trung thực:** **Không xác định** được nguyên nhân định lượng giữa `popup-DU2Aw12i.js` = `682,182 B` ở báo cáo `5G` (`respond_5c2b_prev.md:71`) và `681,639 B` được nhắc tới cho `5C-2b` (`-543 B`), dựa hoàn toàn trên các sự kiện kiểm chứng được trong repo:
+  1. Thư mục làm việc **không có kho `.git`** (`fs.existsSync('.git') === false`), nên không thể diff lịch sử commit giữa thời điểm `5G` và `5C-2b`.
+  2. Các bản build `dist/` lịch sử của `5G`, `5C-2b`, `5C-2a`, `5C-2c-1` **không được lưu trữ** trong repo (chỉ còn báo cáo text `respond_*_prev.md` và `PROJECT_STATUS.md`). Lưu ý `respond_5c2a_prev.md:71` (`5C-2b`) chỉ ghi tổng `dist/` (`34` tệp, `1,341,836 B`, tăng `+736 B` so với `1,341,100 B` của `5G`) chứ không ghi riêng kích thước tệp `popup-*.js`.
+  3. `package.json:20` khai báo phiên bản mở `"vite": "^8.3.0"`: thời điểm `5G` (`respond_5c2b_prev.md:71`) chạy `Vite 8.3.8`, còn môi trường hiện tại chạy `vite/8.4.0` (đã đối chiếu qua `./node_modules/.bin/vite --version`), nên không thể tách rạch ròi tác động của cập nhật Vite minor/patch (`^8.3.0` → `8.3.8` → `8.4.0`), tên hash chunk hay thay đổi khác nếu không có `.git` hoặc artifact `dist/` cũ.
+
+---
+
+## 8. Tổng Hợp Kiểm Định & Bảng Kiểm Kê `docs/test_inventory.md`
+
+### 8.1. Tệp tạo mới / cập nhật trong `5C-2c-1c` (`0` tệp `src/`)
+
+- **Tạo mới (4):**
+  - `respond_5c2c1c_prev.md` (sao lưu nguyên vẹn từng byte báo cáo `5C-2c-1b`)
+  - `docs/design_numbers.json`
+  - `__tests__/core/designNumbersSync5c2c1c.test.ts` (`+1` test)
+  - `__tests__/storage/legacySaveCompat5c2c1c.test.ts` (`+2` tests)
+- **Cập nhật (4):**
+  - `scripts/simulateBronzeAge.ts`
+  - `docs/BRONZE_AGE_DESIGN.md`
+  - `docs/test_inventory.md` (`126` tệp · `804` tĩnh · `808` thực tế)
+  - `PROJECT_STATUS.md` & `respond.md`
+
+### 8.2. Kết quả Typecheck, Simulator & Production Build (`dist/`)
+
+| Hạng mục | Lệnh / Công cụ | Kết quả đo được thực tế | Ghi chú |
+|---|---|---|---|
+| **Typecheck & Lint** | `npm run lint` (`tsc --noEmit`) & `lint_applet` | **PASS (`0` lỗi)** | Sạch toàn bộ `src/`, `scripts/`, `__tests__/` |
+| **Simulator CLI** | `npx tsx scripts/simulateBronzeAge.ts` | **PASS (`EXIT 0`)** | Nhập 100% thông số thật từ `src/`; đầy đủ Bảng `(a)-(d)`, `@90%`, `noQ`, `compactExpansion` |
+| **Production Build** | `npm run clean && npm run build` & `compile_applet` | **PASS (`34` tệp, `1,399,852 B`)** | `dist/background.js`: **`131,847 B`** · `dist/assets/popup-BRnz7UcZ.js`: **`713,578 B`** · `dist/assets/popup-BnjZHVpI.css`: **`121,764 B`** |
+| **Kiểm tra sạch `dist/`** | Quét toàn bộ `dist/` | **PASS (`0` leak)** | `devUnderscore: 0`, `godMode: 0`, `jsxDEV: 0`, `srcDev: 0`, `0` tệp audio/`.ts`/`.zip`/`.py` |
+
+### 8.3. Bộ kiểm thử toàn repo (`npm test` — `3` lượt chạy liên tiếp, `126` tệp)
+
+- **Kiểm kê chi tiết theo suite (`docs/test_inventory.md`):** `__tests__/background/` (`30` tệp · `226` tĩnh / **`230`** thực tế từ vòng lặp `+4` tại `lifecycleRecovery.test.ts:719-769`), `__tests__/core/` (`39` tệp · `294` / `294`), `__tests__/storage/` (`12` tệp · `34` / `34`), `__tests__/integration/` (`2` tệp · `6` / `6`), `__tests__/ui/` (`43` tệp · `244` / `244`) → Tổng **`126` tệp · `804` tĩnh / `808` ca chạy thực tế**.
+
+| Lượt chạy | Kết quả (`tests / pass / fail / skipped`) | Thời lượng Node (`duration_ms`) |
+|---|---|---|
+| **Run 1** | **`808 / 808 PASS` (`0` fail, `0` skipped)** | `35,277.77 ms` |
+| **Run 2** | **`808 / 808 PASS` (`0` fail, `0` skipped)** | `38,257.88 ms` |
+| **Run 3** | **`808 / 808 PASS` (`0` fail, `0` skipped)** | `42,018.56 ms` |
+
+> **Giới hạn môi trường kiểm thử:** Toàn bộ `808` ca kiểm thử tự động chạy trên Node.js (`tsx --test`) bằng React SSR (`renderToString`), mock canvas 2D và mock Chrome storage/messaging adapters; **chưa kiểm chứng thủ công trực tiếp trong popup / Service Worker của Chrome thật (`>= 116`)** do môi trường headless không mở trình duyệt Chrome.
+
+---
+
+## 9. Điểm Chốt Trước Khi Phê Duyệt Mở `5C-2c-2`
+
+1. Giữ nguyên **`ERA_ADVANCE_ENABLED = false`** (`src/core/civilization/constants.ts:51`) và **`VILLAGER_ROLES = ['elder', 'crafter', 'woodworker']`** (`spriteRegistry.ts:89`).
+2. Xác nhận chốt phương án xử lý **`entryFloor = 5`** (`docs/BRONZE_AGE_DESIGN.md` Mục 5.1 — khuyến nghị **Phương án A**: giữ cấp thực tế công trình Stone mang sang) cùng cấu hình dân làng Bronze trong `BRONZE_VILLAGER_5C2C2_PROPOSAL` (`120 × 1.28^n`, tổng `4,633C`) trước khi triển khai `5C-2c-2`.
+
+**DỪNG — CHỜ DUYỆT MILESTONE 5C — GIAI ĐOẠN 5C-2c-1c.**
