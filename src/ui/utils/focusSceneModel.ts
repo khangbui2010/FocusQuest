@@ -9,12 +9,16 @@
 import { BuildingInstance } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import {
-  Villager,
+  AnyVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   getEffectiveVillagersForDisplay,
 } from '../../core/civilization/villager.ts';
 import { isBuildingUnderConstruction } from '../../core/civilization/jobs.ts';
-import { VillagerAnimationName, VillagerRole, isVillagerRole } from '../components/civilization/spriteRegistry.ts';
+import {
+  AnyVillagerRole,
+  VillagerAnimationName,
+  isAnyVillagerRole,
+} from '../components/civilization/spriteRegistry.ts';
 import { STONE_AGE_SPRITE_DATA } from '../components/civilization/spriteData.ts';
 import type { ToolKind } from '../components/civilization/constructionTools.ts';
 
@@ -112,7 +116,7 @@ export interface SceneBuilding {
 
 export interface SceneVillager {
   readonly id: string;
-  readonly role: VillagerRole;
+  readonly role: AnyVillagerRole;
   readonly recruitedAt: number;
   readonly index: number;
   readonly homeXPx: number;
@@ -131,7 +135,7 @@ export interface FocusSceneModel {
 
 export interface SceneVillagerPose {
   readonly id: string;
-  readonly role: VillagerRole;
+  readonly role: AnyVillagerRole;
   readonly xPx: number;
   readonly bottomPx: number;
   readonly isMoving: boolean;
@@ -179,7 +183,7 @@ function getSlotCenterX(slot: SceneBuildingSlot): number {
  * Prioritizes role-relevant buildings if built, then Campfire, then Cave, then spread across clearing.
  */
 function resolveWorkingAnchorX(
-  role: VillagerRole,
+  role: AnyVillagerRole,
   builtIds: ReadonlySet<string>,
   index: number,
   total: number
@@ -216,18 +220,28 @@ function resolveWorkingAnchorX(
     return fallbackSpread;
   }
 
-  // woodworker
-  if (builtIds.has('stone_age_foraging_post')) {
-    return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_foraging_post) + spreadOffset * 0.6);
+  if (role === 'woodworker') {
+    if (builtIds.has('stone_age_foraging_post')) {
+      return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_foraging_post) + spreadOffset * 0.6);
+    }
+    if (builtIds.has('stone_age_food_cache')) {
+      return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_food_cache) + spreadOffset * 0.5);
+    }
+    if (builtIds.has('stone_age_campfire')) {
+      return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire) + 26 + spreadOffset * 0.6);
+    }
+    if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID)) {
+      return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave) + 26 + spreadOffset * 0.5);
+    }
+    return fallbackSpread;
   }
-  if (builtIds.has('stone_age_food_cache')) {
-    return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_food_cache) + spreadOffset * 0.5);
-  }
+
+  // Bronze roles (smith, merchant, mason)
   if (builtIds.has('stone_age_campfire')) {
-    return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire) + 26 + spreadOffset * 0.6);
+    return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire) + spreadOffset * 0.7);
   }
   if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID)) {
-    return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave) + 26 + spreadOffset * 0.5);
+    return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave) + 22 + spreadOffset * 0.6);
   }
   return fallbackSpread;
 }
@@ -262,13 +276,13 @@ function isValidBuildingInstance(b: unknown): b is BuildingInstance {
   );
 }
 
-function isValidVillagerInstance(v: unknown): v is Villager {
+function isValidVillagerInstance(v: unknown): v is AnyVillager {
   if (typeof v !== 'object' || v === null) return false;
-  const candidate = v as Villager;
+  const candidate = v as AnyVillager;
   return (
     typeof candidate.id === 'string' &&
     candidate.id.length > 0 &&
-    isVillagerRole(candidate.role) &&
+    isAnyVillagerRole(candidate.role) &&
     typeof candidate.recruitedAt === 'number' &&
     Number.isFinite(candidate.recruitedAt)
   );
@@ -286,6 +300,9 @@ export function buildFocusSceneModel(
     : [];
   const rawVillagers = Array.isArray(civilizationState?.villagers)
     ? civilizationState!.villagers
+    : [];
+  const rawBronzeVillagers = Array.isArray(civilizationState?.bronzeVillagers)
+    ? civilizationState!.bronzeVillagers
     : [];
 
   const rawJobs = Array.isArray(civilizationState?.jobs)
@@ -318,10 +335,11 @@ export function buildFocusSceneModel(
 
   const builtIds = new Set(buildings.map((b) => b.definitionId));
 
-  // Include Founder Villager (if selected) and deterministically sort without mutating input, capped at 6
+  // Include Founder Villager (if selected) and Bronze Age specialists, deterministically sorted & capped at 6
   const effectiveVillagers = getEffectiveVillagersForDisplay(
     rawVillagers,
-    civilizationState?.founderRole
+    civilizationState?.founderRole,
+    rawBronzeVillagers
   );
   const validVillagers = effectiveVillagers
     .filter(isValidVillagerInstance)
@@ -464,24 +482,31 @@ export function getSceneVillagerRoute(
   const showTool =
     sceneState === 'working' &&
     !isMoving &&
-    (villager.role === 'crafter' || villager.role === 'woodworker');
+    (villager.role === 'crafter' ||
+      villager.role === 'woodworker' ||
+      villager.role === 'smith' ||
+      villager.role === 'mason');
 
   const toolTileIndex =
-    showTool && villager.role === 'crafter'
+    showTool && (villager.role === 'crafter' || villager.role === 'smith')
       ? 117
       : showTool && villager.role === 'woodworker'
       ? 119
+      : showTool && villager.role === 'mason'
+      ? 118
       : undefined;
 
   const toolKind: ToolKind | undefined =
-    showTool && villager.role === 'crafter'
+    showTool && (villager.role === 'crafter' || villager.role === 'smith')
       ? 'hammer'
       : showTool && villager.role === 'woodworker'
       ? 'axe'
+      : showTool && villager.role === 'mason'
+      ? 'pickaxe'
       : undefined;
 
   const toolSide =
-    showTool && villager.role === 'crafter'
+    showTool && (villager.role === 'crafter' || villager.role === 'smith' || villager.role === 'mason')
       ? 'right'
       : showTool && villager.role === 'woodworker'
       ? 'left'

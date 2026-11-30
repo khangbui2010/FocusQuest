@@ -10,13 +10,15 @@ import {
 } from '../../core/civilization/jobs.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { SupportedLocale } from '../../i18n/types.ts';
-import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
+import {
+  getLocalizedBuildingName,
+  getLocalizedVillagerRoleName,
+} from '../utils/buildingI18n.ts';
 import { formatJobCountdown } from './civilization/jobProjection.ts';
 import {
   PixelSprite,
   TileImage,
   VillagerSprite,
-  VillagerRole,
   getBuildingSprite,
   getConstructionSprite,
 } from './civilization/spriteRegistry.ts';
@@ -32,24 +34,6 @@ export interface FocusJobAssignmentCardProps {
   readonly onToggleJob: (jobId: string) => void;
   readonly onToggleAutoContinue: (nextAutoContinue: boolean) => void;
   readonly onNavigateToMap?: () => void;
-}
-
-function getLocalizedRoleShort(
-  role: VillagerRole,
-  t: (key:
-    | 'civ.villager.role.elder'
-    | 'civ.villager.role.crafter'
-    | 'civ.villager.role.woodworker'
-  ) => string
-): string {
-  switch (role) {
-    case 'elder':
-      return t('civ.villager.role.elder');
-    case 'crafter':
-      return t('civ.villager.role.crafter');
-    case 'woodworker':
-      return t('civ.villager.role.woodworker');
-  }
 }
 
 export function getLocalizedJobLabel(
@@ -99,11 +83,14 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
   const villagers = Array.isArray(civilizationState?.villagers)
     ? civilizationState.villagers
     : [];
+  const bronzeVillagers = Array.isArray(civilizationState?.bronzeVillagers)
+    ? civilizationState.bronzeVillagers
+    : [];
   const founderRole = civilizationState?.founderRole ?? null;
   const buildings = Array.isArray(civilizationState?.buildings)
     ? civilizationState.buildings
     : [];
-  const totalCrew = getTotalVillagerCount(villagers, founderRole);
+  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers);
 
   // Compute lowest pending/active upgrade level per building to guard sequential upgrade order
   const lowestUpgradeLevelByBuilding = useMemo(() => {
@@ -146,8 +133,8 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
   );
 
   const crewAllocation = useMemo(
-    () => assignVillagersToActiveJobs(previewAssignedJobs, villagers, founderRole),
-    [previewAssignedJobs, villagers, founderRole]
+    () => assignVillagersToActiveJobs(previewAssignedJobs, villagers, founderRole, bronzeVillagers),
+    [previewAssignedJobs, villagers, founderRole, bronzeVillagers]
   );
 
   const usedCrew = useMemo(() => {
@@ -243,7 +230,7 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
                     key={villager.id}
                     data-testid={`job-assign-villager-${villager.id}`}
                     data-assigned={isAssigned ? 'true' : 'false'}
-                    title={getLocalizedRoleShort(villager.role, t)}
+                    title={getLocalizedVillagerRoleName(locale, villager.role)}
                     className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-[9px] leading-none ${
                       isAssigned
                         ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'

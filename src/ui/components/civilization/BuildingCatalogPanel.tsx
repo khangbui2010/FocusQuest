@@ -34,8 +34,17 @@ import {
 } from '../../../core/civilization/buildingUpgrade.ts';
 import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
 import { ConstructionJob, getPlaceJobSpec } from '../../../core/civilization/jobs.ts';
-import { VILLAGE_CAVE_DEFINITION_ID } from '../../../core/civilization/villager.ts';
-import { PixelSprite, getBuildingSprite } from './spriteRegistry.ts';
+import {
+  BronzeVillager,
+  VILLAGE_CAVE_DEFINITION_ID,
+  Villager,
+} from '../../../core/civilization/villager.ts';
+import {
+  applyCostDiscount,
+  applyDurationDiscount,
+  getVillagerBuffSummary,
+} from '../../../core/civilization/villagerBuffs.ts';
+import { PixelSprite, VillagerRole, getBuildingSprite } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { formatRewardAmount } from '../../utils/formatters.ts';
@@ -61,6 +70,7 @@ export interface BuildingCatalogPanelProps {
   placedBuildings?: readonly BuildingInstance[];
   placedJobs?: readonly ConstructionJob[];
   villagers?: readonly { role: string }[];
+  bronzeVillagers?: readonly BronzeVillager[];
   founderRole?: string | null;
   totalCrew?: number;
   onSelectBuilding: (def: BuildingDefinition) => void;
@@ -159,6 +169,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   placedBuildings = [],
   placedJobs = [],
   villagers = [],
+  bronzeVillagers = [],
   founderRole = null,
   totalCrew,
   onSelectBuilding,
@@ -180,6 +191,11 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
 
   if (!isOpen) return null;
 
+  const buffSummary = getVillagerBuffSummary(
+    villagers as readonly Villager[],
+    founderRole as VillagerRole | null | undefined,
+    bronzeVillagers
+  );
   const effectiveEraTab: CatalogEraTab = isBronzeUnlocked ? selectedEra : 'STONE_AGE';
   const allBuildings = getAllBuildingDefinitions();
   const eraBuildings = allBuildings.filter((b) => b.era === effectiveEraTab);
@@ -284,18 +300,30 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               placedBuildings,
               jobs: placedJobs,
               villagers,
+              bronzeVillagers,
               founderRole,
             });
             const limitCheck = canPlaceAnotherBuildingOfCategory(def, placedBuildings);
             const capReached = !limitCheck.allowed;
             const placeSpec = getPlaceJobSpec(def.id);
+            const effectivePlaceCost = applyCostDiscount(def.baseCost, buffSummary.placeDiscountRate);
+            const hasSmithDiscount =
+              buffSummary.placeDiscountRate > 0 && effectivePlaceCost < def.baseCost;
+            const effectiveDurationSeconds = applyDurationDiscount(
+              placeSpec.durationSeconds,
+              buffSummary.constructionTimeDiscountRate
+            );
+            const hasMasonDiscount =
+              buffSummary.constructionTimeDiscountRate > 0 &&
+              placeSpec.durationSeconds > 0 &&
+              effectiveDurationSeconds < placeSpec.durationSeconds;
             const crewShort =
               totalCrew !== undefined && placeSpec.crew > 0 && totalCrew < placeSpec.crew;
-            const insufficientCoins = playerCoins < def.baseCost;
+            const insufficientCoins = playerCoins < effectivePlaceCost;
             const isLocked = !unlockEval.unlocked;
             const canBuild = !isLocked && !capReached && !crewShort && !insufficientCoins;
 
-            const baseCostFormatted = formatRewardAmount(def.baseCost);
+            const effectiveCostFormatted = formatRewardAmount(effectivePlaceCost);
             let actionLabel = t('civ.catalog.buildBtn');
             if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
               actionLabel = t('civ.catalog.lockedLevel', {
@@ -329,9 +357,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             } else if (crewShort) {
               actionLabel = t('civ.catalog.needCrew', { crew: placeSpec.crew });
             } else if (insufficientCoins) {
-              actionLabel = t('civ.catalog.needCoins', { cost: baseCostFormatted });
+              actionLabel = t('civ.catalog.needCoins', { cost: effectiveCostFormatted });
             }
-            const placeDurationMinutes = formatJobDurationMinutes(placeSpec.durationSeconds);
+            const placeDurationMinutes = formatJobDurationMinutes(effectiveDurationSeconds);
 
             const iconTone =
               def.category === 'ECONOMY_EFFECT'
@@ -394,7 +422,25 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                       </h3>
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
                         <Coins className="w-3 h-3 text-amber-500 shrink-0" />
-                        <span>{formatRewardAmount(def.baseCost)}</span>
+                        {hasSmithDiscount && (
+                          <span
+                            data-testid={`catalog-base-cost-strike-${def.id}`}
+                            className="line-through text-[10px] font-normal text-slate-400 dark:text-slate-500"
+                          >
+                            {formatRewardAmount(def.baseCost)}
+                          </span>
+                        )}
+                        <span>{effectiveCostFormatted}</span>
+                        {hasSmithDiscount && (
+                          <span
+                            data-testid={`catalog-smith-badge-${def.id}`}
+                            className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-semibold"
+                          >
+                            {t('civ.catalog.smithDiscountBadge', {
+                              rate: formatRewardAmount(buffSummary.placeDiscountRate * 100),
+                            })}
+                          </span>
+                        )}
                       </span>
                     </div>
 
@@ -413,13 +459,27 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                           : t('civ.catalog.cantUpgrade')}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span data-testid="catalog-crew-time" className="tabular-nums">
-                        {placeSpec.durationSeconds === 0
-                          ? t('civ.catalog.instantBuild')
-                          : t('civ.catalog.crewAndTime', {
-                              crew: placeSpec.crew,
-                              minutes: placeDurationMinutes,
+                      <span data-testid="catalog-crew-time" className="tabular-nums inline-flex items-center gap-1">
+                        <span>
+                          {placeSpec.durationSeconds === 0
+                            ? t('civ.catalog.instantBuild')
+                            : t('civ.catalog.crewAndTime', {
+                                crew: placeSpec.crew,
+                                minutes: placeDurationMinutes,
+                              })}
+                        </span>
+                        {hasMasonDiscount && (
+                          <span
+                            data-testid={`catalog-mason-badge-${def.id}`}
+                            className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-semibold"
+                          >
+                            {t('civ.catalog.masonDiscountBadge', {
+                              rate: formatRewardAmount(
+                                buffSummary.constructionTimeDiscountRate * 100
+                              ),
                             })}
+                          </span>
+                        )}
                       </span>
                       {limitCheck.limit !== null && (
                         <>

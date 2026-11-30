@@ -16,7 +16,7 @@ import {
   getTotalVillagerCount,
   projectJobs,
 } from '../../core/civilization/jobs.ts';
-import { Villager } from '../../core/civilization/villager.ts';
+import { AnyVillager } from '../../core/civilization/villager.ts';
 import { SessionSnapshot } from '../../types/session.ts';
 import {
   ConstructionToolSpec,
@@ -32,14 +32,14 @@ import { REUSED_TINY_TOWN_TILES } from '../components/civilization/spriteData.ts
 import { hashSceneSeed } from './focusSceneModel.ts';
 
 export interface WorkCrewMemberPose {
-  readonly villager: Villager;
+  readonly villager: AnyVillager;
   readonly side: 'left' | 'right';
   readonly facing: 'right' | 'left';
 }
 
 export interface WorkSubSceneModel {
   readonly job: ConstructionJob;
-  readonly villagers: readonly Villager[];
+  readonly villagers: readonly AnyVillager[];
   readonly members: readonly WorkCrewMemberPose[];
   readonly definitionId?: string;
   readonly subjectFootprint: GridFootprint;
@@ -56,7 +56,7 @@ export interface WorkSubSceneModel {
 
 export interface FocusWorkSceneBundle {
   readonly activeSubScenes: readonly WorkSubSceneModel[];
-  readonly idleVillagers: readonly Villager[];
+  readonly idleVillagers: readonly AnyVillager[];
 }
 
 const BACKDROP_TREE_POOL: readonly number[] = [
@@ -116,7 +116,10 @@ export function buildWorkSubSceneModels(
 
   const buildings = Array.isArray(civState.buildings) ? civState.buildings : [];
   const villagers = Array.isArray(civState.villagers) ? civState.villagers : [];
-  const totalCrew = getTotalVillagerCount(villagers, civState.founderRole);
+  const bronzeVillagers = Array.isArray(civState.bronzeVillagers)
+    ? civState.bronzeVillagers
+    : [];
+  const totalCrew = getTotalVillagerCount(villagers, civState.founderRole, bronzeVillagers);
 
   let effectiveJobs: readonly ConstructionJob[];
   let effectiveBuildings = buildings;
@@ -131,6 +134,7 @@ export function buildWorkSubSceneModels(
         grid: civState.grid,
         buildings,
         villagers,
+        bronzeVillagers,
         jobs: civState.jobs,
         founderRole: civState.founderRole,
         lastUpdated: civState.lastUpdated ?? 0,
@@ -150,6 +154,7 @@ export function buildWorkSubSceneModels(
         grid: fallbackGrid,
         buildings,
         villagers,
+        bronzeVillagers,
         jobs: civState.jobs,
         founderRole: civState.founderRole,
         lastUpdated: civState.lastUpdated ?? 0,
@@ -166,7 +171,8 @@ export function buildWorkSubSceneModels(
   const { assignments, idleVillagers } = assignVillagersToActiveJobs(
     effectiveJobs,
     villagers,
-    civState.founderRole
+    civState.founderRole,
+    bronzeVillagers
   );
 
   const activeSubScenes: WorkSubSceneModel[] = assignments

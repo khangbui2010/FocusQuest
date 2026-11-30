@@ -14,6 +14,14 @@ import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { DEFAULT_REWARD_CONFIG } from '../../core/reward/rewardEngine.ts';
 import { MultiplierRules } from '../../core/reward/multiplierRules.ts';
 import {
+  BRONZE_VILLAGER_GUILD_COIN_BONUS,
+  BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
+  BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
+  BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
+  BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
+  BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
+  BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
+  BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -231,6 +239,34 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
                 •{' '}
                 {t('help.villagerTribeRule', {
                   rate: Math.round(VILLAGER_COMPLETE_TRIBE_COIN_BONUS * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerSmithRule', {
+                  rate: Math.round(BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE * 100),
+                  cap: Math.round(BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerMerchantRule', {
+                  rate: Math.round(BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE * 100),
+                  cap: Math.round(BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerMasonRule', {
+                  rate: Math.round(BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE * 100),
+                  cap: Math.round(BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP * 100),
+                  minSec: BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerBronzeGuildRule', {
+                  rate: Math.round(BRONZE_VILLAGER_GUILD_COIN_BONUS * 100),
                 })}
               </p>
             </div>

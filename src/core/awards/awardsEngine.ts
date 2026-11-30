@@ -123,7 +123,8 @@ export function computeAwardMetrics(
   );
   const totalVillagers = getTotalVillagerCount(
     context.civilization.villagers,
-    context.civilization.founderRole
+    context.civilization.founderRole,
+    context.civilization.bronzeVillagers
   );
   const roleCounts = getVillagerRoleCounts(
     context.civilization.villagers,

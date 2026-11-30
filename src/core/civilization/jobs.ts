@@ -12,7 +12,7 @@
 import { GridMap } from './gridMap.ts';
 import { GridCoordinate, GridMapSnapshot } from './types.ts';
 import { BuildingInstance } from './buildingTypes.ts';
-import type { Villager } from './villager.ts';
+import type { AnyVillager, BronzeVillager, Villager } from './villager.ts';
 import {
   VillagerRole,
   isVillagerRole,
@@ -99,15 +99,18 @@ export function getUpgradeJobSpec(currentLevel: number): JobSpec {
 }
 
 /**
- * Computes total available villagers including permanent Founder villager (if chosen).
+ * Computes total available villagers including permanent Founder villager (if chosen)
+ * and Bronze Age specialists (if recruited).
  */
 export function getTotalVillagerCount(
   villagers?: readonly Pick<Villager, 'role'>[] | null,
-  founderRole?: VillagerRole | null
+  founderRole?: VillagerRole | null,
+  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null
 ): number {
-  const recruitedCount = Array.isArray(villagers) ? villagers.length : 0;
+  const stoneCount = Array.isArray(villagers) ? villagers.length : 0;
   const founderCount = founderRole && isVillagerRole(founderRole) ? 1 : 0;
-  return recruitedCount + founderCount;
+  const bronzeCount = Array.isArray(bronzeVillagers) ? bronzeVillagers.length : 0;
+  return stoneCount + founderCount + bronzeCount;
 }
 
 /**
@@ -239,9 +242,10 @@ export interface CrewSummary {
 export function getCrewSummary(
   jobs?: readonly ConstructionJob[] | null,
   villagers?: readonly Pick<Villager, 'role'>[] | null,
-  founderRole?: VillagerRole | null
+  founderRole?: VillagerRole | null,
+  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null
 ): CrewSummary {
-  const totalCrew = getTotalVillagerCount(villagers, founderRole);
+  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers);
   let busyCrew = 0;
   let activeCount = 0;
   let pendingCount = 0;
@@ -540,10 +544,15 @@ export function validateSessionJobAssignment(params: {
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly villagers?: readonly Pick<Villager, 'role'>[] | null;
   readonly founderRole?: VillagerRole | null;
+  readonly bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null;
   readonly assignedJobIds?: readonly string[];
 }): SessionJobAssignmentValidationResult {
   const jobs = Array.isArray(params.jobs) ? params.jobs : [];
-  const totalCrew = getTotalVillagerCount(params.villagers, params.founderRole);
+  const totalCrew = getTotalVillagerCount(
+    params.villagers,
+    params.founderRole,
+    params.bronzeVillagers
+  );
 
   if (params.assignedJobIds === undefined) {
     return { valid: true, totalAssignedCrew: 0, totalCrew };
@@ -656,32 +665,37 @@ export function validateSessionJobAssignment(params: {
 
 export interface ActiveJobCrewAssignment {
   readonly job: ConstructionJob;
-  readonly villagers: readonly Villager[];
+  readonly villagers: readonly AnyVillager[];
 }
 
 export interface AssignVillagersToJobsResult {
   readonly assignments: readonly ActiveJobCrewAssignment[];
   readonly assignedVillagerIds: ReadonlySet<string>;
-  readonly idleVillagers: readonly Villager[];
+  readonly idleVillagers: readonly AnyVillager[];
 }
 
 const FOUNDER_POOL_ID = 'founder_villager';
 
 /**
- * Deterministically maps real villagers (Founder first if present, then recruited villagers
+ * Deterministically maps real villagers (Founder first if present, then recruited Stone + Bronze villagers
  * ordered by `(recruitedAt, id)`) onto currently ACTIVE jobs (`<= 4`), giving each job
  * `job.crewRequired` distinct villagers without duplicating any villager across scenes.
  */
 export function assignVillagersToActiveJobs(
   jobs?: readonly ConstructionJob[] | null,
   villagers?: readonly Villager[] | null,
-  founderRole?: VillagerRole | null
+  founderRole?: VillagerRole | null,
+  bronzeVillagers?: readonly BronzeVillager[] | null
 ): AssignVillagersToJobsResult {
-  const recruited = Array.isArray(villagers)
-    ? [...villagers].sort((a, b) => a.recruitedAt - b.recruitedAt || a.id.localeCompare(b.id))
-    : [];
+  const combinedRecruited: AnyVillager[] = [
+    ...(Array.isArray(villagers) ? villagers : []),
+    ...(Array.isArray(bronzeVillagers) ? bronzeVillagers : []),
+  ];
+  const recruited = [...combinedRecruited].sort(
+    (a, b) => a.recruitedAt - b.recruitedAt || a.id.localeCompare(b.id)
+  );
 
-  const pool: Villager[] = [];
+  const pool: AnyVillager[] = [];
   if (
     founderRole &&
     isVillagerRole(founderRole) &&
@@ -701,7 +715,7 @@ export function assignVillagersToActiveJobs(
 
   for (const job of activeJobs) {
     const need = Math.max(0, Math.floor(job.crewRequired));
-    const allocated: Villager[] = [];
+    const allocated: AnyVillager[] = [];
     for (let k = 0; k < need && cursor < pool.length; k += 1) {
       const villager = pool[cursor];
       cursor += 1;
@@ -726,6 +740,7 @@ export interface AdvanceableCivilizationState {
   readonly grid: GridMapSnapshot;
   readonly buildings: readonly BuildingInstance[];
   readonly villagers?: readonly Villager[];
+  readonly bronzeVillagers?: readonly BronzeVillager[];
   readonly jobs?: readonly ConstructionJob[];
   readonly founderRole?: VillagerRole | null;
   readonly lastUpdated: number;
@@ -750,7 +765,11 @@ export function advanceJobs<T extends AdvanceableCivilizationState>(
     return civState;
   }
 
-  const totalCrew = getTotalVillagerCount(civState.villagers, civState.founderRole);
+  const totalCrew = getTotalVillagerCount(
+    civState.villagers,
+    civState.founderRole,
+    civState.bronzeVillagers
+  );
   let timeLeft =
     typeof validSeconds === 'number' && Number.isFinite(validSeconds) && validSeconds > 0
       ? Math.floor(validSeconds)

@@ -11,12 +11,18 @@
  */
 
 import {
+  BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
+  BRONZE_VILLAGER_BASE_RECRUIT_COST,
+  BRONZE_VILLAGER_RECRUIT_COST_RATIO,
   VILLAGER_BASE_RECRUIT_COST,
   VILLAGER_RECRUIT_COST_RATIO,
   VILLAGER_CAPACITY_PER_CAVE_LEVEL,
 } from './constants.ts';
 import {
+  AnyVillagerRole,
+  BronzeVillagerRole,
   VillagerRole,
+  isBronzeVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import { BuildingInstance } from './buildingTypes.ts';
@@ -28,6 +34,7 @@ import {
 } from './jobs.ts';
 
 export const VILLAGE_CAVE_DEFINITION_ID = 'stone_age_study_cave';
+export const BRONZE_LONGHOUSE_DEFINITION_ID = 'bronze_longhouse';
 export const FOUNDER_VILLAGER_ID = 'founder_villager';
 
 export interface Villager {
@@ -36,22 +43,35 @@ export interface Villager {
   readonly recruitedAt: number;
 }
 
+export interface BronzeVillager {
+  readonly id: string;
+  readonly role: BronzeVillagerRole;
+  readonly recruitedAt: number;
+}
+
+export type AnyVillager = Villager | BronzeVillager;
+
 /**
- * Pure helper returning villagers including the free Founder Villager (if selected),
+ * Pure helper returning Stone Age + Bronze Age villagers including the free Founder Villager (if selected),
  * used for rendering on MapGridView and FocusSceneArea.
  */
 export function getEffectiveVillagersForDisplay(
   villagers: readonly Villager[] | null | undefined,
-  founderRole?: VillagerRole | null
-): readonly Villager[] {
-  const base = Array.isArray(villagers) ? villagers : [];
-  if (!founderRole || !isVillagerRole(founderRole)) {
-    return base;
+  founderRole?: VillagerRole | null,
+  bronzeVillagers?: readonly BronzeVillager[] | null
+): readonly AnyVillager[] {
+  const stoneBase: readonly Villager[] = Array.isArray(villagers) ? villagers : [];
+  const bronzeBase: readonly BronzeVillager[] = Array.isArray(bronzeVillagers)
+    ? bronzeVillagers
+    : [];
+  const withFounder: readonly AnyVillager[] =
+    founderRole && isVillagerRole(founderRole) && !stoneBase.some((v) => v.id === FOUNDER_VILLAGER_ID)
+      ? [{ id: FOUNDER_VILLAGER_ID, role: founderRole, recruitedAt: 0 }, ...stoneBase]
+      : stoneBase;
+  if (bronzeBase.length === 0) {
+    return withFounder;
   }
-  if (base.some((v) => v.id === FOUNDER_VILLAGER_ID)) {
-    return base;
-  }
-  return [{ id: FOUNDER_VILLAGER_ID, role: founderRole, recruitedAt: 0 }, ...base];
+  return [...withFounder, ...bronzeBase];
 }
 
 export type RecruitFailureReason =
@@ -71,8 +91,30 @@ export interface RecruitEvaluationResult {
 
 export interface VillagerIdleSpot {
   readonly villagerId: string;
-  readonly role: VillagerRole;
+  readonly role: AnyVillagerRole;
   readonly coordinate: GridCoordinate;
+}
+
+export type BronzeRecruitFailureReason =
+  | 'CIV_INVALID_VILLAGER_ROLE'
+  | 'CIV_NO_BRONZE_LONGHOUSE'
+  | 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED'
+  | 'CIV_VILLAGER_INSUFFICIENT_COINS';
+
+export interface BronzeRecruitEvaluationResult {
+  readonly canRecruit: boolean;
+  readonly reason?: BronzeRecruitFailureReason;
+  readonly cost: number;
+  readonly capacity: number;
+  readonly currentCount: number;
+  readonly shortfallCoins?: number;
+}
+
+export interface EvaluateBronzeRecruitmentInput {
+  readonly longhouseBuilding?: BuildingInstance;
+  readonly bronzeVillagers?: readonly BronzeVillager[];
+  readonly playerCoins: number;
+  readonly role: unknown;
 }
 
 export interface EvaluateRecruitmentInput {
@@ -209,6 +251,131 @@ export function applyRecruitment(
   return [...villagers, newVillager];
 }
 
+/**
+ * Finds the active Bronze Longhouse instance on the map (or undefined if absent or still under construction).
+ */
+export function findBronzeLonghouse(
+  buildings: readonly BuildingInstance[],
+  jobs?: readonly ConstructionJob[] | null
+): BuildingInstance | undefined {
+  for (const building of buildings) {
+    if (
+      building.definitionId === BRONZE_LONGHOUSE_DEFINITION_ID &&
+      !isBuildingUnderConstruction(building.id, jobs)
+    ) {
+      return building;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Calculates Bronze villager capacity granted by Bronze Longhouse level.
+ * Each level grants +2 slots (Lv 1: 2, ..., Lv 5: 10). Returns 0 if absent or invalid.
+ */
+export function getBronzeVillagerCapacity(
+  longhouseBuilding: Pick<BuildingInstance, 'level'> | null | undefined
+): number {
+  if (
+    !longhouseBuilding ||
+    typeof longhouseBuilding.level !== 'number' ||
+    !Number.isInteger(longhouseBuilding.level) ||
+    longhouseBuilding.level < 1
+  ) {
+    return 0;
+  }
+  return longhouseBuilding.level * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL;
+}
+
+/**
+ * Calculates the Focus Coins cost to recruit the next Bronze Age villager given `currentBronzeCount` (independent of Stone Cave/Founder):
+ * Cost = Math.round(120 * 1.28^currentBronzeCount)
+ * Slots 0..9: [120, 154, 197, 252, 322, 412, 528, 676, 865, 1107] (total 4,633 Coins).
+ */
+export function getBronzeVillagerRecruitCost(currentBronzeCount: number): number {
+  const count =
+    typeof currentBronzeCount === 'number' &&
+    Number.isFinite(currentBronzeCount) &&
+    currentBronzeCount >= 0
+      ? Math.floor(currentBronzeCount)
+      : 0;
+  const rawCost =
+    BRONZE_VILLAGER_BASE_RECRUIT_COST * Math.pow(BRONZE_VILLAGER_RECRUIT_COST_RATIO, count);
+  return Math.round(rawCost);
+}
+
+/**
+ * Pure evaluator checking Bronze role validity, completed Longhouse existence, capacity, and player Coins.
+ */
+export function evaluateBronzeRecruitment(
+  input: EvaluateBronzeRecruitmentInput
+): BronzeRecruitEvaluationResult {
+  const { longhouseBuilding, bronzeVillagers = [], playerCoins, role } = input;
+  const currentCount = Array.isArray(bronzeVillagers) ? bronzeVillagers.length : 0;
+  const capacity = getBronzeVillagerCapacity(longhouseBuilding);
+  const cost = getBronzeVillagerRecruitCost(currentCount);
+
+  if (!isBronzeVillagerRole(role)) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_INVALID_VILLAGER_ROLE',
+      cost,
+      capacity,
+      currentCount,
+    };
+  }
+
+  if (!longhouseBuilding) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_NO_BRONZE_LONGHOUSE',
+      cost,
+      capacity: 0,
+      currentCount,
+    };
+  }
+
+  if (currentCount >= capacity) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED',
+      cost,
+      capacity,
+      currentCount,
+    };
+  }
+
+  if (typeof playerCoins !== 'number' || !Number.isFinite(playerCoins) || playerCoins < cost) {
+    const safeBalance =
+      typeof playerCoins === 'number' && Number.isFinite(playerCoins) ? playerCoins : 0;
+    return {
+      canRecruit: false,
+      reason: 'CIV_VILLAGER_INSUFFICIENT_COINS',
+      cost,
+      capacity,
+      currentCount,
+      shortfallCoins: Math.max(0, cost - safeBalance),
+    };
+  }
+
+  return {
+    canRecruit: true,
+    cost,
+    capacity,
+    currentCount,
+  };
+}
+
+/**
+ * Pure applier: returns an immutable new Bronze villager list with `newVillager` appended.
+ */
+export function applyBronzeRecruitment(
+  bronzeVillagers: readonly BronzeVillager[],
+  newVillager: BronzeVillager
+): readonly BronzeVillager[] {
+  return [...bronzeVillagers, newVillager];
+}
+
 const PRIORITY_CAVE_ENTRANCE_OFFSETS: readonly [number, number][] = (() => {
   const offsets: [number, number][] = [
     // Row 1 directly south of 3x3 Cave entrance (cave bottom row is dy=0, so dy=1 is y+3)
@@ -266,7 +433,7 @@ const PRIORITY_CAVE_ENTRANCE_OFFSETS: readonly [number, number][] = (() => {
  * - Skips any villager if no free unlocked cell is available (never invents occupied/locked coords).
  */
 export function getVillagerIdleSpots(
-  villagers: readonly Villager[],
+  villagers: readonly AnyVillager[],
   cave: BuildingInstance | undefined,
   gridMap: GridMap
 ): readonly VillagerIdleSpot[] {

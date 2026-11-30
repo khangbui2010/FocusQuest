@@ -3,13 +3,13 @@ import {
   VILLAGER_CELL_PX,
   VILLAGER_SHEET_COLUMNS,
   VILLAGER_ANIMATIONS,
-  VillagerRole,
+  AnyVillagerRole,
   VillagerAnimationName,
-  getVillagerSheetUrl,
+  getAnyVillagerSheetUrl,
 } from './spriteRegistry.ts';
 
 export interface VillagerSpriteProps {
-  role: VillagerRole;
+  role: AnyVillagerRole;
   animation?: VillagerAnimationName;
   scale?: number;
   reducedMotion?: boolean;
@@ -21,7 +21,7 @@ export interface VillagerSpriteProps {
 }
 
 /**
- * SSR-safe, CSS-stepped sprite renderer for Stone Age villagers.
+ * SSR-safe, CSS-stepped sprite renderer for Stone Age & Bronze Age villagers.
  * Uses 64x64 RGBA native sheets (4 columns x 4 rows, 16x16 px cells).
  */
 export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
@@ -41,7 +41,7 @@ export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
 
   const anim = VILLAGER_ANIMATIONS[animation] ?? VILLAGER_ANIMATIONS.idle;
   const durationMs = anim.durationMs;
-  const sheetUrl = getVillagerSheetUrl(role);
+  const sheetUrl = getAnyVillagerSheetUrl(role);
 
   const combinedStyle: React.CSSProperties = {
     width: `${sizePx}px`,

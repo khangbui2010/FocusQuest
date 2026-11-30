@@ -70,7 +70,10 @@ import {
 } from './expansionCamera.ts';
 import { ExpansionRevealOverlay } from './ExpansionRevealOverlay.tsx';
 import { formatRewardAmount } from '../../utils/formatters.ts';
-import { getLocalizedBuildingName } from '../../utils/buildingI18n.ts';
+import {
+  getLocalizedBuildingName,
+  getLocalizedVillagerRoleName,
+} from '../../utils/buildingI18n.ts';
 import { MAP_CELL_PX, MAP_RENDER_MULTIPLIER } from './civilizationScale.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 
@@ -343,9 +346,10 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     () =>
       getEffectiveVillagersForDisplay(
         civilizationState.villagers ?? EMPTY_VILLAGERS,
-        civilizationState.founderRole
+        civilizationState.founderRole,
+        civilizationState.bronzeVillagers
       ),
-    [civilizationState.villagers, civilizationState.founderRole]
+    [civilizationState.villagers, civilizationState.founderRole, civilizationState.bronzeVillagers]
   );
 
   const villagerWanderStates = useVillagerWander({
@@ -1317,12 +1321,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
             {visibleEntryFrames.map(({ entry, frame }) => {
               const xPx = (frame.x - renderBox.minX) * CELL_SIZE;
               const yPx = (frame.y - renderBox.minY) * CELL_SIZE;
-              const roleLabel =
-                entry.villager.role === 'elder'
-                  ? t('civ.villager.role.elder')
-                  : entry.villager.role === 'crafter'
-                  ? t('civ.villager.role.crafter')
-                  : t('civ.villager.role.woodworker');
+              const roleLabel = getLocalizedVillagerRoleName(locale, entry.villager.role);
               const rowZIndex = Math.max(1, Math.round(frame.y) - renderBox.minY + 1);
               return (
                 <div

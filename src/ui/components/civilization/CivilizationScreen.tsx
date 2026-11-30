@@ -14,7 +14,11 @@ import {
   getCrewSummary,
   projectJobs,
 } from '../../../core/civilization/jobs.ts';
-import { Villager, findVillageCave } from '../../../core/civilization/villager.ts';
+import {
+  AnyVillager,
+  findBronzeLonghouse,
+  findVillageCave,
+} from '../../../core/civilization/villager.ts';
 import { calculatePlayerLevel } from '../../../core/economy/levelSystem.ts';
 import { PlayerEconomy } from '../../../types/economy.ts';
 import {
@@ -36,7 +40,11 @@ import {
   sendExtensionMessage,
   onStorageChange,
 } from '../../services/extensionClient.ts';
-import { VillagerRole } from './spriteRegistry.ts';
+import {
+  AnyVillagerRole,
+  VillagerRole,
+  isBronzeVillagerRole,
+} from './spriteRegistry.ts';
 import { CivilizationHeader } from './CivilizationHeader.tsx';
 import { MapGridView } from './MapGridView.tsx';
 import { BuildingCatalogPanel } from './BuildingCatalogPanel.tsx';
@@ -70,6 +78,8 @@ import {
   MAX_CONCURRENT_VILLAGER_ENTRIES,
   MapCameraViewportState,
   computeVillagerCaveEntryPlan,
+  computeVillagerLonghouseEntryPlan,
+  isBuildingVisibleInViewport,
   isCaveVisibleInViewport,
 } from './villagerEntryAnimation.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
@@ -122,7 +132,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [upgradeModalError, setUpgradeModalError] = useState<UiErrorPayload | null>(null);
   const [upgradeSuccessLevel, setUpgradeSuccessLevel] = useState<number | null>(null);
   const [recruitModalError, setRecruitModalError] = useState<UiErrorPayload | null>(null);
-  const [recruitSuccessRole, setRecruitSuccessRole] = useState<VillagerRole | null>(null);
+  const [recruitSuccessRole, setRecruitSuccessRole] = useState<AnyVillagerRole | null>(null);
   const [founderModalError, setFounderModalError] = useState<UiErrorPayload | null>(null);
   const [eraAdvanceStatus, setEraAdvanceStatus] =
     useState<EraAdvanceStatusResponseData | null>(null);
@@ -187,24 +197,45 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   }, []);
 
   const enqueueVillagerCaveEntry = useCallback(
-    (villager: Villager, nextCivState: CivilizationState) => {
+    (villager: AnyVillager, nextCivState: CivilizationState) => {
       if (prefersReducedMotion()) return;
       if (typeof document !== 'undefined' && document.hidden) return;
 
-      const cave = findVillageCave(nextCivState.buildings, nextCivState.jobs);
-      if (!cave) return;
-
       const cam = mapCameraStateRef.current;
-      if (cam && !isCaveVisibleInViewport({ cave, ...cam })) {
-        return;
+      const gridMap = GridMap.fromSnapshot(nextCivState.grid);
+      let plan = null;
+
+      if (isBronzeVillagerRole(villager.role)) {
+        const longhouse = findBronzeLonghouse(nextCivState.buildings, nextCivState.jobs);
+        if (!longhouse) return;
+        if (
+          cam &&
+          !isBuildingVisibleInViewport({
+            building: longhouse,
+            footprint: { width: 4, height: 2 },
+            ...cam,
+          })
+        ) {
+          return;
+        }
+        plan = computeVillagerLonghouseEntryPlan({
+          longhouse,
+          buildings: nextCivState.buildings,
+          gridMap,
+        });
+      } else {
+        const cave = findVillageCave(nextCivState.buildings, nextCivState.jobs);
+        if (!cave) return;
+        if (cam && !isCaveVisibleInViewport({ cave, ...cam })) {
+          return;
+        }
+        plan = computeVillagerCaveEntryPlan({
+          cave,
+          buildings: nextCivState.buildings,
+          gridMap,
+        });
       }
 
-      const gridMap = GridMap.fromSnapshot(nextCivState.grid);
-      const plan = computeVillagerCaveEntryPlan({
-        cave,
-        buildings: nextCivState.buildings,
-        gridMap,
-      });
       if (!plan) return;
 
       const prevTimer = villagerEntryTimersRef.current.get(villager.id);
@@ -528,7 +559,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       getCrewSummary(
         projectedCivState?.jobs ?? civState?.jobs,
         civState?.villagers,
-        civState?.founderRole
+        civState?.founderRole,
+        civState?.bronzeVillagers
       ),
     [projectedCivState, civState]
   );
@@ -746,7 +778,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     }
   };
 
-  const handleRecruitVillager = async (role: VillagerRole) => {
+  const handleRecruitVillager = async (role: AnyVillagerRole) => {
     if (isSubmitting || isExpansionFlowActive(flowStateRef.current)) return;
     setIsSubmitting(true);
     setErrorMsg(null);
@@ -1086,6 +1118,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         placedBuildings={civState?.buildings ?? []}
         placedJobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
         villagers={civState?.villagers ?? []}
+        bronzeVillagers={civState?.bronzeVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         totalCrew={crewSummary.totalCrew}
         onSelectBuilding={handleSelectBuildingForPlacement}
@@ -1106,6 +1139,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         onCancelJob={handleCancelJob}
         jobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
         villagers={civState?.villagers ?? []}
+        bronzeVillagers={civState?.bronzeVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         playerLevel={playerLevel}
         playerCoins={economy.focusCoins}
@@ -1132,6 +1166,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         playerLevel={playerLevel}
         playerCoins={economy.focusCoins}
         villagers={civState?.villagers ?? []}
+        bronzeVillagers={civState?.bronzeVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         onConfirm={handleConfirmExpandLand}
         onClose={handleCloseExpansionModal}

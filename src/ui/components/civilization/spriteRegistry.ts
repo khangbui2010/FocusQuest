@@ -140,6 +140,20 @@ export function getBronzeVillagerSheetUrl(role: string): string | null {
   return BRONZE_VILLAGER_SHEETS[role];
 }
 
+export const ALL_VILLAGER_ROLES = [
+  ...VILLAGER_ROLES,
+  ...BRONZE_VILLAGER_ROLES,
+] as const;
+export type AnyVillagerRole = (typeof ALL_VILLAGER_ROLES)[number];
+
+export function isAnyVillagerRole(role: unknown): role is AnyVillagerRole {
+  return isVillagerRole(role) || isBronzeVillagerRole(role);
+}
+
+export function getAnyVillagerSheetUrl(role: string): string | null {
+  return getVillagerSheetUrl(role) ?? getBronzeVillagerSheetUrl(role);
+}
+
 export function getVillagerAnimation(name: VillagerAnimationName): VillagerAnimationConfig {
   return VILLAGER_ANIMATIONS[name] ?? VILLAGER_ANIMATIONS.idle;
 }

@@ -15,9 +15,9 @@ import {
   MarkAwardsSeenResponseData,
 } from './awards.ts';
 import { ErrorParams } from './errors.ts';
-import { Villager } from '../core/civilization/villager.ts';
+import { AnyVillager } from '../core/civilization/villager.ts';
 import { ConstructionJob } from '../core/civilization/jobs.ts';
-import { VillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
+import { AnyVillagerRole, VillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
 
 export type MessageAction =
   | 'START_SESSION'
@@ -122,7 +122,7 @@ export interface ExpandLandPayload {
 }
 
 export interface RecruitVillagerPayload {
-  role: VillagerRole;
+  role: AnyVillagerRole;
 }
 
 export interface CancelConstructionJobPayload {
@@ -208,7 +208,7 @@ export interface ExpandLandResponseData {
 }
 
 export interface RecruitVillagerResponseData {
-  villager: Villager;
+  villager: AnyVillager;
   civilizationState: CivilizationState;
   economy: PlayerEconomy;
   cost: number;

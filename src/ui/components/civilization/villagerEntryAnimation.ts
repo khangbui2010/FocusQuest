@@ -1,7 +1,7 @@
 import { BuildingInstance } from '../../../core/civilization/buildingTypes.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
-import { Villager } from '../../../core/civilization/villager.ts';
+import { AnyVillager } from '../../../core/civilization/villager.ts';
 import { collectWalkableCells, coordKey } from '../../../core/civilization/villagerWander.ts';
 import {
   VillagerAnimationName,
@@ -41,7 +41,7 @@ export interface VillagerEntryPlan {
 }
 
 export interface ActiveVillagerEntry {
-  readonly villager: Villager;
+  readonly villager: AnyVillager;
   readonly plan: VillagerEntryPlan;
   readonly startedAt: number;
   readonly previewElapsedMs?: number;
@@ -159,20 +159,25 @@ export interface IsCaveVisibleInput extends MapCameraViewportState {
   readonly cave: BuildingInstance | undefined;
 }
 
+export interface IsBuildingVisibleInput extends MapCameraViewportState {
+  readonly building: BuildingInstance | undefined;
+  readonly footprint?: { readonly width: number; readonly height: number };
+}
+
 /**
  * Pure viewport visibility check matching MapGridView's centered stage transform:
  * `translate(pan.x, pan.y) scale(zoom)` with `transform-origin: center center`.
- * Returns `false` when Rock Shelter is panned offscreen or out of view after zooming.
  */
-export function isCaveVisibleInViewport({
-  cave,
+export function isBuildingVisibleInViewport({
+  building,
+  footprint = { width: 3, height: 3 },
   pan,
   zoom,
   viewport,
   renderBox,
   cellSize,
-}: IsCaveVisibleInput): boolean {
-  if (!cave) return false;
+}: IsBuildingVisibleInput): boolean {
+  if (!building) return false;
   if (
     !Number.isFinite(viewport.width) ||
     !Number.isFinite(viewport.height) ||
@@ -187,15 +192,15 @@ export function isCaveVisibleInViewport({
 
   const mapWidthPx = renderBox.width * cellSize;
   const mapHeightPx = renderBox.height * cellSize;
-  const caveStageLeft = (cave.position.x - renderBox.minX) * cellSize;
-  const caveStageTop = (cave.position.y - renderBox.minY) * cellSize;
-  const caveStageRight = (cave.position.x + 3 - renderBox.minX) * cellSize;
-  const caveStageBottom = (cave.position.y + 3 - renderBox.minY) * cellSize;
+  const stageLeft = (building.position.x - renderBox.minX) * cellSize;
+  const stageTop = (building.position.y - renderBox.minY) * cellSize;
+  const stageRight = (building.position.x + footprint.width - renderBox.minX) * cellSize;
+  const stageBottom = (building.position.y + footprint.height - renderBox.minY) * cellSize;
 
-  const vxLeft = viewport.width / 2 + pan.x + (caveStageLeft - mapWidthPx / 2) * zoom;
-  const vxRight = viewport.width / 2 + pan.x + (caveStageRight - mapWidthPx / 2) * zoom;
-  const vyTop = viewport.height / 2 + pan.y + (caveStageTop - mapHeightPx / 2) * zoom;
-  const vyBottom = viewport.height / 2 + pan.y + (caveStageBottom - mapHeightPx / 2) * zoom;
+  const vxLeft = viewport.width / 2 + pan.x + (stageLeft - mapWidthPx / 2) * zoom;
+  const vxRight = viewport.width / 2 + pan.x + (stageRight - mapWidthPx / 2) * zoom;
+  const vyTop = viewport.height / 2 + pan.y + (stageTop - mapHeightPx / 2) * zoom;
+  const vyBottom = viewport.height / 2 + pan.y + (stageBottom - mapHeightPx / 2) * zoom;
 
   return (
     vxRight > 0 &&
@@ -205,37 +210,53 @@ export function isCaveVisibleInViewport({
   );
 }
 
+/**
+ * Pure viewport visibility check matching MapGridView's centered stage transform:
+ * `translate(pan.x, pan.y) scale(zoom)` with `transform-origin: center center`.
+ * Returns `false` when Rock Shelter is panned offscreen or out of view after zooming.
+ */
+export function isCaveVisibleInViewport({
+  cave,
+  pan,
+  zoom,
+  viewport,
+  renderBox,
+  cellSize,
+}: IsCaveVisibleInput): boolean {
+  return isBuildingVisibleInViewport({
+    building: cave,
+    footprint: { width: 3, height: 3 },
+    pan,
+    zoom,
+    viewport,
+    renderBox,
+    cellSize,
+  });
+}
+
 export interface ComputeVillagerCaveEntryInput {
   readonly cave: BuildingInstance | undefined;
   readonly buildings: readonly BuildingInstance[];
   readonly gridMap: GridMap;
 }
 
-/**
- * Pure planner computing a UI-only entry path for a newly recruited villager
- * walking into the 3x3 Rock Shelter doorway (`cave.x + 1, cave.y + 2`).
- *
- * Handles:
- * 1. `walk-from-edge`: reachable unlocked forest/settlement perimeter -> entrance -> doorway.
- * 2. `fade-in-settlement`: walled enclave (no forest edge reachable) -> fade-in & walk -> doorway.
- * 3. `doorway-settle`: boxed-in doorway (`entrance` locked or occupied) -> brief <500ms settle.
- */
-export function computeVillagerCaveEntryPlan({
-  cave,
+export interface ComputeVillagerLonghouseEntryInput {
+  readonly longhouse: BuildingInstance | undefined;
+  readonly buildings: readonly BuildingInstance[];
+  readonly gridMap: GridMap;
+}
+
+function computeDoorwayEntryPlan({
+  doorwayCell,
+  entranceCell,
   buildings,
   gridMap,
-}: ComputeVillagerCaveEntryInput): VillagerEntryPlan | null {
-  if (!cave) return null;
-
-  const doorwayCell: GridCoordinate = {
-    x: cave.position.x + 1,
-    y: cave.position.y + 2,
-  };
-  const entranceCell: GridCoordinate = {
-    x: cave.position.x + 1,
-    y: cave.position.y + 3,
-  };
-
+}: {
+  doorwayCell: GridCoordinate;
+  entranceCell: GridCoordinate;
+  buildings: readonly BuildingInstance[];
+  gridMap: GridMap;
+}): VillagerEntryPlan {
   const { walkableSet } = collectWalkableCells(gridMap, buildings);
   const entranceKey = coordKey(entranceCell);
 
@@ -338,6 +359,42 @@ export function computeVillagerCaveEntryPlan({
     totalDurationMs,
     initialDirection,
   };
+}
+
+/**
+ * Pure planner computing a UI-only entry path for a newly recruited villager
+ * walking into the 3x3 Rock Shelter doorway (`cave.x + 1, cave.y + 2`).
+ */
+export function computeVillagerCaveEntryPlan({
+  cave,
+  buildings,
+  gridMap,
+}: ComputeVillagerCaveEntryInput): VillagerEntryPlan | null {
+  if (!cave) return null;
+  return computeDoorwayEntryPlan({
+    doorwayCell: { x: cave.position.x + 1, y: cave.position.y + 2 },
+    entranceCell: { x: cave.position.x + 1, y: cave.position.y + 3 },
+    buildings,
+    gridMap,
+  });
+}
+
+/**
+ * Pure planner computing a UI-only entry path for a newly recruited Bronze villager
+ * walking into the 4x2 Bronze Longhouse doorway (`longhouse.x + 1, longhouse.y + 1`).
+ */
+export function computeVillagerLonghouseEntryPlan({
+  longhouse,
+  buildings,
+  gridMap,
+}: ComputeVillagerLonghouseEntryInput): VillagerEntryPlan | null {
+  if (!longhouse) return null;
+  return computeDoorwayEntryPlan({
+    doorwayCell: { x: longhouse.position.x + 1, y: longhouse.position.y + 1 },
+    entranceCell: { x: longhouse.position.x + 1, y: longhouse.position.y + 2 },
+    buildings,
+    gridMap,
+  });
 }
 
 /**

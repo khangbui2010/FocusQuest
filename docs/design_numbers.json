@@ -45,12 +45,22 @@
     "totalPlaceJobSeconds": 122400,
     "totalUpgradeJobSeconds": 138000,
     "totalBuildingJobSeconds": 260400,
-    "villagerRecruitment5c2c2Proposal": {
+    "villagerRecruitment": {
       "baseCost": 120,
       "costRatio": 1.28,
       "maxPaidVillagers": 10,
       "costs_n0to9": [120, 154, 197, 252, 322, 412, 528, 676, 865, 1107],
       "total_n0to9": 4633
+    },
+    "villagerBuffs": {
+      "smithPlaceDiscountRate": 0.05,
+      "smithPlaceDiscountCap": 0.2,
+      "merchantCoinBonusRate": 0.05,
+      "merchantCoinBonusCap": 0.2,
+      "masonTimeDiscountRate": 0.05,
+      "masonTimeDiscountCap": 0.2,
+      "masonMinDurationSeconds": 60,
+      "bronzeGuildCoinBonus": 0.1
     }
   },
   "combinedSettlement": {

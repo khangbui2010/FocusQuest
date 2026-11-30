@@ -85,7 +85,8 @@ test('Migration v3: upgrades v2 -> v3 preserving 100% of player data with zero h
     language: 'vi',
     chimeEnabled: true,
   };
-  const v2Civ: CivilizationState = createInitialCivilizationState();
+  const { bronzeVillagers: _legacyOmitted, ...v2CivBase } = createInitialCivilizationState();
+  const v2Civ: CivilizationState = v2CivBase;
   const v2Session: SessionSnapshot = {
     id: 'active-v2-sess',
     mode: 'COUNTDOWN',

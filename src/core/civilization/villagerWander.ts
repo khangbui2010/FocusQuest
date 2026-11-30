@@ -18,12 +18,12 @@ import { GridMap } from './gridMap.ts';
 import { getFootprintCoordinates } from './placementValidator.ts';
 import { GridCoordinate } from './types.ts';
 import {
-  Villager,
+  AnyVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   findVillageCave,
   getVillagerIdleSpots,
 } from './villager.ts';
-import { VillagerRole } from '../../ui/components/civilization/spriteRegistry.ts';
+import { AnyVillagerRole } from '../../ui/components/civilization/spriteRegistry.ts';
 
 export const VILLAGER_WANDER_TICK_MS = 700;
 export const MAX_WANDER_PATH_STEPS = 12;
@@ -34,7 +34,7 @@ export type VillagerAnimationName = 'idle' | 'walk_down' | 'walk_right' | 'walk_
 
 export interface VillagerWanderState {
   readonly villagerId: string;
-  readonly role: VillagerRole;
+  readonly role: AnyVillagerRole;
   readonly recruitedAt: number;
   readonly cell: GridCoordinate;
   readonly facing: HorizontalFacing;
@@ -67,6 +67,16 @@ const BUILDING_ATTRACTOR_WEIGHTS: Readonly<Record<string, number>> = Object.free
   stone_age_food_cache: 5,
   stone_age_study_cave: 2,
   stone_age_totem: 2,
+  bronze_town_hall: 8,
+  bronze_longhouse: 5,
+  bronze_market_stall: 5,
+  bronze_irrigated_field: 5,
+  bronze_grain_silo: 5,
+  bronze_craft_workshop: 5,
+  bronze_forge: 5,
+  bronze_scribe_hall: 4,
+  bronze_apiary: 2,
+  bronze_watchtower: 2,
 });
 
 const CARDINAL_DELTAS: ReadonlyArray<readonly [number, number]> = Object.freeze([
@@ -161,7 +171,7 @@ function randomInt(rng: () => number, minInclusive: number, maxInclusive: number
   return minInclusive + Math.floor(rng() * (maxInclusive - minInclusive + 1));
 }
 
-function sortVillagersStable(villagers: readonly Villager[]): readonly Villager[] {
+function sortVillagersStable(villagers: readonly AnyVillager[]): readonly AnyVillager[] {
   return [...villagers].sort(
     (a, b) => a.recruitedAt - b.recruitedAt || a.id.localeCompare(b.id)
   );
@@ -478,7 +488,7 @@ function findNearestFreeWalkableCell(
  * Initializes villager wander states deterministically at V2 idle spots around the Cave.
  */
 export function createInitialWanderStates(
-  villagers: readonly Villager[],
+  villagers: readonly AnyVillager[],
   world: WanderWorld
 ): readonly VillagerWanderState[] {
   if (villagers.length === 0 || world.walkableCells.length === 0) {
@@ -582,7 +592,7 @@ export function revalidateWanderStates(
  */
 export function syncWanderStates(
   prevStates: readonly VillagerWanderState[],
-  villagers: readonly Villager[],
+  villagers: readonly AnyVillager[],
   world: WanderWorld,
   isInitialHydration = false
 ): readonly VillagerWanderState[] {

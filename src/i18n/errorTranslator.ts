@@ -139,6 +139,9 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_VILLAGER_INSUFFICIENT_COINS',
   'CIV_CAVE_HAS_VILLAGERS',
   'CIV_VILLAGE_CAVE_LIMIT_REACHED',
+  'CIV_NO_BRONZE_LONGHOUSE',
+  'CIV_BRONZE_VILLAGER_CAPACITY_REACHED',
+  'CIV_LONGHOUSE_HAS_VILLAGERS',
   'CIV_NOT_ENOUGH_VILLAGERS',
   'CIV_BUILDING_UNDER_CONSTRUCTION',
   'CIV_JOB_NOT_FOUND',
@@ -297,6 +300,8 @@ const EXACT_VI_ERROR_MAP: Record<string, string> = {
   'Expansion request failed.': 'Yêu cầu mở rộng lãnh thổ thất bại.',
   'You need a Rock Shelter to recruit villagers.': 'Bạn cần xây Hang trú ẩn trước khi tuyển dân làng.',
   'You need a Meditation Cave to recruit villagers.': 'Bạn cần xây Hang trú ẩn trước khi tuyển dân làng.',
+  'You need a completed Bronze Longhouse to recruit Bronze Age specialists.':
+    'Bạn cần hoàn thành Nhà Dài Đồng trước khi tuyển dân làng Đồ Đồng.',
   'RECRUIT_VILLAGER requires a valid villager role (elder | crafter | woodworker).':
     'Vai trò dân làng không hợp lệ (chỉ hỗ trợ elder | crafter | woodworker).',
   'RECRUIT_VILLAGER requires a valid villager role.': 'Vai trò dân làng không hợp lệ.',
@@ -985,6 +990,31 @@ function translateByErrorCode(
         : bName
           ? `Only ${limit} "${bName}" may be built on the map (${current}/${limit} placed).`
           : `Only ${limit} Rock Shelter may be built on the map (${current}/${limit} placed).`;
+    }
+    case 'CIV_NO_BRONZE_LONGHOUSE':
+      return isVi
+        ? 'Bạn cần hoàn thành Nhà Dài Đồng trước khi tuyển dân làng Đồ Đồng.'
+        : 'You need a completed Bronze Longhouse to recruit Bronze villagers.';
+    case 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED': {
+      const current = str('currentCount');
+      const capacity = str('capacity');
+      return isVi
+        ? current && capacity
+          ? `Nhà Dài Đồng đã đạt sức chứa tối đa (${current}/${capacity}). Hãy nâng cấp Nhà Dài Đồng để thêm chỗ.`
+          : 'Nhà Dài Đồng đã đạt sức chứa tối đa. Hãy nâng cấp Nhà Dài Đồng để thêm chỗ.'
+        : current && capacity
+          ? `Bronze Longhouse capacity reached (${current}/${capacity}). Upgrade your Bronze Longhouse to house more Bronze villagers.`
+          : 'Bronze Longhouse capacity reached. Upgrade your Bronze Longhouse to house more Bronze villagers.';
+    }
+    case 'CIV_LONGHOUSE_HAS_VILLAGERS': {
+      const count = str('count');
+      return isVi
+        ? count
+          ? `Không thể phá dỡ Nhà Dài Đồng khi đang có ${count} dân làng Đồ Đồng sinh sống.`
+          : 'Không thể phá dỡ Nhà Dài Đồng khi vẫn còn dân làng Đồ Đồng sinh sống.'
+        : count
+          ? `Cannot demolish Bronze Longhouse while ${count} Bronze villagers live in it.`
+          : 'Cannot demolish Bronze Longhouse while Bronze villagers still live in it.';
     }
     case 'CIV_NOT_ENOUGH_VILLAGERS': {
       const required = str('requiredCrew', '1');

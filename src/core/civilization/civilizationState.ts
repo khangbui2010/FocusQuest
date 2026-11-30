@@ -17,8 +17,12 @@ import {
 import { getBuildingDefinition } from './buildingCatalog.ts';
 import { getEffectiveMaxLevel } from './eraRules.ts';
 import {
+  BronzeVillager,
+  FOUNDER_VILLAGER_ID,
   Villager,
+  findBronzeLonghouse,
   findVillageCave,
+  getBronzeVillagerCapacity,
   getVillagerCapacity,
 } from './villager.ts';
 import {
@@ -29,6 +33,7 @@ import {
 import { CHUNK_HEIGHT, CHUNK_WIDTH } from './constants.ts';
 import {
   VillagerRole,
+  isBronzeVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 
@@ -43,6 +48,7 @@ export interface CivilizationState {
   readonly grid: GridMapSnapshot;
   readonly buildings: readonly BuildingInstance[];
   readonly villagers?: readonly Villager[];
+  readonly bronzeVillagers?: readonly BronzeVillager[];
   readonly jobs?: readonly ConstructionJob[];
   readonly founderRole?: VillagerRole | null;
   readonly lastUpdated: number;
@@ -70,6 +76,7 @@ export function createInitialCivilizationState(): CivilizationState {
     grid: initialMap.toSnapshot(),
     buildings: [],
     villagers: [],
+    bronzeVillagers: [],
     jobs: [],
     founderRole: null,
     lastUpdated: Date.now(),
@@ -368,13 +375,16 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
       }
 
       const validVillagers = Array.isArray(s.villagers) ? s.villagers : [];
+      const validBronzeVillagers = Array.isArray(s.bronzeVillagers) ? s.bronzeVillagers : [];
       const validFounder = isVillagerRole(s.founderRole) ? s.founderRole : null;
-      const totalCrew = getTotalVillagerCount(validVillagers, validFounder);
+      const totalCrew = getTotalVillagerCount(validVillagers, validFounder, validBronzeVillagers);
       if (busyCrew > totalCrew) {
         errors.push(`Busy crew (${busyCrew}) exceeds total villagers (${totalCrew})`);
       }
     }
   }
+
+  const seenAllVillagerIds = new Set<string>([FOUNDER_VILLAGER_ID]);
 
   // 8. Villagers invariant validation (if present; undefined remains valid for pre-v4 compatibility)
   if (s.villagers !== undefined) {
@@ -394,6 +404,7 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
           errors.push(`Duplicate villager id detected: "${v.id}"`);
         } else {
           seenVillagerIds.add(v.id);
+          seenAllVillagerIds.add(v.id);
         }
         if (!isVillagerRole(v.role)) {
           errors.push(`Villager "${String(v.id)}" has invalid role "${String(v.role)}"`);
@@ -416,6 +427,50 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
       } else if (s.villagers.length > capacity) {
         errors.push(
           `Villager count (${s.villagers.length}) exceeds Cave capacity (${capacity})`
+        );
+      }
+    }
+  }
+
+  // 9. Bronze villagers invariant validation (if present; undefined remains valid for pre-5C-2c-2 saves)
+  if (s.bronzeVillagers !== undefined) {
+    if (!Array.isArray(s.bronzeVillagers)) {
+      errors.push('Bronze villagers must be an array when defined');
+    } else {
+      for (let i = 0; i < s.bronzeVillagers.length; i++) {
+        const bv = s.bronzeVillagers[i] as Partial<BronzeVillager>;
+        if (!bv || typeof bv !== 'object') {
+          errors.push(`BronzeVillager[${i}] must be a non-null object`);
+          continue;
+        }
+        if (typeof bv.id !== 'string' || bv.id.trim().length === 0) {
+          errors.push(`BronzeVillager[${i}] has invalid or empty id`);
+        } else if (seenAllVillagerIds.has(bv.id)) {
+          errors.push(`Duplicate villager id detected: "${bv.id}"`);
+        } else {
+          seenAllVillagerIds.add(bv.id);
+        }
+        if (!isBronzeVillagerRole(bv.role)) {
+          errors.push(`BronzeVillager "${String(bv.id)}" has invalid role "${String(bv.role)}"`);
+        }
+        if (
+          typeof bv.recruitedAt !== 'number' ||
+          !Number.isFinite(bv.recruitedAt) ||
+          bv.recruitedAt < 0
+        ) {
+          errors.push(
+            `BronzeVillager "${String(bv.id)}" has invalid recruitedAt: ${String(bv.recruitedAt)}`
+          );
+        }
+      }
+
+      const longhouse = findBronzeLonghouse(s.buildings, safeJobs);
+      const bronzeCapacity = getBronzeVillagerCapacity(longhouse);
+      if (s.bronzeVillagers.length > 0 && !longhouse) {
+        errors.push('Bronze villagers cannot exist without an active Bronze Longhouse on the map');
+      } else if (s.bronzeVillagers.length > bronzeCapacity) {
+        errors.push(
+          `Bronze villager count (${s.bronzeVillagers.length}) exceeds Longhouse capacity (${bronzeCapacity})`
         );
       }
     }

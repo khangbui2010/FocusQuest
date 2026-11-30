@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BuildingInstance } from '../../../core/civilization/buildingTypes.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
-import { Villager } from '../../../core/civilization/villager.ts';
+import { AnyVillager } from '../../../core/civilization/villager.ts';
 import {
   VILLAGER_WANDER_TICK_MS,
   VillagerWanderState,
@@ -13,7 +13,7 @@ import {
 } from '../../../core/civilization/villagerWander.ts';
 
 export interface UseVillagerWanderOptions {
-  readonly villagers: readonly Villager[];
+  readonly villagers: readonly AnyVillager[];
   readonly buildings: readonly BuildingInstance[];
   readonly gridMap: GridMap;
   readonly isPaused: boolean;

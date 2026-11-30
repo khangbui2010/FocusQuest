@@ -104,7 +104,7 @@ test('Packaging Guard: public/ contains zero local audio files', () => {
 test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ exists in EN_MESSAGES and VI_MESSAGES', async () => {
   const { getAllBuildingDefinitions } = await import('../../src/core/civilization/buildingCatalog.ts');
   const { ALL_QUEST_DEFINITIONS } = await import('../../src/core/quests/questCatalog.ts');
-  const { VILLAGER_ROLES } = await import('../../src/ui/components/civilization/spriteRegistry.ts');
+  const { ALL_VILLAGER_ROLES } = await import('../../src/ui/components/civilization/spriteRegistry.ts');
   const { CIVILIZATION_ERAS } = await import('../../src/core/civilization/buildingTypes.ts');
 
   const devPrefix = `${path.join(ROOT_DIR, 'src', 'dev')}${path.sep}`;
@@ -162,7 +162,7 @@ test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ e
     while ((tm = templateCallRe.exec(code)) !== null) {
       const tpl = tm[1];
       if (tpl === 'civ.villager.role.${v.role}' || tpl === 'civ.villager.role.${role}' || tpl === 'civ.villager.role.${recruitSuccessRole}') {
-        for (const role of VILLAGER_ROLES) {
+        for (const role of ALL_VILLAGER_ROLES) {
           const resolved = `civ.villager.role.${role}`;
           if (!enSet.has(resolved) || !viSet.has(resolved)) {
             missingKeys.push(`${rel} -> '${resolved}'`);

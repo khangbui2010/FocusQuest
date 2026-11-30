@@ -19,6 +19,16 @@ import {
 } from '../../src/core/civilization/civilizationState.ts';
 import {
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
+  BRONZE_VILLAGER_BASE_RECRUIT_COST,
+  BRONZE_VILLAGER_GUILD_COIN_BONUS,
+  BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
+  BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
+  BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
+  BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
+  BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
+  BRONZE_VILLAGER_RECRUIT_COST_RATIO,
+  BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
+  BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
   CHUNK_HEIGHT,
   CHUNK_WIDTH,
   ERA_ADVANCE_ENABLED,
@@ -37,7 +47,12 @@ import {
   getExpansionCost,
   getExpansionRequiredLevel,
 } from '../../src/core/civilization/landExpansion.ts';
-import { evaluateRecruitment, getVillagerRecruitCost } from '../../src/core/civilization/villager.ts';
+import {
+  evaluateBronzeRecruitment,
+  evaluateRecruitment,
+  getBronzeVillagerRecruitCost,
+  getVillagerRecruitCost,
+} from '../../src/core/civilization/villager.ts';
 import { applyCostDiscount } from '../../src/core/civilization/villagerBuffs.ts';
 import { CURRENT_SCHEMA_VERSION } from '../../src/storage/migrations/migrationRunner.ts';
 
@@ -88,12 +103,22 @@ interface DesignNumbersJson {
     totalPlaceJobSeconds: number;
     totalUpgradeJobSeconds: number;
     totalBuildingJobSeconds: number;
-    villagerRecruitment5c2c2Proposal: {
+    villagerRecruitment: {
       baseCost: number;
       costRatio: number;
       maxPaidVillagers: number;
       costs_n0to9: number[];
       total_n0to9: number;
+    };
+    villagerBuffs: {
+      smithPlaceDiscountRate: number;
+      smithPlaceDiscountCap: number;
+      merchantCoinBonusRate: number;
+      merchantCoinBonusCap: number;
+      masonTimeDiscountRate: number;
+      masonTimeDiscountCap: number;
+      masonMinDurationSeconds: number;
+      bronzeGuildCoinBonus: number;
     };
   };
   combinedSettlement: {
@@ -337,16 +362,32 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
   const longhouseDef = getBuildingDefinition('bronze_longhouse')!;
   const longhouseMaxLv = getEffectiveMaxLevel(longhouseDef, 'BRONZE_AGE');
   const longhouseGross = calculateTotalBuildingCoinsSpent(longhouseDef, longhouseMaxLv);
-  const bronzeRecruitProposal: number[] = [];
-  for (let n = 0; n < designNumbers.bronzeAge.villagerRecruitment5c2c2Proposal.maxPaidVillagers; n += 1) {
-    bronzeRecruitProposal.push(
-      Math.round(
-        designNumbers.bronzeAge.villagerRecruitment5c2c2Proposal.baseCost *
-          Math.pow(designNumbers.bronzeAge.villagerRecruitment5c2c2Proposal.costRatio, n)
-      )
-    );
+  const longhouseLv5 = {
+    id: 'longhouse_test',
+    definitionId: 'bronze_longhouse',
+    position: { x: 0, y: 0 },
+    level: longhouseMaxLv,
+    placedAt: 1,
+  };
+  const bronzeRecruitCosts: number[] = [];
+  for (let n = 0; n < designNumbers.bronzeAge.villagerRecruitment.maxPaidVillagers; n += 1) {
+    const mockBronze = Array.from({ length: n }, (_, k) => ({
+      id: `bv_${k}`,
+      role: 'smith' as const,
+      recruitedAt: k,
+    }));
+    const evalRes = evaluateBronzeRecruitment({
+      longhouseBuilding: longhouseLv5,
+      bronzeVillagers: mockBronze,
+      playerCoins: Number.MAX_SAFE_INTEGER,
+      role: 'merchant',
+    });
+    assert.equal(evalRes.canRecruit, true);
+    assert.equal(evalRes.cost, getBronzeVillagerRecruitCost(n));
+    bronzeRecruitCosts.push(evalRes.cost);
   }
 
+  assert.equal(designNumbers.schema.eraAdvanceEnabled, false);
   assert.equal(designNumbers.bronzeAge.buildingTypesCount, BRONZE_AGE_BUILDING_DEFINITIONS.length);
   assert.equal(designNumbers.bronzeAge.maxNewBuildings, bronzeCount);
   assert.equal(designNumbers.bronzeAge.maxBuildingCells, bronzeCells);
@@ -365,14 +406,26 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
     designNumbers.bronzeAge.totalBuildingJobSeconds,
     totalPlaceJobSeconds + totalUpgradeJobSeconds
   );
+  assert.equal(designNumbers.bronzeAge.villagerRecruitment.baseCost, BRONZE_VILLAGER_BASE_RECRUIT_COST);
+  assert.equal(designNumbers.bronzeAge.villagerRecruitment.costRatio, BRONZE_VILLAGER_RECRUIT_COST_RATIO);
   assert.deepStrictEqual(
-    designNumbers.bronzeAge.villagerRecruitment5c2c2Proposal.costs_n0to9,
-    bronzeRecruitProposal
+    designNumbers.bronzeAge.villagerRecruitment.costs_n0to9,
+    bronzeRecruitCosts
   );
   assert.equal(
-    designNumbers.bronzeAge.villagerRecruitment5c2c2Proposal.total_n0to9,
-    bronzeRecruitProposal.reduce((a, b) => a + b, 0)
+    designNumbers.bronzeAge.villagerRecruitment.total_n0to9,
+    bronzeRecruitCosts.reduce((a, b) => a + b, 0)
   );
+  assert.deepStrictEqual(designNumbers.bronzeAge.villagerBuffs, {
+    smithPlaceDiscountRate: BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
+    smithPlaceDiscountCap: BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
+    merchantCoinBonusRate: BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
+    merchantCoinBonusCap: BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
+    masonTimeDiscountRate: BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
+    masonTimeDiscountCap: BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
+    masonMinDurationSeconds: BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
+    bronzeGuildCoinBonus: BRONZE_VILLAGER_GUILD_COIN_BONUS,
+  });
 
   // 4. Combined settlement capacity, real GridMap packing (0% buffer & 10-15% buffer), and expansion costs
   const totalBuildings = stoneCount + bronzeCount;

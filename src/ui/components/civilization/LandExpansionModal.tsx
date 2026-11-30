@@ -10,7 +10,7 @@ import {
   EXPAND_JOB_SPEC,
   getTotalVillagerCount,
 } from '../../../core/civilization/jobs.ts';
-import { Villager } from '../../../core/civilization/villager.ts';
+import { BronzeVillager, Villager } from '../../../core/civilization/villager.ts';
 import { getVillagerBuffSummary } from '../../../core/civilization/villagerBuffs.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon, VillagerRole } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
@@ -24,6 +24,7 @@ export interface LandExpansionModalProps {
   playerLevel: number;
   playerCoins: number;
   villagers?: readonly Villager[];
+  bronzeVillagers?: readonly BronzeVillager[];
   founderRole?: VillagerRole | null;
   onConfirm: (origin: GridCoordinate) => Promise<void>;
   onClose: () => void;
@@ -37,6 +38,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   playerLevel,
   playerCoins,
   villagers = [],
+  bronzeVillagers = [],
   founderRole = null,
   onConfirm,
   onClose,
@@ -46,8 +48,8 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
 
   if (!isOpen || !selectedOrigin) return null;
 
-  const buffSummary = getVillagerBuffSummary(villagers, founderRole);
-  const totalCrew = getTotalVillagerCount(villagers, founderRole);
+  const buffSummary = getVillagerBuffSummary(villagers, founderRole, bronzeVillagers);
+  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers);
   const evaluation = evaluateExpansion({
     chunkCount: chunksCount,
     playerLevel,

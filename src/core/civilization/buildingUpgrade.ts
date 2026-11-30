@@ -575,6 +575,7 @@ export interface EvaluateBuildingUnlockInput {
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly villagers?: readonly { readonly role: string }[] | null;
   readonly founderRole?: string | null;
+  readonly bronzeVillagers?: readonly { readonly role: string }[] | null;
 }
 
 export interface BuildingUnlockEvaluation {
@@ -607,6 +608,7 @@ export function evaluateBuildingUnlockRequirements(
     jobs,
     villagers,
     founderRole,
+    bronzeVillagers,
   } = input;
 
   const req = definition.unlockRequirements;
@@ -615,9 +617,11 @@ export function evaluateBuildingUnlockRequirements(
   const eraLocked = req.minEra ? !isEraUnlocked(currentEra, req.minEra) : false;
 
   const validVillagers = Array.isArray(villagers) ? villagers : [];
+  const validBronzeVillagers = Array.isArray(bronzeVillagers) ? bronzeVillagers : [];
   const totalVillagers =
     validVillagers.length +
-    (typeof founderRole === 'string' && founderRole.length > 0 ? 1 : 0);
+    (typeof founderRole === 'string' && founderRole.length > 0 ? 1 : 0) +
+    validBronzeVillagers.length;
   const requiredVillagers =
     typeof req.requiredVillagers === 'number' && req.requiredVillagers > 0
       ? req.requiredVillagers
@@ -626,6 +630,11 @@ export function evaluateBuildingUnlockRequirements(
 
   const presentRoles = new Set<string>();
   for (const v of validVillagers) {
+    if (v && typeof v.role === 'string' && v.role.length > 0) {
+      presentRoles.add(v.role);
+    }
+  }
+  for (const v of validBronzeVillagers) {
     if (v && typeof v.role === 'string' && v.role.length > 0) {
       presentRoles.add(v.role);
     }
