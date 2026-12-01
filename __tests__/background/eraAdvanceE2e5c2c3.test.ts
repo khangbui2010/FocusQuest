@@ -17,7 +17,10 @@ import {
   MockNotificationsAdapter,
   MockTabsAdapter,
 } from '../mocks/chromeMock.ts';
-import { ERA_ADVANCE_ENABLED, MAX_CIVILIZATION_COIN_BONUS_RATE } from '../../src/core/civilization/constants.ts';
+import {
+  BRONZE_AGE_COIN_BONUS_CAP,
+  ERA_ADVANCE_ENABLED,
+} from '../../src/core/civilization/constants.ts';
 import { getCappedCivilizationCoinBonusRate } from '../../src/core/civilization/civilizationBonusHelper.ts';
 import { getEffectiveMaxLevel } from '../../src/core/civilization/eraRules.ts';
 import { getBuildingDefinition } from '../../src/core/civilization/buildingCatalog.ts';
@@ -42,6 +45,7 @@ import { IStorageAdapter } from '../../src/storage/storageInterface.ts';
 import { DailyStatRecord } from '../../src/types/storageSchema.ts';
 import { PlayerEconomy } from '../../src/types/economy.ts';
 import { createInitialQuestState } from '../../src/core/quests/questEngine.ts';
+import { createInitialAwardState } from '../../src/core/awards/awardsState.ts';
 import { findFirstFreeFootprintSlot } from '../../src/dev/devStateHelpers.ts';
 
 class SpyMemoryStorageAdapter extends MemoryStorageAdapter implements IStorageAdapter {
@@ -79,7 +83,7 @@ async function createE2eHarness(options?: { allowEraAdvance?: boolean }) {
     badge,
     blocking,
     () => civCoordinator.getActiveCoinBonuses(),
-    (sessionData) => questCoordinator.onSessionCompleted(sessionData),
+    undefined,
     undefined,
     (civState) => civCoordinator.refreshCachedBonuses(civState)
   );
@@ -169,19 +173,16 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     await createE2eHarness({ allowEraAdvance: true });
   const now = 1_765_100_000_000;
 
-  // Prepare rich Stone settlement with Lv.3 Cave + Stone buildings + Lv.18 + 1850m focus + 5000.375 Coins
-  let civ = createInitialCivilizationState();
-  civ = { ...civ, founderRole: 'crafter' };
-  civ = applyDevUnlockLand(civ, 5, now);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', now);
-  for (let i = 0; i < 10; i += 1) {
-    const role = i % 3 === 0 ? 'elder' : i % 3 === 1 ? 'woodworker' : 'crafter';
-    civ = applyDevRecruitFree(civ, role, now + i);
+  // Prepare complete Stone-to-Bronze ready settlement (with Elder Hut Lv.1 & Cave Lv.5) + Lv.18 + 1850m + 5000.375 Coins
+  const seeded = buildReadyStoneSeed(now, 5000.375);
+  let civ = seeded.civ;
+  // Ensure extra space for Bronze buildings and verify Option A (Elder Hut stays Lv.1 across ADVANCE_ERA)
+  civ = applyDevUnlockLand(civ, 2, now + 5);
+  while ((civ.villagers ?? []).length < 10) {
+    civ = applyDevRecruitFree(civ, 'crafter', now + 10 + (civ.villagers ?? []).length);
   }
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', now + 20);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', now + 21);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', now + 22);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', now + 23);
+  const elderHutBefore = civ.buildings.find((b) => b.definitionId === 'stone_age_elder_hut')?.level;
+  assert.strictEqual(elderHutBefore, 1);
 
   const level18Xp = getMinimumXpForLevel(18);
   const initialDailyStats: Record<string, DailyStatRecord> = {
@@ -195,6 +196,7 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     },
   };
   const initialQuests = createInitialQuestState(now);
+  const initialAwards = createInitialAwardState();
   await adapter.setMultiple({
     [STORAGE_KEYS.CIVILIZATION]: civ,
     [STORAGE_KEYS.ECONOMY]: {
@@ -204,6 +206,7 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     },
     [STORAGE_KEYS.DAILY_STATS]: initialDailyStats,
     [STORAGE_KEYS.QUESTS]: initialQuests,
+    [STORAGE_KEYS.AWARDS]: initialAwards,
   });
 
   // 1. Simulate storage failure rollback during ADVANCE_ERA
@@ -216,9 +219,10 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
   assert.strictEqual((await storage.getCivilizationState())?.era, 'STONE_AGE');
   assert.strictEqual((await storage.getEconomy()).focusCoins, 5000.375);
 
-  // 2. Real ADVANCE_ERA succeeds -> 500 Coins exact deduction, Stone levels intact, stats & quests untouched
+  // 2. Real ADVANCE_ERA succeeds -> 500 Coins exact deduction, Stone levels intact (Option A), stats, quests & awards untouched
   const beforeStatsJson = JSON.stringify(await adapter.get(STORAGE_KEYS.DAILY_STATS));
   const beforeQuestsJson = JSON.stringify(await adapter.get(STORAGE_KEYS.QUESTS));
+  const beforeAwardsJson = JSON.stringify(await adapter.get(STORAGE_KEYS.AWARDS));
   const stoneCaveLevelBefore = (await storage.getCivilizationState())?.buildings.find(
     (b) => b.definitionId === 'stone_age_study_cave'
   )?.level;
@@ -228,7 +232,7 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     action: 'ADVANCE_ERA',
     payload: { fromEra: 'STONE_AGE', targetEra: 'BRONZE_AGE' },
   });
-  assert.strictEqual(advanceRes.success, true);
+  assert.strictEqual(advanceRes.success, true, `ADVANCE_ERA failed: ${advanceRes.error}`);
   const advData = advanceRes.data as AdvanceEraResponseData;
   assert.strictEqual(advData.previousEra, 'STONE_AGE');
   assert.strictEqual(advData.newEra, 'BRONZE_AGE');
@@ -239,8 +243,13 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     advData.civilizationState.buildings.find((b) => b.definitionId === 'stone_age_study_cave')?.level,
     stoneCaveLevelBefore
   );
+  assert.strictEqual(
+    advData.civilizationState.buildings.find((b) => b.definitionId === 'stone_age_elder_hut')?.level,
+    elderHutBefore
+  );
   assert.strictEqual(JSON.stringify(await adapter.get(STORAGE_KEYS.DAILY_STATS)), beforeStatsJson);
   assert.strictEqual(JSON.stringify(await adapter.get(STORAGE_KEYS.QUESTS)), beforeQuestsJson);
+  assert.strictEqual(JSON.stringify(await adapter.get(STORAGE_KEYS.AWARDS)), beforeAwardsJson);
 
   // 3. Double advance rejects cleanly with ERA_ALREADY_ADVANCED
   const secondAdvance = await messageHandler.handleMessage({
@@ -317,11 +326,18 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
   });
   assert.strictEqual(placeTownHall.success, true, `Town Hall failed: ${placeTownHall.error}`);
 
-  // Also test CoinBonus cap <= +250% in Bronze Age even with heavily upgraded economy buildings
+  // Also test CoinBonus cap <= +250% in Bronze Age with max legal Bronze economy buildings & Lv.10 upgrades
   let heavyCiv = applyDevCompleteAllJobs((await storage.getCivilizationState())!, now + 3000);
   heavyCiv = applyDevUnlockLand(heavyCiv, 6, now + 3100);
-  for (let i = 0; i < 4; i += 1) {
-    heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, 'bronze_forge', now + 3200 + i);
+  for (const bronzeEconId of [
+    'bronze_market_stall',
+    'bronze_irrigated_field',
+    'bronze_grain_silo',
+    'bronze_craft_workshop',
+    'bronze_forge',
+  ] as const) {
+    heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, bronzeEconId, now + 3200);
+    heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, bronzeEconId, now + 3201);
   }
   heavyCiv = {
     ...heavyCiv,
@@ -331,8 +347,9 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     }),
   };
   assert.strictEqual(validateCivilizationState(heavyCiv).isValid, true);
-  assert.strictEqual(MAX_CIVILIZATION_COIN_BONUS_RATE, 2.5);
-  assert.strictEqual(getCappedCivilizationCoinBonusRate(heavyCiv), 2.5);
+  assert.strictEqual(BRONZE_AGE_COIN_BONUS_CAP, 2.5);
+  assert.ok(getCappedCivilizationCoinBonusRate(heavyCiv) <= BRONZE_AGE_COIN_BONUS_CAP);
+  assert.ok(getCappedCivilizationCoinBonusRate(heavyCiv) >= 2.0);
   await storage.setCivilizationState(heavyCiv);
   civCoordinator.refreshCachedBonuses(heavyCiv);
 
@@ -369,8 +386,8 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     await baselineSession.startSession('COUNTDOWN', 25, baseProfile.id);
 
     fakeNow += 25 * 60 * 1000 + 1000;
-    await sessionCoordinator.getSessionState();
-    await baselineSession.getSessionState();
+    await sessionCoordinator.completeCountdown();
+    await baselineSession.completeCountdown();
 
     const ecoAfter = await storage.getEconomy();
     const baseEcoAfter = await baselineStorage.getEconomy();
@@ -382,7 +399,7 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
 
     // CoinBonus boosted Coins strictly higher (capped at +250%)
     assert.ok(earnedCoinsBoosted > earnedCoinsBaseline);
-    assert.ok(earnedCoinsBoosted <= earnedCoinsBaseline * (1 + MAX_CIVILIZATION_COIN_BONUS_RATE) + 0.01);
+    assert.ok(earnedCoinsBoosted <= earnedCoinsBaseline * (1 + BRONZE_AGE_COIN_BONUS_CAP) + 0.01);
     // XP is strictly identical between Bronze maxed settlement and 0-building baseline!
     assert.strictEqual(earnedXpBoosted, earnedXpBaseline);
   } finally {

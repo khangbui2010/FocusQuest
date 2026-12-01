@@ -126,3 +126,34 @@ test('LevelSystem: cumulative formula ((L-1)*L/2)*100 holds across Era milestone
     }
   }
 });
+
+test('LevelSystem: handles NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER, and invalid xpPerLevelBase without hanging', () => {
+  const baselineLv1 = {
+    level: 1,
+    currentLevelXP: 0,
+    xpForNextLevel: 100,
+    progressPercentage: 0,
+  };
+
+  assert.deepStrictEqual(calculateLevelProgress(Number.NaN), baselineLv1);
+  assert.deepStrictEqual(calculateLevelProgress(Number.POSITIVE_INFINITY), baselineLv1);
+  assert.deepStrictEqual(calculateLevelProgress(Number.NEGATIVE_INFINITY), baselineLv1);
+  assert.equal(calculatePlayerLevel(Number.NaN), 1);
+
+  const maxSafe = calculateLevelProgress(Number.MAX_SAFE_INTEGER);
+  assert.ok(Number.isSafeInteger(maxSafe.level) && maxSafe.level > 1000);
+  assert.ok(Number.isFinite(maxSafe.currentLevelXP) && maxSafe.currentLevelXP >= 0);
+  assert.ok(maxSafe.progressPercentage >= 0 && maxSafe.progressPercentage <= 100);
+
+  const invalidBaseZero = new LevelSystem({ xpPerLevelBase: 0 });
+  assert.deepStrictEqual(invalidBaseZero.calculateLevel(150), {
+    level: 2,
+    currentLevelXP: 50,
+    xpForNextLevel: 200,
+    progressPercentage: 25,
+  });
+
+  const invalidBaseNaN = new LevelSystem({ xpPerLevelBase: Number.NaN });
+  assert.equal(invalidBaseNaN.calculateLevel(300).level, 3);
+});
+

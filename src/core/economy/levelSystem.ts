@@ -25,31 +25,50 @@ export class LevelSystem {
    * Cumulative XP to reach Level L = (L - 1) * L / 2 * baseXP
    */
   calculateLevel(totalXP: number): LevelProgress {
-    const safeXP = Math.max(0, Math.floor(totalXP));
-    const base = this.config.xpPerLevelBase;
+    const safeXP = Number.isFinite(totalXP) ? Math.max(0, Math.floor(totalXP)) : 0;
+    const rawBase = this.config.xpPerLevelBase;
+    const base =
+      Number.isFinite(rawBase) && rawBase > 0 ? rawBase : DEFAULT_LEVEL_CONFIG.xpPerLevelBase;
 
-    let currentLevel = 1;
-    let accumulatedForCurrentLevel = 0;
+    // Closed-form initial estimate for largest integer L >= 1 with ((L - 1) * L / 2) * base <= safeXP
+    const discriminant = 1 + (8 * safeXP) / base;
+    let currentLevel = Math.max(1, Math.floor((1 + Math.sqrt(discriminant)) / 2));
 
-    while (true) {
-      const xpNeededForThisStep = currentLevel * base;
-      if (safeXP < accumulatedForCurrentLevel + xpNeededForThisStep) {
-        const currentLevelXP = safeXP - accumulatedForCurrentLevel;
-        const progressPercentage = Math.min(
-          100,
-          Math.max(0, Math.floor((currentLevelXP / xpNeededForThisStep) * 100))
-        );
-
-        return {
-          level: currentLevel,
-          currentLevelXP,
-          xpForNextLevel: xpNeededForThisStep,
-          progressPercentage,
-        };
-      }
-      accumulatedForCurrentLevel += xpNeededForThisStep;
-      currentLevel++;
+    let stepGuard = 0;
+    while (
+      currentLevel > 1 &&
+      (((currentLevel - 1) * currentLevel) / 2) * base > safeXP &&
+      stepGuard < 16
+    ) {
+      currentLevel -= 1;
+      stepGuard += 1;
     }
+
+    stepGuard = 0;
+    while (stepGuard < 16) {
+      const prevCumulative = (((currentLevel - 1) * currentLevel) / 2) * base;
+      const nextCumulative = ((currentLevel * (currentLevel + 1)) / 2) * base;
+      if (nextCumulative <= prevCumulative || nextCumulative > safeXP) {
+        break;
+      }
+      currentLevel += 1;
+      stepGuard += 1;
+    }
+
+    const accumulatedForCurrentLevel = (((currentLevel - 1) * currentLevel) / 2) * base;
+    const xpNeededForThisStep = currentLevel * base;
+    const currentLevelXP = Math.max(0, safeXP - accumulatedForCurrentLevel);
+    const progressPercentage = Math.min(
+      100,
+      Math.max(0, Math.floor((currentLevelXP / xpNeededForThisStep) * 100))
+    );
+
+    return {
+      level: currentLevel,
+      currentLevelXP,
+      xpForNextLevel: xpNeededForThisStep,
+      progressPercentage,
+    };
   }
 }
 

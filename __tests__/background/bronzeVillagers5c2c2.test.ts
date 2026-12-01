@@ -20,6 +20,12 @@ import { createInitialCivilizationState } from '../../src/core/civilization/civi
 import { createInitialQuestState } from '../../src/core/quests/questEngine.ts';
 import { formatLocalDateKey } from '../../src/core/quests/questDates.ts';
 import { aggregateCoinBonus } from '../../src/core/economy/coinBonus.ts';
+import { localizeErrorMessage } from '../../src/i18n/errorTranslator.ts';
+import {
+  BRONZE_AGE_COIN_BONUS_CAP,
+  STONE_AGE_COIN_BONUS_CAP,
+} from '../../src/core/civilization/constants.ts';
+import { createInitialAwardState } from '../../src/core/awards/awardsState.ts';
 import {
   CancelConstructionJobResponseData,
   ExpandLandResponseData,
@@ -168,7 +174,7 @@ test('5C-2c-2 Background: Longhouse gate, Bronze recruitment independent cost cu
   assert.equal(capRes.success, false);
   assert.equal(capRes.errorCode, 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED');
 
-  // Demolish occupied Longhouse blocked with CIV_LONGHOUSE_HAS_VILLAGERS
+  // Demolish occupied Longhouse blocked with CIV_LONGHOUSE_HAS_VILLAGERS + EN/VI localization
   const demolishBlocked = await h.handler.handleMessage({
     action: 'REMOVE_BUILDING',
     payload: { buildingInstanceId: lhId },
@@ -176,6 +182,20 @@ test('5C-2c-2 Background: Longhouse gate, Bronze recruitment independent cost cu
   assert.equal(demolishBlocked.success, false);
   assert.equal(demolishBlocked.errorCode, 'CIV_LONGHOUSE_HAS_VILLAGERS');
   assert.equal(demolishBlocked.errorParams?.count, 2);
+  const enLonghouseErr = localizeErrorMessage(
+    'en',
+    demolishBlocked.error,
+    demolishBlocked.errorCode,
+    demolishBlocked.errorParams
+  );
+  const viLonghouseErr = localizeErrorMessage(
+    'vi',
+    demolishBlocked.error,
+    demolishBlocked.errorCode,
+    demolishBlocked.errorParams
+  );
+  assert.ok(enLonghouseErr.includes('2') && enLonghouseErr.toLowerCase().includes('longhouse'));
+  assert.ok(viLonghouseErr.includes('2') && viLonghouseErr.includes('Nhà Dài'));
 
   // Upgrade Longhouse Lv.1 -> Lv.2 (5m) and test storage write failure rollback on 3rd Bronze recruit
   const upLh = await h.handler.handleMessage({
@@ -531,5 +551,123 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
     (v) => v.role === 'smith'
   ).length;
   assert.equal(smithCount, 4);
+
+  // Insufficient coins via MessageHandler -> CIV_VILLAGER_INSUFFICIENT_COINS + zero mutation
+  await h.storage.updateEconomy((e) => ({ ...e, focusCoins: 100 }));
+  const prePoorEco = await h.storage.getEconomy();
+  const prePoorCiv = await h.storage.getCivilizationState();
+  const poorRecruit = await h.handler.handleMessage({
+    action: 'RECRUIT_VILLAGER',
+    payload: { role: 'merchant' },
+  });
+  assert.equal(poorRecruit.success, false);
+  assert.equal(poorRecruit.errorCode, 'CIV_VILLAGER_INSUFFICIENT_COINS');
+  assert.deepStrictEqual(await h.storage.getEconomy(), prePoorEco);
+  assert.equal(
+    (await h.storage.getCivilizationState()).bronzeVillagers?.length,
+    prePoorCiv.bronzeVillagers?.length
+  );
+
+  // Stone +150% vs Bronze +250% CoinBonus cap enforced cleanly at SessionCoordinator Focus settlement
+  const capHarness = createBronzeHarness();
+  await capHarness.seedBronze(50000, 100000, 30, 5000);
+  const capProfile = await capHarness.profileManager.createProfile('Cap Check', []);
+  const capInit = await capHarness.storage.getCivilizationState();
+  const capGrid = GridMap.fromSnapshot(capInit.grid);
+  for (const ox of [8, 12]) {
+    capGrid.expandChunk({ x: ox, y: 0 });
+    capGrid.expandChunk({ x: ox, y: 4 });
+  }
+  capGrid.expandChunk({ x: 0, y: 8 });
+  capGrid.expandChunk({ x: 4, y: 8 });
+  capGrid.expandChunk({ x: 8, y: 8 });
+
+  const capBuildings = [
+    ...capInit.buildings,
+    { id: 'lh_cap_fx', definitionId: 'bronze_longhouse', position: { x: 0, y: 4 }, level: 5, placedAt: 10 },
+    ...[0, 2, 4, 6].map((x, i) => ({
+      id: `fp_c_${i}`,
+      definitionId: 'stone_age_foraging_post',
+      position: { x, y: 8 },
+      level: 5,
+      placedAt: 20 + i,
+    })),
+    ...[8, 10, 12, 14].map((x, i) => ({
+      id: `gr_c_${i}`,
+      definitionId: 'stone_age_food_cache',
+      position: { x, y: 0 },
+      level: 5,
+      placedAt: 30 + i,
+    })),
+    { id: 'cw_c_1', definitionId: 'bronze_craft_workshop', position: { x: 8, y: 4 }, level: 10, placedAt: 40 },
+    { id: 'cw_c_2', definitionId: 'bronze_craft_workshop', position: { x: 11, y: 4 }, level: 10, placedAt: 41 },
+    { id: 'bf_c_1', definitionId: 'bronze_forge', position: { x: 8, y: 6 }, level: 10, placedAt: 42 },
+    { id: 'bf_c_2', definitionId: 'bronze_forge', position: { x: 11, y: 6 }, level: 10, placedAt: 43 },
+    { id: 'ms_c_1', definitionId: 'bronze_market_stall', position: { x: 4, y: 4 }, level: 10, placedAt: 44 },
+    { id: 'ms_c_2', definitionId: 'bronze_market_stall', position: { x: 6, y: 4 }, level: 10, placedAt: 45 },
+    { id: 'if_c_1', definitionId: 'bronze_irrigated_field', position: { x: 0, y: 10 }, level: 10, placedAt: 46 },
+    { id: 'if_c_2', definitionId: 'bronze_irrigated_field', position: { x: 3, y: 10 }, level: 10, placedAt: 47 },
+    { id: 'gs_c_1', definitionId: 'bronze_grain_silo', position: { x: 6, y: 10 }, level: 10, placedAt: 48 },
+    { id: 'gs_c_2', definitionId: 'bronze_grain_silo', position: { x: 8, y: 10 }, level: 10, placedAt: 49 },
+  ];
+  for (const b of capBuildings) {
+    if (b.id === 'cave_seed') continue;
+    const width =
+      b.definitionId === 'bronze_longhouse'
+        ? 4
+        : b.definitionId === 'bronze_irrigated_field'
+        ? 3
+        : b.definitionId.includes('workshop') || b.definitionId.includes('forge')
+        ? 3
+        : 2;
+    const height =
+      b.definitionId === 'bronze_irrigated_field' || b.definitionId === 'bronze_grain_silo'
+        ? 3
+        : 2;
+    capGrid.placeBuilding(b.id, b.position, { width, height });
+  }
+  const crafters8 = [
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `cr_cap_${i}`, role: 'crafter' as const, recruitedAt: 100 + i })),
+    { id: 'el_cap', role: 'elder' as const, recruitedAt: 200 },
+    { id: 'ww_cap', role: 'woodworker' as const, recruitedAt: 201 },
+  ];
+  const bronzeMax = [
+    ...Array.from({ length: 4 }, (_, i) => ({ id: `me_cap_${i}`, role: 'merchant' as const, recruitedAt: 300 + i })),
+    ...Array.from({ length: 3 }, (_, i) => ({ id: `sm_cap_${i}`, role: 'smith' as const, recruitedAt: 310 + i })),
+    ...Array.from({ length: 3 }, (_, i) => ({ id: `ma_cap_${i}`, role: 'mason' as const, recruitedAt: 320 + i })),
+  ];
+
+  // Uncapped raw CoinBonus exceeds +250% (+100% Stone +70% Bronze +40% Crafter +10% Tribe +20% Merchant +10% Guild = +250%, add 2nd stone? Wait: raw = +250%; let's test STONE_AGE caps at +150% vs BRONZE_AGE +250%!)
+  await capHarness.storage.setAwards(createInitialAwardState());
+  const stoneCapCiv = {
+    ...capInit,
+    era: 'STONE_AGE' as const,
+    grid: capGrid.toSnapshot(),
+    buildings: capBuildings,
+    villagers: crafters8,
+    bronzeVillagers: bronzeMax,
+  };
+  await capHarness.storage.setCivilizationState(stoneCapCiv);
+  capHarness.civCoordinator.refreshCachedBonuses(stoneCapCiv);
+  const stoneEcoBefore = await capHarness.storage.getEconomy();
+  await capHarness.runFocusMinutes(capProfile.id, 10);
+  const stoneEcoAfter = await capHarness.storage.getEconomy();
+  // Base 10m Countdown = 15 Coins; +150% cap => 15 * 2.5 = 37.5 Coins; XP untouched = +50
+  assert.ok(Math.abs((stoneEcoAfter.focusCoins - stoneEcoBefore.focusCoins) - 15 * (1 + STONE_AGE_COIN_BONUS_CAP)) < 1e-9);
+  assert.equal(stoneEcoAfter.totalXP, stoneEcoBefore.totalXP + 50);
+
+  const bronzeCapCiv = {
+    ...stoneCapCiv,
+    era: 'BRONZE_AGE' as const,
+  };
+  await capHarness.storage.setCivilizationState(bronzeCapCiv);
+  capHarness.civCoordinator.refreshCachedBonuses(bronzeCapCiv);
+  await capHarness.sessionCoordinator.resetSession();
+  const bronzeEcoBefore = await capHarness.storage.getEconomy();
+  await capHarness.runFocusMinutes(capProfile.id, 10);
+  const bronzeEcoAfter = await capHarness.storage.getEconomy();
+  // +250% Bronze cap => 15 * 3.5 = 52.5 Coins; XP untouched = +50
+  assert.ok(Math.abs((bronzeEcoAfter.focusCoins - bronzeEcoBefore.focusCoins) - 15 * (1 + BRONZE_AGE_COIN_BONUS_CAP)) < 1e-9);
+  assert.equal(bronzeEcoAfter.totalXP, bronzeEcoBefore.totalXP + 50);
 });
 

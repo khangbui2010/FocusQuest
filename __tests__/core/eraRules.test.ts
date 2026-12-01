@@ -320,4 +320,30 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
     }).eligible,
     true
   );
+
+  // Bronze Age specialists passed alongside incomplete Stone roles must NOT count toward Stone -> Bronze advance
+  const withBronzeIgnored = evaluateEraAdvance({
+    era: 'STONE_AGE',
+    buildings: fullBuildings,
+    villagers: fullVillagers.filter((v) => v.role !== 'elder'),
+    bronzeVillagers: [
+      { id: 'bv_1', role: 'smith', recruitedAt: 10 },
+      { id: 'bv_2', role: 'merchant', recruitedAt: 11 },
+      { id: 'bv_3', role: 'mason', recruitedAt: 12 },
+    ],
+    landExpansions: req.minLandExpansions,
+    playerLevel: req.minPlayerLevel,
+    totalFocusMinutes: req.minTotalFocusMinutes,
+    coins: req.feeCoins,
+  } as Parameters<typeof evaluateEraAdvance>[0]);
+  assert.strictEqual(withBronzeIgnored.eligible, false);
+  assert.strictEqual(
+    withBronzeIgnored.checks.find((c) => c.id === 'villager:elder')?.met,
+    false
+  );
+  assert.strictEqual(
+    withBronzeIgnored.checks.some((c) => (c.id as string) === 'villager:smith'),
+    false
+  );
 });
+

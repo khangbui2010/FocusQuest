@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (MILESTONE 5C-2c-2)
+# TEST INVENTORY — FOCUS QUEST (MILESTONE 5C-2c-3)
 
-> **Nguồn đo thực tế:** Thu thập từ chạy cô lập từng tệp (`./node_modules/.bin/tsx --test --test-reporter=tap <file>`) trên toàn bộ **`128`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại (`5C-2c-2`):** **`128`** tệp | **`811`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`815`** ca kiểm thử thực thi (`815 PASS / 0 FAIL`).
+> **Nguồn đo thực tế:** Thu thập từ chạy cô lập từng tệp (`./node_modules/.bin/tsx --test --test-reporter=tap <file>`) trên toàn bộ **`131`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại (`5C-2c-3`):** **`131`** tệp | **`824`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`828`** ca kiểm thử thực thi (`828 PASS / 0 FAIL`).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `31` | `229` | `233` | `+4` | `233 / 233 PASS` |
-| `__tests__/core/` | `39` | `294` | `294` | `0` | `294 / 294 PASS` |
+| `__tests__/background/` | `32` | `233` | `237` | `+4` | `237 / 237 PASS` |
+| `__tests__/core/` | `40` | `299` | `299` | `0` | `299 / 299 PASS` |
 | `__tests__/storage/` | `12` | `34` | `34` | `0` | `34 / 34 PASS` |
 | `__tests__/integration/` | `2` | `6` | `6` | `0` | `6 / 6 PASS` |
-| `__tests__/ui/` | `44` | `248` | `248` | `0` | `248 / 248 PASS` |
-| **Tổng toàn repo** | **`128`** | **`811`** | **`815`** | **`+4`** | **`815 / 815 PASS`** |
+| `__tests__/ui/` | `45` | `252` | `252` | `0` | `252 / 252 PASS` |
+| **Tổng toàn repo** | **`131`** | **`824`** | **`828`** | **`+4`** | **`828 / 828 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -22,7 +22,7 @@
 
 ---
 
-## 2. Đối Soát Lịch Sử Giữa Các Milestone (`5G → 5C-2b → 5C-2a → 5C-2c-1 → 5C-2c-1b → 5C-2c-1c → 5C-2c-2`)
+## 2. Đối Soát Lịch Sử Giữa Các Milestone (`5G → 5C-2b → 5C-2a → 5C-2c-1 → 5C-2c-1b → 5C-2c-1c → 5C-2c-2 → 5C-2c-3`)
 
 | Milestone | Số tệp | Tĩnh (`^\s*test\(`) | Thực tế (`node:test`) | Báo cáo cũ đã ghi | Giải thích |
 |---|---:|---:|---:|---:|---|
@@ -32,13 +32,14 @@
 | **5C-2c-1** | `121` | `789` | `793` | `789` | Thêm `2` tệp `+9` test (`bronzeBuildings5c2c1.test.ts` `5`, `bronzeBuildingsUi5c2c1.test.ts` `4`) → `789` tĩnh / `793` runtime |
 | **5C-2c-1b** | `124` | `801` | `805` | `805` | Thêm `3` tệp `+12` test (`bronzeAgeInvariants5c2c1b` `4`, `bronzeBuildingsHardening5c2c1b` `5`, `bronzeBuildingsUiHardening5c2c1b` `3`) → `801` tĩnh / `805` runtime |
 | **5C-2c-1c** | `126` | `804` | `808` | `808` | Thêm `2` tệp `+3` test (`designNumbersSync5c2c1c` `1`, `legacySaveCompat5c2c1c` `2`) → `804` tĩnh / `808` runtime |
-| **5C-2c-2 (Hiện tại)** | **`128`** | **`811`** | **`815`** | **`815`** | Thêm `3` tệp **`+11` test** (`bronzeVillagers5c2c2` [bg] `3`, `bronzeVillagers5c2c2` [core] `4`, `bronzeVillagersUi5c2c2` [ui] `4`); lưu ý `__tests__/core/levelSystem.test.ts` (`4` ca trong bảng `5C-2c-1c`) không hiện diện trên đĩa ở workspace này (`800 + 11 = 811` tĩnh / `815` runtime) |
+| **5C-2c-2** | `128` | `811` | `815` | `815` | Thêm `3` tệp `+11` test (`bronzeVillagers5c2c2` [bg] `3`, `bronzeVillagers5c2c2` [core] `4`, `bronzeVillagersUi5c2c2` [ui] `4`); `__tests__/core/levelSystem.test.ts` (`4` ca) chưa hiện diện trên đĩa ở mốc `5C-2c-2` (`800 + 11 = 811` tĩnh / `815` runtime) |
+| **5C-2c-3 (Hiện tại)** | **`131`** | **`824`** | **`828`** | **`828`** | Khôi phục + gia cố `levelSystem.test.ts` (`+5`: 4 ca gốc + 1 ca O(1)/edge cases), hardening `bronzeVillagers5c2c2` [bg] (`+1` → `4`), `devGodMode5e2b` (`+1` → `5`), thêm `eraAdvanceE2e5c2c3.test.ts` (`2`) và `eraAdvanceUi5c2c3.test.ts` (`4`) → `811 + 13 = 824` tĩnh / `828` runtime |
 
 ---
 
-## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp & Tên Từng Ca Kiểm Thử (`128` Tệp / `815` Ca)
+## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp & Tên Từng Ca Kiểm Thử (`131` Tệp / `828` Ca)
 
-### 3.1. `__tests__/background/` (31 tệp · 229 tĩnh · 233 thực tế)
+### 3.1. `__tests__/background/` (32 tệp · 233 tĩnh · 237 thực tế)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -46,33 +47,34 @@
 | 2 | `__tests__/background/blockingCoordinator.test.ts` | 9 | 9 | 1095 ms | 9/9 PASS |
 | 3 | `__tests__/background/bronzeBuildings5c2c1.test.ts` | 5 | 5 | 2999 ms | 5/5 PASS |
 | 4 | `__tests__/background/bronzeBuildingsHardening5c2c1b.test.ts` | 5 | 5 | 2478 ms | 5/5 PASS |
-| 5 | `__tests__/background/bronzeVillagers5c2c2.test.ts` | 3 | 3 | 828 ms | 3/3 PASS |
+| 5 | `__tests__/background/bronzeVillagers5c2c2.test.ts` | 4 | 4 | 595 ms | 4/4 PASS |
 | 6 | `__tests__/background/civilizationBonusIntegration.test.ts` | 5 | 5 | 2720 ms | 5/5 PASS |
 | 7 | `__tests__/background/civilizationConcurrency.test.ts` | 11 | 11 | 2844 ms | 11/11 PASS |
 | 8 | `__tests__/background/civilizationMessages.test.ts` | 15 | 15 | 1860 ms | 15/15 PASS |
 | 9 | `__tests__/background/civilizationTransactionAudit.test.ts` | 13 | 13 | 1486 ms | 13/13 PASS |
 | 10 | `__tests__/background/constructionJobsIntegration.test.ts` | 2 | 2 | 1479 ms | 2/2 PASS |
-| 11 | `__tests__/background/devGodMode5e2b.test.ts` | 4 | 4 | 1688 ms | 4/4 PASS |
+| 11 | `__tests__/background/devGodMode5e2b.test.ts` | 5 | 5 | 595 ms | 5/5 PASS |
 | 12 | `__tests__/background/economyBonusIntegration.test.ts` | 4 | 4 | 1329 ms | 4/4 PASS |
 | 13 | `__tests__/background/eraAdvance5c2a.test.ts` | 5 | 5 | 1768 ms | 5/5 PASS |
-| 14 | `__tests__/background/errorCodesAndTranslator.test.ts` | 4 | 4 | 1558 ms | 4/4 PASS |
-| 15 | `__tests__/background/founderSelection.test.ts` | 3 | 3 | 3466 ms | 3/3 PASS |
-| 16 | `__tests__/background/lifecycleRecovery.test.ts` | 16 | 20 | 1684 ms | 20/20 PASS |
-| 17 | `__tests__/background/messageHandler.test.ts` | 10 | 10 | 1490 ms | 10/10 PASS |
-| 18 | `__tests__/background/messageValidation.test.ts` | 4 | 4 | 1532 ms | 4/4 PASS |
-| 19 | `__tests__/background/musicCoordinator.test.ts` | 11 | 11 | 2181 ms | 11/11 PASS |
-| 20 | `__tests__/background/pomodoroAlarmValidation.test.ts` | 14 | 14 | 1771 ms | 14/14 PASS |
-| 21 | `__tests__/background/pomodoroBreakBlocking.test.ts` | 10 | 10 | 1519 ms | 10/10 PASS |
-| 22 | `__tests__/background/pomodoroPhaseTransition.test.ts` | 7 | 7 | 1636 ms | 7/7 PASS |
-| 23 | `__tests__/background/questCoordinator.test.ts` | 13 | 13 | 1906 ms | 13/13 PASS |
-| 24 | `__tests__/background/recruitVillager.test.ts` | 2 | 2 | 1671 ms | 2/2 PASS |
-| 25 | `__tests__/background/sessionCoordinator.test.ts` | 6 | 6 | 1591 ms | 6/6 PASS |
-| 26 | `__tests__/background/sessionIntegrity.test.ts` | 22 | 22 | 1466 ms | 22/22 PASS |
-| 27 | `__tests__/background/sessionJobAssignment5e2.test.ts` | 3 | 3 | 1534 ms | 3/3 PASS |
-| 28 | `__tests__/background/sessionNotifications.test.ts` | 8 | 8 | 1501 ms | 8/8 PASS |
-| 29 | `__tests__/background/upgradeBuilding.test.ts` | 4 | 4 | 1699 ms | 4/4 PASS |
-| 30 | `__tests__/background/ux2PomodoroCountdownSettlement.test.ts` | 2 | 2 | 1466 ms | 2/2 PASS |
-| 31 | `__tests__/background/villagerBuffsIntegration.test.ts` | 3 | 3 | 1588 ms | 3/3 PASS |
+| 14 | `__tests__/background/eraAdvanceE2e5c2c3.test.ts` | 2 | 2 | 538 ms | 2/2 PASS |
+| 15 | `__tests__/background/errorCodesAndTranslator.test.ts` | 4 | 4 | 1558 ms | 4/4 PASS |
+| 16 | `__tests__/background/founderSelection.test.ts` | 3 | 3 | 3466 ms | 3/3 PASS |
+| 17 | `__tests__/background/lifecycleRecovery.test.ts` | 16 | 20 | 1684 ms | 20/20 PASS |
+| 18 | `__tests__/background/messageHandler.test.ts` | 10 | 10 | 1490 ms | 10/10 PASS |
+| 19 | `__tests__/background/messageValidation.test.ts` | 4 | 4 | 1532 ms | 4/4 PASS |
+| 20 | `__tests__/background/musicCoordinator.test.ts` | 11 | 11 | 2181 ms | 11/11 PASS |
+| 21 | `__tests__/background/pomodoroAlarmValidation.test.ts` | 14 | 14 | 1771 ms | 14/14 PASS |
+| 22 | `__tests__/background/pomodoroBreakBlocking.test.ts` | 10 | 10 | 1519 ms | 10/10 PASS |
+| 23 | `__tests__/background/pomodoroPhaseTransition.test.ts` | 7 | 7 | 1636 ms | 7/7 PASS |
+| 24 | `__tests__/background/questCoordinator.test.ts` | 13 | 13 | 1906 ms | 13/13 PASS |
+| 25 | `__tests__/background/recruitVillager.test.ts` | 2 | 2 | 1671 ms | 2/2 PASS |
+| 26 | `__tests__/background/sessionCoordinator.test.ts` | 6 | 6 | 1591 ms | 6/6 PASS |
+| 27 | `__tests__/background/sessionIntegrity.test.ts` | 22 | 22 | 1466 ms | 22/22 PASS |
+| 28 | `__tests__/background/sessionJobAssignment5e2.test.ts` | 3 | 3 | 1534 ms | 3/3 PASS |
+| 29 | `__tests__/background/sessionNotifications.test.ts` | 8 | 8 | 1501 ms | 8/8 PASS |
+| 30 | `__tests__/background/upgradeBuilding.test.ts` | 4 | 4 | 1699 ms | 4/4 PASS |
+| 31 | `__tests__/background/ux2PomodoroCountdownSettlement.test.ts` | 2 | 2 | 1466 ms | 2/2 PASS |
+| 32 | `__tests__/background/villagerBuffsIntegration.test.ts` | 3 | 3 | 1588 ms | 3/3 PASS |
 
 #### Danh sách tên ca kiểm thử thực thi (`node:test`)
 
@@ -105,10 +107,11 @@
   3. 5C-2c-1b Background Coordinator Upgrades: rejects Stone Lv.5 BUILDING_MAX_LEVEL in BRONZE_AGE and applies Elder -30% discount on Bronze Forge
   4. 5C-2c-1b Background Coordinator Cancel & Remove: 100% vs 50% cancel refunds, slot release on removeBuilding, and prerequisite re-locking
   5. 5C-2c-1b Background Kill Switch Guard: ERA_ADVANCE_ENABLED defaults to false and blocks advanceEra
-- **`__tests__/background/bronzeVillagers5c2c2.test.ts`** (3 ca):
+- **`__tests__/background/bronzeVillagers5c2c2.test.ts`** (4 ca):
   1. 5C-2c-2 Background: Longhouse gate, Bronze recruitment independent cost curve, demolish guard & atomic storage rollback
   2. 5C-2c-2 Background: Smith place discount, Mason time discount, Guild+Merchant CoinBonus (Coins only), zero Elder/Woodworker cross-leak, refund parity
   3. 5C-2c-2 ExtensionClient Simulator Parity: Longhouse recruit, Smith/Mason job cost & duration, and demolish guard
+  4. 5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency serialization, and zero stats/quests/awards mutation
 - **`__tests__/background/civilizationBonusIntegration.test.ts`** (5 ca):
   1. Civilization Bonus Integration: Base session produces standard rewards with zero buildings
   2. Civilization Bonus Integration: Active economy building boosts session coin rewards additively after completion
@@ -160,11 +163,12 @@
 - **`__tests__/background/constructionJobsIntegration.test.ts`** (2 ca):
   1. Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus settlement & GiveUp/ShortStopwatch give 0s
   2. Stage A Integration: CANCEL_CONSTRUCTION_JOB 100% vs 50% refund, upgrade cascade, place grid release, expand duplicate guard, recruit wakeup
-- **`__tests__/background/devGodMode5e2b.test.ts`** (4 ca):
+- **`__tests__/background/devGodMode5e2b.test.ts`** (5 ca):
   1. 5E-2b Part B Security: Production MessageHandler rejects DEV_* actions and default time scale is 1x
   2. 5E-2b Part B Economy, Buildings, Land, Villagers & Era Readiness preserve all invariants
   3. 5E-2b Part B Speed, Skip Focus Wait, Complete Jobs & Give Up still grants 0 Coins/XP
   4. 5E-2b Part B Quests, Calendar Rollover, Export/Import JSON & Reset All Data
+  5. 5C-2c-3 Dev Tools: bronze_started preset & Web Preview Era switch override remain isolated
 - **`__tests__/background/economyBonusIntegration.test.ts`** (4 ca):
   1. Economy bonus integration: Countdown settlement applies additive bonuses exactly once
   2. Economy bonus integration: completing the same Countdown twice never double-credits bonuses
@@ -176,6 +180,9 @@
   3. 5C-2a coordinator: default switch OFF blocks ADVANCE_ERA with ERA_ADVANCE_DISABLED and keeps state untouched
   4. 5C-2a coordinator: validates unmet requirements, coins-only shortfall, IEEE-754 exact deduction, strict 2-key write, rollback, and concurrency
   5. 5C-2a MessageHandler & extensionClient simulator parity
+- **`__tests__/background/eraAdvanceE2e5c2c3.test.ts`** (2 ca):
+  1. 5C-2c-3 E2E Guard: default kill-switch blocks ADVANCE_ERA & Stone Age blocks Bronze villager recruitment
+  2. 5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villagers, Town Hall unlock, Focus reward CoinBonus cap & XP independence, rollback & data isolation
 - **`__tests__/background/errorCodesAndTranslator.test.ts`** (4 ca):
   1. ErrorCodes: every defined ErrorCode produces explicit EN and VI localization without leaking to generic fallback
   2. ErrorTranslator: interpolates params accurately and supports buildingId/buildingDefinitionId
@@ -341,7 +348,7 @@
   2. VillagerBuffs Integration: Elder discounts ONLY building upgrades (never recruit/place) & Woodworker discounts land expansion (level gate unchanged)
   3. VillagerBuffs Integration: Concurrent Promise.all mutations serialize cleanly & partial failure rolls back cache and state
 
-### 3.2. `__tests__/core/` (39 tệp · 294 tĩnh · 294 thực tế)
+### 3.2. `__tests__/core/` (40 tệp · 299 tĩnh · 299 thực tế)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -364,26 +371,27 @@
 | 17 | `__tests__/core/jobsAssignment5e2.test.ts` | 6 | 6 | 1370 ms | 6/6 PASS |
 | 18 | `__tests__/core/landExpansion.test.ts` | 6 | 6 | 1332 ms | 6/6 PASS |
 | 19 | `__tests__/core/levelConsistency.test.ts` | 4 | 4 | 1407 ms | 4/4 PASS |
-| 20 | `__tests__/core/manifestLocales.test.ts` | 3 | 3 | 977 ms | 3/3 PASS |
-| 21 | `__tests__/core/milestone5b43a_reward_and_stopwatch.test.ts` | 6 | 6 | 1313 ms | 6/6 PASS |
-| 22 | `__tests__/core/multiplierRules.test.ts` | 2 | 2 | 805 ms | 2/2 PASS |
-| 23 | `__tests__/core/musicCatalog.test.ts` | 7 | 7 | 991 ms | 7/7 PASS |
-| 24 | `__tests__/core/placementValidator.test.ts` | 11 | 11 | 1166 ms | 11/11 PASS |
-| 25 | `__tests__/core/pomodoro.test.ts` | 13 | 13 | 1398 ms | 13/13 PASS |
-| 26 | `__tests__/core/pomodoroInlineConfigAndCycles.test.ts` | 8 | 8 | 965 ms | 8/8 PASS |
-| 27 | `__tests__/core/pomodoroPreviewAndStopwatch.test.ts` | 12 | 12 | 1562 ms | 12/12 PASS |
-| 28 | `__tests__/core/pomodoroSectionXIIChecklist.test.ts` | 13 | 13 | 1627 ms | 13/13 PASS |
-| 29 | `__tests__/core/pomodoroStopwatchCountdown.test.ts` | 5 | 5 | 1527 ms | 5/5 PASS |
-| 30 | `__tests__/core/profileManager.test.ts` | 14 | 14 | 1417 ms | 14/14 PASS |
-| 31 | `__tests__/core/questEngine.test.ts` | 12 | 12 | 1371 ms | 12/12 PASS |
-| 32 | `__tests__/core/rewardEngine.test.ts` | 13 | 13 | 1035 ms | 13/13 PASS |
-| 33 | `__tests__/core/statsAggregator.test.ts` | 10 | 10 | 934 ms | 10/10 PASS |
-| 34 | `__tests__/core/statsDateConsistency.test.ts` | 3 | 3 | 810 ms | 3/3 PASS |
-| 35 | `__tests__/core/timeCalculator.test.ts` | 7 | 7 | 802 ms | 7/7 PASS |
-| 36 | `__tests__/core/timerStateMachine.test.ts` | 3 | 3 | 798 ms | 3/3 PASS |
-| 37 | `__tests__/core/villager.test.ts` | 5 | 5 | 1037 ms | 5/5 PASS |
-| 38 | `__tests__/core/villagerBuffs.test.ts` | 7 | 7 | 1085 ms | 7/7 PASS |
-| 39 | `__tests__/core/villagerWander.test.ts` | 7 | 7 | 1493 ms | 7/7 PASS |
+| 20 | `__tests__/core/levelSystem.test.ts` | 5 | 5 | 251 ms | 5/5 PASS |
+| 21 | `__tests__/core/manifestLocales.test.ts` | 3 | 3 | 977 ms | 3/3 PASS |
+| 22 | `__tests__/core/milestone5b43a_reward_and_stopwatch.test.ts` | 6 | 6 | 1313 ms | 6/6 PASS |
+| 23 | `__tests__/core/multiplierRules.test.ts` | 2 | 2 | 805 ms | 2/2 PASS |
+| 24 | `__tests__/core/musicCatalog.test.ts` | 7 | 7 | 991 ms | 7/7 PASS |
+| 25 | `__tests__/core/placementValidator.test.ts` | 11 | 11 | 1166 ms | 11/11 PASS |
+| 26 | `__tests__/core/pomodoro.test.ts` | 13 | 13 | 1398 ms | 13/13 PASS |
+| 27 | `__tests__/core/pomodoroInlineConfigAndCycles.test.ts` | 8 | 8 | 965 ms | 8/8 PASS |
+| 28 | `__tests__/core/pomodoroPreviewAndStopwatch.test.ts` | 12 | 12 | 1562 ms | 12/12 PASS |
+| 29 | `__tests__/core/pomodoroSectionXIIChecklist.test.ts` | 13 | 13 | 1627 ms | 13/13 PASS |
+| 30 | `__tests__/core/pomodoroStopwatchCountdown.test.ts` | 5 | 5 | 1527 ms | 5/5 PASS |
+| 31 | `__tests__/core/profileManager.test.ts` | 14 | 14 | 1417 ms | 14/14 PASS |
+| 32 | `__tests__/core/questEngine.test.ts` | 12 | 12 | 1371 ms | 12/12 PASS |
+| 33 | `__tests__/core/rewardEngine.test.ts` | 13 | 13 | 1035 ms | 13/13 PASS |
+| 34 | `__tests__/core/statsAggregator.test.ts` | 10 | 10 | 934 ms | 10/10 PASS |
+| 35 | `__tests__/core/statsDateConsistency.test.ts` | 3 | 3 | 810 ms | 3/3 PASS |
+| 36 | `__tests__/core/timeCalculator.test.ts` | 7 | 7 | 802 ms | 7/7 PASS |
+| 37 | `__tests__/core/timerStateMachine.test.ts` | 3 | 3 | 798 ms | 3/3 PASS |
+| 38 | `__tests__/core/villager.test.ts` | 5 | 5 | 1037 ms | 5/5 PASS |
+| 39 | `__tests__/core/villagerBuffs.test.ts` | 7 | 7 | 1085 ms | 7/7 PASS |
+| 40 | `__tests__/core/villagerWander.test.ts` | 7 | 7 | 1493 ms | 7/7 PASS |
 
 #### Danh sách tên ca kiểm thử thực thi (`node:test`)
 
@@ -539,7 +547,12 @@
   2. Level Consistency: StorageManager getEconomy infers level when omitted
   3. Level Consistency: commitSessionOutcomeInternal updates economy.level atomically on session settlement
   4. Level Consistency: CivilizationCoordinator placeBuilding checks unlock requirements using totalXP
-- *(Ghi chú: `__tests__/core/levelSystem.test.ts` — `4` ca ở bảng `5C-2c-1c` — không hiện diện trên đĩa ở workspace này.)*
+- **`__tests__/core/levelSystem.test.ts`** (5 ca):
+  1. LevelSystem: default config and exact level boundaries (Lv.1 -> Lv.5)
+  2. LevelSystem: clamps negative XP to 0 and floors fractional XP cleanly
+  3. LevelSystem: custom xpPerLevelBase scales step costs deterministically
+  4. LevelSystem: cumulative formula ((L-1)*L/2)*100 holds across Era milestones Lv.1..Lv.25
+  5. LevelSystem: handles NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER, and invalid xpPerLevelBase without hanging
 - **`__tests__/core/manifestLocales.test.ts`** (3 ca):
   1. Stage E: manifest.json uses _locales placeholders and exposes blocked.js alongside blocked.html
   2. Stage E: public/_locales/en and public/_locales/vi messages.json have parity and valid lengths
@@ -806,7 +819,7 @@
   3. Integration: Concurrent completion requests guarantee exactly-once reward processing
   4. Integration: Full end-to-end flow via MessageHandler
 
-### 3.5. `__tests__/ui/` (44 tệp · 248 tĩnh · 248 thực tế)
+### 3.5. `__tests__/ui/` (45 tệp · 252 tĩnh · 252 thực tế)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -819,41 +832,42 @@
 | 7 | `__tests__/ui/constructionJobsUi.test.ts` | 8 | 8 | 6514 ms | 8/8 PASS |
 | 8 | `__tests__/ui/devGodModeBuildIsolation5e2b.test.ts` | 3 | 3 | 547 ms | 3/3 PASS |
 | 9 | `__tests__/ui/eraAdvanceUi5c2a.test.ts` | 4 | 4 | 2390 ms | 4/4 PASS |
-| 10 | `__tests__/ui/eraAssets5g.test.ts` | 7 | 7 | 1879 ms | 7/7 PASS |
-| 11 | `__tests__/ui/expansionReveal.test.ts` | 5 | 5 | 2678 ms | 5/5 PASS |
-| 12 | `__tests__/ui/extensionClient.test.ts` | 10 | 10 | 1479 ms | 10/10 PASS |
-| 13 | `__tests__/ui/extensionPopupShell.test.ts` | 1 | 1 | 2884 ms | 1/1 PASS |
-| 14 | `__tests__/ui/focusJobAssignmentUi5e2.test.ts` | 2 | 2 | 3357 ms | 2/2 PASS |
-| 15 | `__tests__/ui/focusRunningFixes5b3.test.ts` | 8 | 8 | 2735 ms | 8/8 PASS |
-| 16 | `__tests__/ui/focusRunningView.test.ts` | 14 | 14 | 2767 ms | 14/14 PASS |
-| 17 | `__tests__/ui/focusSceneArea.test.ts` | 6 | 6 | 4098 ms | 6/6 PASS |
-| 18 | `__tests__/ui/focusSceneModel.test.ts` | 5 | 5 | 1282 ms | 5/5 PASS |
-| 19 | `__tests__/ui/focusWorkSceneScaleAndTools5e2b.test.ts` | 3 | 3 | 2995 ms | 3/3 PASS |
-| 20 | `__tests__/ui/fullBilingual.test.ts` | 7 | 7 | 3899 ms | 7/7 PASS |
-| 21 | `__tests__/ui/i18nStaticGuard.test.ts` | 5 | 5 | 1427 ms | 5/5 PASS |
-| 22 | `__tests__/ui/lofi2MusicUi.test.ts` | 7 | 7 | 3353 ms | 7/7 PASS |
-| 23 | `__tests__/ui/musicPlayerSheet.test.ts` | 2 | 2 | 2678 ms | 2/2 PASS |
-| 24 | `__tests__/ui/navigationRedesign.test.ts` | 6 | 6 | 2907 ms | 6/6 PASS |
-| 25 | `__tests__/ui/profileBottomSheet.test.ts` | 8 | 8 | 2417 ms | 8/8 PASS |
-| 26 | `__tests__/ui/questView.test.ts` | 5 | 5 | 2972 ms | 5/5 PASS |
-| 27 | `__tests__/ui/rewardHelpModal.test.ts` | 5 | 5 | 2596 ms | 5/5 PASS |
-| 28 | `__tests__/ui/spriteRegistry.test.ts` | 14 | 14 | 10217 ms | 14/14 PASS |
-| 29 | `__tests__/ui/startFocusView.test.ts` | 6 | 6 | 2667 ms | 6/6 PASS |
-| 30 | `__tests__/ui/statsBarChart.test.ts` | 4 | 4 | 7605 ms | 4/4 PASS |
-| 31 | `__tests__/ui/statsViewUpgrade.test.ts` | 4 | 4 | 2994 ms | 4/4 PASS |
-| 32 | `__tests__/ui/terrainDecor.test.ts` | 7 | 7 | 5725 ms | 7/7 PASS |
-| 33 | `__tests__/ui/upgradeBuildingUi.test.ts` | 3 | 3 | 4180 ms | 3/3 PASS |
-| 34 | `__tests__/ui/ux1SessionNavigationAndProfile.test.ts` | 8 | 8 | 4011 ms | 8/8 PASS |
-| 35 | `__tests__/ui/ux2PomodoroOutcomeDisplay.test.ts` | 5 | 5 | 2904 ms | 5/5 PASS |
-| 36 | `__tests__/ui/ux3MapAndForestUi.test.ts` | 3 | 3 | 5807 ms | 3/3 PASS |
-| 37 | `__tests__/ui/ux4RewardDisplayAndFormatting.test.ts` | 7 | 7 | 4107 ms | 7/7 PASS |
-| 38 | `__tests__/ui/ux51ExpansionCamera.test.ts` | 5 | 5 | 3788 ms | 5/5 PASS |
-| 39 | `__tests__/ui/ux5TerrainBitmap.test.ts` | 5 | 5 | 5514 ms | 5/5 PASS |
-| 40 | `__tests__/ui/ux6TerminalOutcomeFreeze.test.ts` | 4 | 4 | 3482 ms | 4/4 PASS |
-| 41 | `__tests__/ui/villagerBuffsUi.test.ts` | 3 | 3 | 3304 ms | 3/3 PASS |
-| 42 | `__tests__/ui/villagerCaveEntryAnimation5e3.test.ts` | 6 | 6 | 2399 ms | 6/6 PASS |
-| 43 | `__tests__/ui/villagerMapUi.test.ts` | 5 | 5 | 2651 ms | 5/5 PASS |
-| 44 | `__tests__/ui/villagerSprite.test.ts` | 6 | 6 | 2717 ms | 6/6 PASS |
+| 10 | `__tests__/ui/eraAdvanceUi5c2c3.test.ts` | 4 | 4 | 1566 ms | 4/4 PASS |
+| 11 | `__tests__/ui/eraAssets5g.test.ts` | 7 | 7 | 1879 ms | 7/7 PASS |
+| 12 | `__tests__/ui/expansionReveal.test.ts` | 5 | 5 | 2678 ms | 5/5 PASS |
+| 13 | `__tests__/ui/extensionClient.test.ts` | 10 | 10 | 1479 ms | 10/10 PASS |
+| 14 | `__tests__/ui/extensionPopupShell.test.ts` | 1 | 1 | 2884 ms | 1/1 PASS |
+| 15 | `__tests__/ui/focusJobAssignmentUi5e2.test.ts` | 2 | 2 | 3357 ms | 2/2 PASS |
+| 16 | `__tests__/ui/focusRunningFixes5b3.test.ts` | 8 | 8 | 2735 ms | 8/8 PASS |
+| 17 | `__tests__/ui/focusRunningView.test.ts` | 14 | 14 | 2767 ms | 14/14 PASS |
+| 18 | `__tests__/ui/focusSceneArea.test.ts` | 6 | 6 | 4098 ms | 6/6 PASS |
+| 19 | `__tests__/ui/focusSceneModel.test.ts` | 5 | 5 | 1282 ms | 5/5 PASS |
+| 20 | `__tests__/ui/focusWorkSceneScaleAndTools5e2b.test.ts` | 3 | 3 | 2995 ms | 3/3 PASS |
+| 21 | `__tests__/ui/fullBilingual.test.ts` | 7 | 7 | 3899 ms | 7/7 PASS |
+| 22 | `__tests__/ui/i18nStaticGuard.test.ts` | 5 | 5 | 1427 ms | 5/5 PASS |
+| 23 | `__tests__/ui/lofi2MusicUi.test.ts` | 7 | 7 | 3353 ms | 7/7 PASS |
+| 24 | `__tests__/ui/musicPlayerSheet.test.ts` | 2 | 2 | 2678 ms | 2/2 PASS |
+| 25 | `__tests__/ui/navigationRedesign.test.ts` | 6 | 6 | 2907 ms | 6/6 PASS |
+| 26 | `__tests__/ui/profileBottomSheet.test.ts` | 8 | 8 | 2417 ms | 8/8 PASS |
+| 27 | `__tests__/ui/questView.test.ts` | 5 | 5 | 2972 ms | 5/5 PASS |
+| 28 | `__tests__/ui/rewardHelpModal.test.ts` | 5 | 5 | 2596 ms | 5/5 PASS |
+| 29 | `__tests__/ui/spriteRegistry.test.ts` | 14 | 14 | 10217 ms | 14/14 PASS |
+| 30 | `__tests__/ui/startFocusView.test.ts` | 6 | 6 | 2667 ms | 6/6 PASS |
+| 31 | `__tests__/ui/statsBarChart.test.ts` | 4 | 4 | 7605 ms | 4/4 PASS |
+| 32 | `__tests__/ui/statsViewUpgrade.test.ts` | 4 | 4 | 2994 ms | 4/4 PASS |
+| 33 | `__tests__/ui/terrainDecor.test.ts` | 7 | 7 | 5725 ms | 7/7 PASS |
+| 34 | `__tests__/ui/upgradeBuildingUi.test.ts` | 3 | 3 | 4180 ms | 3/3 PASS |
+| 35 | `__tests__/ui/ux1SessionNavigationAndProfile.test.ts` | 8 | 8 | 4011 ms | 8/8 PASS |
+| 36 | `__tests__/ui/ux2PomodoroOutcomeDisplay.test.ts` | 5 | 5 | 2904 ms | 5/5 PASS |
+| 37 | `__tests__/ui/ux3MapAndForestUi.test.ts` | 3 | 3 | 5807 ms | 3/3 PASS |
+| 38 | `__tests__/ui/ux4RewardDisplayAndFormatting.test.ts` | 7 | 7 | 4107 ms | 7/7 PASS |
+| 39 | `__tests__/ui/ux51ExpansionCamera.test.ts` | 5 | 5 | 3788 ms | 5/5 PASS |
+| 40 | `__tests__/ui/ux5TerrainBitmap.test.ts` | 5 | 5 | 5514 ms | 5/5 PASS |
+| 41 | `__tests__/ui/ux6TerminalOutcomeFreeze.test.ts` | 4 | 4 | 3482 ms | 4/4 PASS |
+| 42 | `__tests__/ui/villagerBuffsUi.test.ts` | 3 | 3 | 3304 ms | 3/3 PASS |
+| 43 | `__tests__/ui/villagerCaveEntryAnimation5e3.test.ts` | 6 | 6 | 2399 ms | 6/6 PASS |
+| 44 | `__tests__/ui/villagerMapUi.test.ts` | 5 | 5 | 2651 ms | 5/5 PASS |
+| 45 | `__tests__/ui/villagerSprite.test.ts` | 6 | 6 | 2717 ms | 6/6 PASS |
 
 #### Danh sách tên ca kiểm thử thực thi (`node:test`)
 
@@ -913,6 +927,11 @@
   2. 5C-2a UI: EraAdvanceModal renders enabled eligible button, localized error banner, success banner, and Bronze already-advanced view
   3. 5C-2a UI: CivilizationHeader interactive Era button & top Header BRONZE_AGE display
   4. 5C-2a static audit: kill-switch OFF and no banned terminology or DEV_* leaks in 5C-2a production files
+- **`__tests__/ui/eraAdvanceUi5c2c3.test.ts`** (4 ca):
+  1. 5C-2c-3 UI: EraAdvanceModal confirm/success strings, fq-era-celebrate class, and prefers-reduced-motion CSS fallback
+  2. 5C-2c-3 UI: BuildingCatalogPanel Stone vs Bronze tabs, Bronze building cards & localized requirements in EN/VI
+  3. 5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition + Preview toggle keeps ERA_ADVANCE_ENABLED=false
+  4. 5C-2c-3 i18n: 100% key parity and non-empty values between EN_MESSAGES and VI_MESSAGES
 - **`__tests__/ui/eraAssets5g.test.ts`** (7 ca):
   1. Milestone 5G Assets: PNG sheets have valid dimensions and exact 16x16 grids
   2. Milestone 5G Assets: all 10 Bronze Age building matrices and 4-stage construction matrices pass validation

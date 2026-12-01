@@ -12,8 +12,10 @@ import { SupportedLocale } from '../../src/i18n/types.ts';
 import { BuildingCatalogPanel } from '../../src/ui/components/civilization/BuildingCatalogPanel.tsx';
 import { EraAdvanceModal } from '../../src/ui/components/civilization/EraAdvanceModal.tsx';
 import { CivilizationHeader } from '../../src/ui/components/civilization/CivilizationHeader.tsx';
+import { FocusSceneArea } from '../../src/ui/components/FocusSceneArea.tsx';
 import { Header } from '../../src/ui/components/Header.tsx';
 import { ERA_ADVANCE_ENABLED } from '../../src/core/civilization/constants.ts';
+import type { EraAdvanceCheckItem } from '../../src/core/civilization/eraRules.ts';
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
 import { applyDevMeetEraRequirements, getMinimumXpForLevel } from '../../src/dev/devStateHelpers.ts';
 import {
@@ -23,6 +25,7 @@ import {
   sendExtensionMessage,
   setMockEraAdvanceEnabledForTest,
 } from '../../src/ui/services/extensionClient.ts';
+import { DevGodModePanel } from '../../src/dev/DevGodModePanel.tsx';
 import {
   getSimulatorEraAdvanceOverride,
   setSimulatorEraAdvanceOverride,
@@ -77,7 +80,14 @@ test('5C-2c-3 UI: EraAdvanceModal confirm/success strings, fq-era-celebrate clas
         nextEra: 'BRONZE_AGE',
         eligible: false,
         feeCoins: 500,
-        checks: [{ id: 'villager:smith', current: 0, required: 1, met: false }],
+        checks: [
+          {
+            id: 'villager:smith' as EraAdvanceCheckItem['id'],
+            current: 0,
+            required: 1,
+            met: false,
+          },
+        ],
       },
       onClose: () => {},
       onAdvanceEra: async () => {},
@@ -143,8 +153,12 @@ test('5C-2c-3 UI: BuildingCatalogPanel Stone vs Bronze tabs, Bronze building car
       onSelectBuilding: () => {},
     })
   );
-  assert.ok(bronzeCatalogVi.includes('Nhà Dài Đồ Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Hội Trường Thị Trấn'));
+  assert.ok(bronzeCatalogVi.includes('data-testid="catalog-era-tab-STONE_AGE"'));
+  assert.ok(bronzeCatalogVi.includes('data-testid="catalog-era-tab-BRONZE_AGE"'));
+  assert.ok(bronzeCatalogVi.includes('Đồ Đá'));
+  assert.ok(bronzeCatalogVi.includes('Đồ Đồng'));
+  assert.ok(bronzeCatalogVi.includes('Nhà Dài Đồng'));
+  assert.ok(bronzeCatalogVi.includes('Nhà Hội đồng'));
   assert.ok(bronzeCatalogVi.includes('Thợ rèn, Thương nhân, Thợ đá'));
 });
 
@@ -176,6 +190,59 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
     })
   );
   assert.ok(bronzeCivHeader.includes('Đồ Đồng'));
+
+  // Verify FocusSceneArea reactive Era tool skin transition (STONE_AGE -> BRONZE_AGE)
+  const sceneCivBase = {
+    ...createInitialCivilizationState(),
+    villagers: [{ id: 'v_cr', role: 'crafter' as const, recruitedAt: 10 }],
+    founderRole: null,
+  };
+  const stoneFocusHtml = renderWithLocale(
+    'en',
+    React.createElement(FocusSceneArea, {
+      era: 'STONE_AGE',
+      sceneState: 'working',
+      statusLabel: 'FOCUSING',
+      chimeEnabled: true,
+      onToggleChime: () => {},
+      chimeAriaLabel: 'Mute',
+      chimeTitle: 'Sound',
+      reducedMotion: true,
+      civilizationState: { ...sceneCivBase, era: 'STONE_AGE' },
+    })
+  );
+  assert.ok(stoneFocusHtml.includes('data-tool-kind="hammer"'));
+  assert.ok(stoneFocusHtml.includes('data-tool-era="STONE_AGE"'));
+
+  const bronzeFocusHtml = renderWithLocale(
+    'en',
+    React.createElement(FocusSceneArea, {
+      era: 'BRONZE_AGE',
+      sceneState: 'working',
+      statusLabel: 'FOCUSING',
+      chimeEnabled: true,
+      onToggleChime: () => {},
+      chimeAriaLabel: 'Mute',
+      chimeTitle: 'Sound',
+      reducedMotion: true,
+      civilizationState: { ...sceneCivBase, era: 'BRONZE_AGE' },
+    })
+  );
+  assert.ok(bronzeFocusHtml.includes('data-tool-kind="hammer"'));
+  assert.ok(bronzeFocusHtml.includes('data-tool-era="BRONZE_AGE"'));
+
+  const devPanelHtml = renderWithLocale(
+    'en',
+    React.createElement(DevGodModePanel, {
+      onRefreshState: async () => {},
+      isOpen: true,
+    })
+  );
+  assert.ok(devPanelHtml.includes('data-testid="dev-preset-era_ready"'));
+  assert.ok(devPanelHtml.includes('data-testid="dev-preset-bronze_started"'));
+  assert.ok(devPanelHtml.includes('data-testid="dev-meet-era-requirements"'));
+  assert.ok(devPanelHtml.includes('data-testid="dev-toggle-era-override"'));
+  assert.ok(devPanelHtml.includes('Preview Era Switch:'));
 
   // Test Preview simulator Era toggle without mutating ERA_ADVANCE_ENABLED
   const baseSeed = applyDevMeetEraRequirements({
