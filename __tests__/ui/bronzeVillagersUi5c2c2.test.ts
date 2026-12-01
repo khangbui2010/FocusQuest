@@ -188,6 +188,85 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
   assert.ok(bronzeCaveEn.includes('Bronze Guild Synergy: Active (+10% CoinBonus)'));
   assert.ok(bronzeCaveEn.includes('Merchants (4): +20% CoinBonus'));
   assert.ok(bronzeCaveEn.includes('Smiths (4): -20% Build Cost'));
+
+  // Longhouse Lv.5 with 4/4 Smiths (4/10 total) shows per-role cap hint & role counts
+  const lhRoleCapEn = renderLocale(
+    'en',
+    React.createElement(BuildingDetailsModal, {
+      building: { ...longhouse, level: 5 },
+      currentEra: 'BRONZE_AGE',
+      playerLevel: 20,
+      playerCoins: 5000,
+      bronzeVillagers: [
+        { id: 'bs_1', role: 'smith', recruitedAt: 1 },
+        { id: 'bs_2', role: 'smith', recruitedAt: 2 },
+        { id: 'bs_3', role: 'smith', recruitedAt: 3 },
+        { id: 'bs_4', role: 'smith', recruitedAt: 4 },
+      ],
+      onClose: () => {},
+      onRemove: async () => {},
+      onRecruitVillager: async () => {},
+    })
+  );
+  assert.ok(lhRoleCapEn.includes('data-testid="bronze-role-count-smith"'));
+  assert.ok(lhRoleCapEn.includes('4/4'));
+  assert.ok(lhRoleCapEn.includes('0/4'));
+  assert.ok(lhRoleCapEn.includes('data-testid="recruit-role-cap-hint"'));
+  assert.ok(lhRoleCapEn.includes('Role Full'));
+
+  const lhRoleCapVi = renderLocale(
+    'vi',
+    React.createElement(BuildingDetailsModal, {
+      building: { ...longhouse, level: 5 },
+      currentEra: 'BRONZE_AGE',
+      playerLevel: 20,
+      playerCoins: 5000,
+      bronzeVillagers: [
+        { id: 'bs_1', role: 'smith', recruitedAt: 1 },
+        { id: 'bs_2', role: 'smith', recruitedAt: 2 },
+        { id: 'bs_3', role: 'smith', recruitedAt: 3 },
+        { id: 'bs_4', role: 'smith', recruitedAt: 4 },
+      ],
+      onClose: () => {},
+      onRemove: async () => {},
+      onRecruitVillager: async () => {},
+    })
+  );
+  assert.ok(lhRoleCapVi.includes('data-testid="recruit-role-cap-hint"'));
+  assert.ok(lhRoleCapVi.includes('Đủ vai trò'));
+
+  // Longhouse rendered while currentEra = STONE_AGE shows era-lock hint
+  const lhEraLockedEn = renderLocale(
+    'en',
+    React.createElement(BuildingDetailsModal, {
+      building: longhouse,
+      currentEra: 'STONE_AGE',
+      playerLevel: 20,
+      playerCoins: 5000,
+      bronzeVillagers: [],
+      onClose: () => {},
+      onRemove: async () => {},
+      onRecruitVillager: async () => {},
+    })
+  );
+  assert.ok(lhEraLockedEn.includes('data-testid="recruit-era-locked-hint"'));
+  assert.ok(lhEraLockedEn.includes('Bronze Era Only'));
+
+  const lhEraLockedVi = renderLocale(
+    'vi',
+    React.createElement(BuildingDetailsModal, {
+      building: longhouse,
+      currentEra: 'STONE_AGE',
+      playerLevel: 20,
+      playerCoins: 5000,
+      bronzeVillagers: [],
+      onClose: () => {},
+      onRemove: async () => {},
+      onRecruitVillager: async () => {},
+    })
+  );
+  assert.ok(lhEraLockedVi.includes('data-testid="recruit-era-locked-hint"'));
+  assert.ok(lhEraLockedVi.includes('Cần Thời Đồng'));
 });
 
 test('5C-2c-2 UI BuildingCatalogPanel & RewardHelpModal: Smith cost badge, Mason time badge, role unlocks, and EN/VI Help rules', () => {

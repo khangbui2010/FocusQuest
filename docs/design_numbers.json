@@ -36,6 +36,7 @@
     "coinBonusCapRate": 2.5,
     "buildingCoinBonusMaxRate": 0.7,
     "entryFloor": 5,
+    "entryFloorPolicy": "A_preserve_actual_level",
     "upgradeCap": 10,
     "longhouseSlotsPerLevel": 2,
     "longhouseMaxSlots": 10,
@@ -49,6 +50,7 @@
       "baseCost": 120,
       "costRatio": 1.28,
       "maxPaidVillagers": 10,
+      "maxPerRole": 4,
       "costs_n0to9": [120, 154, 197, 252, 322, 412, 528, 676, 865, 1107],
       "total_n0to9": 4633
     },

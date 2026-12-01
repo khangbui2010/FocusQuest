@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   Flame,
@@ -180,14 +180,16 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
     isBronzeUnlocked ? 'BRONZE_AGE' : 'STONE_AGE'
   );
+  const prevBronzeUnlockedRef = useRef<boolean>(isBronzeUnlocked);
 
   useEffect(() => {
     if (!isBronzeUnlocked) {
       setSelectedEra('STONE_AGE');
-    } else if (isOpen) {
-      setSelectedEra((prev) => (prev === 'STONE_AGE' ? prev : 'BRONZE_AGE'));
+    } else if (!prevBronzeUnlockedRef.current && isBronzeUnlocked) {
+      setSelectedEra('BRONZE_AGE');
     }
-  }, [isBronzeUnlocked, isOpen]);
+    prevBronzeUnlockedRef.current = isBronzeUnlocked;
+  }, [isBronzeUnlocked]);
 
   if (!isOpen) return null;
 

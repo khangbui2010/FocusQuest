@@ -39,6 +39,7 @@ let activeMessagePlugin: SimPluginMessageHandler | null = null;
 let activeTimeScaleProvider: (() => number) | null = null;
 let activeSimTickHook: ((elapsedRealMs: number) => void) | null = null;
 let activeSimulatorAdapter: SimStateAdapter | null = null;
+let activeEraAdvanceOverrideProvider: (() => boolean | null) | null = null;
 
 export function registerSimMessagePlugin(handler: SimPluginMessageHandler | null): void {
   activeMessagePlugin = handler;
@@ -83,4 +84,18 @@ export function registerSimStateAdapter(adapter: SimStateAdapter | null): void {
 
 export function getSimStateAdapter(): SimStateAdapter | null {
   return activeSimulatorAdapter;
+}
+
+export function registerEraAdvanceOverrideProvider(
+  provider: (() => boolean | null) | null
+): void {
+  activeEraAdvanceOverrideProvider = provider;
+}
+
+export function getEraAdvanceOverride(): boolean | null {
+  if (!activeEraAdvanceOverrideProvider) {
+    return null;
+  }
+  const value = activeEraAdvanceOverrideProvider();
+  return typeof value === 'boolean' ? value : null;
 }

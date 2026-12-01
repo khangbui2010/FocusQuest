@@ -1086,10 +1086,19 @@ export class CivilizationCoordinator {
           bronzeVillagers: currentBronzeVillagers,
           playerCoins: economy.focusCoins,
           role,
+          era: civilization.era,
         });
 
         if (!evalResult.canRecruit) {
           switch (evalResult.reason) {
+            case 'CIV_BRONZE_VILLAGER_ERA_LOCKED':
+              throw new AppError(
+                'CIV_BRONZE_VILLAGER_ERA_LOCKED',
+                `Recruiting Bronze villagers requires BRONZE_AGE (current: ${civilization.era}).`,
+                {
+                  currentEra: civilization.era,
+                }
+              );
             case 'CIV_NO_BRONZE_LONGHOUSE':
               throw new AppError(
                 'CIV_NO_BRONZE_LONGHOUSE',
@@ -1102,6 +1111,16 @@ export class CivilizationCoordinator {
                 {
                   currentCount: evalResult.currentCount,
                   capacity: evalResult.capacity,
+                }
+              );
+            case 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED':
+              throw new AppError(
+                'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED',
+                `Role limit reached for ${role} (${evalResult.roleCount ?? 4}/${evalResult.roleCap ?? 4}).`,
+                {
+                  role,
+                  count: evalResult.roleCount ?? 4,
+                  cap: evalResult.roleCap ?? 4,
                 }
               );
             case 'CIV_VILLAGER_INSUFFICIENT_COINS':

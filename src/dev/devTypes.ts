@@ -16,6 +16,7 @@ export type DevPresetId =
   | 'newcomer'
   | 'mid_stone'
   | 'era_ready'
+  | 'bronze_started'
   | 'full_jobs'
   | 'late_stone';
 
@@ -23,6 +24,7 @@ export const DEV_PRESET_IDS: readonly DevPresetId[] = [
   'newcomer',
   'mid_stone',
   'era_ready',
+  'bronze_started',
   'full_jobs',
   'late_stone',
 ];
@@ -42,6 +44,7 @@ export type DevActionName =
   | 'DEV_RECRUIT_FREE'
   | 'DEV_FILL_ALL_ROLES'
   | 'DEV_MEET_ERA_REQUIREMENTS'
+  | 'DEV_SET_ERA_ADVANCE_OVERRIDE'
   | 'DEV_COMPLETE_ALL_QUESTS'
   | 'DEV_ROLLOVER_QUESTS'
   | 'DEV_UNLOCK_ALL_AWARDS'
@@ -68,6 +71,7 @@ export interface DevSnapshotData {
   readonly lifetimeFocusMinutes: number;
   readonly todayFocusMinutes: number;
   readonly timeSpeed: DevTimeSpeed;
+  readonly eraAdvanceOverride?: boolean | null;
 }
 
 export interface DevExportBundle {
@@ -107,6 +111,7 @@ export interface DevPayloadByAction {
   DEV_RECRUIT_FREE: { role: VillagerRole };
   DEV_FILL_ALL_ROLES: undefined;
   DEV_MEET_ERA_REQUIREMENTS: undefined;
+  DEV_SET_ERA_ADVANCE_OVERRIDE: { enabled: boolean | null };
   DEV_COMPLETE_ALL_QUESTS: undefined;
   DEV_ROLLOVER_QUESTS: { period: QuestPeriod };
   DEV_UNLOCK_ALL_AWARDS: undefined;

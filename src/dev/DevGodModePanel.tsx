@@ -28,6 +28,7 @@ const PRESET_BUTTONS: ReadonlyArray<{ id: DevPresetId; label: string }> = [
   { id: 'newcomer', label: 'Newcomer (Empty)' },
   { id: 'mid_stone', label: 'Mid Stone' },
   { id: 'era_ready', label: 'Era Ready' },
+  { id: 'bronze_started', label: 'Bronze Started' },
   { id: 'full_jobs', label: 'Full Jobs (4+2)' },
   { id: 'late_stone', label: 'Late Stone Max' },
 ];
@@ -286,7 +287,9 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
   const activeTimeSpeed: DevTimeSpeed = snapshot?.timeSpeed ?? 1;
   const eraEval = snapshot?.eraEvaluation;
   const villagers = snapshot?.civ.villagers ?? [];
-  const totalCrewCount = villagers.length + (snapshot?.civ.founderRole ? 1 : 0);
+  const bronzeVillagers = snapshot?.civ.bronzeVillagers ?? [];
+  const totalCrewCount =
+    villagers.length + bronzeVillagers.length + (snapshot?.civ.founderRole ? 1 : 0);
   const cave = snapshot ? findVillageCave(snapshot.civ.buildings, snapshot.civ.jobs) : undefined;
   const villagerCap = getVillagerCapacity(cave);
   const allJobs = snapshot?.civ.jobs ?? [];
@@ -351,7 +354,9 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
               <div>
                 <div className="text-slate-400">Crew / Chunks</div>
                 <div className="font-mono font-bold text-emerald-300">
-                  {totalCrewCount} ({villagers.length}/{villagerCap}) · {snapshot.civ.grid.chunks.length}ch
+                  {totalCrewCount} ({villagers.length}/{villagerCap}
+                  {bronzeVillagers.length > 0 ? `+${bronzeVillagers.length}B` : ''}) ·{' '}
+                  {snapshot.civ.grid.chunks.length}ch
                 </div>
               </div>
               <div>
@@ -376,10 +381,18 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 <div className="text-slate-400">Era ({snapshot.civ.era})</div>
                 <div
                   className={`font-mono font-bold ${
-                    eraEval?.eligible ? 'text-emerald-300' : 'text-slate-400'
+                    snapshot.civ.era === 'BRONZE_AGE'
+                      ? 'text-amber-300'
+                      : eraEval?.eligible
+                      ? 'text-emerald-300'
+                      : 'text-slate-400'
                   }`}
                 >
-                  {eraEval?.eligible ? 'Bronze Ready' : 'Not Ready'}
+                  {snapshot.civ.era === 'BRONZE_AGE'
+                    ? 'Bronze Age'
+                    : eraEval?.eligible
+                    ? 'Bronze Ready'
+                    : 'Not Ready'}
                 </div>
               </div>
             </div>
@@ -722,20 +735,26 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
             </div>
           </section>
 
-          {/* 5. Era Readiness */}
+          {/* 5. Era Readiness & Web Preview Switch */}
           <section className="space-y-1.5 rounded-xl bg-slate-900/70 border border-slate-800 p-2">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[11px] text-slate-300 uppercase tracking-wider">
-                Era Readiness (Stone Age)
+                Era Readiness ({snapshot?.civ.era === 'BRONZE_AGE' ? 'Bronze Age' : 'Stone Age'})
               </span>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                  eraEval?.eligible
+                  snapshot?.civ.era === 'BRONZE_AGE'
+                    ? 'bg-amber-900 text-amber-200'
+                    : eraEval?.eligible
                     ? 'bg-emerald-900 text-emerald-200'
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                {eraEval?.eligible ? 'Bronze Ready: YES' : 'Bronze Ready: NO'}
+                {snapshot?.civ.era === 'BRONZE_AGE'
+                  ? 'Era: BRONZE_AGE'
+                  : eraEval?.eligible
+                  ? 'Bronze Ready: YES'
+                  : 'Bronze Ready: NO'}
               </span>
             </div>
             <button
@@ -747,6 +766,41 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
             >
               Meet Stone → Bronze Requirements (stays Stone Age)
             </button>
+            <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80">
+              <span className="text-[10px] text-slate-300">
+                Preview Era Switch:{' '}
+                <strong
+                  className={
+                    snapshot?.eraAdvanceOverride === true ? 'text-emerald-300' : 'text-slate-400'
+                  }
+                >
+                  {snapshot?.eraAdvanceOverride === true ? 'ON (Test)' : 'Default (OFF)'}
+                </strong>
+              </span>
+              <button
+                type="button"
+                data-testid="dev-toggle-era-override"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  void runAction(
+                    snapshot?.eraAdvanceOverride === true
+                      ? 'Disable preview Era switch'
+                      : 'Enable preview Era switch',
+                    'DEV_SET_ERA_ADVANCE_OVERRIDE',
+                    { enabled: snapshot?.eraAdvanceOverride === true ? null : true }
+                  )
+                }
+                className={`rounded px-2 py-1 text-[10px] font-semibold cursor-pointer ${
+                  snapshot?.eraAdvanceOverride === true
+                    ? 'bg-emerald-700 hover:bg-emerald-600 text-white'
+                    : 'bg-slate-800 hover:bg-slate-700 text-amber-200'
+                }`}
+              >
+                {snapshot?.eraAdvanceOverride === true
+                  ? 'Turn OFF Override'
+                  : 'Enable Preview Switch'}
+              </button>
+            </div>
           </section>
 
           {/* 6. Quests & Time */}

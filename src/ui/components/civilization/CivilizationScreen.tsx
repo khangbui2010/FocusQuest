@@ -93,6 +93,7 @@ export interface CivilizationScreenProps {
   lifetimeFocusMinutes?: number;
   session?: SessionSnapshot | null;
   initialCivState?: CivilizationState | null;
+  refreshTrigger?: number;
   onStateMutated?: () => void | Promise<void>;
 }
 
@@ -106,6 +107,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   lifetimeFocusMinutes,
   session: propSession,
   initialCivState,
+  refreshTrigger = 0,
   onStateMutated,
 }) => {
   const { locale, t } = useTranslation();
@@ -454,6 +456,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     });
     return unsubscribe;
   }, [loadCivilizationData]);
+
+  useEffect(() => {
+    if (refreshTrigger > 0) {
+      void loadCivilizationData();
+    }
+  }, [refreshTrigger, loadCivilizationData]);
 
   // Pure UI 1s live countdown tick while a Focus session is actively RUNNING in Focus phase (zero storage writes)
   useEffect(() => {

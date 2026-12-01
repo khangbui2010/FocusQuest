@@ -391,6 +391,26 @@
   will-change: transform, opacity;
 }
 
+/* Milestone 5C-2c-3: Subtle Era advancement celebration animation */
+@keyframes fq-era-celebrate {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.84) rotate(-6deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.08) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.fq-era-celebrate {
+  animation: fq-era-celebrate 420ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fq-expansion-overlay {
     display: none !important;
@@ -418,7 +438,8 @@
   .fq-fence-ribbon-sway,
   .fq-fence-ribbon-sway-side,
   .fq-work-subscene-enter,
-  .fq-villager-entry-sprite {
+  .fq-villager-entry-sprite,
+  .fq-era-celebrate {
     animation: none !important;
     transition: none !important;
     transform: none !important;

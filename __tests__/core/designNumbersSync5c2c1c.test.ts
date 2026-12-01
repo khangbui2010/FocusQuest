@@ -24,6 +24,7 @@ import {
   BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
+  BRONZE_VILLAGER_MAX_PER_ROLE,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_RECRUIT_COST_RATIO,
@@ -94,6 +95,7 @@ interface DesignNumbersJson {
     coinBonusCapRate: number;
     buildingCoinBonusMaxRate: number;
     entryFloor: number;
+    entryFloorPolicy: string;
     upgradeCap: number;
     longhouseSlotsPerLevel: number;
     longhouseMaxSlots: number;
@@ -107,6 +109,7 @@ interface DesignNumbersJson {
       baseCost: number;
       costRatio: number;
       maxPaidVillagers: number;
+      maxPerRole: number;
       costs_n0to9: number[];
       total_n0to9: number;
     };
@@ -373,14 +376,14 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
   for (let n = 0; n < designNumbers.bronzeAge.villagerRecruitment.maxPaidVillagers; n += 1) {
     const mockBronze = Array.from({ length: n }, (_, k) => ({
       id: `bv_${k}`,
-      role: 'smith' as const,
+      role: (k < 4 ? 'smith' : k < 8 ? 'merchant' : 'mason') as 'smith' | 'merchant' | 'mason',
       recruitedAt: k,
     }));
     const evalRes = evaluateBronzeRecruitment({
       longhouseBuilding: longhouseLv5,
       bronzeVillagers: mockBronze,
       playerCoins: Number.MAX_SAFE_INTEGER,
-      role: 'merchant',
+      role: 'mason',
     });
     assert.equal(evalRes.canRecruit, true);
     assert.equal(evalRes.cost, getBronzeVillagerRecruitCost(n));
@@ -394,6 +397,7 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
   assert.equal(designNumbers.bronzeAge.coinBonusCapRate, getEraCoinBonusCap('BRONZE_AGE'));
   assert.ok(Math.abs(designNumbers.bronzeAge.buildingCoinBonusMaxRate - bronzeBonusMax) < 1e-12);
   assert.equal(designNumbers.bronzeAge.entryFloor, ERA_LEVEL_RULES.BRONZE_AGE.entryFloor);
+  assert.equal(designNumbers.bronzeAge.entryFloorPolicy, 'A_preserve_actual_level');
   assert.equal(designNumbers.bronzeAge.upgradeCap, ERA_LEVEL_RULES.BRONZE_AGE.upgradeCap);
   assert.equal(designNumbers.bronzeAge.longhouseSlotsPerLevel, BRONZE_LONGHOUSE_SLOTS_PER_LEVEL);
   assert.equal(designNumbers.bronzeAge.longhouseMaxSlots, longhouseMaxLv * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL);
@@ -408,6 +412,7 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
   );
   assert.equal(designNumbers.bronzeAge.villagerRecruitment.baseCost, BRONZE_VILLAGER_BASE_RECRUIT_COST);
   assert.equal(designNumbers.bronzeAge.villagerRecruitment.costRatio, BRONZE_VILLAGER_RECRUIT_COST_RATIO);
+  assert.equal(designNumbers.bronzeAge.villagerRecruitment.maxPerRole, BRONZE_VILLAGER_MAX_PER_ROLE);
   assert.deepStrictEqual(
     designNumbers.bronzeAge.villagerRecruitment.costs_n0to9,
     bronzeRecruitCosts

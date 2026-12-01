@@ -30,7 +30,7 @@ import {
   MAX_ACTIVE_CONSTRUCTION_JOBS,
   getTotalVillagerCount,
 } from './jobs.ts';
-import { CHUNK_HEIGHT, CHUNK_WIDTH } from './constants.ts';
+import { BRONZE_VILLAGER_MAX_PER_ROLE, CHUNK_HEIGHT, CHUNK_WIDTH } from './constants.ts';
 import {
   VillagerRole,
   isBronzeVillagerRole,
@@ -437,6 +437,11 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
     if (!Array.isArray(s.bronzeVillagers)) {
       errors.push('Bronze villagers must be an array when defined');
     } else {
+      const bronzeRoleCounts: Record<string, number> = {
+        smith: 0,
+        merchant: 0,
+        mason: 0,
+      };
       for (let i = 0; i < s.bronzeVillagers.length; i++) {
         const bv = s.bronzeVillagers[i] as Partial<BronzeVillager>;
         if (!bv || typeof bv !== 'object') {
@@ -452,6 +457,8 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
         }
         if (!isBronzeVillagerRole(bv.role)) {
           errors.push(`BronzeVillager "${String(bv.id)}" has invalid role "${String(bv.role)}"`);
+        } else {
+          bronzeRoleCounts[bv.role] = (bronzeRoleCounts[bv.role] ?? 0) + 1;
         }
         if (
           typeof bv.recruitedAt !== 'number' ||
@@ -460,6 +467,14 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
         ) {
           errors.push(
             `BronzeVillager "${String(bv.id)}" has invalid recruitedAt: ${String(bv.recruitedAt)}`
+          );
+        }
+      }
+
+      for (const [roleKey, roleCount] of Object.entries(bronzeRoleCounts)) {
+        if (roleCount > BRONZE_VILLAGER_MAX_PER_ROLE) {
+          errors.push(
+            `Bronze villager role "${roleKey}" count (${roleCount}) exceeds per-role cap (${BRONZE_VILLAGER_MAX_PER_ROLE})`
           );
         }
       }

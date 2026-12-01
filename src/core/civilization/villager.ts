@@ -13,6 +13,7 @@
 import {
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
   BRONZE_VILLAGER_BASE_RECRUIT_COST,
+  BRONZE_VILLAGER_MAX_PER_ROLE,
   BRONZE_VILLAGER_RECRUIT_COST_RATIO,
   VILLAGER_BASE_RECRUIT_COST,
   VILLAGER_RECRUIT_COST_RATIO,
@@ -25,7 +26,7 @@ import {
   isBronzeVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
-import { BuildingInstance } from './buildingTypes.ts';
+import { BuildingInstance, CivilizationEra, isEraUnlocked } from './buildingTypes.ts';
 import { GridCoordinate } from './types.ts';
 import { GridMap } from './gridMap.ts';
 import {
@@ -97,8 +98,10 @@ export interface VillagerIdleSpot {
 
 export type BronzeRecruitFailureReason =
   | 'CIV_INVALID_VILLAGER_ROLE'
+  | 'CIV_BRONZE_VILLAGER_ERA_LOCKED'
   | 'CIV_NO_BRONZE_LONGHOUSE'
   | 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED'
+  | 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED'
   | 'CIV_VILLAGER_INSUFFICIENT_COINS';
 
 export interface BronzeRecruitEvaluationResult {
@@ -107,6 +110,9 @@ export interface BronzeRecruitEvaluationResult {
   readonly cost: number;
   readonly capacity: number;
   readonly currentCount: number;
+  readonly roleCount?: number;
+  readonly roleCap?: number;
+  readonly era?: CivilizationEra;
   readonly shortfallCoins?: number;
 }
 
@@ -115,6 +121,7 @@ export interface EvaluateBronzeRecruitmentInput {
   readonly bronzeVillagers?: readonly BronzeVillager[];
   readonly playerCoins: number;
   readonly role: unknown;
+  readonly era?: CivilizationEra;
 }
 
 export interface EvaluateRecruitmentInput {
@@ -310,7 +317,7 @@ export function getBronzeVillagerRecruitCost(currentBronzeCount: number): number
 export function evaluateBronzeRecruitment(
   input: EvaluateBronzeRecruitmentInput
 ): BronzeRecruitEvaluationResult {
-  const { longhouseBuilding, bronzeVillagers = [], playerCoins, role } = input;
+  const { longhouseBuilding, bronzeVillagers = [], playerCoins, role, era } = input;
   const currentCount = Array.isArray(bronzeVillagers) ? bronzeVillagers.length : 0;
   const capacity = getBronzeVillagerCapacity(longhouseBuilding);
   const cost = getBronzeVillagerRecruitCost(currentCount);
@@ -325,6 +332,23 @@ export function evaluateBronzeRecruitment(
     };
   }
 
+  const roleCount = Array.isArray(bronzeVillagers)
+    ? bronzeVillagers.filter((v) => v && v.role === role).length
+    : 0;
+
+  if (era !== undefined && !isEraUnlocked(era, 'BRONZE_AGE')) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_BRONZE_VILLAGER_ERA_LOCKED',
+      cost,
+      capacity: longhouseBuilding ? capacity : 0,
+      currentCount,
+      roleCount,
+      roleCap: BRONZE_VILLAGER_MAX_PER_ROLE,
+      era,
+    };
+  }
+
   if (!longhouseBuilding) {
     return {
       canRecruit: false,
@@ -332,6 +356,8 @@ export function evaluateBronzeRecruitment(
       cost,
       capacity: 0,
       currentCount,
+      roleCount,
+      roleCap: BRONZE_VILLAGER_MAX_PER_ROLE,
     };
   }
 
@@ -342,6 +368,20 @@ export function evaluateBronzeRecruitment(
       cost,
       capacity,
       currentCount,
+      roleCount,
+      roleCap: BRONZE_VILLAGER_MAX_PER_ROLE,
+    };
+  }
+
+  if (roleCount >= BRONZE_VILLAGER_MAX_PER_ROLE) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED',
+      cost,
+      capacity,
+      currentCount,
+      roleCount,
+      roleCap: BRONZE_VILLAGER_MAX_PER_ROLE,
     };
   }
 
@@ -354,6 +394,8 @@ export function evaluateBronzeRecruitment(
       cost,
       capacity,
       currentCount,
+      roleCount,
+      roleCap: BRONZE_VILLAGER_MAX_PER_ROLE,
       shortfallCoins: Math.max(0, cost - safeBalance),
     };
   }
@@ -363,6 +405,8 @@ export function evaluateBronzeRecruitment(
     cost,
     capacity,
     currentCount,
+    roleCount,
+    roleCap: BRONZE_VILLAGER_MAX_PER_ROLE,
   };
 }
 

@@ -23,6 +23,7 @@ import {
   BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
+  BRONZE_VILLAGER_MAX_PER_ROLE,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
@@ -79,6 +80,7 @@ import { formatRewardAmount } from '../../utils/formatters.ts';
 import {
   getLocalizedBuildingDescription,
   getLocalizedBuildingName,
+  getLocalizedVillagerRoleName,
 } from '../../utils/buildingI18n.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { localizeErrorMessage, UiErrorPayload } from '../../../i18n/errorTranslator.ts';
@@ -237,8 +239,10 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         bronzeVillagers,
         playerCoins,
         role: selectedBronzeRole,
+        era: currentEra,
       })
     : null;
+  const selectedBronzeRoleLabel = getLocalizedVillagerRoleName(locale, selectedBronzeRole);
   const canTriggerRecruit =
     (isCave &&
       !placeJob &&
@@ -863,6 +867,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
               <div className="grid grid-cols-3 gap-1.5">
                 {BRONZE_VILLAGER_ROLES.map((role) => {
                   const roleLabel = t(`civ.villager.role.${role}`);
+                  const roleCount = buffSummary.bronzeCounts[role];
+                  const isRoleFull = roleCount >= BRONZE_VILLAGER_MAX_PER_ROLE;
                   const isSelected = selectedBronzeRole === role;
                   return (
                     <button
@@ -886,6 +892,19 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       />
                       <span className="text-[10px] font-medium truncate max-w-full">
                         {roleLabel}
+                      </span>
+                      <span
+                        data-testid={`bronze-role-count-${role}`}
+                        className={`text-[9px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${
+                          isRoleFull
+                            ? 'bg-amber-200/80 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200'
+                            : 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        {t('civ.details.bronzeRoleCount', {
+                          count: roleCount,
+                          cap: BRONZE_VILLAGER_MAX_PER_ROLE,
+                        })}
                       </span>
                     </button>
                   );
@@ -914,12 +933,30 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <div className="min-w-0 text-[10px]">
-                  {bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED' ? (
+                  {bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ERA_LOCKED' ? (
+                    <span
+                      data-testid="recruit-era-locked-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.longhouseEraLockedHint')}
+                    </span>
+                  ) : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED' ? (
                     <span
                       data-testid="recruit-capacity-full-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
                     >
                       {t('civ.details.longhouseRecruitFullHint')}
+                    </span>
+                  ) : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED' ? (
+                    <span
+                      data-testid="recruit-role-cap-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.longhouseRoleCapHint', {
+                        role: selectedBronzeRoleLabel,
+                        count: bronzeRecruitEval.roleCount ?? BRONZE_VILLAGER_MAX_PER_ROLE,
+                        cap: BRONZE_VILLAGER_MAX_PER_ROLE,
+                      })}
                     </span>
                   ) : bronzeRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
@@ -951,8 +988,12 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   <span>
                     {isRecruitInFlight
                       ? t('civ.details.recruitingBtn')
+                      : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ERA_LOCKED'
+                      ? t('civ.details.bronzeEraLockedBtn')
                       : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED'
                       ? t('civ.details.recruitFullBtn')
+                      : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED'
+                      ? t('civ.details.bronzeRoleFullBtn')
                       : t('civ.details.recruitBtn', {
                           cost: formatRewardAmount(bronzeRecruitEval.cost),
                         })}

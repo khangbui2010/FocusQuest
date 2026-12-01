@@ -347,4 +347,189 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Longhouse recruit, Smith/Mason j
   assert.equal(simUp.success, true);
   assert.equal(simUp.data?.cost, 271);
   assert.equal(simUp.data?.job?.totalSeconds, 570);
+
+  // Per-role cap = 4 enforced in coordinator and simulator, while Stone-Era lock rejects Bronze recruitment
+  const hCap = createBronzeHarness();
+  await hCap.seedBronze(20000, 100000, 25, 5000);
+  const initState = await hCap.storage.getCivilizationState();
+  const gCap = GridMap.fromSnapshot(initState.grid);
+  gCap.placeBuilding('lh_cap', { x: 0, y: 3 }, { width: 4, height: 2 });
+  await hCap.storage.setCivilizationState({
+    ...initState,
+    era: 'STONE_AGE',
+    grid: gCap.toSnapshot(),
+    buildings: [
+      ...initState.buildings,
+      { id: 'lh_cap', definitionId: 'bronze_longhouse', position: { x: 0, y: 3 }, level: 5, placedAt: 1000 },
+    ],
+  });
+  const stoneLockedMsg = await hCap.handler.handleMessage({
+    action: 'RECRUIT_VILLAGER',
+    payload: { role: 'smith' },
+  });
+  assert.equal(stoneLockedMsg.success, false);
+  assert.equal(stoneLockedMsg.errorCode, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+
+  await hCap.storage.setCivilizationState({
+    ...(await hCap.storage.getCivilizationState()),
+    era: 'BRONZE_AGE',
+    bronzeVillagers: [
+      { id: 's1', role: 'smith', recruitedAt: 1 },
+      { id: 's2', role: 'smith', recruitedAt: 2 },
+      { id: 's3', role: 'smith', recruitedAt: 3 },
+      { id: 's4', role: 'smith', recruitedAt: 4 },
+    ],
+  });
+  const fifthSmith = await hCap.handler.handleMessage({
+    action: 'RECRUIT_VILLAGER',
+    payload: { role: 'smith' },
+  });
+  assert.equal(fifthSmith.success, false);
+  assert.equal(fifthSmith.errorCode, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
+  assert.equal(fifthSmith.errorParams?.role, 'smith');
+  assert.equal(fifthSmith.errorParams?.count, 4);
+  assert.equal(fifthSmith.errorParams?.cap, 4);
+
+  const firstMerchant = await hCap.handler.handleMessage({
+    action: 'RECRUIT_VILLAGER',
+    payload: { role: 'merchant' },
+  });
+  assert.equal(firstMerchant.success, true);
+
+  // Simulator parity for era-lock and per-role cap
+  const simCapGrid = GridMap.fromSnapshot(createInitialCivilizationState().grid);
+  simCapGrid.placeBuilding('sim_lh_cap', { x: 0, y: 0 }, { width: 4, height: 2 });
+  seedMockCivilizationForTest(
+    {
+      ...createInitialCivilizationState(),
+      era: 'STONE_AGE',
+      grid: simCapGrid.toSnapshot(),
+      buildings: [{ id: 'sim_lh_cap', definitionId: 'bronze_longhouse', position: { x: 0, y: 0 }, level: 5, placedAt: 1 }],
+    },
+    { focusCoins: 10000, totalXP: 50000, level: 20 },
+    3000
+  );
+  const simEraLocked = await recruitVillagerClient({ role: 'mason' });
+  assert.equal(simEraLocked.success, false);
+  assert.equal(simEraLocked.errorCode, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+
+  seedMockCivilizationForTest(
+    {
+      ...createInitialCivilizationState(),
+      era: 'BRONZE_AGE',
+      grid: simCapGrid.toSnapshot(),
+      buildings: [{ id: 'sim_lh_cap', definitionId: 'bronze_longhouse', position: { x: 0, y: 0 }, level: 5, placedAt: 1 }],
+      bronzeVillagers: [
+        { id: 'm1', role: 'smith', recruitedAt: 1 },
+        { id: 'm2', role: 'smith', recruitedAt: 2 },
+        { id: 'm3', role: 'smith', recruitedAt: 3 },
+        { id: 'm4', role: 'smith', recruitedAt: 4 },
+      ],
+    },
+    { focusCoins: 10000, totalXP: 50000, level: 20 },
+    3000
+  );
+  const simRoleCap = await recruitVillagerClient({ role: 'smith' });
+  assert.equal(simRoleCap.success, false);
+  assert.equal(simRoleCap.errorCode, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
+  const simOtherRole = await recruitVillagerClient({ role: 'mason' });
+  assert.equal(simOtherRole.success, true);
 });
+
+test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency serialization, and zero stats/quests/awards mutation', async () => {
+  const h = createBronzeHarness();
+  await h.seedBronze(10000, 100000, 25, 5000);
+
+  // Place & complete Longhouse Lv.1 (capacity = 2) and test invalid role payloads first
+  const initState = await h.storage.getCivilizationState();
+  const g = GridMap.fromSnapshot(initState.grid);
+  g.placeBuilding('lh_audit', { x: 0, y: 3 }, { width: 4, height: 2 });
+  await h.storage.setCivilizationState({
+    ...initState,
+    grid: g.toSnapshot(),
+    buildings: [
+      ...initState.buildings,
+      { id: 'lh_audit', definitionId: 'bronze_longhouse', position: { x: 0, y: 3 }, level: 1, placedAt: 1000 },
+    ],
+  });
+
+  for (const badPayload of [
+    { role: 'blacksmith' },
+    { role: '' },
+    {},
+    null,
+  ]) {
+    const badRes = await h.handler.handleMessage({
+      action: 'RECRUIT_VILLAGER',
+      payload: badPayload as unknown as { role: 'smith' },
+    });
+    assert.equal(badRes.success, false);
+    assert.equal(badRes.errorCode, 'CIV_INVALID_VILLAGER_ROLE');
+  }
+
+  // Recruit 1st Bronze villager (smith) -> reaches Lv.1 Longhouse 1/2 slots
+  const firstRecruit = await h.handler.handleMessage({
+    action: 'RECRUIT_VILLAGER',
+    payload: { role: 'smith' },
+  });
+  assert.equal(firstRecruit.success, true);
+
+  // Snapshot economy, stats, quests & awards BEFORE 2nd Bronze recruit (note 5+2=7 crew avoids crossing any tribe award threshold)
+  const ecoBefore = await h.storage.getEconomy();
+  const statsBefore = structuredClone(await h.storage.getDailyStats());
+  const questsBefore = structuredClone(await h.storage.getQuests());
+  const awardsBefore = structuredClone(await h.storage.getAwards());
+
+  // Concurrent race on the 2nd (final) Longhouse slot: exactly 1 succeeds (paying 154), 1 fails cleanly with CIV_BRONZE_VILLAGER_CAPACITY_REACHED
+  const [raceA, raceB] = await Promise.all([
+    h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'merchant' } }),
+    h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'mason' } }),
+  ]);
+  const raceResults = [raceA, raceB];
+  const successes = raceResults.filter((r) => r.success);
+  const failures = raceResults.filter((r) => !r.success);
+  assert.equal(successes.length, 1);
+  assert.equal(failures.length, 1);
+  assert.equal((successes[0].data as RecruitVillagerResponseData).cost, 154);
+  assert.equal(failures[0].errorCode, 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED');
+
+  const ecoAfter = await h.storage.getEconomy();
+  assert.equal(ecoAfter.focusCoins, ecoBefore.focusCoins - 154);
+  assert.equal(ecoAfter.totalXP, ecoBefore.totalXP);
+  assert.equal(ecoAfter.level, ecoBefore.level);
+  assert.equal((await h.storage.getCivilizationState()).bronzeVillagers?.length, 2);
+
+  // Strict non-mutation of DailyStats, Quests, and Awards
+  assert.deepStrictEqual(await h.storage.getDailyStats(), statsBefore);
+  assert.deepStrictEqual(await h.storage.getQuests(), questsBefore);
+  assert.deepStrictEqual(await h.storage.getAwards(), awardsBefore);
+
+  // Concurrent race on the 4th (final) per-role slot for smith when Longhouse is Lv.5 (capacity = 10)
+  const preRoleRace = await h.storage.getCivilizationState();
+  await h.storage.setCivilizationState({
+    ...preRoleRace,
+    buildings: preRoleRace.buildings.map((b) =>
+      b.id === 'lh_audit' ? { ...b, level: 5 } : b
+    ),
+    bronzeVillagers: [
+      { id: 'rs_1', role: 'smith', recruitedAt: 1 },
+      { id: 'rs_2', role: 'smith', recruitedAt: 2 },
+      { id: 'rs_3', role: 'smith', recruitedAt: 3 },
+    ],
+  });
+
+  const [smithRace1, smithRace2] = await Promise.all([
+    h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'smith' } }),
+    h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'smith' } }),
+  ]);
+  const smithSuccesses = [smithRace1, smithRace2].filter((r) => r.success);
+  const smithFailures = [smithRace1, smithRace2].filter((r) => !r.success);
+  assert.equal(smithSuccesses.length, 1);
+  assert.equal(smithFailures.length, 1);
+  assert.equal(smithFailures[0].errorCode, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
+  const smithCount = (await h.storage.getCivilizationState()).bronzeVillagers?.filter(
+    (v) => v.role === 'smith'
+  ).length;
+  assert.equal(smithCount, 4);
+});
+

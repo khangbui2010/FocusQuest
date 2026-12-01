@@ -297,3 +297,108 @@ test('5E-2b Part B Quests, Calendar Rollover, Export/Import JSON & Reset All Dat
   assert.strictEqual((impRes?.data as DevSnapshotData).economy.focusCoins, 1850);
   assert.strictEqual(await adapter.get<number>(STORAGE_KEYS.SCHEMA_VERSION), CURRENT_SCHEMA_VERSION);
 });
+
+test('5C-2c-3 Dev Tools: bronze_started preset & Web Preview Era switch override remain isolated', async () => {
+  const { buildDevPresetState, sanitizeImportedBundle } = await import(
+    '../../src/dev/devStateHelpers.ts'
+  );
+  const {
+    getSimulatorEraAdvanceOverride,
+    handleSimDevMessage,
+    setSimulatorEraAdvanceOverride,
+  } = await import('../../src/dev/devSimulatorPlugin.ts');
+  const { ERA_ADVANCE_ENABLED } = await import('../../src/core/civilization/constants.ts');
+  const { getEraAdvanceOverride, registerEraAdvanceOverrideProvider, registerSimStateAdapter } =
+    await import('../../src/ui/services/devRuntimeBridge.ts');
+  const { sendExtensionMessage } = await import('../../src/ui/services/extensionClient.ts');
+
+  assert.strictEqual(ERA_ADVANCE_ENABLED, false);
+  const preset = buildDevPresetState('bronze_started', 1_750_000_000_000);
+  assert.strictEqual(preset.civ.era, 'BRONZE_AGE');
+  assert.strictEqual(validateCivilizationState(preset.civ).isValid, true);
+  assert.strictEqual(preset.civ.bronzeVillagers?.length, 3);
+  assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'bronze_longhouse' && b.level >= 2));
+  assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'bronze_market_stall'));
+  assert.ok(preset.economy.focusCoins >= 3000);
+
+  const roundtrip = sanitizeImportedBundle({
+    exportedAt: 1_750_000_000_000,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    economy: preset.economy,
+    civilization: preset.civ,
+    quests: preset.questState,
+    dailyStats: preset.dailyStats,
+    profiles: [],
+    activeProfileId: '',
+  });
+  assert.strictEqual(roundtrip.civ.era, 'BRONZE_AGE');
+
+  // Direct simulator toggle verifies preview override without mutating ERA_ADVANCE_ENABLED
+  registerEraAdvanceOverrideProvider(() => getSimulatorEraAdvanceOverride());
+  registerSimStateAdapter({
+    getFullState: () => ({
+      currentSession: null,
+      economy: preset.economy,
+      activeProfile: null,
+      todayStats: null,
+      lifetimeFocusMinutes: 1400,
+      isBlockingActive: false,
+      settings: { soundEnabled: false, notificationsEnabled: true },
+    }),
+    setFullState: () => {},
+    getProfiles: () => [],
+    setProfiles: () => {},
+    getCivState: () => ({ ...preset.civ, era: 'STONE_AGE', bronzeVillagers: [] }),
+    setCivState: () => {},
+    getQuestState: () => preset.questState,
+    setQuestState: () => {},
+    getAwardState: () => ({ unlocked: {}, counters: {} } as unknown as ReturnType<
+      NonNullable<Parameters<typeof registerSimStateAdapter>[0]>['getAwardState']
+    >),
+    setAwardState: () => {},
+    getMusicState: () => ({} as ReturnType<
+      NonNullable<Parameters<typeof registerSimStateAdapter>[0]>['getMusicState']
+    >),
+    setMusicState: () => {},
+    getCustomDailyStats: () => preset.dailyStats,
+    setCustomDailyStats: () => {},
+    buildDefaultDailyStats: () => preset.dailyStats,
+    runCoreMessage: () => ({ success: true }),
+    syncMusicWithSession: () => {},
+  });
+
+  try {
+    setSimulatorEraAdvanceOverride(null);
+    assert.strictEqual(getEraAdvanceOverride(), null);
+    const defaultStatus = await sendExtensionMessage<{ enabled: boolean }>({
+      action: 'GET_ERA_ADVANCE_STATUS',
+    });
+    assert.strictEqual(defaultStatus.success, true);
+    assert.strictEqual(defaultStatus.data?.enabled, ERA_ADVANCE_ENABLED);
+
+    const toggleOn = handleSimDevMessage({
+      action: 'DEV_SET_ERA_ADVANCE_OVERRIDE',
+      payload: { enabled: true },
+    });
+    assert.strictEqual(toggleOn?.success, true);
+    assert.strictEqual((toggleOn?.data as DevSnapshotData).eraAdvanceOverride, true);
+    assert.strictEqual(getEraAdvanceOverride(), true);
+
+    const enabledStatus = await sendExtensionMessage<{ enabled: boolean }>({
+      action: 'GET_ERA_ADVANCE_STATUS',
+    });
+    assert.strictEqual(enabledStatus.success, true);
+    assert.strictEqual(enabledStatus.data?.enabled, true);
+
+    const toggleOff = handleSimDevMessage({
+      action: 'DEV_SET_ERA_ADVANCE_OVERRIDE',
+      payload: { enabled: null },
+    });
+    assert.strictEqual(toggleOff?.success, true);
+    assert.strictEqual((toggleOff?.data as DevSnapshotData).eraAdvanceOverride, null);
+  } finally {
+    setSimulatorEraAdvanceOverride(null);
+    registerEraAdvanceOverrideProvider(null);
+    registerSimStateAdapter(null);
+  }
+});

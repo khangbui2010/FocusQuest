@@ -1,5 +1,6 @@
 import {
   getSimStateAdapter,
+  registerEraAdvanceOverrideProvider,
   registerSimMessagePlugin,
   registerSimTickHook,
   registerTimeScaleProvider,
@@ -43,6 +44,7 @@ import {
 } from './devStateHelpers.ts';
 
 let simulatorTimeSpeed: DevTimeSpeed = 1;
+let simulatorEraAdvanceOverride: boolean | null = null;
 
 export function getSimulatorTimeSpeed(): DevTimeSpeed {
   return simulatorTimeSpeed;
@@ -52,6 +54,14 @@ export function setSimulatorTimeSpeed(speed: DevTimeSpeed): void {
   if (isValidDevTimeSpeed(speed)) {
     simulatorTimeSpeed = speed;
   }
+}
+
+export function getSimulatorEraAdvanceOverride(): boolean | null {
+  return simulatorEraAdvanceOverride;
+}
+
+export function setSimulatorEraAdvanceOverride(enabled: boolean | null): void {
+  simulatorEraAdvanceOverride = typeof enabled === 'boolean' ? enabled : null;
 }
 
 function resolveEffectiveDailyStats(
@@ -91,6 +101,7 @@ function buildSimSnapshot(adapter: SimStateAdapter, nowMs: number = Date.now()):
     lifetimeFocusMinutes: calculateLifetimeFocusMinutes(dailyStats),
     todayFocusMinutes: state.todayStats?.totalFocusMinutes ?? dailyStats[todayKey]?.totalFocusMinutes ?? 0,
     timeSpeed: simulatorTimeSpeed,
+    eraAdvanceOverride: simulatorEraAdvanceOverride,
   };
 }
 
@@ -375,6 +386,15 @@ export function handleSimDevMessage(message: {
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
       }
 
+      case 'DEV_SET_ERA_ADVANCE_OVERRIDE': {
+        const rawEnabled = (payload as { enabled?: unknown } | undefined)?.enabled;
+        if (rawEnabled !== null && typeof rawEnabled !== 'boolean') {
+          return { success: false, error: 'Era override must be boolean or null.' };
+        }
+        simulatorEraAdvanceOverride = rawEnabled;
+        return { success: true, data: buildSimSnapshot(adapter, nowMs) };
+      }
+
       case 'DEV_COMPLETE_ALL_QUESTS': {
         adapter.setQuestState(applyDevCompleteAllQuests(adapter.getQuestState(), nowMs));
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
@@ -566,6 +586,7 @@ export function handleSimDevMessage(message: {
 
       case 'DEV_RESET_ALL_DATA': {
         simulatorTimeSpeed = 1;
+        simulatorEraAdvanceOverride = null;
         const todayKey = getLocalDateKey(nowMs);
         const st = adapter.getFullState();
         const emptyStats: Record<string, DailyStatRecord> = {};
@@ -622,6 +643,7 @@ export function initDevSimulatorPlugin(): void {
 
   registerSimMessagePlugin(handleSimDevMessage);
   registerTimeScaleProvider(() => simulatorTimeSpeed);
+  registerEraAdvanceOverrideProvider(() => simulatorEraAdvanceOverride);
   registerSimTickHook((elapsedRealMs) => {
     const adapter = getSimStateAdapter();
     if (!adapter || simulatorTimeSpeed <= 1) return;

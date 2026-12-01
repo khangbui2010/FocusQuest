@@ -21,6 +21,7 @@ import {
 } from '../core/civilization/jobs.ts';
 import { GridCoordinate, BuildingFootprint } from '../core/civilization/types.ts';
 import {
+  BronzeVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
   findVillageCave,
@@ -997,10 +998,9 @@ export function sanitizeImportedBundle(
   const rec = parsed as Partial<DevExportBundle>;
 
   const rawCiv = sanitizeCivilizationState(rec.civilization) ?? createInitialCivilizationState();
-  // Always keep era in STONE_AGE in dev bundles until 5C-2 unlocks Bronze Age UI/catalog
   const sanitizedCiv: CivilizationState = {
     ...rawCiv,
-    era: 'STONE_AGE',
+    era: rawCiv.era === 'BRONZE_AGE' ? 'BRONZE_AGE' : 'STONE_AGE',
   };
 
   const sanitizedQuests = sanitizeQuestState(rec.quests, safeNow);
@@ -1233,6 +1233,79 @@ export function buildDevPresetState(
       civ: eraResult.civ,
       questState,
       dailyStats: eraResult.dailyStats,
+    };
+  }
+
+  if (presetId === 'bronze_started') {
+    let civ: CivilizationState = {
+      ...createInitialCivilizationState(),
+      era: 'BRONZE_AGE',
+    };
+    civ = applyDevUnlockLand(civ, 4, safeNow);
+    civ = { ...civ, founderRole: 'crafter' };
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', safeNow);
+    const stoneRoles: VillagerRole[] = ['elder', 'woodworker', 'crafter', 'elder'];
+    for (let i = 0; i < stoneRoles.length; i += 1) {
+      civ = applyDevRecruitFree(civ, stoneRoles[i], safeNow + i);
+    }
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', safeNow + 10);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', safeNow + 11);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow + 12);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow + 13);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', safeNow + 14);
+    civ = applyDevPlaceFreeBuilding(civ, 'bronze_longhouse', safeNow + 15);
+    civ = applyDevPlaceFreeBuilding(civ, 'bronze_apiary', safeNow + 16);
+    civ = applyDevPlaceFreeBuilding(civ, 'bronze_market_stall', safeNow + 17);
+
+    const gridMap = GridMap.fromSnapshot(civ.grid);
+    const upgradedBuildings = civ.buildings.map((b) => {
+      if (b.definitionId === 'stone_age_study_cave') {
+        return { ...b, level: 3 };
+      }
+      if (
+        b.definitionId === 'bronze_longhouse' ||
+        b.definitionId === 'bronze_market_stall' ||
+        b.definitionId === 'stone_age_campfire' ||
+        b.definitionId === 'stone_age_elder_hut' ||
+        b.definitionId === 'stone_age_foraging_post' ||
+        b.definitionId === 'stone_age_food_cache'
+      ) {
+        return { ...b, level: 2 };
+      }
+      return { ...b };
+    });
+
+    const bronzeVillagers: BronzeVillager[] = [
+      { id: `bv_dev_smith_${safeNow}`, role: 'smith', recruitedAt: safeNow + 20 },
+      { id: `bv_dev_merchant_${safeNow}`, role: 'merchant', recruitedAt: safeNow + 21 },
+      { id: `bv_dev_mason_${safeNow}`, role: 'mason', recruitedAt: safeNow + 22 },
+    ];
+
+    const withBronze: CivilizationState = {
+      ...civ,
+      era: 'BRONZE_AGE',
+      bronzeVillagers,
+    };
+
+    const finalized = finalizeBuildingsAndJobs(
+      withBronze,
+      gridMap,
+      upgradedBuildings,
+      [],
+      withBronze.villagers ?? [],
+      withBronze.founderRole,
+      safeNow
+    );
+
+    const totalXP = getMinimumXpForLevel(15);
+    const dailyStats = buildDailyStatsSeries(safeNow, 20, (offset) =>
+      offset === 0 ? 100 : 65 + (Math.abs(offset) % 3) * 15
+    );
+    return {
+      economy: { focusCoins: 3500, totalXP, level: calculatePlayerLevel(totalXP) },
+      civ: finalized,
+      questState: createInitialQuestState(safeNow),
+      dailyStats,
     };
   }
 

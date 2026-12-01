@@ -64,6 +64,7 @@ export const BRONZE_AGE_COIN_BONUS_CAP = 2.5; // +250%
 // Milestone 5C-2c-2: Bronze Age villager recruitment & role buff constants
 export const BRONZE_VILLAGER_BASE_RECRUIT_COST = 120;
 export const BRONZE_VILLAGER_RECRUIT_COST_RATIO = 1.28;
+export const BRONZE_VILLAGER_MAX_PER_ROLE = 4;
 export const BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE = 0.05;
 export const BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP = 0.2;
 export const BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE = 0.05;

@@ -65,6 +65,7 @@ import {
   MusicTrack,
   RepeatMode,
 } from '../../types/music.ts';
+import { getEraAdvanceOverride } from './devRuntimeBridge.ts';
 import { deriveMusicIntent } from '../../background/musicCoordinator.ts';
 import { FocusProfile } from '../../types/profiles.ts';
 import { SessionSnapshot } from '../../types/session.ts';
@@ -503,6 +504,17 @@ let mockEraAdvanceEnabledForTest = false;
 
 export function setMockEraAdvanceEnabledForTest(enabled: boolean): void {
   mockEraAdvanceEnabledForTest = enabled;
+}
+
+function isMockEraAdvanceEnabled(): boolean {
+  if (mockEraAdvanceEnabledForTest) {
+    return true;
+  }
+  const runtimeOverride = getEraAdvanceOverride();
+  if (runtimeOverride !== null) {
+    return runtimeOverride;
+  }
+  return ERA_ADVANCE_ENABLED;
 }
 
 function getMockEraAdvanceEvaluation(nowMs: number) {
@@ -2855,10 +2867,20 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           bronzeVillagers: currentBronzeVillagers,
           playerCoins: mockState.economy.focusCoins,
           role,
+          era: mockCivilizationState.era,
         });
 
         if (!evalResult.canRecruit) {
           switch (evalResult.reason) {
+            case 'CIV_BRONZE_VILLAGER_ERA_LOCKED':
+              return {
+                success: false,
+                error: `Recruiting Bronze villagers requires BRONZE_AGE (current: ${mockCivilizationState.era}).`,
+                errorCode: 'CIV_BRONZE_VILLAGER_ERA_LOCKED',
+                errorParams: {
+                  currentEra: mockCivilizationState.era,
+                },
+              };
             case 'CIV_NO_BRONZE_LONGHOUSE':
               return {
                 success: false,
@@ -2873,6 +2895,17 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
                 errorParams: {
                   currentCount: evalResult.currentCount,
                   capacity: evalResult.capacity,
+                },
+              };
+            case 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED':
+              return {
+                success: false,
+                error: `Role limit reached for ${role} (${evalResult.roleCount ?? 4}/${evalResult.roleCap ?? 4}).`,
+                errorCode: 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED',
+                errorParams: {
+                  role,
+                  count: evalResult.roleCount ?? 4,
+                  cap: evalResult.roleCap ?? 4,
                 },
               };
             case 'CIV_VILLAGER_INSUFFICIENT_COINS':
@@ -3067,7 +3100,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
     case 'GET_ERA_ADVANCE_STATUS': {
       const evaluation = getMockEraAdvanceEvaluation(now);
       const data: EraAdvanceStatusResponseData = {
-        enabled: ERA_ADVANCE_ENABLED || mockEraAdvanceEnabledForTest,
+        enabled: isMockEraAdvanceEnabled(),
         currentEra: mockCivilizationState.era,
         nextEra: evaluation.nextEra,
         eligible: evaluation.eligible,
@@ -3081,7 +3114,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
     }
 
     case 'ADVANCE_ERA': {
-      if (!(ERA_ADVANCE_ENABLED || mockEraAdvanceEnabledForTest)) {
+      if (!isMockEraAdvanceEnabled()) {
         return {
           success: false,
           error: 'Advancing to the next Era is not yet enabled in this version.',

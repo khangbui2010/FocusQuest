@@ -21,7 +21,11 @@ import {
 } from '../../../core/civilization/eraRules.ts';
 import { EraAdvanceStatusResponseData } from '../../../types/messages.ts';
 import { formatRewardAmount } from '../../utils/formatters.ts';
-import { getLocalizedBuildingName, getLocalizedEraName } from '../../utils/buildingI18n.ts';
+import {
+  getLocalizedBuildingName,
+  getLocalizedEraName,
+  getLocalizedVillagerRoleName,
+} from '../../utils/buildingI18n.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { localizeErrorMessage, UiErrorPayload } from '../../../i18n/errorTranslator.ts';
 
@@ -89,18 +93,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   const totalCount = checks.length;
   const progressPct = totalCount > 0 ? Math.round((metCount / totalCount) * 100) : 0;
 
-  const resolveVillagerRoleLabel = (role: string): string => {
-    switch (role) {
-      case 'elder':
-        return t('civ.villager.role.elder');
-      case 'crafter':
-        return t('civ.villager.role.crafter');
-      case 'woodworker':
-        return t('civ.villager.role.woodworker');
-      default:
-        return role;
-    }
-  };
+  const resolveVillagerRoleLabel = (role: string): string =>
+    getLocalizedVillagerRoleName(locale, role);
 
   const renderCheckIcon = (id: EraAdvanceCheckItem['id']) => {
     if (id.startsWith('building:')) {
@@ -256,7 +250,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
             data-testid="era-advance-success-view"
             className="p-4 flex-1 overflow-y-auto space-y-3 text-center"
           >
-            <div className="mx-auto w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="fq-era-celebrate mx-auto w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="space-y-1">

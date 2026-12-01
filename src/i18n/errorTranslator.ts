@@ -140,7 +140,9 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_CAVE_HAS_VILLAGERS',
   'CIV_VILLAGE_CAVE_LIMIT_REACHED',
   'CIV_NO_BRONZE_LONGHOUSE',
+  'CIV_BRONZE_VILLAGER_ERA_LOCKED',
   'CIV_BRONZE_VILLAGER_CAPACITY_REACHED',
+  'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED',
   'CIV_LONGHOUSE_HAS_VILLAGERS',
   'CIV_NOT_ENOUGH_VILLAGERS',
   'CIV_BUILDING_UNDER_CONSTRUCTION',
@@ -995,6 +997,15 @@ function translateByErrorCode(
       return isVi
         ? 'Bạn cần hoàn thành Nhà Dài Đồng trước khi tuyển dân làng Đồ Đồng.'
         : 'You need a completed Bronze Longhouse to recruit Bronze villagers.';
+    case 'CIV_BRONZE_VILLAGER_ERA_LOCKED': {
+      const curEra = str('currentEra')
+        ? getLocalizedEraName(locale, str('currentEra'))
+        : getLocalizedEraName(locale, 'STONE_AGE');
+      const reqEra = getLocalizedEraName(locale, 'BRONZE_AGE');
+      return isVi
+        ? `Tuyển dân làng Đồ Đồng yêu cầu ${reqEra} (hiện tại: ${curEra}).`
+        : `Recruiting Bronze villagers requires ${reqEra} (current: ${curEra}).`;
+    }
     case 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED': {
       const current = str('currentCount');
       const capacity = str('capacity');
@@ -1005,6 +1016,19 @@ function translateByErrorCode(
         : current && capacity
           ? `Bronze Longhouse capacity reached (${current}/${capacity}). Upgrade your Bronze Longhouse to house more Bronze villagers.`
           : 'Bronze Longhouse capacity reached. Upgrade your Bronze Longhouse to house more Bronze villagers.';
+    }
+    case 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED': {
+      const rawRole = str('role');
+      const roleLabel = rawRole ? getLocalizedVillagerRoleName(locale, rawRole) : '';
+      const count = str('count', '4');
+      const cap = str('cap', '4');
+      return isVi
+        ? roleLabel
+          ? `Đã đạt giới hạn tối đa cho vai trò "${roleLabel}" (${count}/${cap}). Hãy chọn vai trò khác.`
+          : `Đã đạt giới hạn tối đa cho vai trò này (${count}/${cap}). Hãy chọn vai trò khác.`
+        : roleLabel
+          ? `Maximum limit reached for role "${roleLabel}" (${count}/${cap}). Please pick another role.`
+          : `Maximum limit reached for this Bronze role (${count}/${cap}). Please pick another role.`;
     }
     case 'CIV_LONGHOUSE_HAS_VILLAGERS': {
       const count = str('count');

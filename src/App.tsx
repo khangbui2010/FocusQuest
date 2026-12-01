@@ -105,6 +105,7 @@ interface PopupShellProps {
   civBonusRate?: number;
   civBuildings?: readonly BuildingInstance[];
   civState?: CivilizationState | null;
+  civStateVersion?: number;
   unclaimedQuestCount?: number;
   questStateVersion?: number;
   onUnclaimedQuestCountChange?: (count: number) => void;
@@ -176,6 +177,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   civBonusRate = 0,
   civBuildings,
   civState = null,
+  civStateVersion = 0,
   unclaimedQuestCount = 0,
   questStateVersion = 0,
   onUnclaimedQuestCountChange,
@@ -312,6 +314,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
             <CivilizationScreen
               lifetimeFocusMinutes={lifetimeFocusMinutes}
               session={session}
+              refreshTrigger={civStateVersion}
               onStateMutated={refreshState}
             />
           </div>
@@ -447,6 +450,7 @@ export const App: React.FC<AppProps> = ({
   const [civBonusRate, setCivBonusRate] = useState<number>(0);
   const [civBuildings, setCivBuildings] = useState<readonly BuildingInstance[]>([]);
   const [civState, setCivState] = useState<CivilizationState | null>(null);
+  const [civStateVersion, setCivStateVersion] = useState<number>(0);
   const [unclaimedQuestCount, setUnclaimedQuestCount] = useState<number>(0);
   const [questStateVersion, setQuestStateVersion] = useState<number>(0);
   const [unseenAwardCount, setUnseenAwardCount] = useState<number>(0);
@@ -556,6 +560,7 @@ export const App: React.FC<AppProps> = ({
           }
           setCivBuildings(civRes.data.buildings);
           setCivBonusRate(getCappedCivilizationCoinBonusRate(civRes.data));
+          setCivStateVersion((v) => v + 1);
         }
       });
 
@@ -1050,6 +1055,7 @@ export const App: React.FC<AppProps> = ({
       civBonusRate={civBonusRate}
       civBuildings={civBuildings}
       civState={civState}
+      civStateVersion={civStateVersion}
       unclaimedQuestCount={unclaimedQuestCount}
       questStateVersion={questStateVersion}
       onUnclaimedQuestCountChange={setUnclaimedQuestCount}

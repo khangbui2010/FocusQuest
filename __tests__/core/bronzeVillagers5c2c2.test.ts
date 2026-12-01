@@ -8,6 +8,7 @@ import {
   BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
+  BRONZE_VILLAGER_MAX_PER_ROLE,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_RECRUIT_COST_RATIO,
@@ -229,9 +230,44 @@ test('5C-2c-2 Bronze Recruitment: Longhouse capacity (2*Lv), cost curve [120..11
     bronzeVillagers: makeBronzeVillagers({ smith: 1 }),
     playerCoins: 154,
     role: 'mason',
+    era: 'BRONZE_AGE',
   });
   assert.strictEqual(okRes.canRecruit, true);
   assert.strictEqual(okRes.cost, 154);
+
+  // Era lock check when caller provides STONE_AGE
+  const stoneLocked = evaluateBronzeRecruitment({
+    longhouseBuilding: makeLonghouse(5),
+    bronzeVillagers: [],
+    playerCoins: 9999,
+    role: 'smith',
+    era: 'STONE_AGE',
+  });
+  assert.strictEqual(stoneLocked.canRecruit, false);
+  assert.strictEqual(stoneLocked.reason, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+
+  // Per-role cap = 4 check on Lv.5 Longhouse (4/10 capacity free, 4/4 smiths)
+  assert.strictEqual(BRONZE_VILLAGER_MAX_PER_ROLE, 4);
+  const roleCapped = evaluateBronzeRecruitment({
+    longhouseBuilding: makeLonghouse(5),
+    bronzeVillagers: makeBronzeVillagers({ smith: 4 }),
+    playerCoins: 9999,
+    role: 'smith',
+    era: 'BRONZE_AGE',
+  });
+  assert.strictEqual(roleCapped.canRecruit, false);
+  assert.strictEqual(roleCapped.reason, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
+  assert.strictEqual(roleCapped.roleCount, 4);
+  assert.strictEqual(roleCapped.roleCap, 4);
+
+  const differentRoleAllowed = evaluateBronzeRecruitment({
+    longhouseBuilding: makeLonghouse(5),
+    bronzeVillagers: makeBronzeVillagers({ smith: 4 }),
+    playerCoins: 9999,
+    role: 'merchant',
+    era: 'BRONZE_AGE',
+  });
+  assert.strictEqual(differentRoleAllowed.canRecruit, true);
 
   // Immutable applier
   const baseList: readonly BronzeVillager[] = makeBronzeVillagers({ smith: 1 });
@@ -522,6 +558,18 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
       ],
       villagers: [{ id: 'dup_1', role: 'elder', recruitedAt: 10 }],
       bronzeVillagers: [{ id: 'dup_1', role: 'smith', recruitedAt: 20 }],
+    }).isValid,
+    false
+  );
+
+  // Rejects >4 Bronze villagers of the same role even when Lv.5 Longhouse (capacity 10) exists
+  assert.strictEqual(
+    validateCivilizationState({
+      ...baseInit,
+      era: 'BRONZE_AGE',
+      grid: gridLh.toSnapshot(),
+      buildings: [makeLonghouse(5, 'lh_1')],
+      bronzeVillagers: makeBronzeVillagers({ smith: 5 }),
     }).isValid,
     false
   );

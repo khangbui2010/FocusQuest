@@ -32,6 +32,7 @@ import {
   BRONZE_VILLAGER_GUILD_COIN_BONUS,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
+  BRONZE_VILLAGER_MAX_PER_ROLE,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
@@ -866,17 +867,19 @@ function runProfileSimulation(
         longhouseReady &&
         (civState.bronzeVillagers?.length ?? 0) < getBronzeVillagerCapacity(longhouseReady)
       ) {
-        const maxMerchantsForCap = Math.round(
-          BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP / BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE
+        const maxMerchantsForCap = Math.min(
+          BRONZE_VILLAGER_MAX_PER_ROLE,
+          Math.round(BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP / BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE)
         );
         const targets: Array<[BronzeVillagerRole, number]> = [
           ['merchant', maxMerchantsForCap],
-          ['smith', 3],
-          ['mason', 3],
+          ['smith', Math.min(BRONZE_VILLAGER_MAX_PER_ROLE, 3)],
+          ['mason', Math.min(BRONZE_VILLAGER_MAX_PER_ROLE, 3)],
         ];
         for (const [role, cap] of targets) {
           if (countBronzeRole(role) >= cap) continue;
           const ev = evaluateBronzeRecruitment({
+            era: 'BRONZE_AGE',
             longhouseBuilding: longhouseReady,
             bronzeVillagers: civState.bronzeVillagers,
             playerCoins: Number.MAX_SAFE_INTEGER,
