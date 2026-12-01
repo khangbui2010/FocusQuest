@@ -10,13 +10,16 @@ export default defineConfig(({command, mode}) => {
   }
   return {
     plugins: [react(), tailwindcss()],
-    define: isDevRuntime
-      ? undefined
-      : {
-          'import.meta.env.DEV': 'false',
-          'import.meta.env.PROD': 'true',
-          'process.env.NODE_ENV': JSON.stringify('production'),
-        },
+    define: {
+      '__FQ_ERA_ADVANCE_ENABLED__': JSON.stringify(process.env.VITE_ERA_ADVANCE === 'true'),
+      ...(isDevRuntime
+        ? {}
+        : {
+            'import.meta.env.DEV': 'false',
+            'import.meta.env.PROD': 'true',
+            'process.env.NODE_ENV': JSON.stringify('production'),
+          }),
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

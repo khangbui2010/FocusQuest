@@ -219,9 +219,72 @@ export const STONE_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freez
   },
 ]);
 
+export const IRON_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
+  {
+    id: 'iron_pioneer',
+    category: 'civilization',
+    order: 14,
+    titleKey: 'awards.items.iron_pioneer.title',
+    descriptionKey: 'awards.items.iron_pioneer.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 91 },
+    unit: 'boolean',
+    availableFrom: 'IRON_AGE',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'IRON_AGE' }],
+  },
+  {
+    id: 'iron_hall_architect',
+    category: 'civilization',
+    order: 15,
+    titleKey: 'awards.items.iron_hall_architect.title',
+    descriptionKey: 'awards.items.iron_hall_architect.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 84 },
+    unit: 'boolean',
+    availableFrom: 'IRON_AGE',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'IRON_AGE' }],
+  },
+  {
+    id: 'iron_guild',
+    category: 'civilization',
+    order: 16,
+    titleKey: 'awards.items.iron_guild.title',
+    descriptionKey: 'awards.items.iron_guild.desc',
+    icon: { kind: 'tile', pack: 'tiny-dungeon', tileIndex: 96 },
+    unit: 'boolean',
+    availableFrom: 'IRON_AGE',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'IRON_AGE' }],
+  },
+  {
+    id: 'iron_senate',
+    category: 'civilization',
+    order: 17,
+    titleKey: 'awards.items.iron_senate.title',
+    descriptionKey: 'awards.items.iron_senate.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 85 },
+    unit: 'boolean',
+    availableFrom: 'IRON_AGE',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'IRON_AGE' }],
+  },
+  {
+    id: 'iron_master',
+    category: 'civilization',
+    order: 18,
+    titleKey: 'awards.items.iron_master.title',
+    descriptionKey: 'awards.items.iron_master.desc',
+    icon: { kind: 'tile', pack: 'tiny-dungeon', tileIndex: 109 },
+    unit: 'boolean',
+    availableFrom: 'IRON_AGE',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'IRON_AGE' }],
+  },
+]);
+
+export const ALL_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
+  ...STONE_AGE_AWARDS_CATALOG,
+  ...IRON_AGE_AWARDS_CATALOG,
+]);
+
 export function getAwardDefinition(
   awardId: string,
-  catalog: readonly AwardDefinition[] = STONE_AGE_AWARDS_CATALOG
+  catalog: readonly AwardDefinition[] = ALL_AWARDS_CATALOG
 ): AwardDefinition | undefined {
   return catalog.find((item) => item.id === awardId);
 }

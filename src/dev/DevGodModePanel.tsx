@@ -2,7 +2,14 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getAllBuildingDefinitions } from '../core/civilization/buildingCatalog.ts';
 import { getVillagerCapacity, findVillageCave } from '../core/civilization/villager.ts';
 import { formatRewardAmount } from '../ui/utils/formatters.ts';
-import { VILLAGER_ROLES, VillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
+import {
+  BRONZE_VILLAGER_ROLES,
+  BronzeVillagerRole,
+  IRON_VILLAGER_ROLES,
+  IronVillagerRole,
+  VILLAGER_ROLES,
+  VillagerRole,
+} from '../ui/components/civilization/spriteRegistry.ts';
 import { sendExtensionMessage } from '../ui/services/extensionClient.ts';
 import { ExtensionMessage, MessageResponse } from '../types/messages.ts';
 import {
@@ -29,6 +36,8 @@ const PRESET_BUTTONS: ReadonlyArray<{ id: DevPresetId; label: string }> = [
   { id: 'mid_stone', label: 'Mid Stone' },
   { id: 'era_ready', label: 'Era Ready' },
   { id: 'bronze_started', label: 'Bronze Started' },
+  { id: 'iron_ready', label: 'Iron Ready' },
+  { id: 'iron_started', label: 'Iron Started' },
   { id: 'full_jobs', label: 'Full Jobs (4+2)' },
   { id: 'late_stone', label: 'Late Stone Max' },
 ];
@@ -288,8 +297,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
   const eraEval = snapshot?.eraEvaluation;
   const villagers = snapshot?.civ.villagers ?? [];
   const bronzeVillagers = snapshot?.civ.bronzeVillagers ?? [];
+  const ironVillagers = snapshot?.civ.ironVillagers ?? [];
   const totalCrewCount =
-    villagers.length + bronzeVillagers.length + (snapshot?.civ.founderRole ? 1 : 0);
+    villagers.length +
+    bronzeVillagers.length +
+    ironVillagers.length +
+    (snapshot?.civ.founderRole ? 1 : 0);
   const cave = snapshot ? findVillageCave(snapshot.civ.buildings, snapshot.civ.jobs) : undefined;
   const villagerCap = getVillagerCapacity(cave);
   const allJobs = snapshot?.civ.jobs ?? [];
@@ -355,7 +368,8 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 <div className="text-slate-400">Crew / Chunks</div>
                 <div className="font-mono font-bold text-emerald-300">
                   {totalCrewCount} ({villagers.length}/{villagerCap}
-                  {bronzeVillagers.length > 0 ? `+${bronzeVillagers.length}B` : ''}) ·{' '}
+                  {bronzeVillagers.length > 0 ? `+${bronzeVillagers.length}B` : ''}
+                  {ironVillagers.length > 0 ? `+${ironVillagers.length}I` : ''}) ·{' '}
                   {snapshot.civ.grid.chunks.length}ch
                 </div>
               </div>
@@ -381,15 +395,21 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 <div className="text-slate-400">Era ({snapshot.civ.era})</div>
                 <div
                   className={`font-mono font-bold ${
-                    snapshot.civ.era === 'BRONZE_AGE'
+                    snapshot.civ.era === 'IRON_AGE'
+                      ? 'text-cyan-300'
+                      : snapshot.civ.era === 'BRONZE_AGE'
                       ? 'text-amber-300'
                       : eraEval?.eligible
                       ? 'text-emerald-300'
                       : 'text-slate-400'
                   }`}
                 >
-                  {snapshot.civ.era === 'BRONZE_AGE'
-                    ? 'Bronze Age'
+                  {snapshot.civ.era === 'IRON_AGE'
+                    ? 'Iron Age'
+                    : snapshot.civ.era === 'BRONZE_AGE'
+                    ? eraEval?.eligible
+                      ? 'Bronze · Iron Ready'
+                      : 'Bronze Age'
                     : eraEval?.eligible
                     ? 'Bronze Ready'
                     : 'Not Ready'}
@@ -730,8 +750,34 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 onClick={() => void runAction('Fill all roles', 'DEV_FILL_ALL_ROLES')}
                 className="rounded bg-violet-700 hover:bg-violet-600 py-1 text-[10px] font-bold text-white cursor-pointer"
               >
-                Fill 3 Roles
+                Fill Roles
               </button>
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {BRONZE_VILLAGER_ROLES.map((role: BronzeVillagerRole) => (
+                <button
+                  key={role}
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void runAction(`Recruit ${role}`, 'DEV_RECRUIT_FREE', { role })}
+                  className="rounded bg-slate-800 hover:bg-amber-800/60 py-1 text-[10px] font-medium capitalize text-amber-200 cursor-pointer"
+                >
+                  +{role}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {IRON_VILLAGER_ROLES.map((role: IronVillagerRole) => (
+                <button
+                  key={role}
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void runAction(`Recruit ${role}`, 'DEV_RECRUIT_FREE', { role })}
+                  className="rounded bg-slate-800 hover:bg-cyan-800/60 py-1 text-[10px] font-medium capitalize text-cyan-200 cursor-pointer"
+                >
+                  +{role}
+                </button>
+              ))}
             </div>
           </section>
 
@@ -739,33 +785,66 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
           <section className="space-y-1.5 rounded-xl bg-slate-900/70 border border-slate-800 p-2">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[11px] text-slate-300 uppercase tracking-wider">
-                Era Readiness ({snapshot?.civ.era === 'BRONZE_AGE' ? 'Bronze Age' : 'Stone Age'})
+                Era Readiness (
+                {snapshot?.civ.era === 'IRON_AGE'
+                  ? 'Iron Age'
+                  : snapshot?.civ.era === 'BRONZE_AGE'
+                  ? 'Bronze Age'
+                  : 'Stone Age'}
+                )
               </span>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                  snapshot?.civ.era === 'BRONZE_AGE'
-                    ? 'bg-amber-900 text-amber-200'
+                  snapshot?.civ.era === 'IRON_AGE'
+                    ? 'bg-cyan-900 text-cyan-200'
+                    : snapshot?.civ.era === 'BRONZE_AGE'
+                    ? eraEval?.eligible
+                      ? 'bg-emerald-900 text-emerald-200'
+                      : 'bg-amber-900 text-amber-200'
                     : eraEval?.eligible
                     ? 'bg-emerald-900 text-emerald-200'
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                {snapshot?.civ.era === 'BRONZE_AGE'
-                  ? 'Era: BRONZE_AGE'
+                {snapshot?.civ.era === 'IRON_AGE'
+                  ? 'Era: IRON_AGE'
+                  : snapshot?.civ.era === 'BRONZE_AGE'
+                  ? eraEval?.eligible
+                    ? 'Iron Ready: YES'
+                    : 'Era: BRONZE_AGE'
                   : eraEval?.eligible
                   ? 'Bronze Ready: YES'
                   : 'Bronze Ready: NO'}
               </span>
             </div>
-            <button
-              type="button"
-              data-testid="dev-meet-era-requirements"
-              disabled={busyAction !== null}
-              onClick={() => void runAction('Meet Era requirements', 'DEV_MEET_ERA_REQUIREMENTS')}
-              className="w-full rounded bg-amber-700 hover:bg-amber-600 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
-            >
-              Meet Stone → Bronze Requirements (stays Stone Age)
-            </button>
+            <div className="grid grid-cols-1 gap-1">
+              <button
+                type="button"
+                data-testid="dev-meet-era-requirements"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  void runAction('Meet Stone → Bronze requirements', 'DEV_MEET_ERA_REQUIREMENTS', {
+                    targetEra: 'BRONZE_AGE',
+                  })
+                }
+                className="w-full rounded bg-amber-700 hover:bg-amber-600 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+              >
+                Meet Stone → Bronze Requirements (stays Stone Age)
+              </button>
+              <button
+                type="button"
+                data-testid="dev-meet-iron-era-requirements"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  void runAction('Meet Bronze → Iron requirements', 'DEV_MEET_ERA_REQUIREMENTS', {
+                    targetEra: 'IRON_AGE',
+                  })
+                }
+                className="w-full rounded bg-cyan-800 hover:bg-cyan-700 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+              >
+                Meet Bronze → Iron Requirements (stays Bronze Age)
+              </button>
+            </div>
             <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80">
               <span className="text-[10px] text-slate-300">
                 Preview Era Switch:{' '}

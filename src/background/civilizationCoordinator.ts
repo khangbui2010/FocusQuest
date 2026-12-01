@@ -72,18 +72,24 @@ import {
   AnyVillager,
   BRONZE_LONGHOUSE_DEFINITION_ID,
   BronzeVillager,
+  IRON_HALL_DEFINITION_ID,
+  IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
   applyBronzeRecruitment,
+  applyIronRecruitment,
   applyRecruitment,
   evaluateBronzeRecruitment,
+  evaluateIronRecruitment,
   evaluateRecruitment,
   findBronzeLonghouse,
+  findIronHall,
   findVillageCave,
 } from '../core/civilization/villager.ts';
 import {
   isAnyVillagerRole,
   isBronzeVillagerRole,
+  isIronVillagerRole,
   isVillagerRole,
 } from '../ui/components/civilization/spriteRegistry.ts';
 import { CoinBonus } from '../types/economy.ts';
@@ -94,6 +100,7 @@ import {
   CHUNK_HEIGHT,
   INITIAL_CHUNK_COUNT,
   ERA_ADVANCE_ENABLED,
+  IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
 } from '../core/civilization/constants.ts';
 import { evaluateExpansion } from '../core/civilization/landExpansion.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
@@ -133,7 +140,8 @@ export class CivilizationCoordinator {
       state.jobs,
       state.founderRole,
       state.era,
-      state.bronzeVillagers
+      state.bronzeVillagers,
+      state.ironVillagers
     );
   }
 
@@ -242,6 +250,7 @@ export class CivilizationCoordinator {
         villagers: civilization.villagers,
         founderRole: civilization.founderRole,
         bronzeVillagers: civilization.bronzeVillagers,
+        ironVillagers: civilization.ironVillagers,
       });
 
       if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
@@ -336,12 +345,13 @@ export class CivilizationCoordinator {
         );
       }
 
-      // 5. Check crew requirement against total villagers (stone + founder + bronze)
+      // 5. Check crew requirement against total villagers (stone + founder + bronze + iron)
       const placeSpec = getPlaceJobSpec(definition.id);
       const totalCrew = getTotalVillagerCount(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       if (totalCrew < placeSpec.crew) {
         throw new AppError(
@@ -357,7 +367,8 @@ export class CivilizationCoordinator {
       const placeBuffSummary = getVillagerBuffSummary(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       const placeCost = applyCostDiscount(definition.baseCost, placeBuffSummary.placeDiscountRate);
       const placeDurationSeconds = applyDurationDiscount(
@@ -438,6 +449,7 @@ export class CivilizationCoordinator {
         buildings: [...civilization.buildings, newInstance],
         villagers: civilization.villagers ?? [],
         bronzeVillagers: civilization.bronzeVillagers ?? [],
+        ironVillagers: civilization.ironVillagers ?? [],
         jobs: nextJobs,
         founderRole: civilization.founderRole ?? null,
         lastUpdated: now,
@@ -512,6 +524,15 @@ export class CivilizationCoordinator {
         );
       }
 
+      const ironVillagerCount = civilization.ironVillagers?.length ?? 0;
+      if (instance.definitionId === IRON_HALL_DEFINITION_ID && ironVillagerCount > 0) {
+        throw new AppError(
+          'CIV_IRON_HALL_HAS_VILLAGERS',
+          `Cannot demolish Iron Hall while ${ironVillagerCount} Iron villagers live in it.`,
+          { count: ironVillagerCount }
+        );
+      }
+
       const removalResult = gridMap.removeBuilding(payload.buildingInstanceId);
       if (!removalResult.success) {
         const reason = removalResult.reason || 'unknown';
@@ -537,7 +558,8 @@ export class CivilizationCoordinator {
       const totalCrew = getTotalVillagerCount(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       const nextJobs = assignJobsFifo(remainingJobs, totalCrew).jobs;
 
@@ -547,6 +569,7 @@ export class CivilizationCoordinator {
         buildings: nextBuildings,
         villagers: civilization.villagers ?? [],
         bronzeVillagers: civilization.bronzeVillagers ?? [],
+        ironVillagers: civilization.ironVillagers ?? [],
         jobs: nextJobs,
         lastUpdated: Date.now(),
       };
@@ -627,12 +650,14 @@ export class CivilizationCoordinator {
       const totalCrew = getTotalVillagerCount(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       const buffSummary = getVillagerBuffSummary(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       const effectiveMaxLevel = getEffectiveMaxLevel(definition, civilization.era);
 
@@ -751,6 +776,7 @@ export class CivilizationCoordinator {
         ...civilization,
         villagers: civilization.villagers ?? [],
         bronzeVillagers: civilization.bronzeVillagers ?? [],
+        ironVillagers: civilization.ironVillagers ?? [],
         jobs: nextJobs,
         lastUpdated: now,
       };
@@ -837,7 +863,8 @@ export class CivilizationCoordinator {
       const buffSummary = getVillagerBuffSummary(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       const clearingCount = getClearingOrigins(existingJobs).length;
       const evalResult = evaluateExpansion({
@@ -876,7 +903,8 @@ export class CivilizationCoordinator {
       const totalCrew = getTotalVillagerCount(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       if (totalCrew < EXPAND_JOB_SPEC.crew) {
         throw new AppError(
@@ -902,6 +930,11 @@ export class CivilizationCoordinator {
 
       const now = Date.now();
       const originCopy: GridCoordinate = { x: payload.origin.x, y: payload.origin.y };
+      const expandDurationSeconds = applyDurationDiscount(
+        EXPAND_JOB_SPEC.durationSeconds,
+        buffSummary.expandTimeDiscountRate,
+        IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS
+      );
       const rawJob: ConstructionJob = {
         id: `job_${now}_${Math.random().toString(36).slice(2, 8)}`,
         kind: 'expand',
@@ -909,8 +942,8 @@ export class CivilizationCoordinator {
         origin: originCopy,
         purchaseIndex: evalResult.purchaseIndex,
         crewRequired: EXPAND_JOB_SPEC.crew,
-        totalSeconds: EXPAND_JOB_SPEC.durationSeconds,
-        remainingSeconds: EXPAND_JOB_SPEC.durationSeconds,
+        totalSeconds: expandDurationSeconds,
+        remainingSeconds: expandDurationSeconds,
         paidCoins: evalResult.cost,
         createdAt: now,
       };
@@ -920,6 +953,8 @@ export class CivilizationCoordinator {
       const nextCivilization: CivilizationState = {
         ...civilization,
         villagers: civilization.villagers ?? [],
+        bronzeVillagers: civilization.bronzeVillagers ?? [],
+        ironVillagers: civilization.ironVillagers ?? [],
         jobs: nextJobs,
         lastUpdated: now,
       };
@@ -1018,7 +1053,8 @@ export class CivilizationCoordinator {
       const totalCrew = getTotalVillagerCount(
         civilization.villagers,
         civilization.founderRole,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       const nextJobs = assignJobsFifo(remainingJobs, totalCrew).jobs;
 
@@ -1028,6 +1064,7 @@ export class CivilizationCoordinator {
         buildings: nextBuildings,
         villagers: civilization.villagers ?? [],
         bronzeVillagers: civilization.bronzeVillagers ?? [],
+        ironVillagers: civilization.ironVillagers ?? [],
         jobs: nextJobs,
         lastUpdated: Date.now(),
       };
@@ -1077,7 +1114,115 @@ export class CivilizationCoordinator {
     }>(({ economy, civilization }) => {
       const currentVillagers = civilization.villagers ?? [];
       const currentBronzeVillagers = civilization.bronzeVillagers ?? [];
+      const currentIronVillagers = civilization.ironVillagers ?? [];
       const existingJobs = civilization.jobs ?? [];
+      const recruitBuffSummary = getVillagerBuffSummary(
+        currentVillagers,
+        civilization.founderRole,
+        currentBronzeVillagers,
+        currentIronVillagers
+      );
+
+      if (isIronVillagerRole(role)) {
+        const ironHallBuilding = findIronHall(civilization.buildings, existingJobs);
+        const evalResult = evaluateIronRecruitment({
+          ironHallBuilding,
+          ironVillagers: currentIronVillagers,
+          playerCoins: economy.focusCoins,
+          role,
+          era: civilization.era,
+          recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
+        });
+
+        if (!evalResult.canRecruit) {
+          switch (evalResult.reason) {
+            case 'CIV_IRON_VILLAGER_ERA_LOCKED':
+              throw new AppError(
+                'CIV_IRON_VILLAGER_ERA_LOCKED',
+                `Recruiting Iron villagers requires IRON_AGE (current: ${civilization.era}).`,
+                {
+                  currentEra: civilization.era,
+                }
+              );
+            case 'CIV_NO_IRON_HALL':
+              throw new AppError(
+                'CIV_NO_IRON_HALL',
+                'You need a completed Iron Hall to recruit Iron Age specialists.'
+              );
+            case 'CIV_IRON_VILLAGER_CAPACITY_REACHED':
+              throw new AppError(
+                'CIV_IRON_VILLAGER_CAPACITY_REACHED',
+                `Iron Hall capacity reached (${evalResult.currentCount}/${evalResult.capacity}). Upgrade your Iron Hall to house more Iron villagers.`,
+                {
+                  currentCount: evalResult.currentCount,
+                  capacity: evalResult.capacity,
+                }
+              );
+            case 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED':
+              throw new AppError(
+                'CIV_IRON_VILLAGER_ROLE_CAP_REACHED',
+                `Role limit reached for ${role} (${evalResult.roleCount ?? 4}/${evalResult.roleCap ?? 4}).`,
+                {
+                  role,
+                  count: evalResult.roleCount ?? 4,
+                  cap: evalResult.roleCap ?? 4,
+                }
+              );
+            case 'CIV_VILLAGER_INSUFFICIENT_COINS':
+              throw new AppError(
+                'CIV_VILLAGER_INSUFFICIENT_COINS',
+                `Insufficient coins: recruiting a villager costs ${evalResult.cost} Coins (current balance: ${economy.focusCoins}).`,
+                {
+                  cost: evalResult.cost,
+                  balance: economy.focusCoins,
+                }
+              );
+            default:
+              throw new AppError(
+                'CIV_INVALID_VILLAGER_ROLE',
+                'RECRUIT_VILLAGER requires a valid villager role.'
+              );
+          }
+        }
+
+        const now = Date.now();
+        const villager: IronVillager = {
+          id: `vil_${now}_${Math.random().toString(36).slice(2, 8)}`,
+          role,
+          recruitedAt: now,
+        };
+        const nextIronVillagers = applyIronRecruitment(currentIronVillagers, villager);
+        const nextTotalCrew = getTotalVillagerCount(
+          currentVillagers,
+          civilization.founderRole,
+          currentBronzeVillagers,
+          nextIronVillagers
+        );
+        const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
+
+        const nextCivilization: CivilizationState = {
+          ...civilization,
+          villagers: currentVillagers,
+          bronzeVillagers: currentBronzeVillagers,
+          ironVillagers: nextIronVillagers,
+          jobs: nextJobs,
+          lastUpdated: now,
+        };
+
+        const nextBonuses = this.extractBonusesFromState(nextCivilization);
+
+        return {
+          result: {
+            villager,
+            cost: evalResult.cost,
+          },
+          nextCivilization,
+          deductCoins: evalResult.cost,
+          onCommitted: () => {
+            this.cachedBonuses = nextBonuses;
+          },
+        };
+      }
 
       if (isBronzeVillagerRole(role)) {
         const longhouseBuilding = findBronzeLonghouse(civilization.buildings, existingJobs);
@@ -1087,6 +1232,7 @@ export class CivilizationCoordinator {
           playerCoins: economy.focusCoins,
           role,
           era: civilization.era,
+          recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
         });
 
         if (!evalResult.canRecruit) {
@@ -1150,7 +1296,8 @@ export class CivilizationCoordinator {
         const nextTotalCrew = getTotalVillagerCount(
           currentVillagers,
           civilization.founderRole,
-          nextBronzeVillagers
+          nextBronzeVillagers,
+          currentIronVillagers
         );
         const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
 
@@ -1158,6 +1305,7 @@ export class CivilizationCoordinator {
           ...civilization,
           villagers: currentVillagers,
           bronzeVillagers: nextBronzeVillagers,
+          ironVillagers: currentIronVillagers,
           jobs: nextJobs,
           lastUpdated: now,
         };
@@ -1184,6 +1332,7 @@ export class CivilizationCoordinator {
         founderRole: civilization.founderRole,
         playerCoins: economy.focusCoins,
         role,
+        recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
       });
 
       if (!evalResult.canRecruit) {
@@ -1229,7 +1378,8 @@ export class CivilizationCoordinator {
       const nextTotalCrew = getTotalVillagerCount(
         nextVillagers,
         civilization.founderRole,
-        currentBronzeVillagers
+        currentBronzeVillagers,
+        currentIronVillagers
       );
       const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
 
@@ -1237,6 +1387,7 @@ export class CivilizationCoordinator {
         ...civilization,
         villagers: nextVillagers,
         bronzeVillagers: currentBronzeVillagers,
+        ironVillagers: currentIronVillagers,
         jobs: nextJobs,
         lastUpdated: now,
       };
@@ -1301,13 +1452,15 @@ export class CivilizationCoordinator {
       const nextTotalCrew = getTotalVillagerCount(
         currentVillagers,
         role,
-        civilization.bronzeVillagers
+        civilization.bronzeVillagers,
+        civilization.ironVillagers
       );
       const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
 
       const nextCivilization: CivilizationState = {
         ...civilization,
         bronzeVillagers: civilization.bronzeVillagers ?? [],
+        ironVillagers: civilization.ironVillagers ?? [],
         founderRole: role,
         jobs: nextJobs,
         lastUpdated: now,
@@ -1352,6 +1505,8 @@ export class CivilizationCoordinator {
       era: civilization.era,
       buildings: civilization.buildings,
       villagers: civilization.villagers,
+      bronzeVillagers: civilization.bronzeVillagers,
+      ironVillagers: civilization.ironVillagers,
       jobs: civilization.jobs,
       founderRole: civilization.founderRole,
       landExpansions,
@@ -1445,6 +1600,8 @@ export class CivilizationCoordinator {
         era: civilization.era,
         buildings: civilization.buildings,
         villagers: civilization.villagers,
+        bronzeVillagers: civilization.bronzeVillagers,
+        ironVillagers: civilization.ironVillagers,
         jobs: civilization.jobs,
         founderRole: civilization.founderRole,
         landExpansions,

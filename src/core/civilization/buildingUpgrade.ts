@@ -23,6 +23,12 @@ import {
   MAX_CAMPFIRE_BUILDINGS,
   MAX_ECONOMY_EFFECT_BUILDINGS,
   MAX_ELDER_HUT_BUILDINGS,
+  MAX_IRON_AQUEDUCT_BUILDINGS,
+  MAX_IRON_CHRONICLE_ARCHIVE_BUILDINGS,
+  MAX_IRON_ECONOMY_EFFECT_BUILDINGS,
+  MAX_IRON_HALL_BUILDINGS,
+  MAX_IRON_MILESTONE_ARCH_BUILDINGS,
+  MAX_IRON_SENATE_BUILDINGS,
   MAX_TOTEM_BUILDINGS,
   MAX_VILLAGE_CAVES,
 } from './constants.ts';
@@ -98,7 +104,8 @@ export function isBuildingDefinitionUpgradeable(
   return (
     isBuildingCategoryUpgradeable(definition.category) ||
     definition.id === 'stone_age_study_cave' ||
-    definition.id === 'bronze_longhouse'
+    definition.id === 'bronze_longhouse' ||
+    definition.id === 'iron_hall'
   );
 }
 
@@ -107,6 +114,7 @@ export function isBuildingDefinitionUpgradeable(
  * or null when unlimited.
  * - Stone Age limits: campfire(3), totem(3), elder_hut(2), study_cave(1), ECONOMY_EFFECT(4)
  * - Bronze Age limits: apiary(2), watchtower(2), longhouse(1), scribe_hall(1), town_hall(1), ECONOMY_EFFECT(2)
+ * - Iron Age limits: aqueduct(2), milestone_arch(2), iron_hall(1), chronicle_archive(1), senate(1), ECONOMY_EFFECT(2)
  */
 export function getBuildingPlacementLimit(
   definition: Pick<BuildingDefinition, 'id' | 'category'> & { readonly era?: CivilizationEra }
@@ -130,8 +138,22 @@ export function getBuildingPlacementLimit(
       return MAX_BRONZE_SCRIBE_HALL_BUILDINGS;
     case 'bronze_town_hall':
       return MAX_BRONZE_TOWN_HALL_BUILDINGS;
+    case 'iron_aqueduct':
+      return MAX_IRON_AQUEDUCT_BUILDINGS;
+    case 'iron_milestone_arch':
+      return MAX_IRON_MILESTONE_ARCH_BUILDINGS;
+    case 'iron_hall':
+      return MAX_IRON_HALL_BUILDINGS;
+    case 'iron_chronicle_archive':
+      return MAX_IRON_CHRONICLE_ARCHIVE_BUILDINGS;
+    case 'iron_senate':
+      return MAX_IRON_SENATE_BUILDINGS;
     default:
       if (definition.category === 'ECONOMY_EFFECT') {
+        const isIron = definition.era === 'IRON_AGE' || definition.id.startsWith('iron_');
+        if (isIron) {
+          return MAX_IRON_ECONOMY_EFFECT_BUILDINGS;
+        }
         const isBronze =
           definition.era === 'BRONZE_AGE' || definition.id.startsWith('bronze_');
         return isBronze ? MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS : MAX_ECONOMY_EFFECT_BUILDINGS;
@@ -576,6 +598,7 @@ export interface EvaluateBuildingUnlockInput {
   readonly villagers?: readonly { readonly role: string }[] | null;
   readonly founderRole?: string | null;
   readonly bronzeVillagers?: readonly { readonly role: string }[] | null;
+  readonly ironVillagers?: readonly { readonly role: string }[] | null;
 }
 
 export interface BuildingUnlockEvaluation {
@@ -609,6 +632,7 @@ export function evaluateBuildingUnlockRequirements(
     villagers,
     founderRole,
     bronzeVillagers,
+    ironVillagers,
   } = input;
 
   const req = definition.unlockRequirements;
@@ -618,10 +642,12 @@ export function evaluateBuildingUnlockRequirements(
 
   const validVillagers = Array.isArray(villagers) ? villagers : [];
   const validBronzeVillagers = Array.isArray(bronzeVillagers) ? bronzeVillagers : [];
+  const validIronVillagers = Array.isArray(ironVillagers) ? ironVillagers : [];
   const totalVillagers =
     validVillagers.length +
     (typeof founderRole === 'string' && founderRole.length > 0 ? 1 : 0) +
-    validBronzeVillagers.length;
+    validBronzeVillagers.length +
+    validIronVillagers.length;
   const requiredVillagers =
     typeof req.requiredVillagers === 'number' && req.requiredVillagers > 0
       ? req.requiredVillagers
@@ -635,6 +661,11 @@ export function evaluateBuildingUnlockRequirements(
     }
   }
   for (const v of validBronzeVillagers) {
+    if (v && typeof v.role === 'string' && v.role.length > 0) {
+      presentRoles.add(v.role);
+    }
+  }
+  for (const v of validIronVillagers) {
     if (v && typeof v.role === 'string' && v.role.length > 0) {
       presentRoles.add(v.role);
     }

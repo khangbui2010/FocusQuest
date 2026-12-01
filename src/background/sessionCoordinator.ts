@@ -445,6 +445,7 @@ export class SessionCoordinator {
           villagers: civState.villagers,
           founderRole: civState.founderRole,
           bronzeVillagers: civState.bronzeVillagers,
+          ironVillagers: civState.ironVillagers,
           assignedJobIds: jobOptions.assignedJobIds,
         });
         if (!validation.valid) {

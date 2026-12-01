@@ -18,6 +18,7 @@ import { CoinBonus } from '../../types/economy.ts';
 import {
   VillagerRole,
   isBronzeVillagerRole,
+  isIronVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import {
@@ -29,6 +30,13 @@ import {
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE,
+  IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
+  IRON_VILLAGER_BROKER_COIN_BONUS_RATE,
+  IRON_VILLAGER_GUILD_COIN_BONUS,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -37,7 +45,7 @@ import {
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE,
 } from './constants.ts';
-import { BronzeVillager, Villager } from './villager.ts';
+import { BronzeVillager, IronVillager, Villager } from './villager.ts';
 
 export interface VillagerRoleCounts {
   readonly elder: number;
@@ -53,9 +61,17 @@ export interface BronzeVillagerRoleCounts {
   readonly total: number;
 }
 
+export interface IronVillagerRoleCounts {
+  readonly metallurgist: number;
+  readonly broker: number;
+  readonly architect: number;
+  readonly total: number;
+}
+
 export interface VillagerBuffSummary {
   readonly counts: VillagerRoleCounts;
   readonly bronzeCounts: BronzeVillagerRoleCounts;
+  readonly ironCounts: IronVillagerRoleCounts;
   readonly crafterCoinBonus: number;
   readonly crafterAtCap: boolean;
   readonly tribeCoinBonus: number;
@@ -64,6 +80,10 @@ export interface VillagerBuffSummary {
   readonly merchantAtCap: boolean;
   readonly bronzeGuildCoinBonus: number;
   readonly hasBronzeGuild: boolean;
+  readonly brokerCoinBonus: number;
+  readonly brokerAtCap: boolean;
+  readonly ironGuildCoinBonus: number;
+  readonly hasIronGuild: boolean;
   readonly totalCoinBonus: number;
   readonly expansionDiscountRate: number;
   readonly expansionAtCap: boolean;
@@ -73,6 +93,10 @@ export interface VillagerBuffSummary {
   readonly placeAtCap: boolean;
   readonly constructionTimeDiscountRate: number;
   readonly constructionTimeAtCap: boolean;
+  readonly recruitDiscountRate: number;
+  readonly recruitAtCap: boolean;
+  readonly expandTimeDiscountRate: number;
+  readonly expandTimeAtCap: boolean;
 }
 
 function roundRate(value: number): number {
@@ -164,6 +188,42 @@ export function getBronzeVillagerRoleCounts(
 }
 
 /**
+ * Counts valid Iron Age villagers by role without mutating or throwing on malformed inputs.
+ */
+export function getIronVillagerRoleCounts(
+  ironVillagers: readonly IronVillager[] | null | undefined
+): IronVillagerRoleCounts {
+  let metallurgist = 0;
+  let broker = 0;
+  let architect = 0;
+
+  if (Array.isArray(ironVillagers)) {
+    for (const v of ironVillagers) {
+      if (!v || typeof v !== 'object') {
+        continue;
+      }
+      if (!isIronVillagerRole(v.role)) {
+        continue;
+      }
+      if (v.role === 'metallurgist') {
+        metallurgist += 1;
+      } else if (v.role === 'broker') {
+        broker += 1;
+      } else if (v.role === 'architect') {
+        architect += 1;
+      }
+    }
+  }
+
+  return {
+    metallurgist,
+    broker,
+    architect,
+    total: metallurgist + broker + architect,
+  };
+}
+
+/**
  * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker.
  */
 export function hasCompleteTribeSynergy(
@@ -185,16 +245,28 @@ export function hasBronzeGuildSynergy(
 }
 
 /**
- * Computes the complete, capped villager buff summary from Stone villagers (+ optional Founder)
- * and Bronze Age villagers.
+ * Checks whether the village has at least 1 metallurgist, 1 broker, and 1 architect.
+ */
+export function hasIronGuildSynergy(
+  ironVillagers: readonly IronVillager[] | null | undefined
+): boolean {
+  const ironCounts = getIronVillagerRoleCounts(ironVillagers);
+  return ironCounts.metallurgist >= 1 && ironCounts.broker >= 1 && ironCounts.architect >= 1;
+}
+
+/**
+ * Computes the complete, capped villager buff summary from Stone villagers (+ optional Founder),
+ * Bronze Age villagers, and Iron Age villagers.
  */
 export function getVillagerBuffSummary(
   villagers: readonly Villager[] | null | undefined,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null
+  bronzeVillagers?: readonly BronzeVillager[] | null,
+  ironVillagers?: readonly IronVillager[] | null
 ): VillagerBuffSummary {
   const counts = getVillagerRoleCounts(villagers, founderRole);
   const bronzeCounts = getBronzeVillagerRoleCounts(bronzeVillagers);
+  const ironCounts = getIronVillagerRoleCounts(ironVillagers);
 
   const crafterCoinBonus = Math.min(
     VILLAGER_CRAFTER_COIN_BONUS_CAP,
@@ -211,8 +283,21 @@ export function getVillagerBuffSummary(
     bronzeCounts.smith >= 1 && bronzeCounts.merchant >= 1 && bronzeCounts.mason >= 1;
   const bronzeGuildCoinBonus = hasBronzeGuild ? BRONZE_VILLAGER_GUILD_COIN_BONUS : 0;
 
+  const brokerCoinBonus = Math.min(
+    IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
+    roundRate(ironCounts.broker * IRON_VILLAGER_BROKER_COIN_BONUS_RATE)
+  );
+  const hasIronGuild =
+    ironCounts.metallurgist >= 1 && ironCounts.broker >= 1 && ironCounts.architect >= 1;
+  const ironGuildCoinBonus = hasIronGuild ? IRON_VILLAGER_GUILD_COIN_BONUS : 0;
+
   const totalCoinBonus = roundRate(
-    crafterCoinBonus + tribeCoinBonus + merchantCoinBonus + bronzeGuildCoinBonus
+    crafterCoinBonus +
+      tribeCoinBonus +
+      merchantCoinBonus +
+      bronzeGuildCoinBonus +
+      brokerCoinBonus +
+      ironGuildCoinBonus
   );
 
   const expansionDiscountRate = Math.min(
@@ -231,10 +316,19 @@ export function getVillagerBuffSummary(
     BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
     roundRate(bronzeCounts.mason * BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE)
   );
+  const recruitDiscountRate = Math.min(
+    IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
+    roundRate(ironCounts.metallurgist * IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE)
+  );
+  const expandTimeDiscountRate = Math.min(
+    IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
+    roundRate(ironCounts.architect * IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE)
+  );
 
   return {
     counts,
     bronzeCounts,
+    ironCounts,
     crafterCoinBonus,
     crafterAtCap: crafterCoinBonus >= VILLAGER_CRAFTER_COIN_BONUS_CAP,
     tribeCoinBonus,
@@ -243,6 +337,10 @@ export function getVillagerBuffSummary(
     merchantAtCap: merchantCoinBonus >= BRONZE_VILLAGER_MERCHANT_COIN_BONUS_CAP,
     bronzeGuildCoinBonus,
     hasBronzeGuild,
+    brokerCoinBonus,
+    brokerAtCap: brokerCoinBonus >= IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
+    ironGuildCoinBonus,
+    hasIronGuild,
     totalCoinBonus,
     expansionDiscountRate,
     expansionAtCap: expansionDiscountRate >= VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
@@ -253,20 +351,25 @@ export function getVillagerBuffSummary(
     constructionTimeDiscountRate,
     constructionTimeAtCap:
       constructionTimeDiscountRate >= BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
+    recruitDiscountRate,
+    recruitAtCap: recruitDiscountRate >= IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
+    expandTimeDiscountRate,
+    expandTimeAtCap: expandTimeDiscountRate >= IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
   };
 }
 
 /**
- * Extracts additive CoinBonus descriptors from Stone + Bronze villagers
- * (crafters + complete tribe synergy + merchants + bronze guild synergy).
+ * Extracts additive CoinBonus descriptors from Stone + Bronze + Iron villagers
+ * (crafters + complete tribe + merchants + bronze guild + brokers + iron guild).
  * Applied strictly to Coins on valid completed Focus sessions via RewardEngine / aggregateCoinBonus.
  */
 export function extractVillagerCoinBonuses(
   villagers: readonly Villager[] | null | undefined,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null
+  bronzeVillagers?: readonly BronzeVillager[] | null,
+  ironVillagers?: readonly IronVillager[] | null
 ): readonly CoinBonus[] {
-  const summary = getVillagerBuffSummary(villagers, founderRole, bronzeVillagers);
+  const summary = getVillagerBuffSummary(villagers, founderRole, bronzeVillagers, ironVillagers);
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {
@@ -298,6 +401,22 @@ export function extractVillagerCoinBonuses(
       id: 'villager:bronzeGuild',
       source: 'OTHER',
       rate: summary.bronzeGuildCoinBonus,
+    });
+  }
+
+  if (summary.brokerCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:broker',
+      source: 'OTHER',
+      rate: summary.brokerCoinBonus,
+    });
+  }
+
+  if (summary.ironGuildCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:ironGuild',
+      source: 'OTHER',
+      rate: summary.ironGuildCoinBonus,
     });
   }
 

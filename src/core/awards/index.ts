@@ -1,4 +1,9 @@
-export { STONE_AGE_AWARDS_CATALOG, getAwardDefinition } from './awardsCatalog.ts';
+export {
+  ALL_AWARDS_CATALOG,
+  IRON_AGE_AWARDS_CATALOG,
+  STONE_AGE_AWARDS_CATALOG,
+  getAwardDefinition,
+} from './awardsCatalog.ts';
 export {
   MAX_STORED_PERFECT_DAY_KEYS,
   createInitialAwardCounters,

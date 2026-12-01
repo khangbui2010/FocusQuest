@@ -15,6 +15,10 @@ import {
   BRONZE_VILLAGER_BASE_RECRUIT_COST,
   BRONZE_VILLAGER_MAX_PER_ROLE,
   BRONZE_VILLAGER_RECRUIT_COST_RATIO,
+  IRON_HALL_SLOTS_PER_LEVEL,
+  IRON_VILLAGER_BASE_RECRUIT_COST,
+  IRON_VILLAGER_MAX_PER_ROLE,
+  IRON_VILLAGER_RECRUIT_COST_RATIO,
   VILLAGER_BASE_RECRUIT_COST,
   VILLAGER_RECRUIT_COST_RATIO,
   VILLAGER_CAPACITY_PER_CAVE_LEVEL,
@@ -22,8 +26,10 @@ import {
 import {
   AnyVillagerRole,
   BronzeVillagerRole,
+  IronVillagerRole,
   VillagerRole,
   isBronzeVillagerRole,
+  isIronVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import { BuildingInstance, CivilizationEra, isEraUnlocked } from './buildingTypes.ts';
@@ -36,6 +42,7 @@ import {
 
 export const VILLAGE_CAVE_DEFINITION_ID = 'stone_age_study_cave';
 export const BRONZE_LONGHOUSE_DEFINITION_ID = 'bronze_longhouse';
+export const IRON_HALL_DEFINITION_ID = 'iron_hall';
 export const FOUNDER_VILLAGER_ID = 'founder_villager';
 
 export interface Villager {
@@ -50,29 +57,39 @@ export interface BronzeVillager {
   readonly recruitedAt: number;
 }
 
-export type AnyVillager = Villager | BronzeVillager;
+export interface IronVillager {
+  readonly id: string;
+  readonly role: IronVillagerRole;
+  readonly recruitedAt: number;
+}
+
+export type AnyVillager = Villager | BronzeVillager | IronVillager;
 
 /**
- * Pure helper returning Stone Age + Bronze Age villagers including the free Founder Villager (if selected),
+ * Pure helper returning Stone Age + Bronze Age + Iron Age villagers including the free Founder Villager (if selected),
  * used for rendering on MapGridView and FocusSceneArea.
  */
 export function getEffectiveVillagersForDisplay(
   villagers: readonly Villager[] | null | undefined,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null
+  bronzeVillagers?: readonly BronzeVillager[] | null,
+  ironVillagers?: readonly IronVillager[] | null
 ): readonly AnyVillager[] {
   const stoneBase: readonly Villager[] = Array.isArray(villagers) ? villagers : [];
   const bronzeBase: readonly BronzeVillager[] = Array.isArray(bronzeVillagers)
     ? bronzeVillagers
     : [];
+  const ironBase: readonly IronVillager[] = Array.isArray(ironVillagers)
+    ? ironVillagers
+    : [];
   const withFounder: readonly AnyVillager[] =
     founderRole && isVillagerRole(founderRole) && !stoneBase.some((v) => v.id === FOUNDER_VILLAGER_ID)
       ? [{ id: FOUNDER_VILLAGER_ID, role: founderRole, recruitedAt: 0 }, ...stoneBase]
       : stoneBase;
-  if (bronzeBase.length === 0) {
+  if (bronzeBase.length === 0 && ironBase.length === 0) {
     return withFounder;
   }
-  return [...withFounder, ...bronzeBase];
+  return [...withFounder, ...bronzeBase, ...ironBase];
 }
 
 export type RecruitFailureReason =
@@ -84,6 +101,8 @@ export type RecruitFailureReason =
 export interface RecruitEvaluationResult {
   readonly canRecruit: boolean;
   readonly reason?: RecruitFailureReason;
+  readonly baseCost?: number;
+  readonly discountRate?: number;
   readonly cost: number;
   readonly capacity: number;
   readonly currentCount: number;
@@ -107,6 +126,8 @@ export type BronzeRecruitFailureReason =
 export interface BronzeRecruitEvaluationResult {
   readonly canRecruit: boolean;
   readonly reason?: BronzeRecruitFailureReason;
+  readonly baseCost?: number;
+  readonly discountRate?: number;
   readonly cost: number;
   readonly capacity: number;
   readonly currentCount: number;
@@ -122,6 +143,38 @@ export interface EvaluateBronzeRecruitmentInput {
   readonly playerCoins: number;
   readonly role: unknown;
   readonly era?: CivilizationEra;
+  readonly recruitDiscountRate?: number;
+}
+
+export type IronRecruitFailureReason =
+  | 'CIV_INVALID_VILLAGER_ROLE'
+  | 'CIV_IRON_VILLAGER_ERA_LOCKED'
+  | 'CIV_NO_IRON_HALL'
+  | 'CIV_IRON_VILLAGER_CAPACITY_REACHED'
+  | 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED'
+  | 'CIV_VILLAGER_INSUFFICIENT_COINS';
+
+export interface IronRecruitEvaluationResult {
+  readonly canRecruit: boolean;
+  readonly reason?: IronRecruitFailureReason;
+  readonly baseCost?: number;
+  readonly discountRate?: number;
+  readonly cost: number;
+  readonly capacity: number;
+  readonly currentCount: number;
+  readonly roleCount?: number;
+  readonly roleCap?: number;
+  readonly era?: CivilizationEra;
+  readonly shortfallCoins?: number;
+}
+
+export interface EvaluateIronRecruitmentInput {
+  readonly ironHallBuilding?: BuildingInstance;
+  readonly ironVillagers?: readonly IronVillager[];
+  readonly playerCoins: number;
+  readonly role: unknown;
+  readonly era?: CivilizationEra;
+  readonly recruitDiscountRate?: number;
 }
 
 export interface EvaluateRecruitmentInput {
@@ -130,6 +183,18 @@ export interface EvaluateRecruitmentInput {
   readonly founderRole?: VillagerRole | null;
   readonly playerCoins: number;
   readonly role: unknown;
+  readonly recruitDiscountRate?: number;
+}
+
+function applyLocalRecruitDiscount(baseCost: number, discountRate?: number): number {
+  const safeRate =
+    typeof discountRate === 'number' && Number.isFinite(discountRate)
+      ? Math.min(1, Math.max(0, discountRate))
+      : 0;
+  if (safeRate <= 0) {
+    return baseCost;
+  }
+  return Math.max(1, Math.round(baseCost * (1 - safeRate)));
 }
 
 /**
@@ -191,16 +256,23 @@ export function getVillagerRecruitCost(currentVillagerCount: number): number {
  * in the recruitment cost curve `round(25 * 1.35^n)`.
  */
 export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEvaluationResult {
-  const { caveBuilding, villagers = [], founderRole, playerCoins, role } = input;
+  const { caveBuilding, villagers = [], founderRole, playerCoins, role, recruitDiscountRate = 0 } = input;
   const currentCount = villagers.length;
   const totalForCost = currentCount + (founderRole && isVillagerRole(founderRole) ? 1 : 0);
   const capacity = getVillagerCapacity(caveBuilding);
-  const cost = getVillagerRecruitCost(totalForCost);
+  const baseCost = getVillagerRecruitCost(totalForCost);
+  const safeDiscount =
+    typeof recruitDiscountRate === 'number' && Number.isFinite(recruitDiscountRate)
+      ? Math.min(1, Math.max(0, recruitDiscountRate))
+      : 0;
+  const cost = applyLocalRecruitDiscount(baseCost, safeDiscount);
 
   if (!isVillagerRole(role)) {
     return {
       canRecruit: false,
       reason: 'CIV_INVALID_VILLAGER_ROLE',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity,
       currentCount,
@@ -211,6 +283,8 @@ export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEva
     return {
       canRecruit: false,
       reason: 'CIV_NO_VILLAGE_CAVE',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity: 0,
       currentCount,
@@ -221,6 +295,8 @@ export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEva
     return {
       canRecruit: false,
       reason: 'CIV_VILLAGER_CAPACITY_REACHED',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity,
       currentCount,
@@ -233,6 +309,8 @@ export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEva
     return {
       canRecruit: false,
       reason: 'CIV_VILLAGER_INSUFFICIENT_COINS',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity,
       currentCount,
@@ -242,6 +320,8 @@ export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEva
 
   return {
     canRecruit: true,
+    baseCost,
+    discountRate: safeDiscount,
     cost,
     capacity,
     currentCount,
@@ -317,15 +397,29 @@ export function getBronzeVillagerRecruitCost(currentBronzeCount: number): number
 export function evaluateBronzeRecruitment(
   input: EvaluateBronzeRecruitmentInput
 ): BronzeRecruitEvaluationResult {
-  const { longhouseBuilding, bronzeVillagers = [], playerCoins, role, era } = input;
+  const {
+    longhouseBuilding,
+    bronzeVillagers = [],
+    playerCoins,
+    role,
+    era,
+    recruitDiscountRate = 0,
+  } = input;
   const currentCount = Array.isArray(bronzeVillagers) ? bronzeVillagers.length : 0;
   const capacity = getBronzeVillagerCapacity(longhouseBuilding);
-  const cost = getBronzeVillagerRecruitCost(currentCount);
+  const baseCost = getBronzeVillagerRecruitCost(currentCount);
+  const safeDiscount =
+    typeof recruitDiscountRate === 'number' && Number.isFinite(recruitDiscountRate)
+      ? Math.min(1, Math.max(0, recruitDiscountRate))
+      : 0;
+  const cost = applyLocalRecruitDiscount(baseCost, safeDiscount);
 
   if (!isBronzeVillagerRole(role)) {
     return {
       canRecruit: false,
       reason: 'CIV_INVALID_VILLAGER_ROLE',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity,
       currentCount,
@@ -340,6 +434,8 @@ export function evaluateBronzeRecruitment(
     return {
       canRecruit: false,
       reason: 'CIV_BRONZE_VILLAGER_ERA_LOCKED',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity: longhouseBuilding ? capacity : 0,
       currentCount,
@@ -353,6 +449,8 @@ export function evaluateBronzeRecruitment(
     return {
       canRecruit: false,
       reason: 'CIV_NO_BRONZE_LONGHOUSE',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity: 0,
       currentCount,
@@ -365,6 +463,8 @@ export function evaluateBronzeRecruitment(
     return {
       canRecruit: false,
       reason: 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity,
       currentCount,
@@ -377,6 +477,8 @@ export function evaluateBronzeRecruitment(
     return {
       canRecruit: false,
       reason: 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity,
       currentCount,
@@ -391,6 +493,8 @@ export function evaluateBronzeRecruitment(
     return {
       canRecruit: false,
       reason: 'CIV_VILLAGER_INSUFFICIENT_COINS',
+      baseCost,
+      discountRate: safeDiscount,
       cost,
       capacity,
       currentCount,
@@ -402,6 +506,8 @@ export function evaluateBronzeRecruitment(
 
   return {
     canRecruit: true,
+    baseCost,
+    discountRate: safeDiscount,
     cost,
     capacity,
     currentCount,
@@ -418,6 +524,194 @@ export function applyBronzeRecruitment(
   newVillager: BronzeVillager
 ): readonly BronzeVillager[] {
   return [...bronzeVillagers, newVillager];
+}
+
+/**
+ * Finds the active Iron Hall instance on the map (or undefined if absent or still under construction).
+ */
+export function findIronHall(
+  buildings: readonly BuildingInstance[],
+  jobs?: readonly ConstructionJob[] | null
+): BuildingInstance | undefined {
+  for (const building of buildings) {
+    if (
+      building.definitionId === IRON_HALL_DEFINITION_ID &&
+      !isBuildingUnderConstruction(building.id, jobs)
+    ) {
+      return building;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Calculates Iron villager capacity granted by Iron Hall level.
+ * Each level grants +2 slots (Lv 1: 2, ..., Lv 5: 10). Returns 0 if absent or invalid.
+ */
+export function getIronVillagerCapacity(
+  ironHallBuilding: Pick<BuildingInstance, 'level'> | null | undefined
+): number {
+  if (
+    !ironHallBuilding ||
+    typeof ironHallBuilding.level !== 'number' ||
+    !Number.isInteger(ironHallBuilding.level) ||
+    ironHallBuilding.level < 1
+  ) {
+    return 0;
+  }
+  return ironHallBuilding.level * IRON_HALL_SLOTS_PER_LEVEL;
+}
+
+/**
+ * Calculates the Focus Coins cost to recruit the next Iron Age villager given `currentIronCount`:
+ * Cost = Math.round(200 * 1.20^currentIronCount)
+ * Slots 0..9: [200, 240, 288, 346, 415, 498, 597, 717, 860, 1032] (total 5,193 Coins gross).
+ */
+export function getIronVillagerRecruitCost(currentIronCount: number): number {
+  const count =
+    typeof currentIronCount === 'number' &&
+    Number.isFinite(currentIronCount) &&
+    currentIronCount >= 0
+      ? Math.floor(currentIronCount)
+      : 0;
+  const rawCost =
+    IRON_VILLAGER_BASE_RECRUIT_COST * Math.pow(IRON_VILLAGER_RECRUIT_COST_RATIO, count);
+  return Math.round(rawCost);
+}
+
+/**
+ * Pure evaluator checking Iron role validity, Era unlock, completed Iron Hall existence, capacity, per-role cap, and player Coins.
+ */
+export function evaluateIronRecruitment(
+  input: EvaluateIronRecruitmentInput
+): IronRecruitEvaluationResult {
+  const {
+    ironHallBuilding,
+    ironVillagers = [],
+    playerCoins,
+    role,
+    era,
+    recruitDiscountRate = 0,
+  } = input;
+  const currentCount = Array.isArray(ironVillagers) ? ironVillagers.length : 0;
+  const capacity = getIronVillagerCapacity(ironHallBuilding);
+  const baseCost = getIronVillagerRecruitCost(currentCount);
+  const safeDiscount =
+    typeof recruitDiscountRate === 'number' && Number.isFinite(recruitDiscountRate)
+      ? Math.min(1, Math.max(0, recruitDiscountRate))
+      : 0;
+  const cost = applyLocalRecruitDiscount(baseCost, safeDiscount);
+
+  if (!isIronVillagerRole(role)) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_INVALID_VILLAGER_ROLE',
+      baseCost,
+      discountRate: safeDiscount,
+      cost,
+      capacity,
+      currentCount,
+    };
+  }
+
+  const roleCount = Array.isArray(ironVillagers)
+    ? ironVillagers.filter((v) => v && v.role === role).length
+    : 0;
+
+  if (era !== undefined && !isEraUnlocked(era, 'IRON_AGE')) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_IRON_VILLAGER_ERA_LOCKED',
+      baseCost,
+      discountRate: safeDiscount,
+      cost,
+      capacity: ironHallBuilding ? capacity : 0,
+      currentCount,
+      roleCount,
+      roleCap: IRON_VILLAGER_MAX_PER_ROLE,
+      era,
+    };
+  }
+
+  if (!ironHallBuilding) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_NO_IRON_HALL',
+      baseCost,
+      discountRate: safeDiscount,
+      cost,
+      capacity: 0,
+      currentCount,
+      roleCount,
+      roleCap: IRON_VILLAGER_MAX_PER_ROLE,
+    };
+  }
+
+  if (currentCount >= capacity) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_IRON_VILLAGER_CAPACITY_REACHED',
+      baseCost,
+      discountRate: safeDiscount,
+      cost,
+      capacity,
+      currentCount,
+      roleCount,
+      roleCap: IRON_VILLAGER_MAX_PER_ROLE,
+    };
+  }
+
+  if (roleCount >= IRON_VILLAGER_MAX_PER_ROLE) {
+    return {
+      canRecruit: false,
+      reason: 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED',
+      baseCost,
+      discountRate: safeDiscount,
+      cost,
+      capacity,
+      currentCount,
+      roleCount,
+      roleCap: IRON_VILLAGER_MAX_PER_ROLE,
+    };
+  }
+
+  if (typeof playerCoins !== 'number' || !Number.isFinite(playerCoins) || playerCoins < cost) {
+    const safeBalance =
+      typeof playerCoins === 'number' && Number.isFinite(playerCoins) ? playerCoins : 0;
+    return {
+      canRecruit: false,
+      reason: 'CIV_VILLAGER_INSUFFICIENT_COINS',
+      baseCost,
+      discountRate: safeDiscount,
+      cost,
+      capacity,
+      currentCount,
+      roleCount,
+      roleCap: IRON_VILLAGER_MAX_PER_ROLE,
+      shortfallCoins: Math.max(0, cost - safeBalance),
+    };
+  }
+
+  return {
+    canRecruit: true,
+    baseCost,
+    discountRate: safeDiscount,
+    cost,
+    capacity,
+    currentCount,
+    roleCount,
+    roleCap: IRON_VILLAGER_MAX_PER_ROLE,
+  };
+}
+
+/**
+ * Pure applier: returns an immutable new Iron villager list with `newVillager` appended.
+ */
+export function applyIronRecruitment(
+  ironVillagers: readonly IronVillager[],
+  newVillager: IronVillager
+): readonly IronVillager[] {
+  return [...ironVillagers, newVillager];
 }
 
 const PRIORITY_CAVE_ENTRANCE_OFFSETS: readonly [number, number][] = (() => {

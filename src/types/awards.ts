@@ -23,7 +23,14 @@ export type StoneAgeAwardId =
   | 'tribe_complete'
   | 'era_ready';
 
-export type AwardId = StoneAgeAwardId | (string & {});
+export type IronAgeAwardId =
+  | 'iron_pioneer'
+  | 'iron_hall_architect'
+  | 'iron_guild'
+  | 'iron_senate'
+  | 'iron_master';
+
+export type AwardId = StoneAgeAwardId | IronAgeAwardId | (string & {});
 
 export type AwardUnit =
   | 'minutes'

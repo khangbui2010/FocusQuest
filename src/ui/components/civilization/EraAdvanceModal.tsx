@@ -60,12 +60,20 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
   const isConfirmInFlightRef = useRef<boolean>(false);
 
+  const effectiveEra = status?.currentEra ?? currentEra;
+  const reqs = getEraAdvanceRequirements(effectiveEra);
+  const nextEra = status?.nextEra ?? reqs?.nextEra ?? null;
+  const isEnabled = Boolean(status?.enabled);
+  const checks: readonly EraAdvanceCheckItem[] = status?.checks ?? [];
+  const eligible = Boolean(status?.eligible);
+  const feeCoins = status?.feeCoins ?? reqs?.feeCoins ?? 0;
+
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || !isEnabled || !eligible || !nextEra || successEra !== null) {
       setIsConfirmStep(false);
       isConfirmInFlightRef.current = false;
     }
-  }, [isOpen, currentEra]);
+  }, [isOpen, currentEra, isEnabled, eligible, nextEra, successEra]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,14 +86,6 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   }, [isOpen, isConfirmStep, successEra]);
 
   if (!isOpen) return null;
-
-  const effectiveEra = status?.currentEra ?? currentEra;
-  const reqs = getEraAdvanceRequirements(effectiveEra);
-  const nextEra = status?.nextEra ?? reqs?.nextEra ?? null;
-  const isEnabled = Boolean(status?.enabled);
-  const checks: readonly EraAdvanceCheckItem[] = status?.checks ?? [];
-  const eligible = Boolean(status?.eligible);
-  const feeCoins = status?.feeCoins ?? reqs?.feeCoins ?? 0;
 
   const currentEraLabel = getLocalizedEraName(locale, effectiveEra);
   const nextEraLabel = nextEra ? getLocalizedEraName(locale, nextEra) : '';
@@ -260,6 +260,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
               >
                 {successEra === 'BRONZE_AGE'
                   ? t('civ.era.successBronze')
+                  : successEra === 'IRON_AGE'
+                  ? t('civ.era.successIron')
                   : t('civ.era.successGeneric', {
                       era: getLocalizedEraName(locale, successEra),
                     })}
@@ -273,7 +275,9 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
             </div>
 
             <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              {t('civ.era.ironComingLater')}
+              {successEra === 'BRONZE_AGE'
+                ? t('civ.era.ironNowAvailable')
+                : t('civ.era.medievalComingLater')}
             </div>
 
             <button
@@ -307,7 +311,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
               className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200"
             >
               <Clock className="w-4 h-4 text-slate-500 shrink-0" />
-              <span>{t('civ.era.ironComingLater')}</span>
+              <span>{t('civ.era.medievalComingLater')}</span>
             </div>
           </div>
         ) : (
@@ -373,7 +377,9 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                   <div className="min-w-0">
                     <div className="font-semibold">{t('civ.era.disabledNoticeTitle')}</div>
                     <div className="text-[10px] text-amber-800/90 dark:text-amber-300/90 mt-0.5 leading-snug">
-                      {t('civ.era.disabledNoticeBody')}
+                      {nextEra === 'BRONZE_AGE'
+                        ? t('civ.era.disabledNoticeBody')
+                        : t('civ.era.disabledNoticeBodyIron', { era: nextEraLabel })}
                     </div>
                   </div>
                 </div>

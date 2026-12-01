@@ -246,6 +246,12 @@ export interface ComputeVillagerLonghouseEntryInput {
   readonly gridMap: GridMap;
 }
 
+export interface ComputeVillagerIronHallEntryInput {
+  readonly ironHall: BuildingInstance | undefined;
+  readonly buildings: readonly BuildingInstance[];
+  readonly gridMap: GridMap;
+}
+
 function computeDoorwayEntryPlan({
   doorwayCell,
   entranceCell,
@@ -392,6 +398,24 @@ export function computeVillagerLonghouseEntryPlan({
   return computeDoorwayEntryPlan({
     doorwayCell: { x: longhouse.position.x + 1, y: longhouse.position.y + 1 },
     entranceCell: { x: longhouse.position.x + 1, y: longhouse.position.y + 2 },
+    buildings,
+    gridMap,
+  });
+}
+
+/**
+ * Pure planner computing a UI-only entry path for a newly recruited Iron villager
+ * walking into the 4x2 Iron Hall doorway (`ironHall.x + 1, ironHall.y + 1`).
+ */
+export function computeVillagerIronHallEntryPlan({
+  ironHall,
+  buildings,
+  gridMap,
+}: ComputeVillagerIronHallEntryInput): VillagerEntryPlan | null {
+  if (!ironHall) return null;
+  return computeDoorwayEntryPlan({
+    doorwayCell: { x: ironHall.position.x + 1, y: ironHall.position.y + 1 },
+    entranceCell: { x: ironHall.position.x + 1, y: ironHall.position.y + 2 },
     buildings,
     gridMap,
   });

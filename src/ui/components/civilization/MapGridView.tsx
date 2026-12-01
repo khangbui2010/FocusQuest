@@ -347,9 +347,15 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       getEffectiveVillagersForDisplay(
         civilizationState.villagers ?? EMPTY_VILLAGERS,
         civilizationState.founderRole,
-        civilizationState.bronzeVillagers
+        civilizationState.bronzeVillagers,
+        civilizationState.ironVillagers
       ),
-    [civilizationState.villagers, civilizationState.founderRole, civilizationState.bronzeVillagers]
+    [
+      civilizationState.villagers,
+      civilizationState.founderRole,
+      civilizationState.bronzeVillagers,
+      civilizationState.ironVillagers,
+    ]
   );
 
   const villagerWanderStates = useVillagerWander({

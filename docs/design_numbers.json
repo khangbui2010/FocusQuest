@@ -81,5 +81,63 @@
     "practicalMinExpansionsTenToFifteenBufferEmptyCells": 21,
     "expansionCostsGross_1to12": [30, 40, 50, 60, 70, 80, 95, 110, 125, 140, 155, 175],
     "expansionRequiredLevels_1to12": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  },
+  "ironAge": {
+    "buildingTypesCount": 10,
+    "maxNewBuildings": 17,
+    "maxBuildingCells": 118,
+    "coinBonusCapRate": 3.5,
+    "buildingCoinBonusMaxRate": 0.72,
+    "entryFloor": 1,
+    "entryFloorPolicy": "A_preserve_actual_level",
+    "upgradeCap": 15,
+    "ironHallSlotsPerLevel": 2,
+    "ironHallMaxSlots": 10,
+    "ironHallGrossCoins": 4220,
+    "buildingFullGrossCoins": 75522,
+    "buildingFullNetCoinsAtSmith20Elder30": 53242,
+    "totalPlaceJobSeconds": 180000,
+    "totalUpgradeJobSeconds": 318000,
+    "totalBuildingJobSeconds": 498000,
+    "advanceRequirementsFromBronze": {
+      "feeCoins": 2000,
+      "minPlayerLevel": 27,
+      "minTotalFocusMinutes": 3600,
+      "minLandExpansions": 8
+    },
+    "villagerRecruitment": {
+      "baseCost": 200,
+      "costRatio": 1.2,
+      "maxPaidVillagers": 10,
+      "maxPerRole": 4,
+      "costs_n0to9": [200, 240, 288, 346, 415, 498, 597, 717, 860, 1032],
+      "total_n0to9": 5193,
+      "totalNetAtMetallurgist20_n0to9": 4155
+    },
+    "villagerBuffs": {
+      "metallurgistRecruitDiscountRate": 0.05,
+      "metallurgistRecruitDiscountCap": 0.2,
+      "brokerCoinBonusRate": 0.05,
+      "brokerCoinBonusCap": 0.2,
+      "architectExpandTimeDiscountRate": 0.05,
+      "architectExpandTimeDiscountCap": 0.2,
+      "architectMinDurationSeconds": 60,
+      "ironGuildCoinBonus": 0.1
+    }
+  },
+  "threeEraCombinedSettlement": {
+    "totalMaxBuildings": 51,
+    "totalMaxBuildingCells": 289,
+    "initialChunks": 4,
+    "initialCells": 64,
+    "cellsPerChunk": 16,
+    "theoreticalMinExpansions": 15,
+    "practicalMinExpansionsZeroBuffer": 16,
+    "practicalMinExpansionsZeroBufferChunks": 20,
+    "practicalMinExpansionsZeroBufferCells": 320,
+    "practicalMinExpansionsTenToFifteenBuffer": 17,
+    "practicalMinExpansionsTenToFifteenBufferChunks": 21,
+    "practicalMinExpansionsTenToFifteenBufferCells": 336,
+    "practicalMinExpansionsTenToFifteenBufferEmptyCells": 47
   }
 }

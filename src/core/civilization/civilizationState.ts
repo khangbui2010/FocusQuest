@@ -19,10 +19,13 @@ import { getEffectiveMaxLevel } from './eraRules.ts';
 import {
   BronzeVillager,
   FOUNDER_VILLAGER_ID,
+  IronVillager,
   Villager,
   findBronzeLonghouse,
+  findIronHall,
   findVillageCave,
   getBronzeVillagerCapacity,
+  getIronVillagerCapacity,
   getVillagerCapacity,
 } from './villager.ts';
 import {
@@ -30,10 +33,16 @@ import {
   MAX_ACTIVE_CONSTRUCTION_JOBS,
   getTotalVillagerCount,
 } from './jobs.ts';
-import { BRONZE_VILLAGER_MAX_PER_ROLE, CHUNK_HEIGHT, CHUNK_WIDTH } from './constants.ts';
+import {
+  BRONZE_VILLAGER_MAX_PER_ROLE,
+  CHUNK_HEIGHT,
+  CHUNK_WIDTH,
+  IRON_VILLAGER_MAX_PER_ROLE,
+} from './constants.ts';
 import {
   VillagerRole,
   isBronzeVillagerRole,
+  isIronVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 
@@ -49,6 +58,7 @@ export interface CivilizationState {
   readonly buildings: readonly BuildingInstance[];
   readonly villagers?: readonly Villager[];
   readonly bronzeVillagers?: readonly BronzeVillager[];
+  readonly ironVillagers?: readonly IronVillager[];
   readonly jobs?: readonly ConstructionJob[];
   readonly founderRole?: VillagerRole | null;
   readonly lastUpdated: number;
@@ -77,6 +87,7 @@ export function createInitialCivilizationState(): CivilizationState {
     buildings: [],
     villagers: [],
     bronzeVillagers: [],
+    ironVillagers: [],
     jobs: [],
     founderRole: null,
     lastUpdated: Date.now(),
@@ -376,8 +387,14 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
 
       const validVillagers = Array.isArray(s.villagers) ? s.villagers : [];
       const validBronzeVillagers = Array.isArray(s.bronzeVillagers) ? s.bronzeVillagers : [];
+      const validIronVillagers = Array.isArray(s.ironVillagers) ? s.ironVillagers : [];
       const validFounder = isVillagerRole(s.founderRole) ? s.founderRole : null;
-      const totalCrew = getTotalVillagerCount(validVillagers, validFounder, validBronzeVillagers);
+      const totalCrew = getTotalVillagerCount(
+        validVillagers,
+        validFounder,
+        validBronzeVillagers,
+        validIronVillagers
+      );
       if (busyCrew > totalCrew) {
         errors.push(`Busy crew (${busyCrew}) exceeds total villagers (${totalCrew})`);
       }
@@ -486,6 +503,65 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
       } else if (s.bronzeVillagers.length > bronzeCapacity) {
         errors.push(
           `Bronze villager count (${s.bronzeVillagers.length}) exceeds Longhouse capacity (${bronzeCapacity})`
+        );
+      }
+    }
+  }
+
+  // 10. Iron villagers invariant validation (if present; undefined remains valid for pre-5C-3 saves)
+  if (s.ironVillagers !== undefined) {
+    if (!Array.isArray(s.ironVillagers)) {
+      errors.push('Iron villagers must be an array when defined');
+    } else {
+      const ironRoleCounts: Record<string, number> = {
+        metallurgist: 0,
+        broker: 0,
+        architect: 0,
+      };
+      for (let i = 0; i < s.ironVillagers.length; i++) {
+        const iv = s.ironVillagers[i] as Partial<IronVillager>;
+        if (!iv || typeof iv !== 'object') {
+          errors.push(`IronVillager[${i}] must be a non-null object`);
+          continue;
+        }
+        if (typeof iv.id !== 'string' || iv.id.trim().length === 0) {
+          errors.push(`IronVillager[${i}] has invalid or empty id`);
+        } else if (seenAllVillagerIds.has(iv.id)) {
+          errors.push(`Duplicate villager id detected: "${iv.id}"`);
+        } else {
+          seenAllVillagerIds.add(iv.id);
+        }
+        if (!isIronVillagerRole(iv.role)) {
+          errors.push(`IronVillager "${String(iv.id)}" has invalid role "${String(iv.role)}"`);
+        } else {
+          ironRoleCounts[iv.role] = (ironRoleCounts[iv.role] ?? 0) + 1;
+        }
+        if (
+          typeof iv.recruitedAt !== 'number' ||
+          !Number.isFinite(iv.recruitedAt) ||
+          iv.recruitedAt < 0
+        ) {
+          errors.push(
+            `IronVillager "${String(iv.id)}" has invalid recruitedAt: ${String(iv.recruitedAt)}`
+          );
+        }
+      }
+
+      for (const [roleKey, roleCount] of Object.entries(ironRoleCounts)) {
+        if (roleCount > IRON_VILLAGER_MAX_PER_ROLE) {
+          errors.push(
+            `Iron villager role "${roleKey}" count (${roleCount}) exceeds per-role cap (${IRON_VILLAGER_MAX_PER_ROLE})`
+          );
+        }
+      }
+
+      const ironHall = findIronHall(s.buildings, safeJobs);
+      const ironCapacity = getIronVillagerCapacity(ironHall);
+      if (s.ironVillagers.length > 0 && !ironHall) {
+        errors.push('Iron villagers cannot exist without an active Iron Hall on the map');
+      } else if (s.ironVillagers.length > ironCapacity) {
+        errors.push(
+          `Iron villager count (${s.ironVillagers.length}) exceeds Iron Hall capacity (${ironCapacity})`
         );
       }
     }

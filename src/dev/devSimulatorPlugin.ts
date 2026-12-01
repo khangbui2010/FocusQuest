@@ -17,7 +17,7 @@ import { createInitialCivilizationState } from '../core/civilization/civilizatio
 import { createInitialQuestState } from '../core/quests/questEngine.ts';
 import { backfillAwardsFromHistory } from '../core/awards/awardsEngine.ts';
 import { createInitialAwardState } from '../core/awards/awardsState.ts';
-import { isVillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
+import { isAnyVillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
 import { DevExportBundle, DevSnapshotData, DevTimeSpeed } from './devTypes.ts';
 import {
   applyDevCompleteAllJobs,
@@ -353,7 +353,7 @@ export function handleSimDevMessage(message: {
 
       case 'DEV_RECRUIT_FREE': {
         const role = (payload as { role?: unknown } | undefined)?.role;
-        if (!isVillagerRole(role)) {
+        if (!isAnyVillagerRole(role)) {
           return { success: false, error: 'Invalid villager role.' };
         }
         adapter.setCivState(applyDevRecruitFree(adapter.getCivState(), role, nowMs));
@@ -366,6 +366,8 @@ export function handleSimDevMessage(message: {
       }
 
       case 'DEV_MEET_ERA_REQUIREMENTS': {
+        const rawTarget = (payload as { targetEra?: unknown } | undefined)?.targetEra;
+        const targetEra = rawTarget === 'IRON_AGE' ? 'IRON_AGE' : 'BRONZE_AGE';
         const st = adapter.getFullState();
         const dailyStats = resolveEffectiveDailyStats(adapter, nowMs);
         const next = applyDevMeetEraRequirements({
@@ -373,6 +375,7 @@ export function handleSimDevMessage(message: {
           economy: st.economy,
           dailyStats,
           nowMs,
+          targetEra,
         });
         const todayKey = getLocalDateKey(nowMs);
         adapter.setCivState(next.civ);

@@ -12,7 +12,7 @@ import { aggregateCoinBonus, capCoinBonuses } from '../economy/coinBonus.ts';
 import { BuildingInstance, CivilizationEra } from './buildingTypes.ts';
 import { getBuildingDefinition } from './buildingCatalog.ts';
 import { getEraCoinBonusCap } from './eraRules.ts';
-import { BronzeVillager, Villager } from './villager.ts';
+import { BronzeVillager, IronVillager, Villager } from './villager.ts';
 import { extractVillagerCoinBonuses } from './villagerBuffs.ts';
 import { ConstructionJob, isBuildingUnderConstruction } from './jobs.ts';
 import { VillagerRole } from '../../ui/components/civilization/spriteRegistry.ts';
@@ -72,25 +72,26 @@ export function extractBuildingCoinBonuses(
 }
 
 /**
- * Extracts all additive CoinBonus entries across buildings and Stone/Bronze villagers
- * (building effects + crafter bonus + complete tribe synergy + merchant bonus + bronze guild synergy).
+ * Extracts all additive CoinBonus entries across buildings and Stone/Bronze/Iron villagers
+ * (building effects + crafter + tribe + merchant + bronze guild + broker + iron guild).
  */
 export function extractCivilizationCoinBonuses(
   buildings: readonly BuildingInstance[] | null | undefined,
   villagers: readonly Villager[] | null | undefined,
   jobs?: readonly ConstructionJob[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null
+  bronzeVillagers?: readonly BronzeVillager[] | null,
+  ironVillagers?: readonly IronVillager[] | null
 ): readonly CoinBonus[] {
   return [
     ...extractBuildingCoinBonuses(buildings, jobs),
-    ...extractVillagerCoinBonuses(villagers, founderRole, bronzeVillagers),
+    ...extractVillagerCoinBonuses(villagers, founderRole, bronzeVillagers, ironVillagers),
   ];
 }
 
 /**
  * Extracts all additive CoinBonus entries capped at the Era's global CoinBonus limit
- * (+150% Stone Age, +250% Bronze Age).
+ * (+150% Stone Age, +250% Bronze Age, +350% Iron Age).
  */
 export function extractCappedCivilizationCoinBonuses(
   buildings: readonly BuildingInstance[] | null | undefined,
@@ -98,10 +99,18 @@ export function extractCappedCivilizationCoinBonuses(
   jobs?: readonly ConstructionJob[] | null,
   founderRole?: VillagerRole | null,
   era?: CivilizationEra | unknown,
-  bronzeVillagers?: readonly BronzeVillager[] | null
+  bronzeVillagers?: readonly BronzeVillager[] | null,
+  ironVillagers?: readonly IronVillager[] | null
 ): readonly CoinBonus[] {
   return capCoinBonuses(
-    extractCivilizationCoinBonuses(buildings, villagers, jobs, founderRole, bronzeVillagers),
+    extractCivilizationCoinBonuses(
+      buildings,
+      villagers,
+      jobs,
+      founderRole,
+      bronzeVillagers,
+      ironVillagers
+    ),
     getEraCoinBonusCap(era)
   );
 }
@@ -114,6 +123,7 @@ export function getCappedCivilizationCoinBonusRate(state: {
   readonly buildings?: readonly BuildingInstance[] | null;
   readonly villagers?: readonly Villager[] | null;
   readonly bronzeVillagers?: readonly BronzeVillager[] | null;
+  readonly ironVillagers?: readonly IronVillager[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
 }): number {
@@ -123,7 +133,8 @@ export function getCappedCivilizationCoinBonusRate(state: {
       state.villagers,
       state.jobs,
       state.founderRole,
-      state.bronzeVillagers
+      state.bronzeVillagers,
+      state.ironVillagers
     ),
     getEraCoinBonusCap(state.era)
   );

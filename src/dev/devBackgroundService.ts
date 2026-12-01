@@ -20,7 +20,7 @@ import {
 import { createInitialQuestState } from '../core/quests/questEngine.ts';
 import { backfillAwardsFromHistory } from '../core/awards/awardsEngine.ts';
 import { createInitialAwardState } from '../core/awards/awardsState.ts';
-import { isVillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
+import { isAnyVillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
 import {
   DevExportBundle,
   DevSnapshotData,
@@ -431,7 +431,7 @@ export function createDevBackgroundController(
 
         case 'DEV_RECRUIT_FREE': {
           const role = (payload as { role?: unknown } | undefined)?.role;
-          if (!isVillagerRole(role)) {
+          if (!isAnyVillagerRole(role)) {
             return { success: false, error: 'Invalid villager role.' };
           }
           return {
@@ -448,11 +448,13 @@ export function createDevBackgroundController(
         }
 
         case 'DEV_MEET_ERA_REQUIREMENTS': {
+          const rawTarget = (payload as { targetEra?: unknown } | undefined)?.targetEra;
+          const targetEra = rawTarget === 'IRON_AGE' ? 'IRON_AGE' : 'BRONZE_AGE';
           await deps.storageManager.runExclusive(async () => {
             const civ = await deps.civilizationCoordinator.getCivilizationState();
             const economy = await deps.storageManager.getEconomy();
             const dailyStats = await deps.storageManager.getDailyStats();
-            const next = applyDevMeetEraRequirements({ civ, economy, dailyStats, nowMs });
+            const next = applyDevMeetEraRequirements({ civ, economy, dailyStats, nowMs, targetEra });
             await deps.storageManager.setCivilizationState(next.civ);
             await deps.storageManager.setEconomy(next.economy);
             await deps.storageManager.setDailyStats(next.dailyStats);

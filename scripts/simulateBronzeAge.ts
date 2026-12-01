@@ -10,6 +10,7 @@
 
 import {
   BRONZE_AGE_BUILDING_DEFINITIONS,
+  IRON_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
   calculateUpgradeCost,
   getBuildingDefinition,
@@ -40,6 +41,18 @@ import {
   CHUNK_HEIGHT,
   CHUNK_WIDTH,
   INITIAL_CHUNK_COUNT,
+  INITIAL_TOTAL_CELLS,
+  IRON_AGE_COIN_BONUS_CAP,
+  IRON_HALL_SLOTS_PER_LEVEL,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE,
+  IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
+  IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
+  IRON_VILLAGER_BROKER_COIN_BONUS_RATE,
+  IRON_VILLAGER_GUILD_COIN_BONUS,
+  IRON_VILLAGER_MAX_PER_ROLE,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
   STONE_AGE_COIN_BONUS_CAP,
   VILLAGER_CAPACITY_PER_CAVE_LEVEL,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
@@ -52,6 +65,7 @@ import {
 } from '../src/core/civilization/constants.ts';
 import { CURRENT_CIVILIZATION_SCHEMA_VERSION } from '../src/core/civilization/civilizationState.ts';
 import {
+  BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   evaluateEraAdvance,
   getEffectiveMaxLevel,
@@ -79,13 +93,18 @@ import {
 import { GridCoordinate } from '../src/core/civilization/types.ts';
 import {
   BronzeVillager,
+  IronVillager,
   Villager,
   evaluateBronzeRecruitment,
+  evaluateIronRecruitment,
   evaluateRecruitment,
   findBronzeLonghouse,
+  findIronHall,
   findVillageCave,
   getBronzeVillagerCapacity,
   getBronzeVillagerRecruitCost,
+  getIronVillagerCapacity,
+  getIronVillagerRecruitCost,
 } from '../src/core/civilization/villager.ts';
 import {
   applyCostDiscount,
@@ -105,6 +124,8 @@ import { CoinBonus } from '../src/types/economy.ts';
 import {
   BRONZE_VILLAGER_ROLES,
   BronzeVillagerRole,
+  IRON_VILLAGER_ROLES,
+  IronVillagerRole,
   VILLAGER_ROLES,
   VillagerRole,
 } from '../src/ui/components/civilization/spriteRegistry.ts';
@@ -179,6 +200,57 @@ const BRONZE_SPEC_MAP = new Map(PROPOSED_BRONZE_SPECS.map((s) => [s.def.id, s]))
 const LONGHOUSE_SPEC = BRONZE_SPEC_MAP.get('bronze_longhouse')!;
 const MAX_BRONZE_VILLAGERS =
   getEffectiveMaxLevel(LONGHOUSE_SPEC.def, 'BRONZE_AGE') * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL;
+
+export const REAL_IRON_GLOBAL_COIN_BONUS_CAP = IRON_AGE_COIN_BONUS_CAP;
+export const REAL_IRON_BUILDING_COIN_BONUS_CAP = IRON_AGE_BUILDING_DEFINITIONS.reduce(
+  (sum, def) =>
+    sum +
+    (getBuildingPlacementLimit(def) ?? 1) *
+      getBuildingCoinBonusRateAtLevel(def, getEffectiveMaxLevel(def, 'IRON_AGE')),
+  0
+);
+
+const IRON_FLOOR_TARGET_BY_ID: Readonly<
+  Record<string, { readonly floorMinCount: number; readonly floorMinLevel: number }>
+> = {
+  iron_aqueduct: { floorMinCount: 1, floorMinLevel: 1 },
+  iron_milestone_arch: { floorMinCount: 1, floorMinLevel: 1 },
+  iron_hall: {
+    floorMinCount: 1,
+    floorMinLevel: getEffectiveMaxLevel(getBuildingDefinition('iron_hall'), 'IRON_AGE'),
+  },
+  iron_chronicle_archive: { floorMinCount: 1, floorMinLevel: 1 },
+  iron_senate: { floorMinCount: 1, floorMinLevel: 1 },
+  iron_watermill: { floorMinCount: 2, floorMinLevel: 10 },
+  iron_quarry: { floorMinCount: 2, floorMinLevel: 10 },
+  iron_canal_wharf: { floorMinCount: 2, floorMinLevel: 10 },
+  iron_foundry: { floorMinCount: 2, floorMinLevel: 10 },
+  iron_guildhouse: { floorMinCount: 2, floorMinLevel: 10 },
+};
+
+export const PROPOSED_IRON_SPECS: readonly ProposedBronzeBuildingSpec[] =
+  IRON_AGE_BUILDING_DEFINITIONS.map((def) => {
+    const floorTarget = IRON_FLOOR_TARGET_BY_ID[def.id] ?? {
+      floorMinCount: 1,
+      floorMinLevel: 1,
+    };
+    return {
+      def,
+      nameVi: getLocalizedBuildingName('vi', def),
+      buildLimit: getBuildingPlacementLimit(def) ?? 1,
+      placeJob: getPlaceJobSpec(def.id),
+      ...(def.id === 'iron_hall'
+        ? { housingSlotsPerLevel: IRON_HALL_SLOTS_PER_LEVEL }
+        : {}),
+      floorMinCount: floorTarget.floorMinCount,
+      floorMinLevel: floorTarget.floorMinLevel,
+    };
+  });
+
+const IRON_SPEC_MAP = new Map(PROPOSED_IRON_SPECS.map((s) => [s.def.id, s]));
+const IRON_HALL_SPEC = IRON_SPEC_MAP.get('iron_hall')!;
+const MAX_IRON_VILLAGERS =
+  getEffectiveMaxLevel(IRON_HALL_SPEC.def, 'IRON_AGE') * IRON_HALL_SLOTS_PER_LEVEL;
 
 
 
@@ -276,13 +348,26 @@ interface SimSummaryRow {
   readonly bronzeMaxTotalDays: number;
   readonly bronzeMaxLevel: number;
   readonly bronzeMaxBonus: number;
+  readonly bronzeToIronDays: number;
+  readonly bronzeEntryCoins: number;
+  readonly bronzeEntryLevel: number;
+  readonly bronzeEntryBonus: number;
+  readonly ironFloorDaysAfterAdvance: number;
+  readonly ironMaxDaysAfterAdvance: number;
+  readonly ironMaxTotalDays: number;
+  readonly ironMaxLevel: number;
+  readonly ironMaxBonus: number;
   readonly coinsPerFocusHourBeforeBronze: number;
   readonly coinsPerFocusHourAfterBronze: number;
+  readonly coinsPerFocusHourAfterIron: number;
   readonly bronzeTotalJobSeconds: number;
+  readonly ironTotalJobSeconds: number;
   readonly stoneJobSeconds: number;
   readonly landExpansionsAtMax: number;
+  readonly landExpansionsAtIronMax: number;
   readonly stoneVillagersAtMax: number;
   readonly bronzeVillagersAtMax: number;
+  readonly ironVillagersAtMax: number;
   readonly finalCoins: number;
 }
 
@@ -297,13 +382,15 @@ function runProfileSimulation(
     readonly founderRole?: VillagerRole;
     readonly includeQuests?: boolean;
     readonly compactExpansion?: boolean;
+    readonly targetEndEra?: 'BRONZE_AGE' | 'IRON_AGE';
   } = {}
 ): SimSummaryRow {
   const completionRate = options.completionRate ?? 1.0;
-  const maxDays = options.maxDays ?? 200;
+  const maxDays = options.maxDays ?? 320;
   const founderRole: VillagerRole = options.founderRole ?? 'crafter';
   const includeQuests = options.includeQuests ?? true;
   const compactExpansion = options.compactExpansion ?? false;
+  const targetEndEra = options.targetEndEra ?? 'IRON_AGE';
 
   let coins = 0;
   let totalXP = 0;
@@ -311,6 +398,7 @@ function runProfileSimulation(
   let nextId = 1;
   let stoneJobSeconds = 0;
   let bronzeJobSeconds = 0;
+  let ironJobSeconds = 0;
 
   let era: CivilizationEra = 'STONE_AGE';
   let stoneAdvanceDay = -1;
@@ -319,6 +407,17 @@ function runProfileSimulation(
   let stoneEntryBonus = 0;
   let bronzeFloorDaysAfterAdvance = -1;
   let bronzeMaxDaysAfterAdvance = -1;
+  let bronzeMaxTotalDaysSnapshot = -1;
+  let bronzeMaxLevelSnapshot = 1;
+  let bronzeMaxBonusSnapshot = 0;
+  let bronzeLandExpSnapshot = 0;
+
+  let bronzeToIronDays = -1;
+  let bronzeEntryCoins = 0;
+  let bronzeEntryLevel = 1;
+  let bronzeEntryBonus = 0;
+  let ironFloorDaysAfterAdvance = -1;
+  let ironMaxDaysAfterAdvance = -1;
 
   let civState: AdvanceableCivilizationState = {
     schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
@@ -327,6 +426,7 @@ function runProfileSimulation(
     buildings: [],
     villagers: [],
     bronzeVillagers: [],
+    ironVillagers: [],
     jobs: [],
     founderRole,
     lastUpdated: 0,
@@ -342,8 +442,16 @@ function runProfileSimulation(
   const countBronzeRole = (role: BronzeVillagerRole): number =>
     (civState.bronzeVillagers ?? []).filter((v) => v.role === role).length;
 
-  const getTotalCrewWithBronze = (): number =>
-    getTotalVillagerCount(civState.villagers, civState.founderRole, civState.bronzeVillagers);
+  const countIronRole = (role: IronVillagerRole): number =>
+    (civState.ironVillagers ?? []).filter((v) => v.role === role).length;
+
+  const getTotalCrew = (): number =>
+    getTotalVillagerCount(
+      civState.villagers,
+      civState.founderRole,
+      civState.bronzeVillagers,
+      civState.ironVillagers
+    );
 
   const getAllCoinBonuses = (): readonly CoinBonus[] =>
     extractCivilizationCoinBonuses(
@@ -351,7 +459,8 @@ function runProfileSimulation(
       civState.villagers,
       civState.jobs ?? [],
       civState.founderRole,
-      civState.bronzeVillagers
+      civState.bronzeVillagers,
+      civState.ironVillagers
     );
 
   const getTotalCoinBonusRate = (): number => {
@@ -394,6 +503,41 @@ function runProfileSimulation(
     );
   };
 
+  const isIronFloorReached = (): boolean => {
+    const activeJobs = civState.jobs ?? [];
+    const completedBuildings = civState.buildings.filter(
+      (b) => !isBuildingUnderConstruction(b.id, activeJobs)
+    );
+    for (const spec of PROPOSED_IRON_SPECS) {
+      const matching = completedBuildings.filter(
+        (b) => b.definitionId === spec.def.id && b.level >= spec.floorMinLevel
+      );
+      if (matching.length < spec.floorMinCount) return false;
+    }
+    return (
+      countIronRole('metallurgist') >= 1 &&
+      countIronRole('broker') >= 1 &&
+      countIronRole('architect') >= 1
+    );
+  };
+
+  const isIronMaxReached = (): boolean => {
+    const activeJobs = civState.jobs ?? [];
+    const completedBuildings = civState.buildings.filter(
+      (b) => !isBuildingUnderConstruction(b.id, activeJobs)
+    );
+    for (const spec of PROPOSED_IRON_SPECS) {
+      const targetMax = getEffectiveMaxLevel(spec.def, 'IRON_AGE');
+      const matching = completedBuildings.filter(
+        (b) => b.definitionId === spec.def.id && b.level >= targetMax
+      );
+      if (matching.length < spec.buildLimit) return false;
+    }
+    return (
+      (civState.ironVillagers?.length ?? 0) >= MAX_IRON_VILLAGERS && activeJobs.length === 0
+    );
+  };
+
   const spendStoneOptimal = (dayMs: number): void => {
     let bought = true;
     while (bought) {
@@ -402,7 +546,7 @@ function runProfileSimulation(
       const buffSummary = getVillagerBuffSummary(civState.villagers, civState.founderRole);
       const activeJobs = civState.jobs ?? [];
       const completedExpansions = Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT);
-      const totalCrew = getTotalCrewWithBronze();
+      const totalCrew = getTotalCrew();
       const gridMap = GridMap.fromSnapshot(civState.grid);
 
       const foragingDef = getBuildingDefinition('stone_age_foraging_post')!;
@@ -705,10 +849,11 @@ function runProfileSimulation(
       const buffSummary = getVillagerBuffSummary(
         civState.villagers,
         civState.founderRole,
-        civState.bronzeVillagers
+        civState.bronzeVillagers,
+        civState.ironVillagers
       );
       const activeJobs = civState.jobs ?? [];
-      const totalCrew = getTotalCrewWithBronze();
+      const totalCrew = getTotalCrew();
       const gridMap = GridMap.fromSnapshot(civState.grid);
       const clearingCount = getClearingOrigins(activeJobs).length;
       const completedExpansions = Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT);
@@ -828,7 +973,7 @@ function runProfileSimulation(
               civState = {
                 ...civState,
                 villagers: nextV,
-                jobs: assignJobsFifo(activeJobs, getTotalCrewWithBronze()).jobs,
+                jobs: assignJobsFifo(activeJobs, getTotalCrew()).jobs,
                 lastUpdated: dayMs,
               };
             },
@@ -990,10 +1135,16 @@ function runProfileSimulation(
         }
       }
 
-      // E. Expand Land: compact mode only expands when needed; default baseline also ensures >=1 chunk buffer
+      // E. Expand Land: ensure >= BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minLandExpansions when targeting Iron,
+      // plus room when needed (or 1 chunk buffer when not compact)
+      const needMoreExpForIron =
+        targetEndEra === 'IRON_AGE' &&
+        completedExpansions < BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minLandExpansions;
       const shouldExpand = compactExpansion
-        ? needMoreLand
-        : needMoreLand || gridMap.getEmptyCellCount() < CHUNK_WIDTH * CHUNK_HEIGHT;
+        ? needMoreLand || needMoreExpForIron
+        : needMoreLand ||
+          needMoreExpForIron ||
+          gridMap.getEmptyCellCount() < CHUNK_WIDTH * CHUNK_HEIGHT;
       if (shouldExpand && clearingCount === 0 && totalCrew >= EXPAND_JOB_SPEC.crew) {
         const expIdx = completedExpansions + 1;
         if (playerLevel >= getExpansionRequiredLevel(expIdx)) {
@@ -1017,6 +1168,310 @@ function runProfileSimulation(
                   crewRequired: EXPAND_JOB_SPEC.crew,
                   totalSeconds: EXPAND_JOB_SPEC.durationSeconds,
                   remainingSeconds: EXPAND_JOB_SPEC.durationSeconds,
+                  paidCoins: expCost,
+                  createdAt: dayMs,
+                };
+                civState = {
+                  ...civState,
+                  jobs: assignJobsFifo([...activeJobs, j], totalCrew).jobs,
+                  lastUpdated: dayMs,
+                };
+              },
+            });
+          }
+        }
+      }
+
+      const aff = cands.filter((c) => c.cost <= coins).sort((a, b) => b.roi - a.roi);
+      if (aff.length > 0) {
+        coins -= aff[0].cost;
+        aff[0].apply();
+        bought = true;
+      }
+    }
+  };
+
+  const spendIronOptimal = (dayMs: number): void => {
+    let bought = true;
+    while (bought) {
+      bought = false;
+      const playerLevel = calculatePlayerLevel(totalXP);
+      const buffSummary = getVillagerBuffSummary(
+        civState.villagers,
+        civState.founderRole,
+        civState.bronzeVillagers,
+        civState.ironVillagers
+      );
+      const activeJobs = civState.jobs ?? [];
+      const totalCrew = getTotalCrew();
+      const gridMap = GridMap.fromSnapshot(civState.grid);
+      const clearingCount = getClearingOrigins(activeJobs).length;
+      const completedExpansions = Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT);
+
+      type Cand = { roi: number; cost: number; apply: () => void };
+      const cands: Cand[] = [];
+
+      const enqueueIronPlace = (
+        spec: ProposedBronzeBuildingSpec,
+        pos: GridCoordinate,
+        paidCoins: number
+      ) => {
+        const bId = `b_${nextId++}`;
+        gridMap.placeBuilding(bId, pos, spec.def.footprint);
+        const inst: BuildingInstance = {
+          id: bId,
+          definitionId: spec.def.id,
+          position: pos,
+          level: 1,
+          placedAt: dayMs,
+        };
+        const dur = applyDurationDiscount(
+          spec.placeJob.durationSeconds,
+          buffSummary.constructionTimeDiscountRate
+        );
+        ironJobSeconds += dur;
+        const j: ConstructionJob = {
+          id: `j_${nextId++}`,
+          kind: 'place',
+          status: 'PENDING',
+          definitionId: spec.def.id,
+          buildingId: bId,
+          crewRequired: spec.placeJob.crew,
+          totalSeconds: dur,
+          remainingSeconds: dur,
+          paidCoins,
+          createdAt: dayMs,
+        };
+        civState = {
+          ...civState,
+          grid: gridMap.toSnapshot(),
+          buildings: [...civState.buildings, inst],
+          jobs: assignJobsFifo([...activeJobs, j], totalCrew).jobs,
+          lastUpdated: dayMs,
+        };
+      };
+
+      const enqueueIronUpgrade = (
+        inst: BuildingInstance,
+        nextTarget: number,
+        paidCoins: number
+      ) => {
+        const baseSpec = getUpgradeJobSpec(nextTarget - 1);
+        const dur = applyDurationDiscount(
+          baseSpec.durationSeconds,
+          buffSummary.constructionTimeDiscountRate
+        );
+        ironJobSeconds += dur;
+        const j: ConstructionJob = {
+          id: `j_${nextId++}`,
+          kind: 'upgrade',
+          status: 'PENDING',
+          definitionId: inst.definitionId,
+          buildingId: inst.id,
+          targetLevel: nextTarget,
+          crewRequired: baseSpec.crew,
+          totalSeconds: dur,
+          remainingSeconds: dur,
+          paidCoins,
+          createdAt: dayMs,
+        };
+        civState = {
+          ...civState,
+          jobs: assignJobsFifo([...activeJobs, j], totalCrew).jobs,
+          lastUpdated: dayMs,
+        };
+      };
+
+      // A. Iron Hall upgrades (Lv.1..5 -> MAX_IRON_VILLAGERS slots)
+      const ironHallMaxLv = getEffectiveMaxLevel(IRON_HALL_SPEC.def, 'IRON_AGE');
+      const ironHallReady = findIronHall(civState.buildings, activeJobs);
+      if (ironHallReady) {
+        const eff = getEffectiveTargetLevel(ironHallReady, activeJobs);
+        if (
+          eff < ironHallMaxLv &&
+          totalCrew >= getUpgradeJobSpec(eff).crew &&
+          playerLevel >= getBuildingUpgradeRequiredPlayerLevel(IRON_HALL_SPEC.def, eff)
+        ) {
+          const uc = applyCostDiscount(
+            calculateUpgradeCost(IRON_HALL_SPEC.def, eff),
+            buffSummary.upgradeDiscountRate
+          );
+          const currentIronCount = civState.ironVillagers?.length ?? 0;
+          const needMoreIronSlots =
+            currentIronCount >= eff * IRON_HALL_SLOTS_PER_LEVEL &&
+            currentIronCount < MAX_IRON_VILLAGERS;
+          cands.push({
+            roi: (needMoreIronSlots ? 0.05 : 0.0005) / uc,
+            cost: uc,
+            apply: () => enqueueIronUpgrade(ironHallReady, eff + 1, uc),
+          });
+        }
+      }
+
+      // B. Recruit Iron Villagers (4 brokers, 3 metallurgists, 3 architects = 10)
+      if (
+        ironHallReady &&
+        (civState.ironVillagers?.length ?? 0) < getIronVillagerCapacity(ironHallReady)
+      ) {
+        const maxBrokersForCap = Math.min(
+          IRON_VILLAGER_MAX_PER_ROLE,
+          Math.round(IRON_VILLAGER_BROKER_COIN_BONUS_CAP / IRON_VILLAGER_BROKER_COIN_BONUS_RATE)
+        );
+        const targets: Array<[IronVillagerRole, number]> = [
+          ['metallurgist', Math.min(IRON_VILLAGER_MAX_PER_ROLE, 3)],
+          ['broker', maxBrokersForCap],
+          ['architect', Math.min(IRON_VILLAGER_MAX_PER_ROLE, 3)],
+        ];
+        for (const [role, cap] of targets) {
+          if (countIronRole(role) >= cap) continue;
+          const ev = evaluateIronRecruitment({
+            era: 'IRON_AGE',
+            ironHallBuilding: ironHallReady,
+            ironVillagers: civState.ironVillagers,
+            playerCoins: Number.MAX_SAFE_INTEGER,
+            role,
+            recruitDiscountRate: buffSummary.recruitDiscountRate,
+          });
+          if (!ev.canRecruit) continue;
+          const completesGuild =
+            countIronRole(role) === 0 &&
+            IRON_VILLAGER_ROLES.filter((r) => r !== role && countIronRole(r) >= 1).length === 2
+              ? IRON_VILLAGER_GUILD_COIN_BONUS
+              : 0;
+          const roleScore =
+            role === 'broker' ? 0.05 : role === 'metallurgist' ? 0.04 : 0.025;
+          cands.push({
+            roi: (roleScore + completesGuild) / ev.cost,
+            cost: ev.cost,
+            apply: () => {
+              const niv: IronVillager = { id: `iv_${nextId++}`, role, recruitedAt: dayMs };
+              const nextIron = [...(civState.ironVillagers ?? []), niv];
+              const nextCrew = getTotalVillagerCount(
+                civState.villagers,
+                civState.founderRole,
+                civState.bronzeVillagers,
+                nextIron
+              );
+              civState = {
+                ...civState,
+                ironVillagers: nextIron,
+                jobs: assignJobsFifo(activeJobs, nextCrew).jobs,
+                lastUpdated: dayMs,
+              };
+            },
+          });
+        }
+      }
+
+      // C. Iron Buildings (Place & Upgrade)
+      let needMoreLand = false;
+      const completedIds = new Set(
+        civState.buildings
+          .filter((b) => !isBuildingUnderConstruction(b.id, activeJobs))
+          .map((b) => b.definitionId)
+      );
+
+      for (const spec of PROPOSED_IRON_SPECS) {
+        const instances = civState.buildings.filter((b) => b.definitionId === spec.def.id);
+        const reqs = spec.def.unlockRequirements;
+        const prereqOk = (reqs.prerequisiteBuildingIds ?? []).every((pid) => completedIds.has(pid));
+        const rolesOk = (reqs.requiredRoles ?? []).every((r) =>
+          (IRON_VILLAGER_ROLES as readonly string[]).includes(r)
+            ? countIronRole(r as IronVillagerRole) >= 1
+            : (BRONZE_VILLAGER_ROLES as readonly string[]).includes(r)
+            ? countBronzeRole(r as BronzeVillagerRole) >= 1
+            : countStoneRole(r as VillagerRole) >= 1
+        );
+        const villOk = totalCrew >= (reqs.requiredVillagers ?? 0);
+
+        if (
+          instances.length < spec.buildLimit &&
+          prereqOk &&
+          rolesOk &&
+          villOk &&
+          totalCrew >= spec.placeJob.crew &&
+          playerLevel >= spec.def.unlockRequirements.minPlayerLevel &&
+          totalFocusMinutes >= spec.def.unlockRequirements.minTotalFocusMinutes
+        ) {
+          const pos = findFirstValidPlacement(gridMap, spec.def.footprint, compactExpansion);
+          if (pos) {
+            const pCost = applyCostDiscount(spec.def.baseCost, buffSummary.placeDiscountRate);
+            const rate = getBuildingCoinBonusRateAtLevel(spec.def, 1);
+            const score =
+              spec.def.id === 'iron_hall'
+                ? 0.25
+                : spec.def.category === 'ECONOMY_EFFECT'
+                ? rate / pCost
+                : spec.def.category === 'FOCUS_SUPPORT'
+                ? 0.0008 / pCost
+                : 0.0002 / pCost;
+            cands.push({
+              roi: score,
+              cost: pCost,
+              apply: () => enqueueIronPlace(spec, pos, pCost),
+            });
+          } else {
+            needMoreLand = true;
+          }
+        }
+
+        if (spec.def.category === 'ECONOMY_EFFECT') {
+          const specMaxLv = getEffectiveMaxLevel(spec.def, 'IRON_AGE');
+          for (const inst of instances) {
+            if (isBuildingUnderConstruction(inst.id, activeJobs)) continue;
+            const eff = getEffectiveTargetLevel(inst, activeJobs);
+            if (
+              eff < specMaxLv &&
+              totalCrew >= getUpgradeJobSpec(eff).crew &&
+              playerLevel >= getBuildingUpgradeRequiredPlayerLevel(spec.def, eff)
+            ) {
+              const uc = applyCostDiscount(
+                calculateUpgradeCost(spec.def, eff),
+                buffSummary.upgradeDiscountRate
+              );
+              const rate = getBuildingCoinBonusRateAtLevel(spec.def, 1);
+              cands.push({
+                roi: rate / uc,
+                cost: uc,
+                apply: () => enqueueIronUpgrade(inst, eff + 1, uc),
+              });
+            }
+          }
+        }
+      }
+
+      // D. Expand Land with Architect expandTimeDiscountRate
+      const shouldExpand = compactExpansion
+        ? needMoreLand
+        : needMoreLand || gridMap.getEmptyCellCount() < CHUNK_WIDTH * CHUNK_HEIGHT;
+      if (shouldExpand && clearingCount === 0 && totalCrew >= EXPAND_JOB_SPEC.crew) {
+        const expIdx = completedExpansions + 1;
+        if (playerLevel >= getExpansionRequiredLevel(expIdx)) {
+          const slot = selectExpansionSlot(gridMap, compactExpansion);
+          if (slot) {
+            const expCost = applyCostDiscount(
+              getExpansionCost(expIdx),
+              buffSummary.expansionDiscountRate
+            );
+            const expDur = applyDurationDiscount(
+              EXPAND_JOB_SPEC.durationSeconds,
+              buffSummary.expandTimeDiscountRate,
+              IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS
+            );
+            cands.push({
+              roi: needMoreLand ? 0.5 : 0.005,
+              cost: expCost,
+              apply: () => {
+                ironJobSeconds += expDur;
+                const j: ConstructionJob = {
+                  id: `j_${nextId++}`,
+                  kind: 'expand',
+                  status: 'PENDING',
+                  origin: slot,
+                  purchaseIndex: expIdx,
+                  crewRequired: EXPAND_JOB_SPEC.crew,
+                  totalSeconds: expDur,
+                  remainingSeconds: expDur,
                   paidCoins: expCost,
                   createdAt: dayMs,
                 };
@@ -1089,8 +1544,10 @@ function runProfileSimulation(
 
       if (era === 'STONE_AGE') {
         spendStoneOptimal(dayMs);
-      } else {
+      } else if (era === 'BRONZE_AGE') {
         spendBronzeOptimal(dayMs);
+      } else {
+        spendIronOptimal(dayMs);
       }
     }
 
@@ -1141,10 +1598,9 @@ function runProfileSimulation(
         coins -= STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins;
         era = 'BRONZE_AGE';
         civState = { ...civState, era: 'BRONZE_AGE' };
-        // Spend remaining coins on Day 1 of Bronze Age
         spendBronzeOptimal(dayMs);
       }
-    } else {
+    } else if (era === 'BRONZE_AGE') {
       spendBronzeOptimal(dayMs);
 
       if (bronzeFloorDaysAfterAdvance === -1 && isBronzeFloorReached()) {
@@ -1152,9 +1608,96 @@ function runProfileSimulation(
       }
       if (bronzeMaxDaysAfterAdvance === -1 && isBronzeMaxReached()) {
         bronzeMaxDaysAfterAdvance = day - stoneAdvanceDay;
+        bronzeMaxTotalDaysSnapshot = day;
+        bronzeMaxLevelSnapshot = calculatePlayerLevel(totalXP);
+        bronzeMaxBonusSnapshot = getTotalCoinBonusRate();
+        bronzeLandExpSnapshot = Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT);
+        if (targetEndEra === 'BRONZE_AGE') {
+          const baseHourRate =
+            DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute *
+            rewardEngine.calculateReward({
+              mode: 'COUNTDOWN',
+              status: 'COMPLETED',
+              targetMinutes: dailySessionMinutes[0],
+              actualFocusMinutes: dailySessionMinutes[0],
+            }).multiplier;
+          return {
+            label,
+            sessions: dailySessionMinutes,
+            completionRate,
+            stoneToBronzeDays: stoneAdvanceDay,
+            stoneEntryCoins,
+            stoneEntryLevel,
+            stoneEntryBonus,
+            bronzeFloorDaysAfterAdvance,
+            bronzeMaxDaysAfterAdvance,
+            bronzeMaxTotalDays: bronzeMaxTotalDaysSnapshot,
+            bronzeMaxLevel: bronzeMaxLevelSnapshot,
+            bronzeMaxBonus: bronzeMaxBonusSnapshot,
+            bronzeToIronDays: -1,
+            bronzeEntryCoins: 0,
+            bronzeEntryLevel: 1,
+            bronzeEntryBonus: 0,
+            ironFloorDaysAfterAdvance: -1,
+            ironMaxDaysAfterAdvance: -1,
+            ironMaxTotalDays: -1,
+            ironMaxLevel: 1,
+            ironMaxBonus: 0,
+            coinsPerFocusHourBeforeBronze: baseHourRate * 60 * (1 + stoneEntryBonus),
+            coinsPerFocusHourAfterBronze: baseHourRate * 60 * (1 + bronzeMaxBonusSnapshot),
+            coinsPerFocusHourAfterIron: 0,
+            bronzeTotalJobSeconds: bronzeJobSeconds,
+            ironTotalJobSeconds: 0,
+            stoneJobSeconds,
+            landExpansionsAtMax: bronzeLandExpSnapshot,
+            landExpansionsAtIronMax: bronzeLandExpSnapshot,
+            stoneVillagersAtMax: getTotalVillagerCount(civState.villagers, civState.founderRole),
+            bronzeVillagersAtMax: civState.bronzeVillagers?.length ?? 0,
+            ironVillagersAtMax: 0,
+            finalCoins: coins,
+          };
+        }
+      }
+
+      if (targetEndEra === 'IRON_AGE') {
+        const playerLevel = calculatePlayerLevel(totalXP);
+        const activeJobs = civState.jobs ?? [];
+        const activeBuildingsOnly = civState.buildings.filter(
+          (b) => !isBuildingUnderConstruction(b.id, activeJobs)
+        );
+        const completedExpansions = Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT);
+        const evalIron = evaluateEraAdvance({
+          era: 'BRONZE_AGE',
+          buildings: activeBuildingsOnly,
+          villagers: civState.villagers ?? [],
+          bronzeVillagers: civState.bronzeVillagers ?? [],
+          ironVillagers: civState.ironVillagers ?? [],
+          founderRole: civState.founderRole,
+          landExpansions: completedExpansions,
+          playerLevel,
+          totalFocusMinutes,
+          coins,
+        });
+        if (evalIron.eligible) {
+          bronzeToIronDays = day;
+          bronzeEntryCoins = coins;
+          bronzeEntryLevel = playerLevel;
+          bronzeEntryBonus = getTotalCoinBonusRate();
+          coins -= BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins;
+          era = 'IRON_AGE';
+          civState = { ...civState, era: 'IRON_AGE' };
+          spendIronOptimal(dayMs);
+        }
+      }
+    } else {
+      spendIronOptimal(dayMs);
+
+      if (ironFloorDaysAfterAdvance === -1 && isIronFloorReached()) {
+        ironFloorDaysAfterAdvance = day - bronzeToIronDays;
+      }
+      if (ironMaxDaysAfterAdvance === -1 && isIronMaxReached()) {
+        ironMaxDaysAfterAdvance = day - bronzeToIronDays;
         const baseHourRate =
-          (dailySessionMinutes.reduce((a, b) => a + b, 0) /
-            dailySessionMinutes.reduce((a, b) => a + b, 0)) *
           DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute *
           rewardEngine.calculateReward({
             mode: 'COUNTDOWN',
@@ -1162,7 +1705,7 @@ function runProfileSimulation(
             targetMinutes: dailySessionMinutes[0],
             actualFocusMinutes: dailySessionMinutes[0],
           }).multiplier;
-        const maxBronzeBonus = getTotalCoinBonusRate();
+        const maxIronBonus = getTotalCoinBonusRate();
         return {
           label,
           sessions: dailySessionMinutes,
@@ -1173,16 +1716,29 @@ function runProfileSimulation(
           stoneEntryBonus,
           bronzeFloorDaysAfterAdvance,
           bronzeMaxDaysAfterAdvance,
-          bronzeMaxTotalDays: day,
-          bronzeMaxLevel: calculatePlayerLevel(totalXP),
-          bronzeMaxBonus: maxBronzeBonus,
+          bronzeMaxTotalDays: bronzeMaxTotalDaysSnapshot,
+          bronzeMaxLevel: bronzeMaxLevelSnapshot,
+          bronzeMaxBonus: bronzeMaxBonusSnapshot,
+          bronzeToIronDays,
+          bronzeEntryCoins,
+          bronzeEntryLevel,
+          bronzeEntryBonus,
+          ironFloorDaysAfterAdvance,
+          ironMaxDaysAfterAdvance,
+          ironMaxTotalDays: day,
+          ironMaxLevel: calculatePlayerLevel(totalXP),
+          ironMaxBonus: maxIronBonus,
           coinsPerFocusHourBeforeBronze: baseHourRate * 60 * (1 + stoneEntryBonus),
-          coinsPerFocusHourAfterBronze: baseHourRate * 60 * (1 + maxBronzeBonus),
+          coinsPerFocusHourAfterBronze: baseHourRate * 60 * (1 + bronzeMaxBonusSnapshot),
+          coinsPerFocusHourAfterIron: baseHourRate * 60 * (1 + maxIronBonus),
           bronzeTotalJobSeconds: bronzeJobSeconds,
+          ironTotalJobSeconds: ironJobSeconds,
           stoneJobSeconds,
-          landExpansionsAtMax: Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
+          landExpansionsAtMax: bronzeLandExpSnapshot,
+          landExpansionsAtIronMax: Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
           stoneVillagersAtMax: getTotalVillagerCount(civState.villagers, civState.founderRole),
           bronzeVillagersAtMax: civState.bronzeVillagers?.length ?? 0,
+          ironVillagersAtMax: civState.ironVillagers?.length ?? 0,
           finalCoins: coins,
         };
       }
@@ -1209,16 +1765,29 @@ function runProfileSimulation(
     stoneEntryBonus,
     bronzeFloorDaysAfterAdvance,
     bronzeMaxDaysAfterAdvance,
-    bronzeMaxTotalDays: maxDays,
-    bronzeMaxLevel: calculatePlayerLevel(totalXP),
-    bronzeMaxBonus: fallbackBonus,
+    bronzeMaxTotalDays: bronzeMaxTotalDaysSnapshot > 0 ? bronzeMaxTotalDaysSnapshot : maxDays,
+    bronzeMaxLevel: bronzeMaxLevelSnapshot > 1 ? bronzeMaxLevelSnapshot : calculatePlayerLevel(totalXP),
+    bronzeMaxBonus: bronzeMaxBonusSnapshot > 0 ? bronzeMaxBonusSnapshot : fallbackBonus,
+    bronzeToIronDays,
+    bronzeEntryCoins,
+    bronzeEntryLevel,
+    bronzeEntryBonus,
+    ironFloorDaysAfterAdvance,
+    ironMaxDaysAfterAdvance,
+    ironMaxTotalDays: maxDays,
+    ironMaxLevel: calculatePlayerLevel(totalXP),
+    ironMaxBonus: fallbackBonus,
     coinsPerFocusHourBeforeBronze: baseMinRate * 60 * (1 + stoneEntryBonus),
-    coinsPerFocusHourAfterBronze: baseMinRate * 60 * (1 + fallbackBonus),
+    coinsPerFocusHourAfterBronze: baseMinRate * 60 * (1 + (bronzeMaxBonusSnapshot || fallbackBonus)),
+    coinsPerFocusHourAfterIron: baseMinRate * 60 * (1 + fallbackBonus),
     bronzeTotalJobSeconds: bronzeJobSeconds,
+    ironTotalJobSeconds: ironJobSeconds,
     stoneJobSeconds,
-    landExpansionsAtMax: Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
+    landExpansionsAtMax: bronzeLandExpSnapshot || Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
+    landExpansionsAtIronMax: Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
     stoneVillagersAtMax: getTotalVillagerCount(civState.villagers, civState.founderRole),
     bronzeVillagersAtMax: civState.bronzeVillagers?.length ?? 0,
+    ironVillagersAtMax: civState.ironVillagers?.length ?? 0,
     finalCoins: coins,
   };
 }
@@ -1560,13 +2129,212 @@ function main(): void {
 
   console.log('\n=== COMPACT EXPANSION SENSITIVITY (minimum practical chunks without <16 early trigger) ===');
   const rowsCompact = profiles.map(([label, sess, maxD]) =>
-    runProfileSimulation(label, sess, { completionRate: 1.0, maxDays: maxD, compactExpansion: true })
+    runProfileSimulation(label, sess, {
+      completionRate: 1.0,
+      maxDays: maxD,
+      compactExpansion: true,
+      targetEndEra: 'BRONZE_AGE',
+    })
   );
   for (let i = 0; i < rowsCompact.length; i += 1) {
     const r = rowsCompact[i];
     const b = rows100[i];
     console.log(
       `${r.label.padEnd(20)} | S->B=${r.stoneToBronzeDays}d (d=${r.stoneToBronzeDays - b.stoneToBronzeDays}) | Floor=+${r.bronzeFloorDaysAfterAdvance}d (d=${r.bronzeFloorDaysAfterAdvance - b.bronzeFloorDaysAfterAdvance}) | Max=+${r.bronzeMaxDaysAfterAdvance}d (d=${r.bronzeMaxDaysAfterAdvance - b.bronzeMaxDaysAfterAdvance}) | Exp=${r.landExpansionsAtMax} (vs ${b.landExpansionsAtMax})`
+    );
+  }
+
+  // =========================================================================
+  // IRON AGE DESIGN & FULL 3-ERA PROGRESSION (Stone -> Bronze -> Iron)
+  // =========================================================================
+  console.log('\n=== IRON AGE CATALOG COSTS & PAYBACK CHECK (at 378 base Coins/day) ===');
+  let ironFloorNet = 0;
+  let ironMaxGross = 0;
+  let ironMaxNetExact = 0;
+  let ironBonus = 0;
+  let ironCells = 0;
+  let ironPlaceSec = 0;
+  let ironUpgradeSec = 0;
+  const smithDisc20 = Math.min(
+    BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
+    4 * BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE
+  );
+  const REF_BASE_COINS_PER_DAY = 378;
+
+  for (const spec of PROPOSED_IRON_SPECS) {
+    const def = spec.def;
+    const effMaxLv = getEffectiveMaxLevel(def, 'IRON_AGE');
+    let grossPerUnit = def.baseCost;
+    let upNetPerUnitExact = 0;
+    let upSecPerUnit = 0;
+    for (let lv = 1; lv < effMaxLv; lv += 1) {
+      const uc = calculateUpgradeCost(def, lv);
+      grossPerUnit += uc;
+      upNetPerUnitExact += applyCostDiscount(uc, VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP);
+      upSecPerUnit += getUpgradeJobSpec(lv).durationSeconds;
+    }
+    const netPerUnitExact = applyCostDiscount(def.baseCost, smithDisc20) + upNetPerUnitExact;
+    let floorPerUnit = def.baseCost;
+    let floorUpNet = 0;
+    for (let lv = 1; lv < spec.floorMinLevel; lv += 1) {
+      const uc = calculateUpgradeCost(def, lv);
+      floorPerUnit += uc;
+      floorUpNet += applyCostDiscount(uc, VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP);
+    }
+    const floorNetPerUnit = applyCostDiscount(def.baseCost, smithDisc20) + floorUpNet;
+
+    ironMaxGross += spec.buildLimit * grossPerUnit;
+    ironMaxNetExact += spec.buildLimit * netPerUnitExact;
+    ironFloorNet += spec.floorMinCount * floorNetPerUnit;
+    ironCells += spec.buildLimit * def.footprint.width * def.footprint.height;
+    ironPlaceSec += spec.buildLimit * spec.placeJob.durationSeconds;
+    ironUpgradeSec += spec.buildLimit * upSecPerUnit;
+
+    const rateMax = getBuildingCoinBonusRateAtLevel(def, effMaxLv) * spec.buildLimit;
+    ironBonus += rateMax;
+    const lv1Rate = getBuildingCoinBonusRateAtLevel(def, 1);
+    const lv1Payback = lv1Rate > 0 ? def.baseCost / (lv1Rate * REF_BASE_COINS_PER_DAY) : 0;
+    const lvMaxCost = effMaxLv > 1 ? calculateUpgradeCost(def, effMaxLv - 1) : def.baseCost;
+    const lvMaxPayback = lv1Rate > 0 ? lvMaxCost / (lv1Rate * REF_BASE_COINS_PER_DAY) : 0;
+
+    console.log(
+      `  ${def.id.padEnd(24)} | ${def.footprint.width}x${def.footprint.height} | lim=${spec.buildLimit} | maxLv=${String(
+        effMaxLv
+      ).padStart(2)} | base=${String(def.baseCost).padStart(3)} | x${def.upgradeCostMultiplier.toFixed(
+        2
+      )} | gross1=${String(grossPerUnit).padStart(5)} | netAll=${String(
+        spec.buildLimit * netPerUnitExact
+      ).padStart(5)} | bonus=+${(rateMax * 100).toFixed(1)}% | lv1Pay=${lv1Payback.toFixed(
+        1
+      )}d | lvMaxPay=${lvMaxPayback.toFixed(1)}d`
+    );
+  }
+  console.log(
+    `  IRON TOTALS: cells=${ironCells}, buildingBonus=+${(ironBonus * 100).toFixed(
+      1
+    )}%, floorNet=${ironFloorNet}, maxGross=${ironMaxGross}, maxNetExact=${ironMaxNetExact}, placeSec=${ironPlaceSec}s, upSec=${ironUpgradeSec}s`
+  );
+
+  console.log(`\n=== IRON VILLAGER COSTS (n=0..${MAX_IRON_VILLAGERS - 1}) ===`);
+  let ivTotalGross = 0;
+  let ivTotalNet20 = 0;
+  const ivCosts: number[] = [];
+  for (let i = 0; i < MAX_IRON_VILLAGERS; i += 1) {
+    const c = getIronVillagerRecruitCost(i);
+    ivCosts.push(c);
+    ivTotalGross += c;
+    ivTotalNet20 += applyCostDiscount(c, IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP);
+  }
+  const broker10Payback = ivCosts[9] / (IRON_VILLAGER_BROKER_COIN_BONUS_RATE * REF_BASE_COINS_PER_DAY);
+  console.log(
+    `  Costs: [${ivCosts.join(', ')}] -> Gross=${ivTotalGross}, Net@-20%=${ivTotalNet20}, 10th Broker payback=${broker10Payback.toFixed(
+      1
+    )}d`
+  );
+
+  console.log('\n=== 3-ERA GRID PACKING CHECK (Stone + Bronze + Iron) ===');
+  const allThreeItems: Array<{ id: string; w: number; h: number; area: number }> = [];
+  for (const def of [
+    ...STONE_AGE_BUILDING_DEFINITIONS,
+    ...BRONZE_AGE_BUILDING_DEFINITIONS,
+    ...IRON_AGE_BUILDING_DEFINITIONS,
+  ]) {
+    const lim = getBuildingPlacementLimit(def) ?? 1;
+    for (let i = 0; i < lim; i += 1) {
+      allThreeItems.push({
+        id: `${def.id}_${i + 1}`,
+        w: def.footprint.width,
+        h: def.footprint.height,
+        area: def.footprint.width * def.footprint.height,
+      });
+    }
+  }
+  const total3Cells = allThreeItems.reduce((s, x) => s + x.area, 0);
+  const theo3Exp = Math.ceil((total3Cells - INITIAL_TOTAL_CELLS) / (CHUNK_WIDTH * CHUNK_HEIGHT));
+  const sorted3 = [...allThreeItems].sort(
+    (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.area - a.area || b.h - a.h
+  );
+  for (let exp = theo3Exp; exp <= theo3Exp + 4; exp += 1) {
+    const gm = new GridMap();
+    for (let i = 0; i < exp; i += 1) {
+      const slots = gm.getAvailableExpansionSlots().sort((a, b) => {
+        const aIn = a.x >= 0 && a.x <= 16 && a.y >= 0 && a.y <= 16 ? 0 : 1;
+        const bIn = b.x >= 0 && b.x <= 16 && b.y >= 0 && b.y <= 16 ? 0 : 1;
+        if (aIn !== bIn) return aIn - bIn;
+        return (
+          Math.max(Math.abs(a.x - 4), Math.abs(a.y - 4)) -
+            Math.max(Math.abs(b.x - 4), Math.abs(b.y - 4)) ||
+          a.y - b.y ||
+          a.x - b.x
+        );
+      });
+      if (slots.length === 0) break;
+      gm.expandChunk(slots[0]);
+    }
+    let ok = true;
+    for (const item of sorted3) {
+      const pos = findCompactPlacement(gm, { width: item.w, height: item.h });
+      if (!pos) {
+        ok = false;
+        break;
+      }
+      gm.placeBuilding(item.id, pos, { width: item.w, height: item.h });
+    }
+    const empty = gm.getEmptyCellCount();
+    const unlocked = gm.getUnlockedCellCount();
+    console.log(
+      `  Expansions=${exp} (${gm.getUnlockedChunkCount()} chunks, ${unlocked} cells): ok=${ok}, occupied=${total3Cells}, empty=${empty} (${(
+        (empty / unlocked) *
+        100
+      ).toFixed(2)}%)`
+    );
+  }
+
+  console.log('\n=== STONE -> BRONZE -> IRON PROGRESSION (100% completion, with Quests) ===');
+  const ironProfiles: Array<readonly [string, readonly number[], number]> = [
+    ['1h/d [60]', [60], 450],
+    ['1.5h/d [45,45]', [45, 45], 380],
+    ['2h/d [60,60]', [60, 60], 300],
+    ['3h/d [60,60,60]', [60, 60, 60], 240],
+    ['4h/d [60,60,60,60]', [60, 60, 60, 60], 200],
+  ];
+  const ironRows100 = ironProfiles.map(([label, sess, maxD]) =>
+    runProfileSimulation(label, sess, { completionRate: 1.0, maxDays: maxD, targetEndEra: 'IRON_AGE' })
+  );
+  for (const r of ironRows100) {
+    console.log(
+      `${r.label.padEnd(20)} | S->B=${r.stoneToBronzeDays}d | B->I=${r.bronzeToIronDays}d (Lv.${r.bronzeEntryLevel}, +${Math.round(
+        r.bronzeEntryBonus * 100
+      )}%) | IronFloor=+${r.ironFloorDaysAfterAdvance}d | IronMax=+${r.ironMaxDaysAfterAdvance}d (Total ${
+        r.ironMaxTotalDays
+      }d, Lv.${r.ironMaxLevel}, +${Math.round(r.ironMaxBonus * 100)}%) | C/hr=${r.coinsPerFocusHourAfterBronze.toFixed(
+        0
+      )}->${r.coinsPerFocusHourAfterIron.toFixed(0)} | Exp=${r.landExpansionsAtIronMax}`
+    );
+  }
+
+  console.log('\n=== IRON SENSITIVITY: 90% COMPLETION & NO QUESTS ===');
+  const ironRows90 = [
+    ['1.5h/d [45,45] @90%', [45, 45], 420] as const,
+    ['2h/d [60,60] @90%', [60, 60], 340] as const,
+    ['3h/d [60,60,60] @90%', [60, 60, 60], 260] as const,
+  ].map(([label, sess, maxD]) =>
+    runProfileSimulation(label, sess, { completionRate: 0.9, maxDays: maxD, targetEndEra: 'IRON_AGE' })
+  );
+  const ironRowsNoQ = [
+    ['2h/d [60,60] (noQ)', [60, 60], 340] as const,
+    ['3h/d [60,60,60] (noQ)', [60, 60, 60], 260] as const,
+  ].map(([label, sess, maxD]) =>
+    runProfileSimulation(label, sess, {
+      completionRate: 1.0,
+      maxDays: maxD,
+      includeQuests: false,
+      targetEndEra: 'IRON_AGE',
+    })
+  );
+  for (const r of [...ironRows90, ...ironRowsNoQ]) {
+    console.log(
+      `${r.label.padEnd(24)} | S->B=${r.stoneToBronzeDays}d | B->I=${r.bronzeToIronDays}d | IronFloor=+${r.ironFloorDaysAfterAdvance}d | IronMax=+${r.ironMaxDaysAfterAdvance}d (Total ${r.ironMaxTotalDays}d, Lv.${r.ironMaxLevel})`
     );
   }
 }

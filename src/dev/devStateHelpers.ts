@@ -9,11 +9,18 @@ import { getBuildingDefinition } from '../core/civilization/buildingCatalog.ts';
 import { BuildingInstance, CivilizationEra } from '../core/civilization/buildingTypes.ts';
 import { canPlaceAnotherBuildingOfCategory } from '../core/civilization/buildingUpgrade.ts';
 import {
+  BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   evaluateEraAdvance,
   getEffectiveMaxLevel,
 } from '../core/civilization/eraRules.ts';
-import { INITIAL_CHUNK_COUNT } from '../core/civilization/constants.ts';
+import {
+  BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
+  BRONZE_VILLAGER_MAX_PER_ROLE,
+  INITIAL_CHUNK_COUNT,
+  IRON_HALL_SLOTS_PER_LEVEL,
+  IRON_VILLAGER_MAX_PER_ROLE,
+} from '../core/civilization/constants.ts';
 import {
   ConstructionJob,
   assignJobsFifo,
@@ -21,15 +28,27 @@ import {
 } from '../core/civilization/jobs.ts';
 import { GridCoordinate, BuildingFootprint } from '../core/civilization/types.ts';
 import {
+  BRONZE_LONGHOUSE_DEFINITION_ID,
   BronzeVillager,
+  IRON_HALL_DEFINITION_ID,
+  IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
+  findBronzeLonghouse,
+  findIronHall,
   findVillageCave,
+  getBronzeVillagerCapacity,
+  getIronVillagerCapacity,
   getVillagerCapacity,
 } from '../core/civilization/villager.ts';
 import {
+  AnyVillagerRole,
+  BRONZE_VILLAGER_ROLES,
+  IRON_VILLAGER_ROLES,
   VILLAGER_ROLES,
   VillagerRole,
+  isBronzeVillagerRole,
+  isIronVillagerRole,
   isVillagerRole,
 } from '../ui/components/civilization/spriteRegistry.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
@@ -54,7 +73,7 @@ import { getLocalWeekStartKeyFromDateKey } from '../core/quests/questDates.ts';
 import { FocusProfile } from '../types/profiles.ts';
 import { UserSettings } from '../types/storageSchema.ts';
 import { AwardState } from '../types/awards.ts';
-import { STONE_AGE_AWARDS_CATALOG } from '../core/awards/awardsCatalog.ts';
+import { ALL_AWARDS_CATALOG } from '../core/awards/awardsCatalog.ts';
 import { sanitizeAwardState } from '../core/awards/awardsState.ts';
 import { isEraUnlocked } from '../core/civilization/buildingTypes.ts';
 import {
@@ -169,15 +188,19 @@ function finalizeBuildingsAndJobs(
   rawJobs: readonly ConstructionJob[],
   villagers: readonly Villager[],
   founderRole: VillagerRole | null | undefined,
-  nowMs: number
+  nowMs: number,
+  bronzeVillagers: readonly BronzeVillager[] | undefined = civState.bronzeVillagers,
+  ironVillagers: readonly IronVillager[] | undefined = civState.ironVillagers
 ): CivilizationState {
-  const totalCrew = getTotalVillagerCount(villagers, founderRole);
+  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers, ironVillagers);
   const scheduled = assignJobsFifo(rawJobs, totalCrew).jobs;
   const candidate: CivilizationState = {
     ...civState,
     grid: gridMap.toSnapshot(),
     buildings,
     villagers,
+    bronzeVillagers: bronzeVillagers ?? [],
+    ironVillagers: ironVillagers ?? [],
     founderRole: founderRole ?? null,
     jobs: scheduled,
     lastUpdated: nowMs,
@@ -388,30 +411,31 @@ export function applyDevMaxBuildings(
   );
 }
 
-function ensureCaveWithCapacity(
+function ensureHousingBuildingWithCapacity(
   civState: CivilizationState,
+  definitionId: string,
+  slotsPerLevel: number,
   minCapacity: number,
   nowMs: number
 ): CivilizationState {
-  const caveDef = getBuildingDefinition(VILLAGE_CAVE_DEFINITION_ID)!;
-  const maxCaveLevel = getEffectiveMaxLevel(caveDef, civState.era);
-  const neededLevel = Math.min(maxCaveLevel, Math.max(1, Math.ceil(minCapacity / 2)));
+  const def = getBuildingDefinition(definitionId)!;
+  const maxBuildingLevel = getEffectiveMaxLevel(def, civState.era);
+  const neededLevel = Math.min(maxBuildingLevel, Math.max(1, Math.ceil(minCapacity / slotsPerLevel)));
 
   let working = civState;
-  let existingCave = working.buildings.find((b) => b.definitionId === VILLAGE_CAVE_DEFINITION_ID);
-  if (!existingCave) {
-    working = applyDevPlaceFreeBuilding(working, VILLAGE_CAVE_DEFINITION_ID, nowMs);
-    existingCave = working.buildings.find((b) => b.definitionId === VILLAGE_CAVE_DEFINITION_ID)!;
+  let existing = working.buildings.find((b) => b.definitionId === definitionId);
+  if (!existing) {
+    working = applyDevPlaceFreeBuilding(working, definitionId, nowMs);
+    existing = working.buildings.find((b) => b.definitionId === definitionId)!;
   }
 
   const gridMap = GridMap.fromSnapshot(working.grid);
-  const targetLevel = Math.max(existingCave.level, neededLevel);
+  const targetLevel = Math.max(existing.level, neededLevel);
   const nextBuildings = working.buildings.map((b) =>
-    b.id === existingCave!.id ? { ...b, level: targetLevel } : { ...b }
+    b.id === existing!.id ? { ...b, level: targetLevel } : { ...b }
   );
-  // Clear conflicting place/upgrade jobs on Cave
   const nextJobs = (working.jobs ?? []).filter((j) => {
-    if (j.buildingId !== existingCave!.id) return true;
+    if (j.buildingId !== existing!.id) return true;
     if (j.kind === 'place') return false;
     if (j.kind === 'upgrade' && typeof j.targetLevel === 'number' && j.targetLevel <= targetLevel) {
       return false;
@@ -426,58 +450,200 @@ function ensureCaveWithCapacity(
     nextJobs,
     working.villagers ?? [],
     working.founderRole,
+    nowMs,
+    working.bronzeVillagers,
+    working.ironVillagers
+  );
+}
+
+function ensureCaveWithCapacity(
+  civState: CivilizationState,
+  minCapacity: number,
+  nowMs: number
+): CivilizationState {
+  return ensureHousingBuildingWithCapacity(civState, VILLAGE_CAVE_DEFINITION_ID, 2, minCapacity, nowMs);
+}
+
+function ensureBronzeLonghouseWithCapacity(
+  civState: CivilizationState,
+  minCapacity: number,
+  nowMs: number
+): CivilizationState {
+  return ensureHousingBuildingWithCapacity(
+    civState,
+    BRONZE_LONGHOUSE_DEFINITION_ID,
+    BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
+    minCapacity,
+    nowMs
+  );
+}
+
+function ensureIronHallWithCapacity(
+  civState: CivilizationState,
+  minCapacity: number,
+  nowMs: number
+): CivilizationState {
+  return ensureHousingBuildingWithCapacity(
+    civState,
+    IRON_HALL_DEFINITION_ID,
+    IRON_HALL_SLOTS_PER_LEVEL,
+    minCapacity,
     nowMs
   );
 }
 
 export function applyDevRecruitFree(
   civState: CivilizationState,
-  role: VillagerRole,
+  role: AnyVillagerRole,
   nowMs: number = Date.now()
 ): CivilizationState {
-  if (!isVillagerRole(role)) {
-    throw new Error(`Invalid villager role "${String(role)}".`);
+  if (isVillagerRole(role)) {
+    const existingVillagers = [...(civState.villagers ?? [])];
+    const maxStoneCapacity = 10; // Lv.5 Rock Shelter * 2
+    if (existingVillagers.length >= maxStoneCapacity) {
+      throw new Error(`Max Rock Shelter capacity (${maxStoneCapacity}) already reached.`);
+    }
+
+    const cave = findVillageCave(civState.buildings, civState.jobs);
+    const needCap = existingVillagers.length + 1;
+    const prepared =
+      !cave || getVillagerCapacity(cave) < needCap
+        ? ensureCaveWithCapacity(civState, needCap, nowMs)
+        : civState;
+
+    const idSet = new Set(existingVillagers.map((v) => v.id));
+    let seq = existingVillagers.length + 1;
+    let vId = `v_dev_${nowMs}_${seq}`;
+    while (idSet.has(vId)) {
+      seq += 1;
+      vId = `v_dev_${nowMs}_${seq}`;
+    }
+
+    const nextVillagers: Villager[] = [
+      ...existingVillagers,
+      {
+        id: vId,
+        role,
+        recruitedAt: nowMs,
+      },
+    ];
+
+    return finalizeBuildingsAndJobs(
+      prepared,
+      GridMap.fromSnapshot(prepared.grid),
+      prepared.buildings.map((b) => ({ ...b })),
+      prepared.jobs ?? [],
+      nextVillagers,
+      prepared.founderRole,
+      nowMs,
+      prepared.bronzeVillagers,
+      prepared.ironVillagers
+    );
   }
 
-  const existingVillagers = [...(civState.villagers ?? [])];
-  const maxStoneCapacity = 10; // Lv.5 Rock Shelter * 2
-  if (existingVillagers.length >= maxStoneCapacity) {
-    throw new Error(`Max Rock Shelter capacity (${maxStoneCapacity}) already reached.`);
+  if (isBronzeVillagerRole(role)) {
+    if (!isEraUnlocked(civState.era, 'BRONZE_AGE')) {
+      throw new Error('Bronze villagers require Bronze Age or Iron Age.');
+    }
+    const existingBronze = [...(civState.bronzeVillagers ?? [])];
+    const maxBronzeCapacity = 10; // Lv.5 Bronze Longhouse * 2
+    if (existingBronze.length >= maxBronzeCapacity) {
+      throw new Error(`Max Bronze Longhouse capacity (${maxBronzeCapacity}) already reached.`);
+    }
+    const roleCount = existingBronze.filter((v) => v.role === role).length;
+    if (roleCount >= BRONZE_VILLAGER_MAX_PER_ROLE) {
+      throw new Error(`Max Bronze role cap (${BRONZE_VILLAGER_MAX_PER_ROLE}) already reached for ${role}.`);
+    }
+
+    const longhouse = findBronzeLonghouse(civState.buildings, civState.jobs);
+    const needCap = existingBronze.length + 1;
+    const prepared =
+      !longhouse || getBronzeVillagerCapacity(longhouse) < needCap
+        ? ensureBronzeLonghouseWithCapacity(civState, needCap, nowMs)
+        : civState;
+
+    const idSet = new Set(existingBronze.map((v) => v.id));
+    let seq = existingBronze.length + 1;
+    let vId = `bv_dev_${nowMs}_${seq}`;
+    while (idSet.has(vId)) {
+      seq += 1;
+      vId = `bv_dev_${nowMs}_${seq}`;
+    }
+
+    const nextBronze: BronzeVillager[] = [
+      ...existingBronze,
+      {
+        id: vId,
+        role,
+        recruitedAt: nowMs,
+      },
+    ];
+
+    return finalizeBuildingsAndJobs(
+      prepared,
+      GridMap.fromSnapshot(prepared.grid),
+      prepared.buildings.map((b) => ({ ...b })),
+      prepared.jobs ?? [],
+      prepared.villagers ?? [],
+      prepared.founderRole,
+      nowMs,
+      nextBronze,
+      prepared.ironVillagers
+    );
   }
 
-  const cave = findVillageCave(civState.buildings, civState.jobs);
-  const needCap = existingVillagers.length + 1;
-  const prepared =
-    !cave || getVillagerCapacity(cave) < needCap
-      ? ensureCaveWithCapacity(civState, needCap, nowMs)
-      : civState;
+  if (isIronVillagerRole(role)) {
+    if (!isEraUnlocked(civState.era, 'IRON_AGE')) {
+      throw new Error('Iron villagers require Iron Age.');
+    }
+    const existingIron = [...(civState.ironVillagers ?? [])];
+    const maxIronCapacity = 10; // Lv.5 Iron Hall * 2
+    if (existingIron.length >= maxIronCapacity) {
+      throw new Error(`Max Iron Hall capacity (${maxIronCapacity}) already reached.`);
+    }
+    const roleCount = existingIron.filter((v) => v.role === role).length;
+    if (roleCount >= IRON_VILLAGER_MAX_PER_ROLE) {
+      throw new Error(`Max Iron role cap (${IRON_VILLAGER_MAX_PER_ROLE}) already reached for ${role}.`);
+    }
 
-  const idSet = new Set(existingVillagers.map((v) => v.id));
-  let seq = existingVillagers.length + 1;
-  let vId = `v_dev_${nowMs}_${seq}`;
-  while (idSet.has(vId)) {
-    seq += 1;
-    vId = `v_dev_${nowMs}_${seq}`;
+    const ironHall = findIronHall(civState.buildings, civState.jobs);
+    const needCap = existingIron.length + 1;
+    const prepared =
+      !ironHall || getIronVillagerCapacity(ironHall) < needCap
+        ? ensureIronHallWithCapacity(civState, needCap, nowMs)
+        : civState;
+
+    const idSet = new Set(existingIron.map((v) => v.id));
+    let seq = existingIron.length + 1;
+    let vId = `iv_dev_${nowMs}_${seq}`;
+    while (idSet.has(vId)) {
+      seq += 1;
+      vId = `iv_dev_${nowMs}_${seq}`;
+    }
+
+    const nextIron: IronVillager[] = [
+      ...existingIron,
+      {
+        id: vId,
+        role,
+        recruitedAt: nowMs,
+      },
+    ];
+
+    return finalizeBuildingsAndJobs(
+      prepared,
+      GridMap.fromSnapshot(prepared.grid),
+      prepared.buildings.map((b) => ({ ...b })),
+      prepared.jobs ?? [],
+      prepared.villagers ?? [],
+      prepared.founderRole,
+      nowMs,
+      prepared.bronzeVillagers,
+      nextIron
+    );
   }
 
-  const nextVillagers: Villager[] = [
-    ...existingVillagers,
-    {
-      id: vId,
-      role,
-      recruitedAt: nowMs,
-    },
-  ];
-
-  return finalizeBuildingsAndJobs(
-    prepared,
-    GridMap.fromSnapshot(prepared.grid),
-    prepared.buildings.map((b) => ({ ...b })),
-    prepared.jobs ?? [],
-    nextVillagers,
-    prepared.founderRole,
-    nowMs
-  );
+  throw new Error(`Invalid villager role "${String(role)}".`);
 }
 
 export function applyDevFillAllRoles(
@@ -498,6 +664,24 @@ export function applyDevFillAllRoles(
     }
   }
 
+  if (isEraUnlocked(working.era, 'BRONZE_AGE')) {
+    for (const role of BRONZE_VILLAGER_ROLES) {
+      const hasRole = (working.bronzeVillagers ?? []).some((v) => v.role === role);
+      if (!hasRole) {
+        working = applyDevRecruitFree(working, role, nowMs + 10);
+      }
+    }
+  }
+
+  if (isEraUnlocked(working.era, 'IRON_AGE')) {
+    for (const role of IRON_VILLAGER_ROLES) {
+      const hasRole = (working.ironVillagers ?? []).some((v) => v.role === role);
+      if (!hasRole) {
+        working = applyDevRecruitFree(working, role, nowMs + 20);
+      }
+    }
+  }
+
   return working;
 }
 
@@ -505,6 +689,7 @@ export function applyDevMeetEraRequirements(params: {
   civ: CivilizationState;
   economy: PlayerEconomy;
   dailyStats: Record<string, DailyStatRecord>;
+  targetEra?: 'BRONZE_AGE' | 'IRON_AGE';
   nowMs?: number;
 }): {
   civ: CivilizationState;
@@ -512,18 +697,23 @@ export function applyDevMeetEraRequirements(params: {
   dailyStats: Record<string, DailyStatRecord>;
 } {
   const nowMs = params.nowMs ?? Date.now();
-  // Strictly preserve STONE_AGE (5C-2 Era switching is deferred)
+  const targetEra = params.targetEra ?? 'BRONZE_AGE';
+  const reqs =
+    targetEra === 'IRON_AGE'
+      ? BRONZE_TO_IRON_ADVANCE_REQUIREMENTS
+      : STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
+  const stayEra: CivilizationEra = targetEra === 'IRON_AGE' ? 'BRONZE_AGE' : 'STONE_AGE';
+
   let working = applyDevCompleteAllJobs(
     {
       ...params.civ,
-      era: 'STONE_AGE',
+      era: stayEra,
     },
     nowMs
   );
 
-  // 1. Ensure >= 3 land expansions (total >= 7 chunks)
-  const requiredChunks =
-    INITIAL_CHUNK_COUNT + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minLandExpansions;
+  // 1. Ensure required land expansions
+  const requiredChunks = INITIAL_CHUNK_COUNT + reqs.minLandExpansions;
   if (working.grid.chunks.length < requiredChunks) {
     working = applyDevUnlockLand(
       working,
@@ -532,8 +722,13 @@ export function applyDevMeetEraRequirements(params: {
     );
   }
 
-  // 2. Ensure all required Stone Age buildings exist and meet minLevel floors
-  for (const bReq of STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements) {
+  // Ensure Stone Rock Shelter exists when meeting Bronze -> Iron requirements so Stone roles fit cleanly
+  if (targetEra === 'IRON_AGE' && !working.buildings.some((b) => b.definitionId === VILLAGE_CAVE_DEFINITION_ID)) {
+    working = applyDevPlaceFreeBuilding(working, VILLAGE_CAVE_DEFINITION_ID, nowMs);
+  }
+
+  // 2. Ensure all required buildings exist and meet minLevel floors
+  for (const bReq of reqs.buildingRequirements) {
     let currentCount = working.buildings.filter(
       (b) => b.definitionId === bReq.definitionId
     ).length;
@@ -558,31 +753,30 @@ export function applyDevMeetEraRequirements(params: {
       working.jobs ?? [],
       working.villagers ?? [],
       working.founderRole,
-      nowMs
+      nowMs,
+      working.bronzeVillagers,
+      working.ironVillagers
     );
   }
 
-  // 3. Ensure all 3 villager roles exist (Founder + recruited within Cave capacity)
+  // 3. Ensure all required villager roles exist
   working = applyDevFillAllRoles(working, nowMs);
 
-  // 4. Ensure Player Level >= 9 & Coins >= 500
-  const minXp = getMinimumXpForLevel(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minPlayerLevel);
+  // 4. Ensure Player Level & Coins requirements
+  const minXp = getMinimumXpForLevel(reqs.minPlayerLevel);
   const nextTotalXp = Math.max(params.economy.totalXP, minXp);
   const nextEconomy: PlayerEconomy = {
     ...params.economy,
-    focusCoins: Math.max(
-      params.economy.focusCoins,
-      STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins
-    ),
+    focusCoins: Math.max(params.economy.focusCoins, reqs.feeCoins),
     totalXP: nextTotalXp,
     level: calculatePlayerLevel(nextTotalXp),
   };
 
-  // 5. Ensure Lifetime Focus Minutes >= 500
+  // 5. Ensure Lifetime Focus Minutes requirement
   let nextDailyStats = { ...params.dailyStats };
   const currentLifetime = calculateLifetimeFocusMinutes(nextDailyStats);
-  if (currentLifetime < STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes) {
-    const deficit = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes - currentLifetime;
+  if (currentLifetime < reqs.minTotalFocusMinutes) {
+    const deficit = reqs.minTotalFocusMinutes - currentLifetime;
     const todayKey = getLocalDateKey(nowMs);
     const existing = nextDailyStats[todayKey] ?? {
       date: todayKey,
@@ -616,6 +810,8 @@ export function buildEraEvaluationSummary(
     era: civ.era,
     buildings: civ.buildings,
     villagers: civ.villagers,
+    bronzeVillagers: civ.bronzeVillagers,
+    ironVillagers: civ.ironVillagers,
     jobs: civ.jobs,
     founderRole: civ.founderRole,
     landExpansions: Math.max(0, civ.grid.chunks.length - INITIAL_CHUNK_COUNT),
@@ -934,7 +1130,7 @@ export function applyDevUnlockAllAwards(
     unlocked[awardId] = { ...tiers };
   }
 
-  for (const def of STONE_AGE_AWARDS_CATALOG) {
+  for (const def of ALL_AWARDS_CATALOG) {
     if (!isEraUnlocked(era, def.availableFrom)) continue;
     if (!unlocked[def.id]) {
       unlocked[def.id] = {};
@@ -1000,7 +1196,12 @@ export function sanitizeImportedBundle(
   const rawCiv = sanitizeCivilizationState(rec.civilization) ?? createInitialCivilizationState();
   const sanitizedCiv: CivilizationState = {
     ...rawCiv,
-    era: rawCiv.era === 'BRONZE_AGE' ? 'BRONZE_AGE' : 'STONE_AGE',
+    era:
+      rawCiv.era === 'IRON_AGE'
+        ? 'IRON_AGE'
+        : rawCiv.era === 'BRONZE_AGE'
+        ? 'BRONZE_AGE'
+        : 'STONE_AGE',
   };
 
   const sanitizedQuests = sanitizeQuestState(rec.quests, safeNow);
@@ -1303,6 +1504,116 @@ export function buildDevPresetState(
     );
     return {
       economy: { focusCoins: 3500, totalXP, level: calculatePlayerLevel(totalXP) },
+      civ: finalized,
+      questState: createInitialQuestState(safeNow),
+      dailyStats,
+    };
+  }
+
+  if (presetId === 'iron_ready') {
+    const dailyStats = buildDailyStatsSeries(safeNow, 30, (offset) =>
+      offset === 0 ? 150 : 120 + (Math.abs(offset) % 3) * 15
+    );
+    const baseCiv: CivilizationState = {
+      ...createInitialCivilizationState(),
+      era: 'BRONZE_AGE',
+      founderRole: 'crafter',
+    };
+    const eraResult = applyDevMeetEraRequirements({
+      civ: baseCiv,
+      economy: {
+        focusCoins: 4000,
+        totalXP: getMinimumXpForLevel(28),
+        level: 28,
+      },
+      dailyStats,
+      targetEra: 'IRON_AGE',
+      nowMs: safeNow,
+    });
+    const questState = applyDevCompleteAllQuests(createInitialQuestState(safeNow), safeNow);
+    return {
+      economy: eraResult.economy,
+      civ: eraResult.civ,
+      questState,
+      dailyStats: eraResult.dailyStats,
+    };
+  }
+
+  if (presetId === 'iron_started') {
+    let civ: CivilizationState = {
+      ...createInitialCivilizationState(),
+      era: 'IRON_AGE',
+      founderRole: 'crafter',
+    };
+    civ = applyDevUnlockLand(civ, 10, safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', safeNow);
+    const stoneRoles: VillagerRole[] = ['elder', 'woodworker', 'crafter'];
+    for (let i = 0; i < stoneRoles.length; i += 1) {
+      civ = applyDevRecruitFree(civ, stoneRoles[i], safeNow + i);
+    }
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', safeNow + 10);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', safeNow + 11);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow + 12);
+    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', safeNow + 13);
+    civ = applyDevPlaceFreeBuilding(civ, 'bronze_longhouse', safeNow + 14);
+    civ = applyDevPlaceFreeBuilding(civ, 'bronze_scribe_hall', safeNow + 15);
+    civ = applyDevPlaceFreeBuilding(civ, 'bronze_town_hall', safeNow + 16);
+    civ = applyDevPlaceFreeBuilding(civ, 'bronze_market_stall', safeNow + 17);
+
+    const bronzeRoles = BRONZE_VILLAGER_ROLES;
+    for (let i = 0; i < bronzeRoles.length; i += 1) {
+      civ = applyDevRecruitFree(civ, bronzeRoles[i], safeNow + 20 + i);
+    }
+
+    civ = applyDevPlaceFreeBuilding(civ, 'iron_hall', safeNow + 30);
+    civ = applyDevPlaceFreeBuilding(civ, 'iron_chronicle_archive', safeNow + 31);
+    civ = applyDevPlaceFreeBuilding(civ, 'iron_aqueduct', safeNow + 32);
+    civ = applyDevPlaceFreeBuilding(civ, 'iron_watermill', safeNow + 33);
+
+    const gridMap = GridMap.fromSnapshot(civ.grid);
+    const upgradedBuildings = civ.buildings.map((b) => {
+      if (b.definitionId === 'stone_age_study_cave' || b.definitionId === 'bronze_longhouse') {
+        return { ...b, level: 5 };
+      }
+      if (b.definitionId === 'iron_hall') {
+        return { ...b, level: 3 };
+      }
+      if (b.definitionId === 'iron_watermill' || b.definitionId === 'bronze_market_stall') {
+        return { ...b, level: 2 };
+      }
+      return { ...b };
+    });
+
+    const ironVillagers: IronVillager[] = [
+      { id: `iv_dev_metallurgist_${safeNow}`, role: 'metallurgist', recruitedAt: safeNow + 40 },
+      { id: `iv_dev_broker_${safeNow}`, role: 'broker', recruitedAt: safeNow + 41 },
+      { id: `iv_dev_architect_${safeNow}`, role: 'architect', recruitedAt: safeNow + 42 },
+    ];
+
+    const withIron: CivilizationState = {
+      ...civ,
+      era: 'IRON_AGE',
+      ironVillagers,
+    };
+
+    const finalized = finalizeBuildingsAndJobs(
+      withIron,
+      gridMap,
+      upgradedBuildings,
+      [],
+      withIron.villagers ?? [],
+      withIron.founderRole,
+      safeNow,
+      withIron.bronzeVillagers,
+      ironVillagers
+    );
+
+    const totalXP = getMinimumXpForLevel(32);
+    const dailyStats = buildDailyStatsSeries(safeNow, 30, (offset) =>
+      offset === 0 ? 150 : 120 + (Math.abs(offset) % 3) * 15
+    );
+    return {
+      economy: { focusCoins: 5000, totalXP, level: calculatePlayerLevel(totalXP) },
       civ: finalized,
       questState: createInitialQuestState(safeNow),
       dailyStats,

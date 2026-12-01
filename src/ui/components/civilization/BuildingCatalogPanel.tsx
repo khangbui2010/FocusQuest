@@ -18,6 +18,11 @@ import {
   Store,
   Sprout,
   Warehouse,
+  Droplets,
+  Cog,
+  Pickaxe,
+  Ship,
+  Shield,
 } from 'lucide-react';
 import {
   BuildingCategory,
@@ -36,6 +41,7 @@ import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
 import { ConstructionJob, getPlaceJobSpec } from '../../../core/civilization/jobs.ts';
 import {
   BronzeVillager,
+  IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
 } from '../../../core/civilization/villager.ts';
@@ -58,6 +64,9 @@ import {
   BRONZE_COUNCIL_PRESET_FEATURE_ID,
   BRONZE_HOUSING_FEATURE_ID,
   ERA_PRODUCTIVITY_STAT_ID,
+  IRON_DEEP_PRESET_FEATURE_ID,
+  IRON_HOUSING_FEATURE_ID,
+  IRON_MASTERY_STAT_ID,
 } from '../../utils/focusStatUnlock.ts';
 
 export interface BuildingCatalogPanelProps {
@@ -71,13 +80,14 @@ export interface BuildingCatalogPanelProps {
   placedJobs?: readonly ConstructionJob[];
   villagers?: readonly { role: string }[];
   bronzeVillagers?: readonly BronzeVillager[];
+  ironVillagers?: readonly IronVillager[];
   founderRole?: string | null;
   totalCrew?: number;
   onSelectBuilding: (def: BuildingDefinition) => void;
 }
 
 type CategoryFilter = 'ALL' | BuildingCategory;
-type CatalogEraTab = 'STONE_AGE' | 'BRONZE_AGE';
+type CatalogEraTab = 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE';
 
 const FILTER_TABS: readonly { id: CategoryFilter; labelKey: TranslationKey }[] = [
   { id: 'ALL', labelKey: 'civ.catalog.filter.all' },
@@ -122,6 +132,16 @@ export function renderBuildingIcon(iconIdentifier: string, className = 'w-4 h-4'
       return <Sprout className={className} />;
     case 'warehouse':
       return <Warehouse className={className} />;
+    case 'droplets':
+      return <Droplets className={className} />;
+    case 'cog':
+      return <Cog className={className} />;
+    case 'pickaxe':
+      return <Pickaxe className={className} />;
+    case 'ship':
+      return <Ship className={className} />;
+    case 'shield':
+      return <Shield className={className} />;
     case 'hammer':
     default:
       return <Hammer className={className} />;
@@ -146,10 +166,19 @@ function getEffectSummary(
       if (eff.featureId === BRONZE_COUNCIL_PRESET_FEATURE_ID) {
         return t('civ.catalog.effect.bronzeCouncil');
       }
+      if (eff.featureId === IRON_HOUSING_FEATURE_ID) {
+        return t('civ.catalog.effect.ironHousing');
+      }
+      if (eff.featureId === IRON_DEEP_PRESET_FEATURE_ID) {
+        return t('civ.catalog.effect.ironDeepPreset');
+      }
       return t('civ.catalog.effect.focusPreset');
     }
     if (eff.statId === ERA_PRODUCTIVITY_STAT_ID) {
       return t('civ.catalog.effect.eraProductivity');
+    }
+    if (eff.statId === IRON_MASTERY_STAT_ID) {
+      return t('civ.catalog.effect.ironMastery');
     }
     return t('civ.catalog.effect.streakInsights');
   });
@@ -170,35 +199,51 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   placedJobs = [],
   villagers = [],
   bronzeVillagers = [],
+  ironVillagers = [],
   founderRole = null,
   totalCrew,
   onSelectBuilding,
 }) => {
   const { locale, t } = useTranslation();
   const isBronzeUnlocked = isEraUnlocked(currentEra, 'BRONZE_AGE');
+  const isIronUnlocked = isEraUnlocked(currentEra, 'IRON_AGE');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
-    isBronzeUnlocked ? 'BRONZE_AGE' : 'STONE_AGE'
+    isIronUnlocked ? 'IRON_AGE' : isBronzeUnlocked ? 'BRONZE_AGE' : 'STONE_AGE'
   );
   const prevBronzeUnlockedRef = useRef<boolean>(isBronzeUnlocked);
+  const prevIronUnlockedRef = useRef<boolean>(isIronUnlocked);
 
   useEffect(() => {
     if (!isBronzeUnlocked) {
       setSelectedEra('STONE_AGE');
+    } else if (!prevIronUnlockedRef.current && isIronUnlocked) {
+      setSelectedEra('IRON_AGE');
+    } else if (!isIronUnlocked && selectedEra === 'IRON_AGE') {
+      setSelectedEra('BRONZE_AGE');
     } else if (!prevBronzeUnlockedRef.current && isBronzeUnlocked) {
       setSelectedEra('BRONZE_AGE');
     }
     prevBronzeUnlockedRef.current = isBronzeUnlocked;
-  }, [isBronzeUnlocked]);
+    prevIronUnlockedRef.current = isIronUnlocked;
+  }, [isBronzeUnlocked, isIronUnlocked, selectedEra]);
 
   if (!isOpen) return null;
 
   const buffSummary = getVillagerBuffSummary(
     villagers as readonly Villager[],
     founderRole as VillagerRole | null | undefined,
-    bronzeVillagers
+    bronzeVillagers,
+    ironVillagers
   );
-  const effectiveEraTab: CatalogEraTab = isBronzeUnlocked ? selectedEra : 'STONE_AGE';
+  const effectiveEraTab: CatalogEraTab = !isBronzeUnlocked
+    ? 'STONE_AGE'
+    : !isIronUnlocked && selectedEra === 'IRON_AGE'
+    ? 'BRONZE_AGE'
+    : selectedEra;
+  const visibleEraTabs: readonly CatalogEraTab[] = isIronUnlocked
+    ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE'] as const)
+    : (['STONE_AGE', 'BRONZE_AGE'] as const);
   const allBuildings = getAllBuildingDefinitions();
   const eraBuildings = allBuildings.filter((b) => b.era === effectiveEraTab);
   const filteredBuildings =
@@ -251,9 +296,11 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
           {isBronzeUnlocked && (
             <div
               data-testid="catalog-era-tabs"
-              className="grid grid-cols-2 gap-1 p-1 bg-amber-100/60 dark:bg-amber-950/40 rounded-lg"
+              className={`grid ${
+                isIronUnlocked ? 'grid-cols-3' : 'grid-cols-2'
+              } gap-1 p-1 bg-amber-100/60 dark:bg-amber-950/40 rounded-lg`}
             >
-              {(['STONE_AGE', 'BRONZE_AGE'] as const).map((eraTab) => (
+              {visibleEraTabs.map((eraTab) => (
                 <button
                   key={eraTab}
                   type="button"
@@ -265,9 +312,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                       : 'text-amber-900/70 dark:text-amber-300/70 hover:text-amber-900 dark:hover:text-amber-200'
                   }`}
                 >
-                  {eraTab === 'STONE_AGE'
-                    ? t('civ.catalog.era.STONE_AGE')
-                    : t('civ.catalog.era.BRONZE_AGE')}
+                  {t(`civ.catalog.era.${eraTab}`)}
                 </button>
               ))}
             </div>
@@ -303,6 +348,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               jobs: placedJobs,
               villagers,
               bronzeVillagers,
+              ironVillagers,
               founderRole,
             });
             const limitCheck = canPlaceAnotherBuildingOfCategory(def, placedBuildings);

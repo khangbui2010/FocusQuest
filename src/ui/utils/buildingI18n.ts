@@ -23,6 +23,16 @@ const BUILDING_NAME_KEYS: Record<string, TranslationKey> = {
   bronze_grain_silo: 'buildings.bronze_grain_silo.name',
   bronze_craft_workshop: 'buildings.bronze_craft_workshop.name',
   bronze_forge: 'buildings.bronze_forge.name',
+  iron_aqueduct: 'buildings.iron_aqueduct.name',
+  iron_milestone_arch: 'buildings.iron_milestone_arch.name',
+  iron_hall: 'buildings.iron_hall.name',
+  iron_chronicle_archive: 'buildings.iron_chronicle_archive.name',
+  iron_senate: 'buildings.iron_senate.name',
+  iron_watermill: 'buildings.iron_watermill.name',
+  iron_quarry: 'buildings.iron_quarry.name',
+  iron_canal_wharf: 'buildings.iron_canal_wharf.name',
+  iron_foundry: 'buildings.iron_foundry.name',
+  iron_guildhouse: 'buildings.iron_guildhouse.name',
 };
 
 const BUILDING_DESC_KEYS: Record<string, TranslationKey> = {
@@ -42,6 +52,16 @@ const BUILDING_DESC_KEYS: Record<string, TranslationKey> = {
   bronze_grain_silo: 'buildings.bronze_grain_silo.description',
   bronze_craft_workshop: 'buildings.bronze_craft_workshop.description',
   bronze_forge: 'buildings.bronze_forge.description',
+  iron_aqueduct: 'buildings.iron_aqueduct.description',
+  iron_milestone_arch: 'buildings.iron_milestone_arch.description',
+  iron_hall: 'buildings.iron_hall.description',
+  iron_chronicle_archive: 'buildings.iron_chronicle_archive.description',
+  iron_senate: 'buildings.iron_senate.description',
+  iron_watermill: 'buildings.iron_watermill.description',
+  iron_quarry: 'buildings.iron_quarry.description',
+  iron_canal_wharf: 'buildings.iron_canal_wharf.description',
+  iron_foundry: 'buildings.iron_foundry.description',
+  iron_guildhouse: 'buildings.iron_guildhouse.description',
 };
 
 const VILLAGER_ROLE_KEYS: Record<string, TranslationKey> = {
@@ -51,6 +71,9 @@ const VILLAGER_ROLE_KEYS: Record<string, TranslationKey> = {
   smith: 'civ.villager.role.smith',
   merchant: 'civ.villager.role.merchant',
   mason: 'civ.villager.role.mason',
+  metallurgist: 'civ.villager.role.metallurgist',
+  broker: 'civ.villager.role.broker',
+  architect: 'civ.villager.role.architect',
 };
 
 const ERA_KEYS: Record<CivilizationEra, TranslationKey> = {

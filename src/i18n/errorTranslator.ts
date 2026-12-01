@@ -144,6 +144,11 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_BRONZE_VILLAGER_CAPACITY_REACHED',
   'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED',
   'CIV_LONGHOUSE_HAS_VILLAGERS',
+  'CIV_NO_IRON_HALL',
+  'CIV_IRON_VILLAGER_ERA_LOCKED',
+  'CIV_IRON_VILLAGER_CAPACITY_REACHED',
+  'CIV_IRON_VILLAGER_ROLE_CAP_REACHED',
+  'CIV_IRON_HALL_HAS_VILLAGERS',
   'CIV_NOT_ENOUGH_VILLAGERS',
   'CIV_BUILDING_UNDER_CONSTRUCTION',
   'CIV_JOB_NOT_FOUND',
@@ -304,6 +309,8 @@ const EXACT_VI_ERROR_MAP: Record<string, string> = {
   'You need a Meditation Cave to recruit villagers.': 'Bạn cần xây Hang trú ẩn trước khi tuyển dân làng.',
   'You need a completed Bronze Longhouse to recruit Bronze Age specialists.':
     'Bạn cần hoàn thành Nhà Dài Đồng trước khi tuyển dân làng Đồ Đồng.',
+  'You need a completed Iron Hall to recruit Iron Age specialists.':
+    'Bạn cần hoàn thành Đại Sảnh Sắt trước khi tuyển dân làng Đồ Sắt.',
   'RECRUIT_VILLAGER requires a valid villager role (elder | crafter | woodworker).':
     'Vai trò dân làng không hợp lệ (chỉ hỗ trợ elder | crafter | woodworker).',
   'RECRUIT_VILLAGER requires a valid villager role.': 'Vai trò dân làng không hợp lệ.',
@@ -1039,6 +1046,53 @@ function translateByErrorCode(
         : count
           ? `Cannot demolish Bronze Longhouse while ${count} Bronze villagers live in it.`
           : 'Cannot demolish Bronze Longhouse while Bronze villagers still live in it.';
+    }
+    case 'CIV_NO_IRON_HALL':
+      return isVi
+        ? 'Bạn cần hoàn thành Đại Sảnh Sắt trước khi tuyển dân làng Đồ Sắt.'
+        : 'You need a completed Iron Hall to recruit Iron villagers.';
+    case 'CIV_IRON_VILLAGER_ERA_LOCKED': {
+      const curEra = str('currentEra')
+        ? getLocalizedEraName(locale, str('currentEra'))
+        : getLocalizedEraName(locale, 'BRONZE_AGE');
+      const reqEra = getLocalizedEraName(locale, 'IRON_AGE');
+      return isVi
+        ? `Tuyển dân làng Đồ Sắt yêu cầu ${reqEra} (hiện tại: ${curEra}).`
+        : `Recruiting Iron villagers requires ${reqEra} (current: ${curEra}).`;
+    }
+    case 'CIV_IRON_VILLAGER_CAPACITY_REACHED': {
+      const current = str('currentCount');
+      const capacity = str('capacity');
+      return isVi
+        ? current && capacity
+          ? `Đại Sảnh Sắt đã đạt sức chứa tối đa (${current}/${capacity}). Hãy nâng cấp Đại Sảnh Sắt để thêm chỗ.`
+          : 'Đại Sảnh Sắt đã đạt sức chứa tối đa. Hãy nâng cấp Đại Sảnh Sắt để thêm chỗ.'
+        : current && capacity
+          ? `Iron Hall capacity reached (${current}/${capacity}). Upgrade your Iron Hall to house more Iron villagers.`
+          : 'Iron Hall capacity reached. Upgrade your Iron Hall to house more Iron villagers.';
+    }
+    case 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED': {
+      const rawRole = str('role');
+      const roleLabel = rawRole ? getLocalizedVillagerRoleName(locale, rawRole) : '';
+      const count = str('count', '4');
+      const cap = str('cap', '4');
+      return isVi
+        ? roleLabel
+          ? `Đã đạt giới hạn tối đa cho vai trò "${roleLabel}" (${count}/${cap}). Hãy chọn vai trò khác.`
+          : `Đã đạt giới hạn tối đa cho vai trò này (${count}/${cap}). Hãy chọn vai trò khác.`
+        : roleLabel
+          ? `Maximum limit reached for role "${roleLabel}" (${count}/${cap}). Please pick another role.`
+          : `Maximum limit reached for this Iron role (${count}/${cap}). Please pick another role.`;
+    }
+    case 'CIV_IRON_HALL_HAS_VILLAGERS': {
+      const count = str('count');
+      return isVi
+        ? count
+          ? `Không thể phá dỡ Đại Sảnh Sắt khi đang có ${count} dân làng Đồ Sắt sinh sống.`
+          : 'Không thể phá dỡ Đại Sảnh Sắt khi vẫn còn dân làng Đồ Sắt sinh sống.'
+        : count
+          ? `Cannot demolish Iron Hall while ${count} Iron villagers live in it.`
+          : 'Cannot demolish Iron Hall while Iron villagers still live in it.';
     }
     case 'CIV_NOT_ENOUGH_VILLAGERS': {
       const required = str('requiredCrew', '1');

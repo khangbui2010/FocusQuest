@@ -14,7 +14,8 @@ import { isBuildingDefinitionUpgradeable } from '../civilization/buildingUpgrade
 import { INITIAL_CHUNK_COUNT } from '../civilization/constants.ts';
 import { evaluateEraAdvance, getEffectiveMaxLevel } from '../civilization/eraRules.ts';
 import { getTotalVillagerCount, isBuildingUnderConstruction } from '../civilization/jobs.ts';
-import { getVillagerRoleCounts } from '../civilization/villagerBuffs.ts';
+import { IRON_HALL_DEFINITION_ID } from '../civilization/villager.ts';
+import { getVillagerRoleCounts, hasIronGuildSynergy } from '../civilization/villagerBuffs.ts';
 import { calculatePlayerLevel } from '../economy/levelSystem.ts';
 import { getActiveQuestDefinitions } from '../quests/questEngine.ts';
 import { QuestState } from '../../types/quests.ts';
@@ -22,7 +23,7 @@ import {
   calculateFocusStreak,
   calculateLifetimeFocusMinutes,
 } from '../stats/statsAggregator.ts';
-import { STONE_AGE_AWARDS_CATALOG } from './awardsCatalog.ts';
+import { ALL_AWARDS_CATALOG } from './awardsCatalog.ts';
 import {
   recordPerfectDayInCounters,
   sanitizeAwardState,
@@ -124,7 +125,8 @@ export function computeAwardMetrics(
   const totalVillagers = getTotalVillagerCount(
     context.civilization.villagers,
     context.civilization.founderRole,
-    context.civilization.bronzeVillagers
+    context.civilization.bronzeVillagers,
+    context.civilization.ironVillagers
   );
   const roleCounts = getVillagerRoleCounts(
     context.civilization.villagers,
@@ -137,6 +139,8 @@ export function computeAwardMetrics(
     era: context.civilization.era,
     buildings: context.civilization.buildings,
     villagers: context.civilization.villagers,
+    bronzeVillagers: context.civilization.bronzeVillagers,
+    ironVillagers: context.civilization.ironVillagers,
     jobs: context.civilization.jobs,
     founderRole: context.civilization.founderRole,
     landExpansions,
@@ -144,6 +148,31 @@ export function computeAwardMetrics(
     totalFocusMinutes: lifetimeMinutes,
     coins: context.economy.focusCoins,
   });
+
+  const civBuildings = Array.isArray(context.civilization.buildings)
+    ? context.civilization.buildings
+    : [];
+  const civJobs = context.civilization.jobs;
+  const completedIronBuildings = civBuildings.filter(
+    (b) => b && typeof b === 'object' && !isBuildingUnderConstruction(b.id, civJobs)
+  );
+  const hasMaxedIronHall = completedIronBuildings.some(
+    (b) => b.definitionId === IRON_HALL_DEFINITION_ID && b.level >= 5
+  );
+  const hasCompletedIronSenate = completedIronBuildings.some(
+    (b) => b.definitionId === 'iron_senate'
+  );
+  const ironEconomyIds = [
+    'iron_watermill',
+    'iron_quarry',
+    'iron_canal_wharf',
+    'iron_foundry',
+    'iron_guildhouse',
+  ] as const;
+  const hasMaxedIronEconomy = ironEconomyIds.every(
+    (defId) =>
+      completedIronBuildings.filter((b) => b.definitionId === defId && b.level >= 15).length >= 2
+  );
 
   const metrics: Record<string, number> = {
     focus_hours: lifetimeMinutes,
@@ -159,6 +188,11 @@ export function computeAwardMetrics(
     tribe: totalVillagers,
     tribe_complete: allThreeRoles,
     era_ready: eraEval.eligible ? 1 : 0,
+    iron_pioneer: isEraUnlocked(context.civilization.era, 'IRON_AGE') ? 1 : 0,
+    iron_hall_architect: hasMaxedIronHall ? 1 : 0,
+    iron_guild: hasIronGuildSynergy(context.civilization.ironVillagers) ? 1 : 0,
+    iron_senate: hasCompletedIronSenate ? 1 : 0,
+    iron_master: hasMaxedIronEconomy ? 1 : 0,
   };
 
   if (metricOverrides) {
@@ -193,7 +227,7 @@ export function buildAwardViewModels(
     readonly metricOverrides?: Readonly<Record<string, number>>;
   }
 ): readonly AwardViewModel[] {
-  const catalog = options?.catalog ?? STONE_AGE_AWARDS_CATALOG;
+  const catalog = options?.catalog ?? ALL_AWARDS_CATALOG;
   const era = context.civilization.era;
   const metrics = computeAwardMetrics(context, state.counters, options?.metricOverrides);
 
@@ -269,7 +303,7 @@ export function evaluateAwards(
   options?: EvaluateAwardsOptions
 ): EvaluateAwardsResult {
   const sanitized = sanitizeAwardState(currentState);
-  const catalog = options?.catalog ?? STONE_AGE_AWARDS_CATALOG;
+  const catalog = options?.catalog ?? ALL_AWARDS_CATALOG;
   const markNewAsSeen = Boolean(options?.markNewAsSeen);
   const safeNowMs =
     typeof context.nowMs === 'number' && Number.isFinite(context.nowMs) && context.nowMs >= 0

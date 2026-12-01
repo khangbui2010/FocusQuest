@@ -12,7 +12,7 @@
 import { GridMap } from './gridMap.ts';
 import { GridCoordinate, GridMapSnapshot } from './types.ts';
 import { BuildingInstance } from './buildingTypes.ts';
-import type { AnyVillager, BronzeVillager, Villager } from './villager.ts';
+import type { AnyVillager, BronzeVillager, IronVillager, Villager } from './villager.ts';
 import {
   VillagerRole,
   isVillagerRole,
@@ -45,7 +45,7 @@ export interface JobSpec {
 export const MAX_ACTIVE_CONSTRUCTION_JOBS = 4;
 
 /**
- * Single centralized design table for placing Stone Age buildings (Section A2).
+ * Single centralized design table for placing Stone, Bronze, and Iron Age buildings.
  * All durations are integer Focus seconds.
  */
 export const CONSTRUCTION_PLACE_SPEC: Readonly<Record<string, JobSpec>> = Object.freeze({
@@ -65,6 +65,16 @@ export const CONSTRUCTION_PLACE_SPEC: Readonly<Record<string, JobSpec>> = Object
   bronze_grain_silo: Object.freeze({ crew: 2, durationSeconds: 7200 }),
   bronze_craft_workshop: Object.freeze({ crew: 3, durationSeconds: 9000 }),
   bronze_forge: Object.freeze({ crew: 3, durationSeconds: 10800 }),
+  iron_aqueduct: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  iron_milestone_arch: Object.freeze({ crew: 2, durationSeconds: 9000 }),
+  iron_hall: Object.freeze({ crew: 3, durationSeconds: 10800 }),
+  iron_chronicle_archive: Object.freeze({ crew: 3, durationSeconds: 10800 }),
+  iron_senate: Object.freeze({ crew: 4, durationSeconds: 18000 }),
+  iron_watermill: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  iron_quarry: Object.freeze({ crew: 2, durationSeconds: 9000 }),
+  iron_canal_wharf: Object.freeze({ crew: 3, durationSeconds: 10800 }),
+  iron_foundry: Object.freeze({ crew: 3, durationSeconds: 12600 }),
+  iron_guildhouse: Object.freeze({ crew: 4, durationSeconds: 14400 }),
 });
 
 /**
@@ -99,18 +109,20 @@ export function getUpgradeJobSpec(currentLevel: number): JobSpec {
 }
 
 /**
- * Computes total available villagers including permanent Founder villager (if chosen)
- * and Bronze Age specialists (if recruited).
+ * Computes total available villagers including permanent Founder villager (if chosen),
+ * Bronze Age specialists, and Iron Age specialists (if recruited).
  */
 export function getTotalVillagerCount(
   villagers?: readonly Pick<Villager, 'role'>[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null
+  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null,
+  ironVillagers?: readonly Pick<IronVillager, 'role'>[] | null
 ): number {
   const stoneCount = Array.isArray(villagers) ? villagers.length : 0;
   const founderCount = founderRole && isVillagerRole(founderRole) ? 1 : 0;
   const bronzeCount = Array.isArray(bronzeVillagers) ? bronzeVillagers.length : 0;
-  return stoneCount + founderCount + bronzeCount;
+  const ironCount = Array.isArray(ironVillagers) ? ironVillagers.length : 0;
+  return stoneCount + founderCount + bronzeCount + ironCount;
 }
 
 /**
@@ -243,9 +255,10 @@ export function getCrewSummary(
   jobs?: readonly ConstructionJob[] | null,
   villagers?: readonly Pick<Villager, 'role'>[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null
+  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null,
+  ironVillagers?: readonly Pick<IronVillager, 'role'>[] | null
 ): CrewSummary {
-  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers);
+  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers, ironVillagers);
   let busyCrew = 0;
   let activeCount = 0;
   let pendingCount = 0;
@@ -545,13 +558,15 @@ export function validateSessionJobAssignment(params: {
   readonly villagers?: readonly Pick<Villager, 'role'>[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null;
+  readonly ironVillagers?: readonly Pick<IronVillager, 'role'>[] | null;
   readonly assignedJobIds?: readonly string[];
 }): SessionJobAssignmentValidationResult {
   const jobs = Array.isArray(params.jobs) ? params.jobs : [];
   const totalCrew = getTotalVillagerCount(
     params.villagers,
     params.founderRole,
-    params.bronzeVillagers
+    params.bronzeVillagers,
+    params.ironVillagers
   );
 
   if (params.assignedJobIds === undefined) {
@@ -685,11 +700,13 @@ export function assignVillagersToActiveJobs(
   jobs?: readonly ConstructionJob[] | null,
   villagers?: readonly Villager[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null
+  bronzeVillagers?: readonly BronzeVillager[] | null,
+  ironVillagers?: readonly IronVillager[] | null
 ): AssignVillagersToJobsResult {
   const combinedRecruited: AnyVillager[] = [
     ...(Array.isArray(villagers) ? villagers : []),
     ...(Array.isArray(bronzeVillagers) ? bronzeVillagers : []),
+    ...(Array.isArray(ironVillagers) ? ironVillagers : []),
   ];
   const recruited = [...combinedRecruited].sort(
     (a, b) => a.recruitedAt - b.recruitedAt || a.id.localeCompare(b.id)
@@ -741,6 +758,7 @@ export interface AdvanceableCivilizationState {
   readonly buildings: readonly BuildingInstance[];
   readonly villagers?: readonly Villager[];
   readonly bronzeVillagers?: readonly BronzeVillager[];
+  readonly ironVillagers?: readonly IronVillager[];
   readonly jobs?: readonly ConstructionJob[];
   readonly founderRole?: VillagerRole | null;
   readonly lastUpdated: number;
@@ -768,7 +786,8 @@ export function advanceJobs<T extends AdvanceableCivilizationState>(
   const totalCrew = getTotalVillagerCount(
     civState.villagers,
     civState.founderRole,
-    civState.bronzeVillagers
+    civState.bronzeVillagers,
+    civState.ironVillagers
   );
   let timeLeft =
     typeof validSeconds === 'number' && Number.isFinite(validSeconds) && validSeconds > 0

@@ -396,9 +396,253 @@ export const BRONZE_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Ob
   },
 ]);
 
+/**
+ * Master catalog list of Iron Age building definitions (Milestone 5C-3).
+ * Matches docs/design_iron_age.md §1.
+ */
+export const IRON_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze([
+  // --- Category: DECORATIVE ---
+  {
+    id: 'iron_aqueduct',
+    name: 'Aqueduct',
+    description: 'Masonry viaduct carrying fresh water across expanded Iron Age districts.',
+    era: 'IRON_AGE',
+    category: 'DECORATIVE',
+    footprint: { width: 3, height: 2 },
+    baseCost: 220,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 26,
+      minTotalFocusMinutes: 3600,
+      minEra: 'IRON_AGE',
+    },
+    effects: [],
+    iconIdentifier: 'droplets',
+  },
+  {
+    id: 'iron_milestone_arch',
+    name: 'Milestone Arch',
+    description: 'Monumental stone-and-iron arch marking civic roads and settlement endurance.',
+    era: 'IRON_AGE',
+    category: 'DECORATIVE',
+    footprint: { width: 2, height: 2 },
+    baseCost: 300,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 30,
+      minTotalFocusMinutes: 4500,
+      minEra: 'IRON_AGE',
+      requiredVillagers: 21,
+    },
+    effects: [],
+    iconIdentifier: 'landmark',
+  },
+
+  // --- Category: FOCUS_SUPPORT ---
+  {
+    id: 'iron_hall',
+    name: 'Iron Hall',
+    description: 'Slate-roofed iron guild hall housing Iron Age specialists (+2 Iron villager slots per level).',
+    era: 'IRON_AGE',
+    category: 'FOCUS_SUPPORT',
+    footprint: { width: 4, height: 2 },
+    baseCost: 320,
+    upgradeCostMultiplier: 1.5,
+    maxLevel: 5,
+    unlockRequirements: {
+      minPlayerLevel: 26,
+      minTotalFocusMinutes: 3600,
+      minEra: 'IRON_AGE',
+      prerequisiteBuildingIds: ['bronze_longhouse'],
+    },
+    effects: [
+      {
+        type: 'FOCUS_FEATURE_UNLOCK',
+        featureId: 'iron_villager_housing',
+      },
+    ],
+    iconIdentifier: 'home',
+  },
+  {
+    id: 'iron_chronicle_archive',
+    name: 'Chronicle Archive',
+    description: 'Vaulted archive tracking deep Iron Age Focus mastery and completion quality.',
+    era: 'IRON_AGE',
+    category: 'FOCUS_SUPPORT',
+    footprint: { width: 3, height: 2 },
+    baseCost: 450,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 29,
+      minTotalFocusMinutes: 4200,
+      minEra: 'IRON_AGE',
+      prerequisiteBuildingIds: ['bronze_scribe_hall'],
+    },
+    effects: [
+      {
+        type: 'FOCUS_STAT_UNLOCK',
+        statId: 'focus_metric_iron_mastery',
+      },
+    ],
+    iconIdentifier: 'book-open',
+  },
+  {
+    id: 'iron_senate',
+    name: 'Iron Senate',
+    description: 'Colonnaded civic assembly hall unlocking deep-work Iron Age presets (60m & 90m).',
+    era: 'IRON_AGE',
+    category: 'FOCUS_SUPPORT',
+    footprint: { width: 4, height: 3 },
+    baseCost: 900,
+    upgradeCostMultiplier: 1.0,
+    maxLevel: 1,
+    unlockRequirements: {
+      minPlayerLevel: 36,
+      minTotalFocusMinutes: 6000,
+      minEra: 'IRON_AGE',
+      requiredVillagers: 25,
+      requiredRoles: ['metallurgist', 'broker', 'architect'],
+      prerequisiteBuildingIds: ['iron_hall', 'iron_chronicle_archive'],
+    },
+    effects: [
+      {
+        type: 'FOCUS_FEATURE_UNLOCK',
+        featureId: 'focus_preset_iron_deep',
+      },
+    ],
+    iconIdentifier: 'landmark',
+  },
+
+  // --- Category: ECONOMY_EFFECT ---
+  {
+    id: 'iron_watermill',
+    name: 'Watermill',
+    description: 'Water-driven mill powering grain and timber works (+0.4% additive Focus Coins per level).',
+    era: 'IRON_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 2, height: 3 },
+    baseCost: 85,
+    upgradeCostMultiplier: 1.19,
+    maxLevel: 15,
+    unlockRequirements: {
+      minPlayerLevel: 26,
+      minTotalFocusMinutes: 3600,
+      minEra: 'IRON_AGE',
+      prerequisiteBuildingIds: ['iron_hall'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.004,
+      },
+    ],
+    iconIdentifier: 'cog',
+  },
+  {
+    id: 'iron_quarry',
+    name: 'Stone Quarry',
+    description: 'Stepped masonry quarry cutting dressed stone blocks (+0.4% additive Focus Coins per level).',
+    era: 'IRON_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 3 },
+    baseCost: 90,
+    upgradeCostMultiplier: 1.19,
+    maxLevel: 15,
+    unlockRequirements: {
+      minPlayerLevel: 28,
+      minTotalFocusMinutes: 4000,
+      minEra: 'IRON_AGE',
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.004,
+      },
+    ],
+    iconIdentifier: 'pickaxe',
+  },
+  {
+    id: 'iron_canal_wharf',
+    name: 'Canal Wharf',
+    description: 'Quayside cargo dock moving bulk stone and iron goods (+0.5% additive Focus Coins per level).',
+    era: 'IRON_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 2 },
+    baseCost: 105,
+    upgradeCostMultiplier: 1.19,
+    maxLevel: 15,
+    unlockRequirements: {
+      minPlayerLevel: 30,
+      minTotalFocusMinutes: 4500,
+      minEra: 'IRON_AGE',
+      prerequisiteBuildingIds: ['iron_quarry'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.005,
+      },
+    ],
+    iconIdentifier: 'ship',
+  },
+  {
+    id: 'iron_foundry',
+    name: 'Iron Foundry',
+    description: 'High-heat blast furnace smelting iron blooms and tools (+0.5% additive Focus Coins per level).',
+    era: 'IRON_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 2 },
+    baseCost: 110,
+    upgradeCostMultiplier: 1.19,
+    maxLevel: 15,
+    unlockRequirements: {
+      minPlayerLevel: 33,
+      minTotalFocusMinutes: 5200,
+      minEra: 'IRON_AGE',
+      requiredRoles: ['metallurgist'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.005,
+      },
+    ],
+    iconIdentifier: 'flame',
+  },
+  {
+    id: 'iron_guildhouse',
+    name: 'Iron Guildhouse',
+    description: 'Organized trade & metallurgy guildhall coordinating civic contracts (+0.6% additive Focus Coins per level).',
+    era: 'IRON_AGE',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 3 },
+    baseCost: 130,
+    upgradeCostMultiplier: 1.19,
+    maxLevel: 15,
+    unlockRequirements: {
+      minPlayerLevel: 36,
+      minTotalFocusMinutes: 6000,
+      minEra: 'IRON_AGE',
+      requiredVillagers: 24,
+      requiredRoles: ['metallurgist'],
+    },
+    effects: [
+      {
+        type: 'COIN_BONUS',
+        rate: 0.006,
+      },
+    ],
+    iconIdentifier: 'shield',
+  },
+]);
+
 export const ALL_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze([
   ...STONE_AGE_BUILDING_DEFINITIONS,
   ...BRONZE_AGE_BUILDING_DEFINITIONS,
+  ...IRON_AGE_BUILDING_DEFINITIONS,
 ]);
 
 /** Fast lookup map indexed by definition ID */

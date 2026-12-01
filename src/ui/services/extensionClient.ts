@@ -84,6 +84,7 @@ import {
   CHUNK_HEIGHT,
   INITIAL_CHUNK_COUNT,
   ERA_ADVANCE_ENABLED,
+  IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
 } from '../../core/civilization/constants.ts';
 import { isValidCoordinate } from '../../core/civilization/placementValidator.ts';
 import { evaluateExpansion } from '../../core/civilization/landExpansion.ts';
@@ -102,13 +103,18 @@ import {
 import {
   BRONZE_LONGHOUSE_DEFINITION_ID,
   BronzeVillager,
+  IRON_HALL_DEFINITION_ID,
+  IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
   applyBronzeRecruitment,
+  applyIronRecruitment,
   applyRecruitment,
   evaluateBronzeRecruitment,
+  evaluateIronRecruitment,
   evaluateRecruitment,
   findBronzeLonghouse,
+  findIronHall,
   findVillageCave,
 } from '../../core/civilization/villager.ts';
 import {
@@ -128,6 +134,7 @@ import {
 import {
   isAnyVillagerRole,
   isBronzeVillagerRole,
+  isIronVillagerRole,
   isVillagerRole,
 } from '../components/civilization/spriteRegistry.ts';
 import { calculatePlayerLevel } from '../../core/economy/levelSystem.ts';
@@ -531,6 +538,8 @@ function getMockEraAdvanceEvaluation(nowMs: number) {
     era: mockCivilizationState.era,
     buildings: mockCivilizationState.buildings,
     villagers: mockCivilizationState.villagers,
+    bronzeVillagers: mockCivilizationState.bronzeVillagers,
+    ironVillagers: mockCivilizationState.ironVillagers,
     jobs: mockCivilizationState.jobs,
     founderRole: mockCivilizationState.founderRole,
     landExpansions,
@@ -990,7 +999,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
             mockCivilizationState.jobs,
             mockCivilizationState.founderRole,
             mockCivilizationState.era,
-            mockCivilizationState.bronzeVillagers
+            mockCivilizationState.bronzeVillagers,
+            mockCivilizationState.ironVillagers
           );
           const rewardResult = rewardEngine.calculateReward({
             mode: 'COUNTDOWN',
@@ -1115,6 +1125,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           villagers: mockCivilizationState.villagers,
           founderRole: mockCivilizationState.founderRole,
           bronzeVillagers: mockCivilizationState.bronzeVillagers,
+          ironVillagers: mockCivilizationState.ironVillagers,
           assignedJobIds: payload.assignedJobIds,
         });
         if (!validation.valid) {
@@ -1158,7 +1169,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           mockCivilizationState.jobs,
           mockCivilizationState.founderRole,
           mockCivilizationState.era,
-          mockCivilizationState.bronzeVillagers
+          mockCivilizationState.bronzeVillagers,
+          mockCivilizationState.ironVillagers
         );
         const coinBonusFactor = getCoinBonusMultiplier(coinBonuses);
         initialCoins =
@@ -1257,7 +1269,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           mockCivilizationState.jobs,
           mockCivilizationState.founderRole,
           mockCivilizationState.era,
-          mockCivilizationState.bronzeVillagers
+          mockCivilizationState.bronzeVillagers,
+          mockCivilizationState.ironVillagers
         );
         const coinBonusFactor = getCoinBonusMultiplier(coinBonuses);
 
@@ -1593,7 +1606,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         mockCivilizationState.jobs,
         mockCivilizationState.founderRole,
         mockCivilizationState.era,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       let coinsEarned = 0;
       let xpEarned = 0;
@@ -2100,6 +2114,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         villagers: mockCivilizationState.villagers,
         founderRole: mockCivilizationState.founderRole,
         bronzeVillagers: mockCivilizationState.bronzeVillagers,
+        ironVillagers: mockCivilizationState.ironVillagers,
       });
 
       if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
@@ -2204,7 +2219,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const totalCrew = getTotalVillagerCount(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       if (totalCrew < placeSpec.crew) {
         return {
@@ -2221,7 +2237,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const placeBuffSummary = getVillagerBuffSummary(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       const placeCost = applyCostDiscount(def.baseCost, placeBuffSummary.placeDiscountRate);
       const placeDurationSeconds = applyDurationDiscount(
@@ -2298,6 +2315,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         grid: mockGridMap.toSnapshot(),
         buildings: [...mockCivilizationState.buildings, newBuilding],
         bronzeVillagers: mockCivilizationState.bronzeVillagers ?? [],
+        ironVillagers: mockCivilizationState.ironVillagers ?? [],
         jobs: nextJobs,
         lastUpdated: now,
       };
@@ -2357,6 +2375,19 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
 
+      const ironVillagerCount = mockCivilizationState.ironVillagers?.length ?? 0;
+      if (
+        existingInstance.definitionId === IRON_HALL_DEFINITION_ID &&
+        ironVillagerCount > 0
+      ) {
+        return {
+          success: false,
+          error: `Cannot demolish Iron Hall while ${ironVillagerCount} Iron villagers live in it.`,
+          errorCode: 'CIV_IRON_HALL_HAS_VILLAGERS',
+          errorParams: { count: ironVillagerCount },
+        };
+      }
+
       const removeOp = mockGridMap.removeBuilding(buildingInstanceId);
       if (!removeOp.success) {
         return {
@@ -2385,7 +2416,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const totalCrew = getTotalVillagerCount(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       const nextJobs = assignJobsFifo(remainingJobs, totalCrew).jobs;
 
@@ -2457,12 +2489,14 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const totalCrew = getTotalVillagerCount(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       const buffSummary = getVillagerBuffSummary(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       const effectiveMaxLevel = getEffectiveMaxLevel(definition, mockCivilizationState.era);
       const evalResult = evaluateBuildingUpgrade({
@@ -2656,7 +2690,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const expandBuffSummary = getVillagerBuffSummary(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       const clearingCount = getClearingOrigins(existingJobs).length;
       const evalResult = evaluateExpansion({
@@ -2693,7 +2728,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const totalCrew = getTotalVillagerCount(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       if (totalCrew < EXPAND_JOB_SPEC.crew) {
         return {
@@ -2717,6 +2753,11 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       mockState.economy.focusCoins -= evalResult.cost;
 
       const originCopy = { x: payload.origin.x, y: payload.origin.y };
+      const expandDurationSeconds = applyDurationDiscount(
+        EXPAND_JOB_SPEC.durationSeconds,
+        expandBuffSummary.expandTimeDiscountRate,
+        IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS
+      );
       const rawJob: ConstructionJob = {
         id: `job_${now}_${Math.random().toString(36).slice(2, 8)}`,
         kind: 'expand',
@@ -2724,8 +2765,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         origin: originCopy,
         purchaseIndex: evalResult.purchaseIndex,
         crewRequired: EXPAND_JOB_SPEC.crew,
-        totalSeconds: EXPAND_JOB_SPEC.durationSeconds,
-        remainingSeconds: EXPAND_JOB_SPEC.durationSeconds,
+        totalSeconds: expandDurationSeconds,
+        remainingSeconds: expandDurationSeconds,
         paidCoins: evalResult.cost,
         createdAt: now,
       };
@@ -2817,9 +2858,10 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const totalCrew = getTotalVillagerCount(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
-      const nextJobs = assignJobsFifo(existingJobs.filter((j) => !cancelledSet.has(j.id)), totalCrew).jobs;
+      const nextJobs = assignJobsFifo(remainingJobs, totalCrew).jobs;
 
       mockCivilizationState = {
         ...mockCivilizationState,
@@ -2858,7 +2900,118 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const role = payload.role;
       const currentVillagers = mockCivilizationState.villagers ?? [];
       const currentBronzeVillagers = mockCivilizationState.bronzeVillagers ?? [];
+      const currentIronVillagers = mockCivilizationState.ironVillagers ?? [];
       const existingJobs = mockCivilizationState.jobs ?? [];
+      const recruitBuffSummary = getVillagerBuffSummary(
+        currentVillagers,
+        mockCivilizationState.founderRole,
+        currentBronzeVillagers,
+        currentIronVillagers
+      );
+
+      if (isIronVillagerRole(role)) {
+        const ironHallBuilding = findIronHall(mockCivilizationState.buildings, existingJobs);
+        const evalResult = evaluateIronRecruitment({
+          ironHallBuilding,
+          ironVillagers: currentIronVillagers,
+          playerCoins: mockState.economy.focusCoins,
+          role,
+          era: mockCivilizationState.era,
+          recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
+        });
+
+        if (!evalResult.canRecruit) {
+          switch (evalResult.reason) {
+            case 'CIV_IRON_VILLAGER_ERA_LOCKED':
+              return {
+                success: false,
+                error: `Recruiting Iron villagers requires IRON_AGE (current: ${mockCivilizationState.era}).`,
+                errorCode: 'CIV_IRON_VILLAGER_ERA_LOCKED',
+                errorParams: {
+                  currentEra: mockCivilizationState.era,
+                },
+              };
+            case 'CIV_NO_IRON_HALL':
+              return {
+                success: false,
+                error: 'You need a completed Iron Hall to recruit Iron Age specialists.',
+                errorCode: 'CIV_NO_IRON_HALL',
+              };
+            case 'CIV_IRON_VILLAGER_CAPACITY_REACHED':
+              return {
+                success: false,
+                error: `Iron Hall capacity reached (${evalResult.currentCount}/${evalResult.capacity}). Upgrade your Iron Hall to house more Iron villagers.`,
+                errorCode: 'CIV_IRON_VILLAGER_CAPACITY_REACHED',
+                errorParams: {
+                  currentCount: evalResult.currentCount,
+                  capacity: evalResult.capacity,
+                },
+              };
+            case 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED':
+              return {
+                success: false,
+                error: `Role limit reached for ${role} (${evalResult.roleCount ?? 4}/${evalResult.roleCap ?? 4}).`,
+                errorCode: 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED',
+                errorParams: {
+                  role,
+                  count: evalResult.roleCount ?? 4,
+                  cap: evalResult.roleCap ?? 4,
+                },
+              };
+            case 'CIV_VILLAGER_INSUFFICIENT_COINS':
+              return {
+                success: false,
+                error: `Insufficient coins: recruiting a villager costs ${evalResult.cost} Coins (current balance: ${mockState.economy.focusCoins}).`,
+                errorCode: 'CIV_VILLAGER_INSUFFICIENT_COINS',
+                errorParams: {
+                  cost: evalResult.cost,
+                  balance: mockState.economy.focusCoins,
+                },
+              };
+            default:
+              return {
+                success: false,
+                error: 'RECRUIT_VILLAGER requires a valid villager role.',
+                errorCode: 'CIV_INVALID_VILLAGER_ROLE',
+              };
+          }
+        }
+
+        const villager: IronVillager = {
+          id: `vil_${now}_${Math.random().toString(36).slice(2, 8)}`,
+          role,
+          recruitedAt: now,
+        };
+
+        mockState.economy.focusCoins -= evalResult.cost;
+        const nextIronVillagers = applyIronRecruitment(currentIronVillagers, villager);
+        const nextTotalCrew = getTotalVillagerCount(
+          currentVillagers,
+          mockCivilizationState.founderRole,
+          currentBronzeVillagers,
+          nextIronVillagers
+        );
+        const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
+        mockCivilizationState = {
+          ...mockCivilizationState,
+          ironVillagers: nextIronVillagers,
+          jobs: nextJobs,
+          lastUpdated: now,
+        };
+        syncMockAwards(now);
+
+        const resData: RecruitVillagerResponseData = {
+          villager,
+          civilizationState: mockCivilizationState,
+          economy: { ...mockState.economy },
+          cost: evalResult.cost,
+        };
+
+        return {
+          success: true,
+          data: resData as unknown as T,
+        };
+      }
 
       if (isBronzeVillagerRole(role)) {
         const longhouseBuilding = findBronzeLonghouse(mockCivilizationState.buildings, existingJobs);
@@ -2868,6 +3021,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           playerCoins: mockState.economy.focusCoins,
           role,
           era: mockCivilizationState.era,
+          recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
         });
 
         if (!evalResult.canRecruit) {
@@ -2938,7 +3092,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         const nextTotalCrew = getTotalVillagerCount(
           currentVillagers,
           mockCivilizationState.founderRole,
-          nextBronzeVillagers
+          nextBronzeVillagers,
+          currentIronVillagers
         );
         const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
         mockCivilizationState = {
@@ -2969,6 +3124,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         founderRole: mockCivilizationState.founderRole,
         playerCoins: mockState.economy.focusCoins,
         role,
+        recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
       });
 
       if (!evalResult.canRecruit) {
@@ -3019,7 +3175,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const nextTotalCrew = getTotalVillagerCount(
         nextVillagers,
         mockCivilizationState.founderRole,
-        currentBronzeVillagers
+        currentBronzeVillagers,
+        currentIronVillagers
       );
       const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
       mockCivilizationState = {
@@ -3075,7 +3232,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const nextTotalCrew = getTotalVillagerCount(
         mockCivilizationState.villagers,
         role,
-        mockCivilizationState.bronzeVillagers
+        mockCivilizationState.bronzeVillagers,
+        mockCivilizationState.ironVillagers
       );
       const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
       mockCivilizationState = {

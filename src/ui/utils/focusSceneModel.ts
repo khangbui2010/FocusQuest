@@ -304,6 +304,9 @@ export function buildFocusSceneModel(
   const rawBronzeVillagers = Array.isArray(civilizationState?.bronzeVillagers)
     ? civilizationState!.bronzeVillagers
     : [];
+  const rawIronVillagers = Array.isArray(civilizationState?.ironVillagers)
+    ? civilizationState!.ironVillagers
+    : [];
 
   const rawJobs = Array.isArray(civilizationState?.jobs)
     ? civilizationState!.jobs
@@ -335,11 +338,12 @@ export function buildFocusSceneModel(
 
   const builtIds = new Set(buildings.map((b) => b.definitionId));
 
-  // Include Founder Villager (if selected) and Bronze Age specialists, deterministically sorted & capped at 6
+  // Include Founder Villager (if selected), Bronze Age, and Iron Age specialists, deterministically sorted & capped at 6
   const effectiveVillagers = getEffectiveVillagersForDisplay(
     rawVillagers,
     civilizationState?.founderRole,
-    rawBronzeVillagers
+    rawBronzeVillagers,
+    rawIronVillagers
   );
   const validVillagers = effectiveVillagers
     .filter(isValidVillagerInstance)
@@ -485,28 +489,35 @@ export function getSceneVillagerRoute(
     (villager.role === 'crafter' ||
       villager.role === 'woodworker' ||
       villager.role === 'smith' ||
-      villager.role === 'mason');
+      villager.role === 'mason' ||
+      villager.role === 'metallurgist' ||
+      villager.role === 'architect');
 
   const toolTileIndex =
-    showTool && (villager.role === 'crafter' || villager.role === 'smith')
+    showTool && (villager.role === 'crafter' || villager.role === 'smith' || villager.role === 'metallurgist')
       ? 117
       : showTool && villager.role === 'woodworker'
       ? 119
-      : showTool && villager.role === 'mason'
+      : showTool && (villager.role === 'mason' || villager.role === 'architect')
       ? 118
       : undefined;
 
   const toolKind: ToolKind | undefined =
-    showTool && (villager.role === 'crafter' || villager.role === 'smith')
+    showTool && (villager.role === 'crafter' || villager.role === 'smith' || villager.role === 'metallurgist')
       ? 'hammer'
       : showTool && villager.role === 'woodworker'
       ? 'axe'
-      : showTool && villager.role === 'mason'
+      : showTool && (villager.role === 'mason' || villager.role === 'architect')
       ? 'pickaxe'
       : undefined;
 
   const toolSide =
-    showTool && (villager.role === 'crafter' || villager.role === 'smith' || villager.role === 'mason')
+    showTool &&
+    (villager.role === 'crafter' ||
+      villager.role === 'smith' ||
+      villager.role === 'mason' ||
+      villager.role === 'metallurgist' ||
+      villager.role === 'architect')
       ? 'right'
       : showTool && villager.role === 'woodworker'
       ? 'left'

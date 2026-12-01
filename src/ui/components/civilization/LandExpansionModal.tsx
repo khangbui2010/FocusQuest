@@ -1,6 +1,10 @@
 import React from 'react';
 import { X, Compass, Coins, ShieldAlert, Award, Wallet, Users } from 'lucide-react';
-import { CHUNK_HEIGHT, CHUNK_WIDTH } from '../../../core/civilization/constants.ts';
+import {
+  CHUNK_HEIGHT,
+  CHUNK_WIDTH,
+  IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
+} from '../../../core/civilization/constants.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import {
   evaluateExpansion,
@@ -10,8 +14,15 @@ import {
   EXPAND_JOB_SPEC,
   getTotalVillagerCount,
 } from '../../../core/civilization/jobs.ts';
-import { BronzeVillager, Villager } from '../../../core/civilization/villager.ts';
-import { getVillagerBuffSummary } from '../../../core/civilization/villagerBuffs.ts';
+import {
+  BronzeVillager,
+  IronVillager,
+  Villager,
+} from '../../../core/civilization/villager.ts';
+import {
+  applyDurationDiscount,
+  getVillagerBuffSummary,
+} from '../../../core/civilization/villagerBuffs.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon, VillagerRole } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
 import { formatRewardAmount } from '../../utils/formatters.ts';
@@ -25,6 +36,7 @@ export interface LandExpansionModalProps {
   playerCoins: number;
   villagers?: readonly Villager[];
   bronzeVillagers?: readonly BronzeVillager[];
+  ironVillagers?: readonly IronVillager[];
   founderRole?: VillagerRole | null;
   onConfirm: (origin: GridCoordinate) => Promise<void>;
   onClose: () => void;
@@ -39,6 +51,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   playerCoins,
   villagers = [],
   bronzeVillagers = [],
+  ironVillagers = [],
   founderRole = null,
   onConfirm,
   onClose,
@@ -48,8 +61,18 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
 
   if (!isOpen || !selectedOrigin) return null;
 
-  const buffSummary = getVillagerBuffSummary(villagers, founderRole, bronzeVillagers);
-  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers);
+  const buffSummary = getVillagerBuffSummary(
+    villagers,
+    founderRole,
+    bronzeVillagers,
+    ironVillagers
+  );
+  const totalCrew = getTotalVillagerCount(
+    villagers,
+    founderRole,
+    bronzeVillagers,
+    ironVillagers
+  );
   const evaluation = evaluateExpansion({
     chunkCount: chunksCount,
     playerLevel,
@@ -62,7 +85,16 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   const hasEnoughLevel = playerLevel >= evaluation.requiredLevel;
   const hasEnoughCoins = playerCoins >= evaluation.cost;
   const hasEnoughCrew = totalCrew >= EXPAND_JOB_SPEC.crew;
-  const clearingMinutes = formatJobDurationMinutes(EXPAND_JOB_SPEC.durationSeconds);
+  const effectiveExpandSeconds = applyDurationDiscount(
+    EXPAND_JOB_SPEC.durationSeconds,
+    buffSummary.expandTimeDiscountRate,
+    IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS
+  );
+  const hasArchitectDiscount =
+    buffSummary.expandTimeDiscountRate > 0 &&
+    effectiveExpandSeconds < EXPAND_JOB_SPEC.durationSeconds;
+  const baseClearingMinutes = formatJobDurationMinutes(EXPAND_JOB_SPEC.durationSeconds);
+  const clearingMinutes = formatJobDurationMinutes(effectiveExpandSeconds);
   const canConfirmExpand = evaluation.canExpand && hasEnoughCrew;
 
   const failureMessage = !evaluation.canExpand
@@ -210,22 +242,42 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                 <Users className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                 <span>{t('civ.expand.clearingLabel')}</span>
               </span>
-              <span
-                data-testid="expand-clearing-spec"
-                className={`inline-flex items-center gap-1 font-semibold tabular-nums ${
-                  hasEnoughCrew
-                    ? 'text-slate-800 dark:text-slate-200'
-                    : 'text-rose-600 dark:text-rose-400'
-                }`}
-              >
-                <ClockTileIcon tileIndex={CLOCK_TILE_INDEX.CLOCK} size={11} />
-                <span>
-                  {t('civ.expand.clearingValue', {
-                    crew: EXPAND_JOB_SPEC.crew,
-                    minutes: clearingMinutes,
-                  })}
+              <div className="flex flex-col items-end gap-0.5 tabular-nums">
+                <span
+                  data-testid="expand-clearing-spec"
+                  className={`inline-flex items-center gap-1 font-semibold ${
+                    hasEnoughCrew
+                      ? 'text-slate-800 dark:text-slate-200'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  <ClockTileIcon tileIndex={CLOCK_TILE_INDEX.CLOCK} size={11} />
+                  <span>
+                    {t('civ.expand.clearingValue', {
+                      crew: EXPAND_JOB_SPEC.crew,
+                      minutes: clearingMinutes,
+                    })}
+                  </span>
                 </span>
-              </span>
+                {hasArchitectDiscount && (
+                  <div className="flex items-center gap-1 text-[10px]">
+                    <span
+                      data-testid="expand-base-duration-strike"
+                      className="line-through text-slate-400 dark:text-slate-500"
+                    >
+                      {`${baseClearingMinutes}m`}
+                    </span>
+                    <span
+                      data-testid="expand-architect-discount-badge"
+                      className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold"
+                    >
+                      {t('civ.expand.architectDiscountBadge', {
+                        rate: formatRewardAmount(buffSummary.expandTimeDiscountRate * 100),
+                      })}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Balance */}

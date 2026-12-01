@@ -1,4 +1,4 @@
-import type { VillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
+import type { AnyVillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
 import type { CivilizationState } from '../core/civilization/civilizationState.ts';
 import type { EraAdvanceEvaluation } from '../core/civilization/eraRules.ts';
 import type { PlayerEconomy } from '../types/economy.ts';
@@ -17,6 +17,8 @@ export type DevPresetId =
   | 'mid_stone'
   | 'era_ready'
   | 'bronze_started'
+  | 'iron_ready'
+  | 'iron_started'
   | 'full_jobs'
   | 'late_stone';
 
@@ -25,6 +27,8 @@ export const DEV_PRESET_IDS: readonly DevPresetId[] = [
   'mid_stone',
   'era_ready',
   'bronze_started',
+  'iron_ready',
+  'iron_started',
   'full_jobs',
   'late_stone',
 ];
@@ -108,9 +112,9 @@ export interface DevPayloadByAction {
   DEV_PLACE_FREE_BUILDING: { definitionId: string };
   DEV_MAX_BUILDINGS: undefined;
   DEV_UNLOCK_LAND: { chunks: 1 | 3 };
-  DEV_RECRUIT_FREE: { role: VillagerRole };
+  DEV_RECRUIT_FREE: { role: AnyVillagerRole };
   DEV_FILL_ALL_ROLES: undefined;
-  DEV_MEET_ERA_REQUIREMENTS: undefined;
+  DEV_MEET_ERA_REQUIREMENTS: { targetEra?: 'BRONZE_AGE' | 'IRON_AGE' } | undefined;
   DEV_SET_ERA_ADVANCE_OVERRIDE: { enabled: boolean | null };
   DEV_COMPLETE_ALL_QUESTS: undefined;
   DEV_ROLLOVER_QUESTS: { period: QuestPeriod };

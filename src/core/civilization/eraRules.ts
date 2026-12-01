@@ -16,17 +16,25 @@ import {
   isEraUnlocked,
 } from './buildingTypes.ts';
 import { getBuildingDefinition } from './buildingCatalog.ts';
-import { Villager } from './villager.ts';
-import { getVillagerRoleCounts } from './villagerBuffs.ts';
+import { BronzeVillager, IronVillager, Villager } from './villager.ts';
 import {
-  VILLAGER_ROLES,
+  getBronzeVillagerRoleCounts,
+  getIronVillagerRoleCounts,
+  getVillagerRoleCounts,
+} from './villagerBuffs.ts';
+import {
+  AnyVillagerRole,
   VillagerRole,
+  isBronzeVillagerRole,
+  isIronVillagerRole,
+  isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import { ConstructionJob, isBuildingUnderConstruction } from './jobs.ts';
 import type { CivilizationState } from './civilizationState.ts';
 import { AppError } from '../../types/errors.ts';
 import {
   BRONZE_AGE_COIN_BONUS_CAP,
+  IRON_AGE_COIN_BONUS_CAP,
   STONE_AGE_COIN_BONUS_CAP,
 } from './constants.ts';
 
@@ -44,8 +52,8 @@ export interface EraLevelRule {
 export const ERA_LEVEL_RULES: Readonly<Record<CivilizationEra, EraLevelRule>> = Object.freeze({
   STONE_AGE: Object.freeze({ era: 'STONE_AGE', upgradeCap: 5, entryFloor: 1, provisional: false }),
   BRONZE_AGE: Object.freeze({ era: 'BRONZE_AGE', upgradeCap: 10, entryFloor: 5, provisional: false }),
+  IRON_AGE: Object.freeze({ era: 'IRON_AGE', upgradeCap: 15, entryFloor: 1, provisional: false }),
   // Provisional caps for unimplemented future eras:
-  IRON_AGE: Object.freeze({ era: 'IRON_AGE', upgradeCap: 15, entryFloor: 1, provisional: true }),
   MEDIEVAL: Object.freeze({ era: 'MEDIEVAL', upgradeCap: 20, entryFloor: 1, provisional: true }),
   EARLY_MODERN: Object.freeze({ era: 'EARLY_MODERN', upgradeCap: 30, entryFloor: 1, provisional: true }),
   MODERN: Object.freeze({ era: 'MODERN', upgradeCap: 40, entryFloor: 1, provisional: true }),
@@ -60,7 +68,7 @@ export interface EraAdvanceBuildingRequirement {
 }
 
 export interface EraAdvanceVillagerRequirement {
-  readonly role: VillagerRole;
+  readonly role: AnyVillagerRole;
   readonly minCount: number;
 }
 
@@ -97,13 +105,43 @@ export const STONE_TO_BRONZE_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Obje
   ]),
 });
 
+export const BRONZE_TO_IRON_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Object.freeze({
+  fromEra: 'BRONZE_AGE',
+  nextEra: 'IRON_AGE',
+  minPlayerLevel: 27,
+  minTotalFocusMinutes: 3600,
+  minLandExpansions: 8,
+  feeCoins: 2000,
+  buildingRequirements: Object.freeze([
+    Object.freeze({ definitionId: 'bronze_apiary', minCount: 1, minLevel: 1 }),
+    Object.freeze({ definitionId: 'bronze_watchtower', minCount: 1, minLevel: 1 }),
+    Object.freeze({ definitionId: 'bronze_longhouse', minCount: 1, minLevel: 5 }),
+    Object.freeze({ definitionId: 'bronze_scribe_hall', minCount: 1, minLevel: 1 }),
+    Object.freeze({ definitionId: 'bronze_town_hall', minCount: 1, minLevel: 1 }),
+    Object.freeze({ definitionId: 'bronze_market_stall', minCount: 2, minLevel: 10 }),
+    Object.freeze({ definitionId: 'bronze_irrigated_field', minCount: 2, minLevel: 10 }),
+    Object.freeze({ definitionId: 'bronze_grain_silo', minCount: 2, minLevel: 10 }),
+    Object.freeze({ definitionId: 'bronze_craft_workshop', minCount: 2, minLevel: 10 }),
+    Object.freeze({ definitionId: 'bronze_forge', minCount: 2, minLevel: 10 }),
+  ]),
+  villagerRequirements: Object.freeze([
+    Object.freeze({ role: 'crafter', minCount: 1 }),
+    Object.freeze({ role: 'elder', minCount: 1 }),
+    Object.freeze({ role: 'woodworker', minCount: 1 }),
+    Object.freeze({ role: 'smith', minCount: 1 }),
+    Object.freeze({ role: 'merchant', minCount: 1 }),
+    Object.freeze({ role: 'mason', minCount: 1 }),
+  ]),
+});
+
 const ERA_ADVANCE_REQUIREMENTS_MAP: Readonly<Partial<Record<CivilizationEra, EraAdvanceRequirements>>> = {
   STONE_AGE: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
+  BRONZE_AGE: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
 };
 
 export type EraAdvanceCheckId =
   | `building:${string}`
-  | `villager:${VillagerRole}`
+  | `villager:${AnyVillagerRole}`
   | 'land_expansions'
   | 'player_level'
   | 'total_focus_minutes'
@@ -120,6 +158,8 @@ export interface EvaluateEraAdvanceInput {
   readonly era: CivilizationEra | unknown;
   readonly buildings: readonly BuildingInstance[] | null | undefined;
   readonly villagers?: readonly Villager[] | null;
+  readonly bronzeVillagers?: readonly BronzeVillager[] | null;
+  readonly ironVillagers?: readonly IronVillager[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly landExpansions?: number;
@@ -148,14 +188,17 @@ export function getEraUpgradeCap(era: CivilizationEra | unknown): number {
 
 /**
  * Returns the maximum cumulative Focus CoinBonus fraction allowed during `era`
- * (e.g. +150% = 1.5 for STONE_AGE, +250% = 2.5 for BRONZE_AGE).
+ * (e.g. +150% = 1.5 for STONE_AGE, +250% = 2.5 for BRONZE_AGE, +350% = 3.5 for IRON_AGE+).
  * Falls back safely to STONE_AGE_COIN_BONUS_CAP (1.5) on invalid/unknown input.
  */
 export function getEraCoinBonusCap(era: CivilizationEra | unknown): number {
   if (!isValidEraLocal(era) || era === 'STONE_AGE') {
     return STONE_AGE_COIN_BONUS_CAP;
   }
-  return BRONZE_AGE_COIN_BONUS_CAP;
+  if (era === 'BRONZE_AGE') {
+    return BRONZE_AGE_COIN_BONUS_CAP;
+  }
+  return IRON_AGE_COIN_BONUS_CAP;
 }
 
 /**
@@ -268,6 +311,8 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
   const safeBuildings = Array.isArray(input.buildings) ? input.buildings : [];
   const safeJobs = Array.isArray(input.jobs) ? input.jobs : null;
   const roleCounts = getVillagerRoleCounts(input.villagers, input.founderRole);
+  const bronzeRoleCounts = getBronzeVillagerRoleCounts(input.bronzeVillagers);
+  const ironRoleCounts = getIronVillagerRoleCounts(input.ironVillagers);
   const safeLandExpansions = Math.floor(toNonNegativeFinite(input.landExpansions ?? 0));
   const safeLevel = Math.floor(toNonNegativeFinite(input.playerLevel));
   const safeMinutes = toNonNegativeFinite(input.totalFocusMinutes);
@@ -293,7 +338,13 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
   }
 
   for (const vReq of req.villagerRequirements) {
-    const currentCount = VILLAGER_ROLES.includes(vReq.role) ? roleCounts[vReq.role] : 0;
+    const currentCount = isVillagerRole(vReq.role)
+      ? roleCounts[vReq.role]
+      : isBronzeVillagerRole(vReq.role)
+      ? bronzeRoleCounts[vReq.role]
+      : isIronVillagerRole(vReq.role)
+      ? ironRoleCounts[vReq.role]
+      : 0;
     checks.push({
       id: `villager:${vReq.role}`,
       current: currentCount,

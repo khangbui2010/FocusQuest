@@ -6,6 +6,7 @@ import {
   AnyVillagerRole,
   VillagerAnimationName,
   getAnyVillagerSheetUrl,
+  isIronVillagerRole,
 } from './spriteRegistry.ts';
 
 export interface VillagerSpriteProps {
@@ -21,7 +22,7 @@ export interface VillagerSpriteProps {
 }
 
 /**
- * SSR-safe, CSS-stepped sprite renderer for Stone Age & Bronze Age villagers.
+ * SSR-safe, CSS-stepped sprite renderer for Stone Age, Bronze Age, and Iron Age villagers.
  * Uses 64x64 RGBA native sheets (4 columns x 4 rows, 16x16 px cells).
  */
 export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
@@ -59,6 +60,9 @@ export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
       : `fq-villager-steps-${anim.frames} ${durationMs}ms steps(${anim.frames}) infinite`,
     ['--villager-end-x' as string]: `-${anim.frames * sizePx}px`,
     ['--villager-duration' as string]: `${durationMs}ms`,
+    ...(isIronVillagerRole(role)
+      ? { filter: 'hue-rotate(195deg) saturate(0.85) contrast(1.06)' }
+      : {}),
     ...style,
   };
 

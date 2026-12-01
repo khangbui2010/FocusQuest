@@ -9,6 +9,9 @@ import {
   BRONZE_AGE_SPRITE_DATA,
 } from './bronzeSpriteData.ts';
 import {
+  IRON_AGE_SPRITE_DATA,
+} from './ironSpriteData.ts';
+import {
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
   getConstructionSprite as getStoneConstructionSprite,
@@ -18,6 +21,10 @@ import {
   BRONZE_CONSTRUCTION_STAGE_COUNT,
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
 } from './bronzeConstructionSpriteData.ts';
+import {
+  IRON_CONSTRUCTION_STAGE_COUNT,
+  IRON_CONSTRUCTION_SPRITE_STAGES,
+} from './ironConstructionSpriteData.ts';
 import { PixelSprite } from './PixelSprite.tsx';
 import {
   TileImage,
@@ -68,6 +75,9 @@ export {
   BRONZE_AGE_SPRITE_DATA,
   BRONZE_CONSTRUCTION_STAGE_COUNT,
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
+  IRON_AGE_SPRITE_DATA,
+  IRON_CONSTRUCTION_STAGE_COUNT,
+  IRON_CONSTRUCTION_SPRITE_STAGES,
   getCellDecor,
   TERRAIN_DECOR_SEED,
   VillagerSprite,
@@ -140,18 +150,42 @@ export function getBronzeVillagerSheetUrl(role: string): string | null {
   return BRONZE_VILLAGER_SHEETS[role];
 }
 
+export const IRON_VILLAGER_ROLES = ['metallurgist', 'broker', 'architect'] as const;
+export type IronVillagerRole = (typeof IRON_VILLAGER_ROLES)[number];
+
+export const IRON_VILLAGER_SHEETS: Readonly<Record<IronVillagerRole, string>> = Object.freeze({
+  metallurgist: '/assets/sprites/villagers/smith.png',
+  broker: '/assets/sprites/villagers/merchant.png',
+  architect: '/assets/sprites/villagers/mason.png',
+});
+
+export function isIronVillagerRole(role: unknown): role is IronVillagerRole {
+  return (
+    typeof role === 'string' &&
+    (IRON_VILLAGER_ROLES as readonly string[]).includes(role)
+  );
+}
+
+export function getIronVillagerSheetUrl(role: string): string | null {
+  if (!isIronVillagerRole(role)) {
+    return null;
+  }
+  return IRON_VILLAGER_SHEETS[role];
+}
+
 export const ALL_VILLAGER_ROLES = [
   ...VILLAGER_ROLES,
   ...BRONZE_VILLAGER_ROLES,
+  ...IRON_VILLAGER_ROLES,
 ] as const;
 export type AnyVillagerRole = (typeof ALL_VILLAGER_ROLES)[number];
 
 export function isAnyVillagerRole(role: unknown): role is AnyVillagerRole {
-  return isVillagerRole(role) || isBronzeVillagerRole(role);
+  return isVillagerRole(role) || isBronzeVillagerRole(role) || isIronVillagerRole(role);
 }
 
 export function getAnyVillagerSheetUrl(role: string): string | null {
-  return getVillagerSheetUrl(role) ?? getBronzeVillagerSheetUrl(role);
+  return getVillagerSheetUrl(role) ?? getBronzeVillagerSheetUrl(role) ?? getIronVillagerSheetUrl(role);
 }
 
 export function getVillagerAnimation(name: VillagerAnimationName): VillagerAnimationConfig {
@@ -201,17 +235,26 @@ export interface TerrainTileSelection {
 
 /**
  * Safely returns the pixel-art sprite matrix for a registered building ID
- * (Stone Age or Bronze Age). Returns null for unrecognized IDs so callers fall back to icons.
+ * (Stone Age, Bronze Age, or Iron Age). Returns null for unrecognized IDs so callers fall back to icons.
  */
 export function getBuildingSprite(buildingId: string): PixelSpriteMatrix | null {
   if (typeof buildingId !== 'string' || buildingId.length === 0) {
     return null;
   }
-  return STONE_AGE_SPRITE_DATA[buildingId] ?? BRONZE_AGE_SPRITE_DATA[buildingId] ?? null;
+  return (
+    STONE_AGE_SPRITE_DATA[buildingId] ??
+    BRONZE_AGE_SPRITE_DATA[buildingId] ??
+    IRON_AGE_SPRITE_DATA[buildingId] ??
+    null
+  );
 }
 
 export const BRONZE_AGE_BUILDING_IDS: readonly string[] = Object.freeze(
   Object.keys(BRONZE_AGE_SPRITE_DATA)
+);
+
+export const IRON_AGE_BUILDING_IDS: readonly string[] = Object.freeze(
+  Object.keys(IRON_AGE_SPRITE_DATA)
 );
 
 /**
@@ -222,6 +265,16 @@ export function getBronzeBuildingSprite(buildingId: string): PixelSpriteMatrix |
     return null;
   }
   return BRONZE_AGE_SPRITE_DATA[buildingId] ?? null;
+}
+
+/**
+ * Asset lookup for Iron Age building sprites (Milestone 5C-3).
+ */
+export function getIronBuildingSprite(buildingId: string): PixelSpriteMatrix | null {
+  if (typeof buildingId !== 'string' || buildingId.length === 0) {
+    return null;
+  }
+  return IRON_AGE_SPRITE_DATA[buildingId] ?? null;
 }
 
 /**
@@ -250,7 +303,32 @@ export function getBronzeConstructionSprite(
 }
 
 /**
- * Unified 4-stage construction sprite resolver across Stone Age and Bronze Age buildings.
+ * Asset lookup for Milestone 5C-3 Iron Age 4-stage construction sprites.
+ */
+export function getIronConstructionSprite(
+  buildingId: string,
+  stageIndexOrRemaining: number,
+  totalSeconds?: number
+): PixelSpriteMatrix | null {
+  if (typeof buildingId !== 'string' || buildingId.length === 0) {
+    return null;
+  }
+  const stages = IRON_CONSTRUCTION_SPRITE_STAGES[buildingId];
+  if (!stages || stages.length === 0) {
+    return null;
+  }
+  let stageIndex: number;
+  if (typeof totalSeconds === 'number' && Number.isFinite(totalSeconds) && totalSeconds > 0) {
+    stageIndex = getConstructionStageIndex(stageIndexOrRemaining, totalSeconds);
+  } else {
+    const rawIdx = Number.isFinite(stageIndexOrRemaining) ? Math.floor(stageIndexOrRemaining) : 0;
+    stageIndex = Math.max(0, Math.min(stages.length - 1, rawIdx));
+  }
+  return stages[stageIndex] ?? stages[0] ?? null;
+}
+
+/**
+ * Unified 4-stage construction sprite resolver across Stone Age, Bronze Age, and Iron Age buildings.
  */
 export function getConstructionSprite(
   buildingId: string,
@@ -262,7 +340,8 @@ export function getConstructionSprite(
   }
   return (
     getStoneConstructionSprite(buildingId, remaining, total) ??
-    getBronzeConstructionSprite(buildingId, remaining, total)
+    getBronzeConstructionSprite(buildingId, remaining, total) ??
+    getIronConstructionSprite(buildingId, remaining, total)
   );
 }
 

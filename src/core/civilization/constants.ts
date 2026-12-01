@@ -47,8 +47,25 @@ export const VILLAGER_ELDER_UPGRADE_DISCOUNT_RATE = 0.06;
 export const VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP = 0.3;
 export const VILLAGER_COMPLETE_TRIBE_COIN_BONUS = 0.1;
 
-// Milestone 5C-2a: Era Advance feature switch (default OFF until Bronze Age content is ready)
-export const ERA_ADVANCE_ENABLED = false;
+// Milestone 5C-2a / 5C-3: Era Advance feature switch (default OFF in production builds; QA opt-in via VITE_ERA_ADVANCE=true)
+declare const __FQ_ERA_ADVANCE_ENABLED__: boolean | undefined;
+
+export function resolveDefaultEraAdvanceEnabled(): boolean {
+  if (typeof __FQ_ERA_ADVANCE_ENABLED__ === 'boolean') {
+    return __FQ_ERA_ADVANCE_ENABLED__;
+  }
+  if (
+    typeof process !== 'undefined' &&
+    typeof process.env === 'object' &&
+    process.env !== null &&
+    process.env.VITE_ERA_ADVANCE === 'true'
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export const ERA_ADVANCE_ENABLED: boolean = resolveDefaultEraAdvanceEnabled();
 
 // Milestone 5C-2c-1: Bronze Age building placement limits & Era CoinBonus caps
 export const MAX_BRONZE_APIARY_BUILDINGS = 2;
@@ -73,3 +90,25 @@ export const BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE = 0.05;
 export const BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP = 0.2;
 export const BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS = 60;
 export const BRONZE_VILLAGER_GUILD_COIN_BONUS = 0.1;
+
+// Milestone 5C-3: Iron Age building placement limits, Era CoinBonus cap & Iron villager constants
+export const MAX_IRON_AQUEDUCT_BUILDINGS = 2;
+export const MAX_IRON_MILESTONE_ARCH_BUILDINGS = 2;
+export const MAX_IRON_HALL_BUILDINGS = 1;
+export const MAX_IRON_CHRONICLE_ARCHIVE_BUILDINGS = 1;
+export const MAX_IRON_SENATE_BUILDINGS = 1;
+export const MAX_IRON_ECONOMY_EFFECT_BUILDINGS = 2;
+export const IRON_HALL_SLOTS_PER_LEVEL = 2;
+export const IRON_AGE_COIN_BONUS_CAP = 3.5; // +350%
+
+export const IRON_VILLAGER_BASE_RECRUIT_COST = 200;
+export const IRON_VILLAGER_RECRUIT_COST_RATIO = 1.2;
+export const IRON_VILLAGER_MAX_PER_ROLE = 4;
+export const IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE = 0.05;
+export const IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP = 0.2;
+export const IRON_VILLAGER_BROKER_COIN_BONUS_RATE = 0.05;
+export const IRON_VILLAGER_BROKER_COIN_BONUS_CAP = 0.2;
+export const IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE = 0.05;
+export const IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP = 0.2;
+export const IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS = 60;
+export const IRON_VILLAGER_GUILD_COIN_BONUS = 0.1;
