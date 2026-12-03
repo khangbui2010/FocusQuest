@@ -14,7 +14,7 @@ import { isBuildingDefinitionUpgradeable } from '../civilization/buildingUpgrade
 import { INITIAL_CHUNK_COUNT } from '../civilization/constants.ts';
 import { evaluateEraAdvance, getEffectiveMaxLevel } from '../civilization/eraRules.ts';
 import { getTotalVillagerCount, isBuildingUnderConstruction } from '../civilization/jobs.ts';
-import { IRON_HALL_DEFINITION_ID } from '../civilization/villager.ts';
+import { IRON_HALL_DEFINITION_ID, VILLAGE_DWELLING_DEFINITION_ID } from '../civilization/villager.ts';
 import { getVillagerRoleCounts, hasIronGuildSynergy } from '../civilization/villagerBuffs.ts';
 import { calculatePlayerLevel } from '../economy/levelSystem.ts';
 import { getActiveQuestDefinitions } from '../quests/questEngine.ts';
@@ -157,22 +157,24 @@ export function computeAwardMetrics(
     (b) => b && typeof b === 'object' && !isBuildingUnderConstruction(b.id, civJobs)
   );
   const hasMaxedIronHall = completedIronBuildings.some(
-    (b) => b.definitionId === IRON_HALL_DEFINITION_ID && b.level >= 5
+    (b) =>
+      (b.definitionId === VILLAGE_DWELLING_DEFINITION_ID && b.level >= 11) ||
+      b.definitionId === 'line_aqueduct' ||
+      (b.definitionId === IRON_HALL_DEFINITION_ID && b.level >= 5)
   );
   const hasCompletedIronSenate = completedIronBuildings.some(
-    (b) => b.definitionId === 'iron_senate'
+    (b) =>
+      (b.definitionId === 'line_council' && b.level >= 2) ||
+      b.definitionId === 'iron_senate'
   );
-  const ironEconomyIds = [
-    'iron_watermill',
-    'iron_quarry',
-    'iron_canal_wharf',
-    'iron_foundry',
-    'iron_guildhouse',
-  ] as const;
-  const hasMaxedIronEconomy = ironEconomyIds.every(
-    (defId) =>
-      completedIronBuildings.filter((b) => b.definitionId === defId && b.level >= 15).length >= 2
-  );
+  const totalUnifiedIronLinesLevel = completedIronBuildings
+    .filter((b) => b.definitionId === 'line_aqueduct' || b.definitionId === 'line_guildhouse')
+    .reduce((sum, b) => sum + (Number.isFinite(b.level) ? b.level : 0), 0);
+  const hasMaxedIronEconomy =
+    completedIronBuildings.some((b) => Number.isFinite(b.level) && b.level >= 15) ||
+    (completedIronBuildings.some((b) => b.definitionId === 'line_aqueduct' && b.level >= 5) &&
+      completedIronBuildings.some((b) => b.definitionId === 'line_guildhouse' && b.level >= 5)) ||
+    totalUnifiedIronLinesLevel >= 15;
 
   const metrics: Record<string, number> = {
     focus_hours: lifetimeMinutes,

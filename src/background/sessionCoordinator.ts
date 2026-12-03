@@ -442,6 +442,7 @@ export class SessionCoordinator {
         const civState = sanitizeCivilizationState(rawCiv) ?? createInitialCivilizationState();
         const validation = validateSessionJobAssignment({
           jobs: civState.jobs,
+          buildings: civState.buildings,
           villagers: civState.villagers,
           founderRole: civState.founderRole,
           bronzeVillagers: civState.bronzeVillagers,

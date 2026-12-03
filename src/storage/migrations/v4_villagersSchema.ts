@@ -20,7 +20,7 @@ import { STORAGE_KEYS } from '../storageKeys.ts';
 import { GridMap } from '../../core/civilization/gridMap.ts';
 import { getBuildingDefinition } from '../../core/civilization/buildingCatalog.ts';
 import { calculateTotalBuildingCoinsSpent } from '../../core/civilization/buildingUpgrade.ts';
-import { BuildingInstance } from '../../core/civilization/buildingTypes.ts';
+import { BuildingDefinition, BuildingInstance } from '../../core/civilization/buildingTypes.ts';
 import { GridMapSnapshot } from '../../core/civilization/types.ts';
 import {
   CivilizationState,
@@ -35,6 +35,31 @@ import {
 } from '../../core/civilization/villager.ts';
 import { isVillagerRole } from '../../ui/components/civilization/spriteRegistry.ts';
 import { PlayerEconomy } from '../../types/economy.ts';
+import { LEGACY_BUILDING_SPECS } from './legacyBuildingSpecs.ts';
+
+const LEGACY_V4_CAVE_ID = 'stone_age_study_cave';
+
+function getV4LegacyCaveDefinition(): BuildingDefinition | undefined {
+  const baseDef = getBuildingDefinition(VILLAGE_CAVE_DEFINITION_ID);
+  const legacySpec = LEGACY_BUILDING_SPECS[LEGACY_V4_CAVE_ID];
+  if (!baseDef && !legacySpec) return undefined;
+  return {
+    ...(baseDef ?? {
+      id: LEGACY_V4_CAVE_ID,
+      name: 'Rock Shelter',
+      description: 'Legacy Stone Age shelter.',
+      era: 'STONE_AGE',
+      category: 'FOCUS_SUPPORT',
+      unlockRequirements: { minPlayerLevel: 1, minTotalFocusMinutes: 50, minEra: 'STONE_AGE' },
+      effects: [],
+      iconIdentifier: 'book-open',
+    }),
+    footprint: legacySpec?.footprint ?? baseDef!.footprint,
+    baseCost: legacySpec?.baseCost ?? 12,
+    upgradeCostMultiplier: legacySpec?.upgradeCostMultiplier ?? 1.75,
+    maxLevel: legacySpec?.maxLevel ?? 5,
+  };
+}
 
 interface RawCivilizationCandidate {
   schemaVersion?: unknown;
@@ -110,11 +135,15 @@ export const v4_villagersSchema: Migration = {
 
     if (candidate && reconstructedMap && Array.isArray(candidate.buildings)) {
       const buildings = candidate.buildings as BuildingInstance[];
-      const caveDef = getBuildingDefinition(VILLAGE_CAVE_DEFINITION_ID);
+      const caveDef = getV4LegacyCaveDefinition();
 
       const indexedCaves = buildings
         .map((instance, index) => ({ instance, index }))
-        .filter((entry) => entry.instance?.definitionId === VILLAGE_CAVE_DEFINITION_ID);
+        .filter(
+          (entry) =>
+            entry.instance?.definitionId === VILLAGE_CAVE_DEFINITION_ID ||
+            entry.instance?.definitionId === LEGACY_V4_CAVE_ID
+        );
 
       let keptCaveId: string | null = null;
       let keptCaveInstance: BuildingInstance | undefined;

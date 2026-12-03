@@ -40,7 +40,15 @@ import {
   CivilizationEra,
   isEraUnlocked,
 } from './buildingTypes.ts';
-import { calculateUpgradeCost, getBuildingDefinition } from './buildingCatalog.ts';
+import {
+  calculateUpgradeCost,
+  getBuildingDefinition,
+  getLineTotalEffectAtLevel,
+} from './buildingCatalog.ts';
+import {
+  CivilizationEffectSummary,
+  getEffectiveUpgradeCostDiscountRate,
+} from './civilizationBonusHelper.ts';
 import { getEffectiveMaxLevel } from './eraRules.ts';
 import { applyCostDiscount } from './villagerBuffs.ts';
 import {
@@ -86,8 +94,8 @@ export interface EconomyPlacementLimitCheck {
 
 /**
  * Only ECONOMY_EFFECT categories scale generically by category.
- * Individual building definitions (like stone_age_study_cave) are checked via
- * `isBuildingDefinitionUpgradeable`.
+ * Unified multi-effect lines (`lineEffects.length > 0`) and housing lines are checked
+ * via `isBuildingDefinitionUpgradeable`.
  */
 export function isBuildingCategoryUpgradeable(category: BuildingCategory): boolean {
   return category === 'ECONOMY_EFFECT';
@@ -95,14 +103,16 @@ export function isBuildingCategoryUpgradeable(category: BuildingCategory): boole
 
 /**
  * Determines whether a specific building definition can be upgraded.
- * Includes ECONOMY_EFFECT buildings plus the Meditation Cave (`stone_age_study_cave`)
- * which increases villager capacity per level.
+ * Includes ECONOMY_EFFECT buildings, any unified building line carrying `lineEffects`,
+ * and housing definitions.
  */
 export function isBuildingDefinitionUpgradeable(
-  definition: Pick<BuildingDefinition, 'id' | 'category'>
+  definition: Pick<BuildingDefinition, 'id' | 'category' | 'lineEffects'>
 ): boolean {
   return (
     isBuildingCategoryUpgradeable(definition.category) ||
+    (Array.isArray(definition.lineEffects) && definition.lineEffects.length > 0) ||
+    definition.id === 'line_dwelling' ||
     definition.id === 'stone_age_study_cave' ||
     definition.id === 'bronze_longhouse' ||
     definition.id === 'iron_hall'
@@ -110,22 +120,46 @@ export function isBuildingDefinitionUpgradeable(
 }
 
 /**
- * Returns the maximum number of active instances allowed per building type,
+ * Returns the maximum number of active instances allowed per building type (under optional `era`),
  * or null when unlimited.
- * - Stone Age limits: campfire(3), totem(3), elder_hut(2), study_cave(1), ECONOMY_EFFECT(4)
- * - Bronze Age limits: apiary(2), watchtower(2), longhouse(1), scribe_hall(1), town_hall(1), ECONOMY_EFFECT(2)
- * - Iron Age limits: aqueduct(2), milestone_arch(2), iron_hall(1), chronicle_archive(1), senate(1), ECONOMY_EFFECT(2)
  */
 export function getBuildingPlacementLimit(
-  definition: Pick<BuildingDefinition, 'id' | 'category'> & { readonly era?: CivilizationEra }
+  definition: Pick<BuildingDefinition, 'id' | 'category' | 'buildLimitByEra' | 'unlockEra'> & {
+    readonly era?: CivilizationEra;
+  },
+  era?: CivilizationEra
 ): number | null {
+  if (definition.buildLimitByEra) {
+    const targetEra = era ?? definition.unlockEra ?? definition.era ?? 'STONE_AGE';
+    const byEra = definition.buildLimitByEra[targetEra];
+    if (typeof byEra === 'number' && Number.isFinite(byEra)) {
+      return Math.max(0, Math.floor(byEra));
+    }
+    const unlockEra = definition.unlockEra ?? definition.era;
+    if (unlockEra && isEraUnlocked(targetEra, unlockEra)) {
+      const ironLimit = definition.buildLimitByEra.IRON_AGE;
+      if (typeof ironLimit === 'number' && Number.isFinite(ironLimit)) {
+        return Math.max(0, Math.floor(ironLimit));
+      }
+      const bronzeLimit = definition.buildLimitByEra.BRONZE_AGE;
+      if (typeof bronzeLimit === 'number' && Number.isFinite(bronzeLimit)) {
+        return Math.max(0, Math.floor(bronzeLimit));
+      }
+    }
+    return 0;
+  }
+
   switch (definition.id) {
+    case 'line_hearth':
     case 'stone_age_campfire':
       return MAX_CAMPFIRE_BUILDINGS;
+    case 'line_monument':
     case 'stone_age_totem':
       return MAX_TOTEM_BUILDINGS;
+    case 'line_wisdom':
     case 'stone_age_elder_hut':
       return MAX_ELDER_HUT_BUILDINGS;
+    case 'line_dwelling':
     case 'stone_age_study_cave':
       return MAX_VILLAGE_CAVES;
     case 'bronze_apiary':
@@ -200,10 +234,13 @@ export function getPlacedEconomyBuildingsCount(
  * counting per building type (`definition.id`) independently.
  */
 export function canPlaceAnotherBuildingOfCategory(
-  definition: Pick<BuildingDefinition, 'id' | 'category'> & { readonly era?: CivilizationEra },
-  existingBuildings: readonly BuildingInstance[]
+  definition: Pick<BuildingDefinition, 'id' | 'category' | 'buildLimitByEra' | 'unlockEra'> & {
+    readonly era?: CivilizationEra;
+  },
+  existingBuildings: readonly BuildingInstance[],
+  era?: CivilizationEra
 ): EconomyPlacementLimitCheck {
-  const limit = getBuildingPlacementLimit(definition);
+  const limit = getBuildingPlacementLimit(definition, era);
   if (limit === null) {
     return { allowed: true, limit: null, currentCount: 0 };
   }
@@ -232,26 +269,36 @@ export function getBuildingUpgradeRequiredPlayerLevel(
 }
 
 /**
- * Computes additive CoinBonus rate (e.g. 0.06 = +6%) provided by `definition` at `level`.
+ * Computes additive CoinBonus rate (e.g. 0.065 = +6.5%) provided by `definition` at `level`.
+ * Uses cumulative `lineEffects` COIN_BONUS curve when available, else `effect.rate * level`.
  */
 export function getBuildingCoinBonusRateAtLevel(
-  definition: Pick<BuildingDefinition, 'effects'>,
+  definition: Pick<BuildingDefinition, 'effects' | 'lineEffects'>,
   level: number
 ): number {
   if (!Number.isInteger(level) || level < 1) {
     return 0;
   }
   let total = 0;
+  if (Array.isArray(definition.lineEffects) && definition.lineEffects.length > 0) {
+    for (const eff of definition.lineEffects) {
+      if (eff.lane === 'COIN_BONUS') {
+        total += getLineTotalEffectAtLevel(eff, level);
+      }
+    }
+    return Math.round(total * 1_000_000) / 1_000_000;
+  }
   for (const effect of definition.effects) {
     if (effect.type === 'COIN_BONUS' && Number.isFinite(effect.rate) && effect.rate > 0) {
       total += effect.rate * level;
     }
   }
-  return total;
+  return Math.round(total * 1_000_000) / 1_000_000;
 }
 
 /**
- * Computes total Focus Coins invested into a building at `level` (baseCost + upgrades 1..level-1).
+ * Computes total Focus Coins invested into a building at `level` (baseCost + upgrades 1..level-1),
+ * clamped against `definition.maxLevel` across all eras.
  */
 export function calculateTotalBuildingCoinsSpent(
   definition: BuildingDefinition,
@@ -260,7 +307,11 @@ export function calculateTotalBuildingCoinsSpent(
   if (!Number.isInteger(level) || level < 1) {
     return 0;
   }
-  const clampedLevel = Math.min(level, getEffectiveMaxLevel(definition, definition.era));
+  const maxAllowed =
+    typeof definition.maxLevel === 'number' && Number.isFinite(definition.maxLevel) && definition.maxLevel >= 1
+      ? Math.floor(definition.maxLevel)
+      : getEffectiveMaxLevel(definition, definition.era);
+  const clampedLevel = Math.min(level, maxAllowed);
   let total = definition.baseCost;
   for (let lvl = 1; lvl < clampedLevel; lvl += 1) {
     total += calculateUpgradeCost(definition, lvl);
@@ -328,6 +379,10 @@ export interface EvaluateBuildingUpgradeInput {
   readonly playerCoins: number;
   readonly expectedLevel?: number;
   readonly upgradeDiscountRate?: number;
+  readonly effectSummary?: Pick<
+    CivilizationEffectSummary,
+    'upgradeCostDiscount' | 'upgradeCostDiscountWithIronHeavy'
+  >;
   readonly jobs?: readonly ConstructionJob[];
   readonly totalVillagers?: number;
 }
@@ -346,11 +401,12 @@ export function evaluateBuildingUpgrade(
     playerCoins,
     expectedLevel,
     upgradeDiscountRate = 0,
+    effectSummary,
     jobs,
     totalVillagers,
   } = input;
 
-  const safeDiscountRate =
+  const fallbackDiscountRate =
     typeof upgradeDiscountRate === 'number' && Number.isFinite(upgradeDiscountRate)
       ? Math.min(1, Math.max(0, upgradeDiscountRate))
       : 0;
@@ -364,7 +420,7 @@ export function evaluateBuildingUpgrade(
       maxLevel: definition ? getEffectiveMaxLevel(definition, currentEra) : 0,
       isCategoryUpgradeable: false,
       baseCost: 0,
-      discountRate: safeDiscountRate,
+      discountRate: fallbackDiscountRate,
       cost: 0,
       requiredPlayerLevel: 0,
       shortfallCoins: 0,
@@ -379,6 +435,13 @@ export function evaluateBuildingUpgrade(
     ? getEffectiveTargetLevel(instance, jobs)
     : instance?.level ?? 0;
   const currentCoinBonusRate = getBuildingCoinBonusRateAtLevel(definition, fromLevel);
+  const rawComputedDiscount = effectSummary
+    ? getEffectiveUpgradeCostDiscountRate(effectSummary, fromLevel + 1)
+    : fallbackDiscountRate;
+  const safeDiscountRate =
+    typeof rawComputedDiscount === 'number' && Number.isFinite(rawComputedDiscount)
+      ? Math.min(1, Math.max(0, rawComputedDiscount))
+      : 0;
 
   if (!Number.isInteger(instance.level) || instance.level < 1) {
     return {
@@ -452,6 +515,30 @@ export function evaluateBuildingUpgrade(
     };
   }
 
+  const unlockEra = definition.unlockEra ?? definition.era;
+  if (!isBuildingEraUnlockedForUpgrade(currentEra, unlockEra)) {
+    const nextLevelLocked = fromLevel + 1;
+    const baseCostLocked = calculateUpgradeCost(definition, fromLevel);
+    const costLocked = baseCostLocked > 0 ? applyCostDiscount(baseCostLocked, safeDiscountRate) : 0;
+    const requiredPlayerLevelLocked = getBuildingUpgradeRequiredPlayerLevel(definition, fromLevel);
+    const nextCoinBonusRateLocked = getBuildingCoinBonusRateAtLevel(definition, nextLevelLocked);
+    return {
+      canUpgrade: false,
+      reason: 'ERA_LOCKED',
+      currentLevel: fromLevel,
+      nextLevel: nextLevelLocked,
+      maxLevel: effectiveMaxLevel,
+      isCategoryUpgradeable: true,
+      baseCost: baseCostLocked,
+      discountRate: safeDiscountRate,
+      cost: costLocked,
+      requiredPlayerLevel: requiredPlayerLevelLocked,
+      shortfallCoins: playerCoins < costLocked ? Math.max(0, costLocked - playerCoins) : 0,
+      currentCoinBonusRate,
+      nextCoinBonusRate: nextCoinBonusRateLocked,
+    };
+  }
+
   if (fromLevel >= effectiveMaxLevel) {
     return {
       canUpgrade: false,
@@ -476,24 +563,6 @@ export function evaluateBuildingUpgrade(
   const requiredPlayerLevel = getBuildingUpgradeRequiredPlayerLevel(definition, fromLevel);
   const nextCoinBonusRate = getBuildingCoinBonusRateAtLevel(definition, nextLevel);
   const shortfallCoins = playerCoins < cost ? Math.max(0, cost - playerCoins) : 0;
-
-  if (!isBuildingEraUnlockedForUpgrade(currentEra, definition.era)) {
-    return {
-      canUpgrade: false,
-      reason: 'ERA_LOCKED',
-      currentLevel: fromLevel,
-      nextLevel,
-      maxLevel: effectiveMaxLevel,
-      isCategoryUpgradeable: true,
-      baseCost,
-      discountRate: safeDiscountRate,
-      cost,
-      requiredPlayerLevel,
-      shortfallCoins,
-      currentCoinBonusRate,
-      nextCoinBonusRate,
-    };
-  }
 
   if (!Number.isFinite(playerLevel) || playerLevel < requiredPlayerLevel) {
     return {

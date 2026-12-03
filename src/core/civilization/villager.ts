@@ -1,13 +1,10 @@
 /**
  * Pure Villager Domain Engine for Focus Quest Civilization.
- * Milestone Villager V2: Villager Model, Cave Capacity, Recruitment & Idle Spots
- *
- * Rules:
- * - Strictly pure deterministic functions (zero Date.now(), zero Math.random(), zero I/O).
- * - Cave capacity = 2 * caveLevel (0 if no cave exists).
- * - Recruitment cost = round(25 * 1.35^currentCount).
- * - Placement limit: at most 1 Cave (MAX_VILLAGE_CAVES = 1).
- * - Deterministic idle spots around Cave entrance for MapGridView rendering.
+ * Milestone ERA-3a: Unified `line_dwelling` Housing Tiers (O3-A):
+ * - Lv.1..5: Stone villager pool (0..10 slots, +2/lv)
+ * - Lv.6..10: Bronze villager pool (0..10 slots, +2/lv)
+ * - Lv.11..15: Iron villager pool (0..10 slots, +2/lv)
+ * - Total capacity: 10 Stone + 10 Bronze + 10 Iron + 1 free Founder = 31 max villagers.
  */
 
 import {
@@ -40,10 +37,15 @@ import {
   isBuildingUnderConstruction,
 } from './jobs.ts';
 
-export const VILLAGE_CAVE_DEFINITION_ID = 'stone_age_study_cave';
-export const BRONZE_LONGHOUSE_DEFINITION_ID = 'bronze_longhouse';
-export const IRON_HALL_DEFINITION_ID = 'iron_hall';
+export const VILLAGE_DWELLING_DEFINITION_ID = 'line_dwelling';
+export const VILLAGE_CAVE_DEFINITION_ID = VILLAGE_DWELLING_DEFINITION_ID;
+export const BRONZE_LONGHOUSE_DEFINITION_ID = VILLAGE_DWELLING_DEFINITION_ID;
+export const IRON_HALL_DEFINITION_ID = VILLAGE_DWELLING_DEFINITION_ID;
 export const FOUNDER_VILLAGER_ID = 'founder_villager';
+
+const LEGACY_STONE_CAVE_ID = 'stone_age_study_cave';
+const LEGACY_BRONZE_LONGHOUSE_ID = 'bronze_longhouse';
+const LEGACY_IRON_HALL_ID = 'iron_hall';
 
 export interface Villager {
   readonly id: string;
@@ -198,15 +200,16 @@ function applyLocalRecruitDiscount(baseCost: number, discountRate?: number): num
 }
 
 /**
- * Finds the active Rock Shelter instance on the map (or undefined if absent or still under construction).
+ * Finds the completed unified dwelling (`line_dwelling`, or legacy `stone_age_study_cave`) on the map.
  */
-export function findVillageCave(
+export function findVillageDwelling(
   buildings: readonly BuildingInstance[],
   jobs?: readonly ConstructionJob[] | null
 ): BuildingInstance | undefined {
   for (const building of buildings) {
     if (
-      building.definitionId === VILLAGE_CAVE_DEFINITION_ID &&
+      (building.definitionId === VILLAGE_DWELLING_DEFINITION_ID ||
+        building.definitionId === LEGACY_STONE_CAVE_ID) &&
       !isBuildingUnderConstruction(building.id, jobs)
     ) {
       return building;
@@ -216,9 +219,19 @@ export function findVillageCave(
 }
 
 /**
- * Calculates village population capacity granted by Rock Shelter level.
- * Each shelter level grants +2 villager capacity (Lv 1: 2, Lv 2: 4, Lv 3: 6, Lv 4: 8, Lv 5: 10).
- * Returns 0 if no shelter is placed or if level is invalid.
+ * Finds the active settlement Dwelling instance for Stone villager slots
+ * (unified `line_dwelling`, or legacy `stone_age_study_cave`).
+ */
+export function findVillageCave(
+  buildings: readonly BuildingInstance[],
+  jobs?: readonly ConstructionJob[] | null
+): BuildingInstance | undefined {
+  return findVillageDwelling(buildings, jobs);
+}
+
+/**
+ * Calculates Stone villager capacity granted by Dwelling level (Lv.1..5 -> 2..10 slots).
+ * Higher levels (6..15) preserve 10 Stone slots. Returns 0 if absent or invalid.
  */
 export function getVillagerCapacity(
   caveBuilding: Pick<BuildingInstance, 'level'> | null | undefined
@@ -231,13 +244,13 @@ export function getVillagerCapacity(
   ) {
     return 0;
   }
-  return caveBuilding.level * VILLAGER_CAPACITY_PER_CAVE_LEVEL;
+  const stoneLevels = Math.min(caveBuilding.level, 5);
+  return stoneLevels * VILLAGER_CAPACITY_PER_CAVE_LEVEL;
 }
 
 /**
- * Calculates the Focus Coins cost to recruit the next villager given the current count:
+ * Calculates the Focus Coins cost to recruit the next Stone villager given the current count:
  * Cost = Math.round(25 * 1.35^currentVillagerCount)
- * Examples: 0 -> 25, 1 -> 34, 2 -> 46, 3 -> 62, 4 -> 83, ..., 9 -> 372.
  */
 export function getVillagerRecruitCost(currentVillagerCount: number): number {
   const count =
@@ -251,9 +264,8 @@ export function getVillagerRecruitCost(currentVillagerCount: number): number {
 }
 
 /**
- * Pure evaluator checking role validity, Cave existence, capacity, and player Coins.
- * Founder villager consumes 0 Cave capacity slots, but counts toward total villager count
- * in the recruitment cost curve `round(25 * 1.35^n)`.
+ * Pure evaluator checking role validity, Dwelling existence, Stone capacity, and player Coins.
+ * Founder villager consumes 0 Dwelling slots, but counts toward recruitment cost curve.
  */
 export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEvaluationResult {
   const { caveBuilding, villagers = [], founderRole, playerCoins, role, recruitDiscountRate = 0 } = input;
@@ -339,17 +351,20 @@ export function applyRecruitment(
 }
 
 /**
- * Finds the active Bronze Longhouse instance on the map (or undefined if absent or still under construction).
+ * Finds the active Bronze-tier Dwelling (`line_dwelling` at level >= 6, or legacy `bronze_longhouse`).
  */
 export function findBronzeLonghouse(
   buildings: readonly BuildingInstance[],
   jobs?: readonly ConstructionJob[] | null
 ): BuildingInstance | undefined {
   for (const building of buildings) {
-    if (
-      building.definitionId === BRONZE_LONGHOUSE_DEFINITION_ID &&
-      !isBuildingUnderConstruction(building.id, jobs)
-    ) {
+    if (isBuildingUnderConstruction(building.id, jobs)) {
+      continue;
+    }
+    if (building.definitionId === VILLAGE_DWELLING_DEFINITION_ID && building.level >= 6) {
+      return building;
+    }
+    if (building.definitionId === LEGACY_BRONZE_LONGHOUSE_ID) {
       return building;
     }
   }
@@ -357,11 +372,11 @@ export function findBronzeLonghouse(
 }
 
 /**
- * Calculates Bronze villager capacity granted by Bronze Longhouse level.
- * Each level grants +2 slots (Lv 1: 2, ..., Lv 5: 10). Returns 0 if absent or invalid.
+ * Calculates Bronze villager capacity granted by unified Dwelling (`Lv.6..10` -> `+2..10` slots)
+ * or legacy `bronze_longhouse` (`Lv.1..5` -> `+2..10` slots).
  */
 export function getBronzeVillagerCapacity(
-  longhouseBuilding: Pick<BuildingInstance, 'level'> | null | undefined
+  longhouseBuilding: (Pick<BuildingInstance, 'level'> & { readonly definitionId?: string }) | null | undefined
 ): number {
   if (
     !longhouseBuilding ||
@@ -371,13 +386,15 @@ export function getBronzeVillagerCapacity(
   ) {
     return 0;
   }
-  return longhouseBuilding.level * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL;
+  if (longhouseBuilding.definitionId === LEGACY_BRONZE_LONGHOUSE_ID) {
+    return Math.min(longhouseBuilding.level, 5) * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL;
+  }
+  const bronzeLevels = Math.max(0, Math.min(longhouseBuilding.level - 5, 5));
+  return bronzeLevels * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL;
 }
 
 /**
- * Calculates the Focus Coins cost to recruit the next Bronze Age villager given `currentBronzeCount` (independent of Stone Cave/Founder):
- * Cost = Math.round(120 * 1.28^currentBronzeCount)
- * Slots 0..9: [120, 154, 197, 252, 322, 412, 528, 676, 865, 1107] (total 4,633 Coins).
+ * Calculates the Focus Coins cost to recruit the next Bronze Age villager given `currentBronzeCount`.
  */
 export function getBronzeVillagerRecruitCost(currentBronzeCount: number): number {
   const count =
@@ -392,7 +409,7 @@ export function getBronzeVillagerRecruitCost(currentBronzeCount: number): number
 }
 
 /**
- * Pure evaluator checking Bronze role validity, completed Longhouse existence, capacity, and player Coins.
+ * Pure evaluator checking Bronze role validity, completed Lv.6+ Dwelling existence, capacity, and player Coins.
  */
 export function evaluateBronzeRecruitment(
   input: EvaluateBronzeRecruitmentInput
@@ -445,7 +462,7 @@ export function evaluateBronzeRecruitment(
     };
   }
 
-  if (!longhouseBuilding) {
+  if (!longhouseBuilding || capacity <= 0) {
     return {
       canRecruit: false,
       reason: 'CIV_NO_BRONZE_LONGHOUSE',
@@ -527,17 +544,20 @@ export function applyBronzeRecruitment(
 }
 
 /**
- * Finds the active Iron Hall instance on the map (or undefined if absent or still under construction).
+ * Finds the active Iron-tier Dwelling (`line_dwelling` at level >= 11, or legacy `iron_hall`).
  */
 export function findIronHall(
   buildings: readonly BuildingInstance[],
   jobs?: readonly ConstructionJob[] | null
 ): BuildingInstance | undefined {
   for (const building of buildings) {
-    if (
-      building.definitionId === IRON_HALL_DEFINITION_ID &&
-      !isBuildingUnderConstruction(building.id, jobs)
-    ) {
+    if (isBuildingUnderConstruction(building.id, jobs)) {
+      continue;
+    }
+    if (building.definitionId === VILLAGE_DWELLING_DEFINITION_ID && building.level >= 11) {
+      return building;
+    }
+    if (building.definitionId === LEGACY_IRON_HALL_ID) {
       return building;
     }
   }
@@ -545,11 +565,11 @@ export function findIronHall(
 }
 
 /**
- * Calculates Iron villager capacity granted by Iron Hall level.
- * Each level grants +2 slots (Lv 1: 2, ..., Lv 5: 10). Returns 0 if absent or invalid.
+ * Calculates Iron villager capacity granted by unified Dwelling (`Lv.11..15` -> `+2..10` slots)
+ * or legacy `iron_hall` (`Lv.1..5` -> `+2..10` slots).
  */
 export function getIronVillagerCapacity(
-  ironHallBuilding: Pick<BuildingInstance, 'level'> | null | undefined
+  ironHallBuilding: (Pick<BuildingInstance, 'level'> & { readonly definitionId?: string }) | null | undefined
 ): number {
   if (
     !ironHallBuilding ||
@@ -559,13 +579,15 @@ export function getIronVillagerCapacity(
   ) {
     return 0;
   }
-  return ironHallBuilding.level * IRON_HALL_SLOTS_PER_LEVEL;
+  if (ironHallBuilding.definitionId === LEGACY_IRON_HALL_ID) {
+    return Math.min(ironHallBuilding.level, 5) * IRON_HALL_SLOTS_PER_LEVEL;
+  }
+  const ironLevels = Math.max(0, Math.min(ironHallBuilding.level - 10, 5));
+  return ironLevels * IRON_HALL_SLOTS_PER_LEVEL;
 }
 
 /**
- * Calculates the Focus Coins cost to recruit the next Iron Age villager given `currentIronCount`:
- * Cost = Math.round(200 * 1.20^currentIronCount)
- * Slots 0..9: [200, 240, 288, 346, 415, 498, 597, 717, 860, 1032] (total 5,193 Coins gross).
+ * Calculates the Focus Coins cost to recruit the next Iron Age villager given `currentIronCount`.
  */
 export function getIronVillagerRecruitCost(currentIronCount: number): number {
   const count =
@@ -580,7 +602,7 @@ export function getIronVillagerRecruitCost(currentIronCount: number): number {
 }
 
 /**
- * Pure evaluator checking Iron role validity, Era unlock, completed Iron Hall existence, capacity, per-role cap, and player Coins.
+ * Pure evaluator checking Iron role validity, Era unlock, completed Lv.11+ Dwelling existence, capacity, per-role cap, and player Coins.
  */
 export function evaluateIronRecruitment(
   input: EvaluateIronRecruitmentInput
@@ -633,7 +655,7 @@ export function evaluateIronRecruitment(
     };
   }
 
-  if (!ironHallBuilding) {
+  if (!ironHallBuilding || capacity <= 0) {
     return {
       canRecruit: false,
       reason: 'CIV_NO_IRON_HALL',
@@ -716,27 +738,22 @@ export function applyIronRecruitment(
 
 const PRIORITY_CAVE_ENTRANCE_OFFSETS: readonly [number, number][] = (() => {
   const offsets: [number, number][] = [
-    // Row 1 directly south of 3x3 Cave entrance (cave bottom row is dy=0, so dy=1 is y+3)
     [0, 1],
     [-1, 1],
     [1, 1],
-    // Immediate west/east sides of Cave bottom row
     [-2, 0],
     [2, 0],
     [-2, 1],
     [2, 1],
-    // Row 2 south of Cave
     [0, 2],
     [-1, 2],
     [1, 2],
     [-2, 2],
     [2, 2],
-    // Flanking west/east of Cave middle & top rows
     [-2, -1],
     [2, -1],
     [-2, -2],
     [2, -2],
-    // Directly north of Cave
     [0, -3],
     [-1, -3],
     [1, -3],
@@ -746,8 +763,6 @@ const PRIORITY_CAVE_ENTRANCE_OFFSETS: readonly [number, number][] = (() => {
 
   const seen = new Set(offsets.map(([dx, dy]) => `${dx},${dy}`));
 
-  // Deterministic outer rings (radius 3..5) so up to 10 villagers always find free cells
-  // whenever unlocked space exists around the Cave without overlapping buildings.
   for (let radius = 3; radius <= 5; radius++) {
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) {
@@ -765,10 +780,8 @@ const PRIORITY_CAVE_ENTRANCE_OFFSETS: readonly [number, number][] = (() => {
 })();
 
 /**
- * Deterministically computes unlocked, unoccupied grass cells near the 3x3 Cave entrance
- * (`cave.position.x + 1, cave.position.y + 2`) for idle villagers.
- * - Sorts stably by `(recruitedAt, id)` without mutating input array.
- * - Skips any villager if no free unlocked cell is available (never invents occupied/locked coords).
+ * Deterministically computes unlocked, unoccupied grass cells near the 3x3 Dwelling entrance
+ * (`dwelling.position.x + 1, dwelling.position.y + 2`) for idle villagers.
  */
 export function getVillagerIdleSpots(
   villagers: readonly AnyVillager[],
@@ -779,7 +792,6 @@ export function getVillagerIdleSpots(
     return [];
   }
 
-  // Entrance anchor cell at bottom-center of 3x3 Cave footprint
   const entranceX = cave.position.x + 1;
   const entranceY = cave.position.y + 2;
 

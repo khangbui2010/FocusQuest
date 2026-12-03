@@ -25,6 +25,7 @@ import { sanitizeQuestState } from '../../core/quests/questEngine.ts';
 import { getLocalDateKey } from '../../core/utils/dateUtils.ts';
 import { PlayerEconomy } from '../../types/economy.ts';
 import { DailyStatRecord } from '../../types/storageSchema.ts';
+import { asValidPreV8CivilizationState } from './legacyBuildingSpecs.ts';
 
 export const v7_awardsSchema: Migration = {
   version: 7,
@@ -65,7 +66,10 @@ export const v7_awardsSchema: Migration = {
     const dailyStats =
       rawStats && typeof rawStats === 'object' && !Array.isArray(rawStats) ? rawStats : {};
     const quests = sanitizeQuestState(rawQuests, nowMs);
-    const civilization = sanitizeCivilizationState(rawCiv) ?? createInitialCivilizationState();
+    const civilization =
+      sanitizeCivilizationState(rawCiv) ??
+      asValidPreV8CivilizationState(rawCiv) ??
+      createInitialCivilizationState();
     const baseAwards = sanitizeAwardState(rawAwards);
 
     const backfill = backfillAwardsFromHistory(baseAwards, {

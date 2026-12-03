@@ -8,8 +8,9 @@ import { v4_villagersSchema } from './v4_villagersSchema.ts';
 import { v5_questPoolSchema } from './v5_questPoolSchema.ts';
 import { v6_constructionJobsSchema } from './v6_constructionJobsSchema.ts';
 import { v7_awardsSchema } from './v7_awardsSchema.ts';
+import { v8_unifiedBuildingsSchema } from './v8_unifiedBuildingsSchema.ts';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 export const ALL_MIGRATIONS: Migration[] = [
   v1_initialSchema,
@@ -19,6 +20,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   v5_questPoolSchema,
   v6_constructionJobsSchema,
   v7_awardsSchema,
+  v8_unifiedBuildingsSchema,
 ];
 
 export class MigrationRunner {

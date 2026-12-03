@@ -427,7 +427,7 @@ export const ERA2C_PROPOSED_LINES: readonly UnifiedLineSpec[] = [
     footprint: { width: 2, height: 2 },
     baseCost: 8,
     mult: 1.24,
-    buildLimitByEra: { STONE_AGE: 4, BRONZE_AGE: 5, IRON_AGE: 6 },
+    buildLimitByEra: { STONE_AGE: 4, BRONZE_AGE: 4, IRON_AGE: 4 },
     maxLevelByEra: { STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 },
     placeCrew: 1,
     placeSeconds: 600, // 10m quick staging so smooth +6.5..7.5% Stone curve pays back within Stone window
@@ -440,7 +440,6 @@ export const ERA2C_PROPOSED_LINES: readonly UnifiedLineSpec[] = [
         rateAtLevel: (lv) => PROVISIONS_CURVE[lv - 1] ?? 0.085,
       },
     ],
-    slotCostMult: (slot) => (slot <= 4 ? 1 : slot === 5 ? 4 : 10),
   },
   {
     lineId: 'line_dwelling',
@@ -1638,10 +1637,10 @@ function printB1Strategies() {
       o6Mode: 'O6_B_SLOT_SCALED' as O6Mode,
     },
     {
-      title: 'B1 AFTER (ERA-2c) — Medium: S->B 2,200C/480m, B->I 12,000C/2,100m (Smooth + Multi-Effect)',
+      title: 'B1 AFTER (ERA-3 Huong A) — Medium: S->B 2,200C/480m, B->I 12,000C/2,100m (4/4/4, No Slot-Scale)',
       preset: ERA2B_PROPOSED_PRESETS[1],
       lines: ERA2C_PROPOSED_LINES,
-      o6Mode: 'O6_B_SLOT_SCALED' as O6Mode,
+      o6Mode: 'O6_B_RAW' as O6Mode,
     },
   ]) {
     console.log(`\n=== ${cfg.title} ===`);
@@ -1827,7 +1826,7 @@ function printEra2cMultiEffectAndB3B4Audit() {
   const expandTotalS = 5 * 3600; // k=1..5
 
   console.log(
-    `  Targets (all 104 cells): place=${totalPlace}C, upg=${totalUpg}C (IronUpg=${ironUpg}C), land5=${baseLand5}C, recruitB+I=${vRecruitTarget}C`
+    `  Targets (all 96 cells): place=${totalPlace}C, upg=${totalUpg}C (IronUpg=${ironUpg}C), land5=${baseLand5}C, recruitB+I=${vRecruitTarget}C`
   );
   console.log(
     `  Time targets: place=${Math.round(totalPlaceS / 60)}m (${(totalPlaceS / 3600).toFixed(1)}h), upg=${Math.round(totalUpgS / 60)}m (${(totalUpgS / 3600).toFixed(1)}h), expand5=${Math.round(expandTotalS / 60)}m, ironJobs=${Math.round(ironJobsS / 3600)}h\n`
@@ -1903,7 +1902,7 @@ function printEra2cMultiEffectAndB3B4Audit() {
     console.log(`     -> ${effParts.join(' | ')}`);
   }
 
-  console.log('\n  -- Kiem tra cong don Lane Building Sub-Caps (ERA-2c Max 104 cells) --');
+  console.log('\n  -- Kiem tra cong don Lane Building Sub-Caps (ERA-3 Huong A Max 96 cells) --');
   for (const [lane, rawSum] of laneTotals.entries()) {
     const bCap =
       lane === 'COIN_BONUS'
@@ -1960,7 +1959,7 @@ function printB5O6Audit() {
 
 function main() {
   summarizeLines('TONG HOP 10 DONG — ERA-2b (#10 = line_guildhouse 3x3)', ERA2B_PROPOSED_LINES);
-  summarizeLines('TONG HOP 10 DONG — ERA-2c (#10 = line_guildhouse 3x3, Multi-Effect)', ERA2C_PROPOSED_LINES);
+  summarizeLines('TONG HOP 10 DONG — ERA-3 Huong A (4/4/4, No Slot-Scale, 96 cells)', ERA2C_PROPOSED_LINES);
   printQ2CurveCheck();
   printB1Strategies();
   printB2AntiSkip();

@@ -9,6 +9,10 @@
  * - Strictly pure & deterministic: zero Date.now(), zero Math.random(), zero I/O.
  */
 
+import {
+  BASE_ACTIVE_CONSTRUCTION_JOBS,
+  MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
+} from './constants.ts';
 import { GridMap } from './gridMap.ts';
 import { GridCoordinate, GridMapSnapshot } from './types.ts';
 import { BuildingInstance } from './buildingTypes.ts';
@@ -42,39 +46,24 @@ export interface JobSpec {
   readonly durationSeconds: number;
 }
 
-export const MAX_ACTIVE_CONSTRUCTION_JOBS = 4;
+export const MAX_ACTIVE_CONSTRUCTION_JOBS = BASE_ACTIVE_CONSTRUCTION_JOBS;
+export const COUNCIL_BUILDING_DEFINITION_ID = 'line_council';
 
 /**
- * Single centralized design table for placing Stone, Bronze, and Iron Age buildings.
+ * Single centralized design table for placing the 10 unified building lines.
  * All durations are integer Focus seconds.
  */
 export const CONSTRUCTION_PLACE_SPEC: Readonly<Record<string, JobSpec>> = Object.freeze({
-  stone_age_campfire: Object.freeze({ crew: 0, durationSeconds: 0 }),
-  stone_age_totem: Object.freeze({ crew: 1, durationSeconds: 3600 }),
-  stone_age_study_cave: Object.freeze({ crew: 1, durationSeconds: 3600 }),
-  stone_age_foraging_post: Object.freeze({ crew: 1, durationSeconds: 3600 }),
-  stone_age_elder_hut: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  stone_age_food_cache: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  bronze_apiary: Object.freeze({ crew: 1, durationSeconds: 3600 }),
-  bronze_watchtower: Object.freeze({ crew: 2, durationSeconds: 5400 }),
-  bronze_longhouse: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  bronze_scribe_hall: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  bronze_town_hall: Object.freeze({ crew: 4, durationSeconds: 14400 }),
-  bronze_market_stall: Object.freeze({ crew: 1, durationSeconds: 3600 }),
-  bronze_irrigated_field: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  bronze_grain_silo: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  bronze_craft_workshop: Object.freeze({ crew: 3, durationSeconds: 9000 }),
-  bronze_forge: Object.freeze({ crew: 3, durationSeconds: 10800 }),
-  iron_aqueduct: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  iron_milestone_arch: Object.freeze({ crew: 2, durationSeconds: 9000 }),
-  iron_hall: Object.freeze({ crew: 3, durationSeconds: 10800 }),
-  iron_chronicle_archive: Object.freeze({ crew: 3, durationSeconds: 10800 }),
-  iron_senate: Object.freeze({ crew: 4, durationSeconds: 18000 }),
-  iron_watermill: Object.freeze({ crew: 2, durationSeconds: 7200 }),
-  iron_quarry: Object.freeze({ crew: 2, durationSeconds: 9000 }),
-  iron_canal_wharf: Object.freeze({ crew: 3, durationSeconds: 10800 }),
-  iron_foundry: Object.freeze({ crew: 3, durationSeconds: 12600 }),
-  iron_guildhouse: Object.freeze({ crew: 4, durationSeconds: 14400 }),
+  line_hearth: Object.freeze({ crew: 0, durationSeconds: 0 }),
+  line_monument: Object.freeze({ crew: 1, durationSeconds: 900 }),
+  line_dwelling: Object.freeze({ crew: 1, durationSeconds: 3600 }),
+  line_provisions: Object.freeze({ crew: 1, durationSeconds: 600 }),
+  line_wisdom: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  line_survey: Object.freeze({ crew: 2, durationSeconds: 5400 }),
+  line_workshop: Object.freeze({ crew: 3, durationSeconds: 9000 }),
+  line_council: Object.freeze({ crew: 4, durationSeconds: 14400 }),
+  line_aqueduct: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+  line_guildhouse: Object.freeze({ crew: 4, durationSeconds: 14400 }),
 });
 
 /**
@@ -93,19 +82,80 @@ export function getPlaceJobSpec(definitionId: string): JobSpec {
 }
 
 /**
- * Single centralized design rule for upgrading L -> L+1 (L in 1..4) (Section A2):
+ * Single centralized design rule for upgrading L -> L+1 (L in 1..14) (ERA-3):
  * - Crew: 1 if L <= 2, else 2.
- * - Duration: 5 * L minutes (300s, 600s, 900s, 1200s).
+ * - Duration:
+ *   - L < 5  (Lv.1..4 -> 2..5):   5 * L minutes (5m, 10m, 15m, 20m)
+ *   - L < 10 (Lv.5..9 -> 6..10):  15 * (L - 3) minutes (30m..90m)
+ *   - L >= 10 (Lv.10..14 -> 11..15): 20 * (L - 5) minutes (100m..180m)
  */
 export function getUpgradeJobSpec(currentLevel: number): JobSpec {
   const safeLevel =
     typeof currentLevel === 'number' && Number.isInteger(currentLevel) && currentLevel >= 1
       ? currentLevel
       : 1;
+  const durationMinutes =
+    safeLevel < 5
+      ? 5 * safeLevel
+      : safeLevel < 10
+        ? 15 * (safeLevel - 3)
+        : 20 * (safeLevel - 5);
   return {
     crew: safeLevel <= 2 ? 1 : 2,
-    durationSeconds: 5 * safeLevel * 60,
+    durationSeconds: durationMinutes * 60,
   };
+}
+
+/**
+ * Computes additional concurrent ACTIVE job slots granted by completed Council Hall (`line_council`).
+ * Lv.1 (Bronze) -> +1 slot (total 5), Lv.2 (Iron) -> +2 slots (total 6). Under-construction adds 0.
+ */
+export function getActiveCouncilJobSlots(
+  buildings?: readonly Pick<BuildingInstance, 'id' | 'definitionId' | 'level'>[] | null,
+  jobs?: readonly ConstructionJob[] | null
+): number {
+  if (!Array.isArray(buildings) || buildings.length === 0) {
+    return 0;
+  }
+  const maxBonus = Math.max(
+    0,
+    MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL - BASE_ACTIVE_CONSTRUCTION_JOBS
+  );
+  let bonus = 0;
+  for (const building of buildings) {
+    if (!building || building.definitionId !== COUNCIL_BUILDING_DEFINITION_ID) {
+      continue;
+    }
+    if (isBuildingUnderConstruction(building.id, jobs)) {
+      continue;
+    }
+    const level =
+      typeof building.level === 'number' && Number.isInteger(building.level) && building.level >= 1
+        ? building.level
+        : 1;
+    bonus += level;
+  }
+  return Math.min(maxBonus, Math.max(0, bonus));
+}
+
+/**
+ * Computes effective max concurrent ACTIVE job slots (4 baseline, 5 at Council Lv.1, 6 at Council Lv.2).
+ */
+export function getEffectiveMaxActiveJobs(
+  buildings?: readonly Pick<BuildingInstance, 'id' | 'definitionId' | 'level'>[] | null,
+  jobs?: readonly ConstructionJob[] | null
+): number {
+  return Math.min(
+    MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
+    BASE_ACTIVE_CONSTRUCTION_JOBS + getActiveCouncilJobSlots(buildings, jobs)
+  );
+}
+
+function clampMaxActiveJobs(maxActiveJobs?: number): number {
+  if (typeof maxActiveJobs === 'number' && Number.isFinite(maxActiveJobs) && maxActiveJobs >= 1) {
+    return Math.min(MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL, Math.floor(maxActiveJobs));
+  }
+  return BASE_ACTIVE_CONSTRUCTION_JOBS;
 }
 
 /**
@@ -311,20 +361,24 @@ function buildLowestUpgradeTargetMap(jobs: readonly ConstructionJob[]): Map<stri
 export interface JobScheduleOptions {
   readonly priorityJobIds?: readonly string[];
   readonly autoContinue?: boolean;
+  readonly maxActiveJobs?: number;
+  readonly buildings?: readonly Pick<BuildingInstance, 'id' | 'definitionId' | 'level'>[] | null;
 }
 
 /**
- * Pure FIFO auto-crew scheduler (Section A5):
- * - Maximum MAX_ACTIVE_CONSTRUCTION_JOBS (4) concurrent ACTIVE jobs.
+ * Pure FIFO auto-crew scheduler (Section A5 + ERA-3 Council slots):
+ * - Maximum `maxActiveJobs` (4 baseline, 5 at Council Lv.1, 6 at Council Lv.2) concurrent ACTIVE jobs.
  * - Sum of ACTIVE crewRequired <= totalVillagers.
  * - Same-building 'upgrade' jobs run strictly sequentially in ascending targetLevel order.
  * - Preserves already-ACTIVE valid jobs; promotes PENDING jobs in FIFO array order
- *   whenever active slots (<4) and free crew allow.
+ *   whenever active slots (<maxActiveJobs) and free crew allow.
  */
 export function assignJobsFifo(
   jobs: readonly ConstructionJob[],
-  totalVillagers: number
+  totalVillagers: number,
+  maxActiveJobs: number = BASE_ACTIVE_CONSTRUCTION_JOBS
 ): AssignJobsFifoResult {
+  const effectiveMaxActiveJobs = clampMaxActiveJobs(maxActiveJobs);
   const totalCrew =
     typeof totalVillagers === 'number' && Number.isFinite(totalVillagers) && totalVillagers > 0
       ? Math.floor(totalVillagers)
@@ -353,7 +407,7 @@ export function assignJobsFifo(
     if (job.status !== 'ACTIVE') {
       continue;
     }
-    if (activeCount >= MAX_ACTIVE_CONSTRUCTION_JOBS) {
+    if (activeCount >= effectiveMaxActiveJobs) {
       continue;
     }
     if (busyCrew + job.crewRequired > totalCrew) {
@@ -379,7 +433,7 @@ export function assignJobsFifo(
     if (assignedStatuses[i] === 'ACTIVE') {
       continue;
     }
-    if (activeCount >= MAX_ACTIVE_CONSTRUCTION_JOBS) {
+    if (activeCount >= effectiveMaxActiveJobs) {
       break;
     }
     const job = jobs[i];
@@ -417,26 +471,26 @@ export function assignJobsFifo(
 }
 
 /**
- * Schedules construction jobs honoring optional pre-session priority ordering and
- * `autoContinue` flag:
- * - When `options?.priorityJobIds === undefined` and `options?.autoContinue !== false`,
- *   behaves identically to `assignJobsFifo`.
- * - When `priorityJobIds` is provided, activates valid jobs matching `priorityJobIds`
- *   in the requested order first (skipping any missing/completed/cancelled IDs safely),
- *   strictly honoring <= 4 active jobs, totalCrew limit, and same-building sequential upgrades.
- * - If `autoContinue !== false`, remaining capacity is filled in FIFO order; if `false`,
- *   unselected PENDING jobs wait until priority/active work finishes or manual next session.
+ * Schedules construction jobs honoring optional pre-session priority ordering,
+ * dynamic `maxActiveJobs` (4..6), and `autoContinue` flag.
  */
 export function assignJobsWithSchedule(
   jobs: readonly ConstructionJob[],
   totalVillagers: number,
   options?: JobScheduleOptions
 ): AssignJobsFifoResult {
+  const effectiveMaxActiveJobs =
+    options?.maxActiveJobs !== undefined
+      ? clampMaxActiveJobs(options.maxActiveJobs)
+      : options?.buildings
+        ? getEffectiveMaxActiveJobs(options.buildings, jobs)
+        : BASE_ACTIVE_CONSTRUCTION_JOBS;
+
   if (
     !options ||
     (options.priorityJobIds === undefined && options.autoContinue !== false)
   ) {
-    return assignJobsFifo(jobs, totalVillagers);
+    return assignJobsFifo(jobs, totalVillagers, effectiveMaxActiveJobs);
   }
 
   const totalCrew =
@@ -466,7 +520,7 @@ export function assignJobsWithSchedule(
     if (idx < 0 || idx >= jobs.length || assignedStatuses[idx] === 'ACTIVE') {
       return;
     }
-    if (activeCount >= MAX_ACTIVE_CONSTRUCTION_JOBS) {
+    if (activeCount >= effectiveMaxActiveJobs) {
       return;
     }
     const job = jobs[idx];
@@ -502,7 +556,7 @@ export function assignJobsWithSchedule(
 
     if (autoContinue) {
       for (let i = 0; i < jobs.length; i += 1) {
-        if (activeCount >= MAX_ACTIVE_CONSTRUCTION_JOBS) {
+        if (activeCount >= effectiveMaxActiveJobs) {
           break;
         }
         tryActivateAt(i);
@@ -555,6 +609,8 @@ export interface SessionJobAssignmentValidationResult {
  */
 export function validateSessionJobAssignment(params: {
   readonly jobs?: readonly ConstructionJob[] | null;
+  readonly buildings?: readonly Pick<BuildingInstance, 'id' | 'definitionId' | 'level'>[] | null;
+  readonly maxActiveJobs?: number;
   readonly villagers?: readonly Pick<Villager, 'role'>[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null;
@@ -562,6 +618,12 @@ export function validateSessionJobAssignment(params: {
   readonly assignedJobIds?: readonly string[];
 }): SessionJobAssignmentValidationResult {
   const jobs = Array.isArray(params.jobs) ? params.jobs : [];
+  const effectiveMaxActiveJobs =
+    params.maxActiveJobs !== undefined
+      ? clampMaxActiveJobs(params.maxActiveJobs)
+      : params.buildings
+        ? getEffectiveMaxActiveJobs(params.buildings, jobs)
+        : BASE_ACTIVE_CONSTRUCTION_JOBS;
   const totalCrew = getTotalVillagerCount(
     params.villagers,
     params.founderRole,
@@ -583,12 +645,12 @@ export function validateSessionJobAssignment(params: {
     };
   }
 
-  if (params.assignedJobIds.length > MAX_ACTIVE_CONSTRUCTION_JOBS) {
+  if (params.assignedJobIds.length > effectiveMaxActiveJobs) {
     return {
       valid: false,
       errorCode: 'SESSION_JOB_TOO_MANY',
-      errorMessage: `At most ${MAX_ACTIVE_CONSTRUCTION_JOBS} concurrent jobs can be assigned.`,
-      errorParams: { max: MAX_ACTIVE_CONSTRUCTION_JOBS, selected: params.assignedJobIds.length },
+      errorMessage: `At most ${effectiveMaxActiveJobs} concurrent jobs can be assigned.`,
+      errorParams: { max: effectiveMaxActiveJobs, selected: params.assignedJobIds.length },
       totalAssignedCrew: 0,
       totalCrew,
     };
@@ -692,8 +754,8 @@ export interface AssignVillagersToJobsResult {
 const FOUNDER_POOL_ID = 'founder_villager';
 
 /**
- * Deterministically maps real villagers (Founder first if present, then recruited Stone + Bronze villagers
- * ordered by `(recruitedAt, id)`) onto currently ACTIVE jobs (`<= 4`), giving each job
+ * Deterministically maps real villagers (Founder first if present, then recruited Stone + Bronze + Iron villagers
+ * ordered by `(recruitedAt, id)`) onto currently ACTIVE jobs (`<= 6`), giving each job
  * `job.crewRequired` distinct villagers without duplicating any villager across scenes.
  */
 export function assignVillagersToActiveJobs(
@@ -701,7 +763,8 @@ export function assignVillagersToActiveJobs(
   villagers?: readonly Villager[] | null,
   founderRole?: VillagerRole | null,
   bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null
+  ironVillagers?: readonly IronVillager[] | null,
+  maxActiveJobs: number = MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL
 ): AssignVillagersToJobsResult {
   const combinedRecruited: AnyVillager[] = [
     ...(Array.isArray(villagers) ? villagers : []),
@@ -722,8 +785,9 @@ export function assignVillagersToActiveJobs(
   }
   pool.push(...recruited);
 
+  const effectiveLimit = clampMaxActiveJobs(maxActiveJobs);
   const activeJobs = Array.isArray(jobs)
-    ? jobs.filter((job) => job.status === 'ACTIVE').slice(0, MAX_ACTIVE_CONSTRUCTION_JOBS)
+    ? jobs.filter((job) => job.status === 'ACTIVE').slice(0, effectiveLimit)
     : [];
 
   const assignments: ActiveJobCrewAssignment[] = [];
@@ -765,13 +829,12 @@ export interface AdvanceableCivilizationState {
 }
 
 /**
- * Pure continuous event-step job simulation (Section A5 / A7 + Milestone 5E-2 scheduling):
+ * Pure continuous event-step job simulation (Section A5 / A7 + Milestone 5E-2 + ERA-3 Council slots):
  * Advances all ACTIVE jobs by `validSeconds` integer Focus seconds.
  * When any job finishes mid-session (`dt < timeLeft`), applies its completion effects
  * (`place` lifts construction state, `upgrade` applies `targetLevel`, `expand` unlocks chunk),
- * immediately runs `assignJobsWithSchedule`, and carries remaining Focus seconds to newly
- * promoted / priority jobs if `autoContinue !== false`.
- * Never reads Date.now() or Math.random() and never mutates input objects.
+ * recalculates active Council job slots, immediately runs `assignJobsWithSchedule`, and
+ * carries remaining Focus seconds forward if `autoContinue !== false`.
  */
 export function advanceJobs<T extends AdvanceableCivilizationState>(
   civState: T,
@@ -794,10 +857,19 @@ export function advanceJobs<T extends AdvanceableCivilizationState>(
       ? Math.floor(validSeconds)
       : 0;
 
+  let workingBuildings: BuildingInstance[] = civState.buildings.map((b) => ({ ...b }));
+  const computeStepOptions = (jobsSnapshot: readonly ConstructionJob[]): JobScheduleOptions => ({
+    ...options,
+    buildings: options?.buildings ?? workingBuildings,
+    maxActiveJobs:
+      options?.maxActiveJobs ??
+      getEffectiveMaxActiveJobs(options?.buildings ?? workingBuildings, jobsSnapshot),
+  });
+
   let workingJobs: readonly ConstructionJob[] = assignJobsWithSchedule(
     initialJobs,
     totalCrew,
-    options
+    computeStepOptions(initialJobs)
   ).jobs;
   if (timeLeft <= 0) {
     const unchanged =
@@ -812,7 +884,6 @@ export function advanceJobs<T extends AdvanceableCivilizationState>(
   }
 
   const gridMap = GridMap.fromSnapshot(civState.grid);
-  let workingBuildings: BuildingInstance[] = civState.buildings.map((b) => ({ ...b }));
   let gridModified = false;
   let buildingsModified = false;
 
@@ -871,7 +942,11 @@ export function advanceJobs<T extends AdvanceableCivilizationState>(
       // removing the 'place' job activates its effects immediately.
     }
 
-    workingJobs = assignJobsWithSchedule(remainingJobs, totalCrew, options).jobs;
+    workingJobs = assignJobsWithSchedule(
+      remainingJobs,
+      totalCrew,
+      computeStepOptions(remainingJobs)
+    ).jobs;
   }
 
   return {

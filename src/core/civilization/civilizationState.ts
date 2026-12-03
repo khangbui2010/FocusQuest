@@ -30,7 +30,7 @@ import {
 } from './villager.ts';
 import {
   ConstructionJob,
-  MAX_ACTIVE_CONSTRUCTION_JOBS,
+  getEffectiveMaxActiveJobs,
   getTotalVillagerCount,
 } from './jobs.ts';
 import {
@@ -46,7 +46,7 @@ import {
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 
-export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 2;
+export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 3;
 
 /**
  * Top-level state of the player's civilization stored in persistent storage.
@@ -381,8 +381,9 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
         }
       }
 
-      if (activeCount > MAX_ACTIVE_CONSTRUCTION_JOBS) {
-        errors.push(`Active job count (${activeCount}) exceeds limit (${MAX_ACTIVE_CONSTRUCTION_JOBS})`);
+      const effectiveMaxActiveJobs = getEffectiveMaxActiveJobs(s.buildings, safeJobs);
+      if (activeCount > effectiveMaxActiveJobs) {
+        errors.push(`Active job count (${activeCount}) exceeds limit (${effectiveMaxActiveJobs})`);
       }
 
       const validVillagers = Array.isArray(s.villagers) ? s.villagers : [];

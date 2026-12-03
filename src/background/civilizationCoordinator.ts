@@ -31,11 +31,13 @@ import {
   isValidCoordinate,
   isValidBuildingId,
 } from '../core/civilization/placementValidator.ts';
-import { extractCappedCivilizationCoinBonuses } from '../core/civilization/civilizationBonusHelper.ts';
+import {
+  extractCappedCivilizationCoinBonuses,
+  getCivilizationEffectSummary,
+} from '../core/civilization/civilizationBonusHelper.ts';
 import {
   applyCostDiscount,
   applyDurationDiscount,
-  getVillagerBuffSummary,
 } from '../core/civilization/villagerBuffs.ts';
 import {
   applyEraAdvance,
@@ -100,7 +102,7 @@ import {
   CHUNK_HEIGHT,
   INITIAL_CHUNK_COUNT,
   ERA_ADVANCE_ENABLED,
-  IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
+  MIN_CONSTRUCTION_DURATION_SECONDS,
 } from '../core/civilization/constants.ts';
 import { evaluateExpansion } from '../core/civilization/landExpansion.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
@@ -110,6 +112,7 @@ import {
   EXPAND_JOB_SPEC,
   assignJobsFifo,
   getClearingOrigins,
+  getEffectiveMaxActiveJobs,
   getExpandJobAtOrigin,
   getPlaceJobForBuilding,
   getPlaceJobSpec,
@@ -325,8 +328,12 @@ export class CivilizationCoordinator {
         );
       }
 
-      // 4. Check per-building placement limit (1 for Cave, 4 for Economy, 3/3/2 for Campfire/Totem/Elder's Hut)
-      const limitCheck = canPlaceAnotherBuildingOfCategory(definition, civilization.buildings);
+      // 4. Check per-building placement limit under current Era (e.g. 4 provisions, 1 dwelling, 2 wisdom, 3 hearth/monument)
+      const limitCheck = canPlaceAnotherBuildingOfCategory(
+        definition,
+        civilization.buildings,
+        civilization.era
+      );
       if (!limitCheck.allowed) {
         const errorCode =
           definition.id === VILLAGE_CAVE_DEFINITION_ID
@@ -364,16 +371,12 @@ export class CivilizationCoordinator {
         );
       }
 
-      const placeBuffSummary = getVillagerBuffSummary(
-        civilization.villagers,
-        civilization.founderRole,
-        civilization.bronzeVillagers,
-        civilization.ironVillagers
-      );
-      const placeCost = applyCostDiscount(definition.baseCost, placeBuffSummary.placeDiscountRate);
+      const placeEffectSummary = getCivilizationEffectSummary(civilization);
+      const placeCost = applyCostDiscount(definition.baseCost, placeEffectSummary.buildCostDiscount);
       const placeDurationSeconds = applyDurationDiscount(
         placeSpec.durationSeconds,
-        placeBuffSummary.constructionTimeDiscountRate
+        placeEffectSummary.buildTimeReduction,
+        MIN_CONSTRUCTION_DURATION_SECONDS
       );
 
       // 6. Check currency sufficiency against fresh locked economy
@@ -438,7 +441,11 @@ export class CivilizationCoordinator {
           paidCoins: placeCost,
           createdAt: now,
         };
-        nextJobs = assignJobsFifo([...existingJobs, rawJob], totalCrew).jobs;
+        nextJobs = assignJobsFifo(
+          [...existingJobs, rawJob],
+          totalCrew,
+          placeEffectSummary.maxActiveJobs
+        ).jobs;
         createdJob = nextJobs.find((j) => j.id === rawJob.id) ?? rawJob;
       }
 
@@ -561,7 +568,11 @@ export class CivilizationCoordinator {
         civilization.bronzeVillagers,
         civilization.ironVillagers
       );
-      const nextJobs = assignJobsFifo(remainingJobs, totalCrew).jobs;
+      const nextJobs = assignJobsFifo(
+        remainingJobs,
+        totalCrew,
+        getEffectiveMaxActiveJobs(nextBuildings, remainingJobs)
+      ).jobs;
 
       const nextCivilization: CivilizationState = {
         ...civilization,
@@ -653,12 +664,7 @@ export class CivilizationCoordinator {
         civilization.bronzeVillagers,
         civilization.ironVillagers
       );
-      const buffSummary = getVillagerBuffSummary(
-        civilization.villagers,
-        civilization.founderRole,
-        civilization.bronzeVillagers,
-        civilization.ironVillagers
-      );
+      const effectSummary = getCivilizationEffectSummary(civilization);
       const effectiveMaxLevel = getEffectiveMaxLevel(definition, civilization.era);
 
       const evalResult = evaluateBuildingUpgrade({
@@ -668,7 +674,7 @@ export class CivilizationCoordinator {
         playerLevel,
         playerCoins: economy.focusCoins,
         expectedLevel: payload.expectedLevel,
-        upgradeDiscountRate: buffSummary.upgradeDiscountRate,
+        effectSummary,
         jobs: existingJobs,
         totalVillagers: totalCrew,
       });
@@ -754,7 +760,8 @@ export class CivilizationCoordinator {
       const upgradeSpec = getUpgradeJobSpec(evalResult.currentLevel);
       const upgradeDurationSeconds = applyDurationDiscount(
         upgradeSpec.durationSeconds,
-        buffSummary.constructionTimeDiscountRate
+        effectSummary.upgradeTimeReduction,
+        MIN_CONSTRUCTION_DURATION_SECONDS
       );
       const rawJob: ConstructionJob = {
         id: `job_${now}_${Math.random().toString(36).slice(2, 8)}`,
@@ -769,7 +776,11 @@ export class CivilizationCoordinator {
         paidCoins: evalResult.cost,
         createdAt: now,
       };
-      const nextJobs = assignJobsFifo([...existingJobs, rawJob], totalCrew).jobs;
+      const nextJobs = assignJobsFifo(
+        [...existingJobs, rawJob],
+        totalCrew,
+        effectSummary.maxActiveJobs
+      ).jobs;
       const finalJob = nextJobs.find((j) => j.id === rawJob.id) ?? rawJob;
 
       const nextCivilization: CivilizationState = {
@@ -860,18 +871,13 @@ export class CivilizationCoordinator {
         economy.level ?? calculatePlayerLevel(economy.totalXP),
         calculatePlayerLevel(economy.totalXP)
       );
-      const buffSummary = getVillagerBuffSummary(
-        civilization.villagers,
-        civilization.founderRole,
-        civilization.bronzeVillagers,
-        civilization.ironVillagers
-      );
+      const expandEffectSummary = getCivilizationEffectSummary(civilization);
       const clearingCount = getClearingOrigins(existingJobs).length;
       const evalResult = evaluateExpansion({
         chunkCount: civilization.grid.chunks.length + clearingCount,
         playerLevel,
         coins: economy.focusCoins,
-        discountRate: buffSummary.expansionDiscountRate,
+        discountRate: expandEffectSummary.landCostDiscount,
       });
 
       if (!evalResult.canExpand) {
@@ -932,8 +938,8 @@ export class CivilizationCoordinator {
       const originCopy: GridCoordinate = { x: payload.origin.x, y: payload.origin.y };
       const expandDurationSeconds = applyDurationDiscount(
         EXPAND_JOB_SPEC.durationSeconds,
-        buffSummary.expandTimeDiscountRate,
-        IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS
+        expandEffectSummary.expandTimeReduction,
+        MIN_CONSTRUCTION_DURATION_SECONDS
       );
       const rawJob: ConstructionJob = {
         id: `job_${now}_${Math.random().toString(36).slice(2, 8)}`,
@@ -947,7 +953,11 @@ export class CivilizationCoordinator {
         paidCoins: evalResult.cost,
         createdAt: now,
       };
-      const nextJobs = assignJobsFifo([...existingJobs, rawJob], totalCrew).jobs;
+      const nextJobs = assignJobsFifo(
+        [...existingJobs, rawJob],
+        totalCrew,
+        expandEffectSummary.maxActiveJobs
+      ).jobs;
       const finalJob = nextJobs.find((j) => j.id === rawJob.id) ?? rawJob;
 
       const nextCivilization: CivilizationState = {
@@ -1056,7 +1066,11 @@ export class CivilizationCoordinator {
         civilization.bronzeVillagers,
         civilization.ironVillagers
       );
-      const nextJobs = assignJobsFifo(remainingJobs, totalCrew).jobs;
+      const nextJobs = assignJobsFifo(
+        remainingJobs,
+        totalCrew,
+        getEffectiveMaxActiveJobs(nextBuildings, remainingJobs)
+      ).jobs;
 
       const nextCivilization: CivilizationState = {
         ...civilization,
@@ -1116,12 +1130,7 @@ export class CivilizationCoordinator {
       const currentBronzeVillagers = civilization.bronzeVillagers ?? [];
       const currentIronVillagers = civilization.ironVillagers ?? [];
       const existingJobs = civilization.jobs ?? [];
-      const recruitBuffSummary = getVillagerBuffSummary(
-        currentVillagers,
-        civilization.founderRole,
-        currentBronzeVillagers,
-        currentIronVillagers
-      );
+      const recruitEffectSummary = getCivilizationEffectSummary(civilization);
 
       if (isIronVillagerRole(role)) {
         const ironHallBuilding = findIronHall(civilization.buildings, existingJobs);
@@ -1131,7 +1140,7 @@ export class CivilizationCoordinator {
           playerCoins: economy.focusCoins,
           role,
           era: civilization.era,
-          recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
+          recruitDiscountRate: recruitEffectSummary.recruitCostDiscount,
         });
 
         if (!evalResult.canRecruit) {
@@ -1198,7 +1207,11 @@ export class CivilizationCoordinator {
           currentBronzeVillagers,
           nextIronVillagers
         );
-        const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
+        const nextJobs = assignJobsFifo(
+          existingJobs,
+          nextTotalCrew,
+          recruitEffectSummary.maxActiveJobs
+        ).jobs;
 
         const nextCivilization: CivilizationState = {
           ...civilization,
@@ -1232,7 +1245,7 @@ export class CivilizationCoordinator {
           playerCoins: economy.focusCoins,
           role,
           era: civilization.era,
-          recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
+          recruitDiscountRate: recruitEffectSummary.recruitCostDiscount,
         });
 
         if (!evalResult.canRecruit) {
@@ -1299,7 +1312,11 @@ export class CivilizationCoordinator {
           nextBronzeVillagers,
           currentIronVillagers
         );
-        const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
+        const nextJobs = assignJobsFifo(
+          existingJobs,
+          nextTotalCrew,
+          recruitEffectSummary.maxActiveJobs
+        ).jobs;
 
         const nextCivilization: CivilizationState = {
           ...civilization,
@@ -1332,7 +1349,7 @@ export class CivilizationCoordinator {
         founderRole: civilization.founderRole,
         playerCoins: economy.focusCoins,
         role,
-        recruitDiscountRate: recruitBuffSummary.recruitDiscountRate,
+        recruitDiscountRate: recruitEffectSummary.recruitCostDiscount,
       });
 
       if (!evalResult.canRecruit) {
@@ -1381,7 +1398,11 @@ export class CivilizationCoordinator {
         currentBronzeVillagers,
         currentIronVillagers
       );
-      const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
+      const nextJobs = assignJobsFifo(
+        existingJobs,
+        nextTotalCrew,
+        recruitEffectSummary.maxActiveJobs
+      ).jobs;
 
       const nextCivilization: CivilizationState = {
         ...civilization,
@@ -1455,7 +1476,11 @@ export class CivilizationCoordinator {
         civilization.bronzeVillagers,
         civilization.ironVillagers
       );
-      const nextJobs = assignJobsFifo(existingJobs, nextTotalCrew).jobs;
+      const nextJobs = assignJobsFifo(
+        existingJobs,
+        nextTotalCrew,
+        getEffectiveMaxActiveJobs(civilization.buildings, existingJobs)
+      ).jobs;
 
       const nextCivilization: CivilizationState = {
         ...civilization,

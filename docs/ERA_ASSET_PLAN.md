@@ -1,7 +1,7 @@
 # KẾ HOẠCH ASSET CHO HỆ THỐNG DÒNG CÔNG TRÌNH THỐNG NHẤT (`MILESTONE ERA-2c`)
 
 > **Nguyên tắc `O2` & `D4`:**
-> - Giữ chính sách **Footprint cố định (`(a)`)** cho cả `5` dòng kế thừa Stone (`2×2`, `3×3`, `2×2`, `1×1`, `1×1`) → tổng diện tích tối đa **`104` ô**, không bao giờ kẹt va chạm khi nâng cấp `Lv.5→6` / `Lv.10→11`.
+> - Giữ chính sách **Footprint cố định (`(a)`)** cho cả `5` dòng kế thừa Stone (`2×2`, `3×3`, `2×2`, `1×1`, `1×1`) → tổng diện tích tối đa **`96` ô** (`21` công trình với `line_provisions = 4/4/4`), không bao giờ kẹt va chạm khi nâng cấp `Lv.5→6` / `Lv.10→11`.
 > - Kiểm kê kích thước pixel thực tế đối chiếu trực tiếp từ `src/ui/components/civilization/{spriteData,bronzeSpriteData,ironSpriteData}.ts`: mọi sprite có sẵn lệch footprint với dòng tương ứng đều bị **loại khỏi gán trực tiếp** và chuyển sang nhóm tham chiếu.
 > - Toàn bộ pixel art tuân thủ nghiêm bảng màu **Tiny Town (`26` hex trong `TINY_TOWN_ALLOWED_HEXES`)** và `reusedTiles: []`.
 > - Hình tham chiếu Stone hiện tại nằm tại [`docs/assets/stone_buildings/`](./assets/stone_buildings/).

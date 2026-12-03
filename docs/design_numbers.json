@@ -1,23 +1,69 @@
 {
   "schema": {
-    "appSchemaVersion": 7,
-    "civilizationSchemaVersion": 2,
+    "appSchemaVersion": 8,
+    "civilizationSchemaVersion": 3,
     "eraAdvanceEnabled": false
   },
+  "unifiedModel": {
+    "buildingLinesCount": 10,
+    "totalMaxBuildings": 21,
+    "totalMaxBuildingCells": 96,
+    "placeGrossCoins": 914,
+    "upgradeGrossCoins": 19467,
+    "allGrossCoins": 20381,
+    "provisionsBuildLimitByEra": {
+      "STONE_AGE": 4,
+      "BRONZE_AGE": 4,
+      "IRON_AGE": 4
+    },
+    "slotCostMultiplierRemoved": true,
+    "minConstructionDurationSeconds": 60,
+    "baseActiveConstructionJobs": 4,
+    "maxActiveConstructionJobsWithCouncil": 6,
+    "o4LaneCaps": {
+      "COIN_BONUS": { "STONE_AGE": 1.5, "BRONZE_AGE": 2.5, "IRON_AGE": 3.5 },
+      "UPGRADE_COST_DISCOUNT": {
+        "building": 0.25,
+        "villager": 0.3,
+        "combined": 0.45,
+        "ironHeavyBuildingCap": 0.1,
+        "ironHeavyCombinedCap": 0.5
+      },
+      "BUILD_COST_DISCOUNT": { "building": 0.2, "villager": 0.2, "combined": 0.35 },
+      "LAND_COST_DISCOUNT": { "building": 0.25, "villager": 0.4, "combined": 0.45 },
+      "RECRUIT_COST_DISCOUNT": { "building": 0.2, "villager": 0.2, "combined": 0.35 },
+      "BUILD_TIME_REDUCTION": {
+        "building": 0.25,
+        "villager": 0.2,
+        "combined": 0.4,
+        "ironWithAllJobCombinedCap": 0.5
+      },
+      "UPGRADE_TIME_REDUCTION": {
+        "building": 0.25,
+        "villager": 0.2,
+        "combined": 0.4,
+        "ironWithAllJobCombinedCap": 0.5
+      },
+      "EXPAND_TIME_REDUCTION": {
+        "building": 0.25,
+        "villager": 0.2,
+        "combined": 0.4,
+        "ironWithAllJobCombinedCap": 0.5
+      },
+      "ALL_JOB_TIME_REDUCTION": { "building": 0.15 }
+    }
+  },
   "stoneAge": {
-    "buildingTypesCount": 6,
-    "maxNewBuildings": 17,
-    "maxBuildingCells": 63,
+    "buildingTypesCount": 5,
+    "maxNewBuildings": 13,
+    "maxBuildingCells": 39,
     "coinBonusCapRate": 1.5,
+    "provisionsRawMaxCoinBonus": 1.42,
     "entryFloor": 1,
     "upgradeCap": 5,
-    "buildingFloorGrossCoins": 3907,
-    "buildingFullGrossCoins": 4951,
     "advanceRequirements": {
-      "feeCoins": 500,
-      "minPlayerLevel": 9,
-      "minTotalFocusMinutes": 500,
-      "minLandExpansions": 3
+      "feeCoins": 2200,
+      "minTotalFocusMinutes": 480
     },
     "villagerRecruitment": {
       "maxPaidVillagers": 10,
@@ -30,22 +76,17 @@
     }
   },
   "bronzeAge": {
-    "buildingTypesCount": 10,
-    "maxNewBuildings": 17,
-    "maxBuildingCells": 108,
+    "buildingTypesCount": 3,
+    "maxCumulativeBuildings": 18,
+    "maxCumulativeBuildingCells": 75,
     "coinBonusCapRate": 2.5,
-    "buildingCoinBonusMaxRate": 0.7,
-    "entryFloor": 5,
+    "provisionsRawMaxCoinBonus": 2.98,
+    "entryFloor": 1,
     "entryFloorPolicy": "A_preserve_actual_level",
     "upgradeCap": 10,
-    "longhouseSlotsPerLevel": 2,
-    "longhouseMaxSlots": 10,
-    "longhouseGrossCoins": 1734,
-    "buildingFullGrossCoins": 54836,
-    "buildingFullNetCoinsAtSmith15Elder30": 38752,
-    "totalPlaceJobSeconds": 122400,
-    "totalUpgradeJobSeconds": 138000,
-    "totalBuildingJobSeconds": 260400,
+    "dwellingSlotsRange": "6..10",
+    "dwellingBronzeSlotsPerLevel": 2,
+    "dwellingBronzeMaxSlots": 10,
     "villagerRecruitment": {
       "baseCost": 120,
       "costRatio": 1.28,
@@ -66,44 +107,32 @@
     }
   },
   "combinedSettlement": {
-    "totalMaxBuildings": 34,
-    "totalMaxBuildingCells": 171,
+    "totalMaxBuildings": 21,
+    "totalMaxBuildingCells": 96,
     "initialChunks": 4,
     "initialCells": 64,
     "cellsPerChunk": 16,
-    "theoreticalMinExpansions": 7,
-    "practicalMinExpansionsZeroBuffer": 7,
-    "practicalMinExpansionsZeroBufferChunks": 11,
-    "practicalMinExpansionsZeroBufferCells": 176,
-    "practicalMinExpansionsTenToFifteenBuffer": 8,
-    "practicalMinExpansionsTenToFifteenBufferChunks": 12,
-    "practicalMinExpansionsTenToFifteenBufferCells": 192,
-    "practicalMinExpansionsTenToFifteenBufferEmptyCells": 21,
+    "minChunksToFitAll": 6,
+    "comfortableChunksWithPaths": 8,
+    "comfortableCellsWithPaths": 128,
     "expansionCostsGross_1to12": [30, 40, 50, 60, 70, 80, 95, 110, 125, 140, 155, 175],
     "expansionRequiredLevels_1to12": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   },
   "ironAge": {
-    "buildingTypesCount": 10,
-    "maxNewBuildings": 17,
-    "maxBuildingCells": 118,
+    "buildingTypesCount": 2,
+    "maxCumulativeBuildings": 21,
+    "maxCumulativeBuildingCells": 96,
     "coinBonusCapRate": 3.5,
-    "buildingCoinBonusMaxRate": 0.72,
+    "provisionsRawMaxCoinBonus": 4.64,
     "entryFloor": 1,
     "entryFloorPolicy": "A_preserve_actual_level",
     "upgradeCap": 15,
-    "ironHallSlotsPerLevel": 2,
-    "ironHallMaxSlots": 10,
-    "ironHallGrossCoins": 4220,
-    "buildingFullGrossCoins": 75522,
-    "buildingFullNetCoinsAtSmith20Elder30": 53242,
-    "totalPlaceJobSeconds": 180000,
-    "totalUpgradeJobSeconds": 318000,
-    "totalBuildingJobSeconds": 498000,
+    "dwellingSlotsRange": "11..15",
+    "dwellingIronSlotsPerLevel": 2,
+    "dwellingIronMaxSlots": 10,
     "advanceRequirementsFromBronze": {
-      "feeCoins": 2000,
-      "minPlayerLevel": 27,
-      "minTotalFocusMinutes": 3600,
-      "minLandExpansions": 8
+      "feeCoins": 12000,
+      "minTotalFocusMinutes": 2100
     },
     "villagerRecruitment": {
       "baseCost": 200,
@@ -124,20 +153,5 @@
       "architectMinDurationSeconds": 60,
       "ironGuildCoinBonus": 0.1
     }
-  },
-  "threeEraCombinedSettlement": {
-    "totalMaxBuildings": 51,
-    "totalMaxBuildingCells": 289,
-    "initialChunks": 4,
-    "initialCells": 64,
-    "cellsPerChunk": 16,
-    "theoreticalMinExpansions": 15,
-    "practicalMinExpansionsZeroBuffer": 16,
-    "practicalMinExpansionsZeroBufferChunks": 20,
-    "practicalMinExpansionsZeroBufferCells": 320,
-    "practicalMinExpansionsTenToFifteenBuffer": 17,
-    "practicalMinExpansionsTenToFifteenBufferChunks": 21,
-    "practicalMinExpansionsTenToFifteenBufferCells": 336,
-    "practicalMinExpansionsTenToFifteenBufferEmptyCells": 47
   }
 }

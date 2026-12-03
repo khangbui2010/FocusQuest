@@ -1,11 +1,7 @@
 /**
  * Pure Era Rules & Advance Evaluator for Focus Quest Civilization.
- * Milestone Villager V5.2:
- * - Defines Era upgrade level caps, Stone Age -> Bronze Age advance checklist,
- *   and entry floor level rules as pure data & evaluators.
- * - DOES NOT execute Era transitions or mutate Coins/state; Stone Age stays active.
- * - Upgrade caps for IRON_AGE..INTERPLANETARY are PROVISIONAL tuning tiers until
- *   subsequent Era content milestones finalize them.
+ * Milestone ERA-3a: Supports `maxLevelByEra` on unified building lines.
+ * (Chặng 3 / ERA-3c will simplify Era advance requirements & set Bronze entryFloor = 1).
  */
 
 import {
@@ -91,12 +87,11 @@ export const STONE_TO_BRONZE_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Obje
   minLandExpansions: 3,
   feeCoins: 500,
   buildingRequirements: Object.freeze([
-    Object.freeze({ definitionId: 'stone_age_campfire', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'stone_age_totem', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'stone_age_elder_hut', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'stone_age_study_cave', minCount: 1, minLevel: 5 }),
-    Object.freeze({ definitionId: 'stone_age_foraging_post', minCount: 4, minLevel: 5 }),
-    Object.freeze({ definitionId: 'stone_age_food_cache', minCount: 4, minLevel: 5 }),
+    Object.freeze({ definitionId: 'line_hearth', minCount: 1, minLevel: 1 }),
+    Object.freeze({ definitionId: 'line_monument', minCount: 1, minLevel: 1 }),
+    Object.freeze({ definitionId: 'line_wisdom', minCount: 1, minLevel: 1 }),
+    Object.freeze({ definitionId: 'line_dwelling', minCount: 1, minLevel: 5 }),
+    Object.freeze({ definitionId: 'line_provisions', minCount: 4, minLevel: 5 }),
   ]),
   villagerRequirements: Object.freeze([
     Object.freeze({ role: 'crafter', minCount: 1 }),
@@ -113,16 +108,12 @@ export const BRONZE_TO_IRON_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Objec
   minLandExpansions: 8,
   feeCoins: 2000,
   buildingRequirements: Object.freeze([
-    Object.freeze({ definitionId: 'bronze_apiary', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'bronze_watchtower', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'bronze_longhouse', minCount: 1, minLevel: 5 }),
-    Object.freeze({ definitionId: 'bronze_scribe_hall', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'bronze_town_hall', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'bronze_market_stall', minCount: 2, minLevel: 10 }),
-    Object.freeze({ definitionId: 'bronze_irrigated_field', minCount: 2, minLevel: 10 }),
-    Object.freeze({ definitionId: 'bronze_grain_silo', minCount: 2, minLevel: 10 }),
-    Object.freeze({ definitionId: 'bronze_craft_workshop', minCount: 2, minLevel: 10 }),
-    Object.freeze({ definitionId: 'bronze_forge', minCount: 2, minLevel: 10 }),
+    Object.freeze({ definitionId: 'line_dwelling', minCount: 1, minLevel: 10 }),
+    Object.freeze({ definitionId: 'line_wisdom', minCount: 2, minLevel: 10 }),
+    Object.freeze({ definitionId: 'line_provisions', minCount: 4, minLevel: 10 }),
+    Object.freeze({ definitionId: 'line_survey', minCount: 2, minLevel: 5 }),
+    Object.freeze({ definitionId: 'line_workshop', minCount: 2, minLevel: 5 }),
+    Object.freeze({ definitionId: 'line_council', minCount: 1, minLevel: 1 }),
   ]),
   villagerRequirements: Object.freeze([
     Object.freeze({ role: 'crafter', minCount: 1 }),
@@ -203,10 +194,18 @@ export function getEraCoinBonusCap(era: CivilizationEra | unknown): number {
 
 /**
  * Returns the effective max upgrade level of `definition` under `era`:
- * min(definition.maxLevel, getEraUpgradeCap(era)), clamped at >= 1.
+ * 1. If `definition.maxLevelByEra[era]` is defined and > 0, returns that exact cap (clamped to definition.maxLevel).
+ * 2. If `era` precedes `definition.unlockEra` (so `maxLevelByEra[era] === 0`), falls back to the
+ *    building's initial unlock-era max level (clamped >= 1) so upgrade evaluators report `ERA_LOCKED`
+ *    rather than `BUILDING_MAX_LEVEL`.
+ * 3. Otherwise falls back to `min(definition.maxLevel, getEraUpgradeCap(era))`.
  */
 export function getEffectiveMaxLevel(
-  definition: Pick<BuildingDefinition, 'maxLevel'> | undefined,
+  definition:
+    | (Pick<BuildingDefinition, 'maxLevel' | 'maxLevelByEra' | 'unlockEra'> & {
+        readonly era?: CivilizationEra;
+      })
+    | undefined,
   era: CivilizationEra | unknown
 ): number {
   const cap = getEraUpgradeCap(era);
@@ -218,6 +217,30 @@ export function getEffectiveMaxLevel(
   ) {
     return Math.max(1, cap);
   }
+
+  if (definition.maxLevelByEra && isValidEraLocal(era)) {
+    const byEra = definition.maxLevelByEra[era];
+    if (typeof byEra === 'number' && Number.isFinite(byEra) && byEra > 0) {
+      return Math.max(1, Math.min(Math.floor(byEra), Math.floor(definition.maxLevel)));
+    }
+    const unlockEra = definition.unlockEra ?? definition.era;
+    if (unlockEra && !isEraUnlocked(era, unlockEra)) {
+      const unlockMax = definition.maxLevelByEra[unlockEra];
+      if (typeof unlockMax === 'number' && Number.isFinite(unlockMax) && unlockMax > 0) {
+        return Math.max(1, Math.floor(unlockMax));
+      }
+      return 1;
+    }
+    // Future unimplemented eras beyond IRON_AGE preserve implemented maxLevel
+    if (
+      definition.maxLevelByEra.IRON_AGE &&
+      Number.isFinite(definition.maxLevelByEra.IRON_AGE) &&
+      definition.maxLevelByEra.IRON_AGE > 0
+    ) {
+      return Math.max(1, Math.min(Math.floor(definition.maxLevelByEra.IRON_AGE), Math.floor(definition.maxLevel)));
+    }
+  }
+
   return Math.max(1, Math.min(Math.floor(definition.maxLevel), cap));
 }
 
@@ -263,7 +286,7 @@ function countBuildingsMeetingFloor(
   jobs?: readonly ConstructionJob[] | null
 ): number {
   const def = getBuildingDefinition(definitionId);
-  if (!def || !isEraUnlocked(era, def.era)) {
+  if (!def || !isEraUnlocked(era, def.unlockEra ?? def.era)) {
     return 0;
   }
   let count = 0;
@@ -466,4 +489,3 @@ export function applyEraAdvance(
     era: targetEra,
   };
 }
-

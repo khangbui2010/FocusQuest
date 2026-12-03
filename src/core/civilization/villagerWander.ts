@@ -61,6 +61,16 @@ export interface WanderWorld {
 }
 
 const BUILDING_ATTRACTOR_WEIGHTS: Readonly<Record<string, number>> = Object.freeze({
+  line_hearth: 10,
+  line_council: 8,
+  line_wisdom: 5,
+  line_provisions: 5,
+  line_survey: 5,
+  line_workshop: 5,
+  line_guildhouse: 5,
+  line_aqueduct: 3,
+  line_dwelling: 2,
+  line_monument: 2,
   stone_age_campfire: 10,
   stone_age_elder_hut: 5,
   stone_age_foraging_post: 5,
@@ -329,8 +339,11 @@ export function getWanderAttractors(
     const weight = getAttractorWeight(building.definitionId);
     if (weight <= 0) continue;
 
-    if (building.definitionId === VILLAGE_CAVE_DEFINITION_ID) {
-      // Focus Cave attraction around its southern entrance and immediate side perimeter
+    if (
+      building.definitionId === VILLAGE_CAVE_DEFINITION_ID ||
+      building.definitionId === 'stone_age_study_cave'
+    ) {
+      // Focus Cave/Dwelling attraction around its southern entrance and immediate side perimeter
       const entranceX = building.position.x + 1;
       const entranceY = building.position.y + 2;
       for (const [dx, dy] of SPAWN_PRIORITY_OFFSETS.slice(0, 12)) {
@@ -367,7 +380,7 @@ export function getWanderAttractors(
       for (const [dx, dy] of SPAWN_PRIORITY_OFFSETS.slice(0, 16)) {
         registerCandidate(
           { x: entranceX + dx, y: entranceY + dy },
-          BUILDING_ATTRACTOR_WEIGHTS.stone_age_study_cave,
+          BUILDING_ATTRACTOR_WEIGHTS[cave.definitionId] ?? BUILDING_ATTRACTOR_WEIGHTS.line_dwelling,
           cave.id,
           cave.definitionId
         );

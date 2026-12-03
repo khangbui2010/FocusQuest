@@ -1,6 +1,6 @@
 /**
  * Building domain types for Focus Quest Civilization Engine.
- * Milestone 5B.2: Building Catalog & Storage Schema v2 Migration
+ * Milestone ERA-3a: Unified Multi-Era Building Lines & Multi-Effect Model.
  *
  * Pure domain definitions: zero UI, zero DOM, zero external runtime dependencies.
  */
@@ -46,8 +46,65 @@ export function isEraUnlocked(currentEra: CivilizationEra, requiredEra?: Civiliz
 /** High-level functional category of a building */
 export type BuildingCategory = 'DECORATIVE' | 'FOCUS_SUPPORT' | 'ECONOMY_EFFECT';
 
+/** Canonical identifiers for the 10 unified building lines (ERA-2c / ERA-3) */
+export type UnifiedLineId =
+  | 'line_provisions'
+  | 'line_dwelling'
+  | 'line_wisdom'
+  | 'line_hearth'
+  | 'line_monument'
+  | 'line_survey'
+  | 'line_workshop'
+  | 'line_council'
+  | 'line_aqueduct'
+  | 'line_guildhouse';
+
+/** All 12 civilization effect lanes across unified buildings & villagers */
+export type EffectLane =
+  | 'COIN_BONUS'
+  | 'VILLAGER_CAPACITY'
+  | 'UPGRADE_COST_DISCOUNT'
+  | 'BUILD_COST_DISCOUNT'
+  | 'LAND_COST_DISCOUNT'
+  | 'RECRUIT_COST_DISCOUNT'
+  | 'BUILD_TIME_REDUCTION'
+  | 'UPGRADE_TIME_REDUCTION'
+  | 'EXPAND_TIME_REDUCTION'
+  | 'ACTIVE_JOB_SLOTS'
+  | 'ALL_JOB_TIME_REDUCTION'
+  | 'IRON_HEAVY_UPGRADE_DISCOUNT';
+
+/** Skin band tier matching visual evolution across building level ranges */
+export type SkinBandId = 'STONE' | 'BRONZE' | 'IRON';
+
+/** Multi-effect curve definition active from Lv.1..maxLevel */
+export interface LineEffectDefinition {
+  readonly lane: EffectLane;
+  readonly isPrimary: boolean;
+  /** Per-level marginal increment (index 0 = Lv.1, index k = Lv.(k+1)); cumulative = sum[0..level-1] */
+  readonly ratesByLevel: readonly number[];
+  readonly labelKey: string;
+}
+
+/** Visual and localized identity band for a building level range */
+export interface SkinBandSpec {
+  readonly bandId: SkinBandId;
+  readonly minLevel: number;
+  readonly maxLevel: number;
+  readonly nameKey: string;
+  readonly descKey: string;
+  readonly spriteId: string;
+}
+
+/** Functional feature/stat unlock threshold tied to a building level */
+export interface FunctionalUnlockSpec {
+  readonly level: number;
+  readonly kind: 'FOCUS_FEATURE_UNLOCK' | 'FOCUS_STAT_UNLOCK';
+  readonly unlockId: string;
+}
+
 /**
- * Discriminated union of possible building effects.
+ * Discriminated union of legacy/functional building effects.
  * Additive, extensible, type-safe:
  * - COIN_BONUS: Additive coin multiplier bonus applied exclusively to Focus session rewards.
  *               (Zero idle production, zero passive generation).
@@ -86,24 +143,38 @@ export interface BuildingUnlockRequirements {
 }
 
 /**
- * Immutable master template definition for a building type.
+ * Immutable master template definition for a building type / unified building line.
  */
 export interface BuildingDefinition {
   readonly id: string;
+  readonly lineId?: UnifiedLineId;
   readonly name: string;
   readonly description: string;
   readonly era: CivilizationEra;
+  readonly unlockEra?: CivilizationEra;
   readonly category: BuildingCategory;
   readonly footprint: BuildingFootprint;
   /** Base construction cost in Coins */
   readonly baseCost: number;
   /** Cost multiplier applied per upgrade level */
   readonly upgradeCostMultiplier: number;
-  /** Maximum level this building can reach */
+  /** Maximum level this building can reach across all implemented eras */
   readonly maxLevel: number;
+  /** Era-specific max building count limits */
+  readonly buildLimitByEra?: Readonly<Partial<Record<CivilizationEra, number>>>;
+  /** Era-specific max upgrade level limits */
+  readonly maxLevelByEra?: Readonly<Partial<Record<CivilizationEra, number>>>;
+  /** Placement job crew & duration in Focus seconds */
+  readonly placeJob?: { readonly crew: number; readonly durationSeconds: number };
+  /** Multi-effect definitions (1..3 lanes active from Lv.1) */
+  readonly lineEffects?: readonly LineEffectDefinition[];
+  /** Skin evolution bands across Stone / Bronze / Iron level ranges */
+  readonly skinBands?: readonly SkinBandSpec[];
+  /** Level-gated Focus presets & stats unlocks */
+  readonly functionalUnlocks?: readonly FunctionalUnlockSpec[];
   /** Requirements needed to unlock construction */
   readonly unlockRequirements: BuildingUnlockRequirements;
-  /** Functional effects provided by this building */
+  /** Legacy / functional effects provided by this building */
   readonly effects: readonly BuildingEffect[];
   /** UI icon identifier */
   readonly iconIdentifier: string;

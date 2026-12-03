@@ -17,6 +17,7 @@ import {
   createInitialCivilizationState,
   sanitizeCivilizationState,
 } from '../../core/civilization/civilizationState.ts';
+import { asValidPreV8CivilizationState } from './legacyBuildingSpecs.ts';
 
 export const v2_civilizationSchema: Migration = {
   version: 2,
@@ -30,7 +31,8 @@ export const v2_civilizationSchema: Migration = {
     // Defensive check: If valid civilization data was already written (e.g. pre-existing test state),
     // preserve it. Only seed fresh initial state if absent or corrupt.
     const existingCiv = await storage.get<unknown>(STORAGE_KEYS.CIVILIZATION);
-    const sanitizedCiv = sanitizeCivilizationState(existingCiv);
+    const sanitizedCiv =
+      sanitizeCivilizationState(existingCiv) ?? asValidPreV8CivilizationState(existingCiv);
 
     const civilizationState: CivilizationState =
       sanitizedCiv ?? createInitialCivilizationState();

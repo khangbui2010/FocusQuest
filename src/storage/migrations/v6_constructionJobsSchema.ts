@@ -19,6 +19,7 @@ import {
   sanitizeCivilizationState,
 } from '../../core/civilization/civilizationState.ts';
 import { isVillagerRole } from '../../ui/components/civilization/spriteRegistry.ts';
+import { asValidPreV8CivilizationState } from './legacyBuildingSpecs.ts';
 
 export const v6_constructionJobsSchema: Migration = {
   version: 6,
@@ -32,7 +33,8 @@ export const v6_constructionJobsSchema: Migration = {
     const rawCiv = await storage.get<unknown>(STORAGE_KEYS.CIVILIZATION);
     let nextCiv: CivilizationState;
 
-    const sanitized = sanitizeCivilizationState(rawCiv);
+    const sanitized =
+      sanitizeCivilizationState(rawCiv) ?? asValidPreV8CivilizationState(rawCiv);
     if (sanitized) {
       nextCiv = {
         ...sanitized,
