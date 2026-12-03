@@ -28,6 +28,15 @@ import {
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
+  IRON_HALL_SLOTS_PER_LEVEL,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE,
+  IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
+  IRON_VILLAGER_BROKER_COIN_BONUS_RATE,
+  IRON_VILLAGER_GUILD_COIN_BONUS,
+  IRON_VILLAGER_MAX_PER_ROLE,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -50,11 +59,15 @@ import {
 } from '../../../core/civilization/jobs.ts';
 import {
   BronzeVillager,
+  IRON_HALL_DEFINITION_ID,
+  IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
   evaluateBronzeRecruitment,
+  evaluateIronRecruitment,
   evaluateRecruitment,
   getBronzeVillagerCapacity,
+  getIronVillagerCapacity,
   getVillagerCapacity,
 } from '../../../core/civilization/villager.ts';
 import { renderBuildingIcon } from './BuildingCatalogPanel.tsx';
@@ -64,6 +77,8 @@ import {
   BronzeVillagerRole,
   CLOCK_TILE_INDEX,
   ClockTileIcon,
+  IRON_VILLAGER_ROLES,
+  IronVillagerRole,
   PixelSprite,
   VILLAGER_ROLES,
   VillagerRole,
@@ -96,6 +111,7 @@ export interface BuildingDetailsModalProps {
   jobs?: readonly ConstructionJob[];
   villagers?: readonly Villager[];
   bronzeVillagers?: readonly BronzeVillager[];
+  ironVillagers?: readonly IronVillager[];
   founderRole?: VillagerRole | null;
   playerLevel?: number;
   playerCoins?: number;
@@ -117,6 +133,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   jobs = [],
   villagers = [],
   bronzeVillagers = [],
+  ironVillagers = [],
   founderRole = null,
   playerLevel = 1,
   playerCoins = 0,
@@ -136,6 +153,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const cancelJobLockRef = useRef<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<VillagerRole>('elder');
   const [selectedBronzeRole, setSelectedBronzeRole] = useState<BronzeVillagerRole>('smith');
+  const [selectedIronRole, setSelectedIronRole] = useState<IronVillagerRole>('metallurgist');
   const [isRecruitInFlight, setIsRecruitInFlight] = useState(false);
   const recruitLockRef = useRef<boolean>(false);
 
@@ -183,8 +201,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       ? formatRewardAmount(coinBonusEffect.rate * building.level * 100)
       : null;
 
-  const buffSummary = getVillagerBuffSummary(villagers, founderRole, bronzeVillagers);
-  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers);
+  const buffSummary = getVillagerBuffSummary(
+    villagers,
+    founderRole,
+    bronzeVillagers,
+    ironVillagers
+  );
+  const totalCrew = getTotalVillagerCount(
+    villagers,
+    founderRole,
+    bronzeVillagers,
+    ironVillagers
+  );
   const upgradeEval = evaluateBuildingUpgrade({
     instance: building,
     definition: def,
@@ -207,10 +235,13 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
   const isCave = def?.id === VILLAGE_CAVE_DEFINITION_ID;
   const isLonghouse = def?.id === 'bronze_longhouse';
+  const isIronHall = def?.id === IRON_HALL_DEFINITION_ID;
   const longhouseSlots = isLonghouse ? getBronzeVillagerCapacity(building) : 0;
+  const ironHallSlots = isIronHall ? getIronVillagerCapacity(building) : 0;
   const caveCapacity = isCave ? getVillagerCapacity(building) : 0;
   const currentVillagerCount = villagers.length;
   const currentBronzeCount = bronzeVillagers.length;
+  const currentIronCount = ironVillagers.length;
   const isUpgradeBusy = isSubmitting || inFlightBuildingId === building.id;
   const isCancellingAnyJob = cancellingJobId !== null;
   const isAnyBusy = isUpgradeBusy || isRecruitInFlight || isCancellingAnyJob;
@@ -220,7 +251,9 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     upgradeJobs,
   });
   const canDemolish =
-    !(isCave && currentVillagerCount > 0) && !(isLonghouse && currentBronzeCount > 0);
+    !(isCave && currentVillagerCount > 0) &&
+    !(isLonghouse && currentBronzeCount > 0) &&
+    !(isIronHall && currentIronCount > 0);
   const reducedMotion = prefersReducedMotion();
   const showUpgradeSuccess = upgradeSuccessLevel === building.level;
 
@@ -231,6 +264,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         founderRole,
         playerCoins,
         role: selectedRole,
+        recruitDiscountRate: buffSummary.recruitDiscountRate,
       })
     : null;
   const bronzeRecruitEval = isLonghouse
@@ -240,9 +274,21 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         playerCoins,
         role: selectedBronzeRole,
         era: currentEra,
+        recruitDiscountRate: buffSummary.recruitDiscountRate,
+      })
+    : null;
+  const ironRecruitEval = isIronHall
+    ? evaluateIronRecruitment({
+        ironHallBuilding: placeJob ? undefined : building,
+        ironVillagers,
+        playerCoins,
+        role: selectedIronRole,
+        era: currentEra,
+        recruitDiscountRate: buffSummary.recruitDiscountRate,
       })
     : null;
   const selectedBronzeRoleLabel = getLocalizedVillagerRoleName(locale, selectedBronzeRole);
+  const selectedIronRoleLabel = getLocalizedVillagerRoleName(locale, selectedIronRole);
   const canTriggerRecruit =
     (isCave &&
       !placeJob &&
@@ -253,6 +299,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       !placeJob &&
       Boolean(onRecruitVillager) &&
       Boolean(bronzeRecruitEval?.canRecruit) &&
+      !isAnyBusy) ||
+    (isIronHall &&
+      !placeJob &&
+      Boolean(onRecruitVillager) &&
+      Boolean(ironRecruitEval?.canRecruit) &&
       !isAnyBusy);
 
   const handleUpgradeClick = async () => {
@@ -278,6 +329,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         ? selectedRole
         : isLonghouse && bronzeRecruitEval?.canRecruit
         ? selectedBronzeRole
+        : isIronHall && ironRecruitEval?.canRecruit
+        ? selectedIronRole
         : null;
     if (!activeRole) return;
     if (recruitLockRef.current) return;
@@ -549,6 +602,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 <p className="text-indigo-700 dark:text-indigo-400">
                   {t('civ.details.effectTownHall')}
                 </p>
+              ) : isIronHall ? (
+                <p className="text-indigo-700 dark:text-indigo-400">
+                  {t('civ.details.effectIronHall', { slots: ironHallSlots })}
+                </p>
+              ) : def?.id === 'iron_chronicle_archive' ? (
+                <p className="text-indigo-700 dark:text-indigo-400">
+                  {t('civ.details.effectChronicleArchive')}
+                </p>
+              ) : def?.id === 'iron_senate' ? (
+                <p className="text-indigo-700 dark:text-indigo-400">
+                  {t('civ.details.effectIronSenate')}
+                </p>
               ) : activeBonusPercent ? (
                 <p className="text-emerald-700 dark:text-emerald-400">
                   {t('civ.details.effectCoinBonus', { percent: activeBonusPercent })}
@@ -655,10 +720,33 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       })}
                     </span>
                   ) : (
-                    <span className="text-slate-600 dark:text-slate-300 tabular-nums">
-                      {t('civ.details.recruitCostLabel', {
-                        cost: formatRewardAmount(recruitEval.cost),
-                      })}
+                    <span className="text-slate-600 dark:text-slate-300 tabular-nums inline-flex items-center gap-1 flex-wrap">
+                      {recruitEval.discountRate &&
+                        recruitEval.discountRate > 0 &&
+                        recruitEval.baseCost &&
+                        recruitEval.baseCost > recruitEval.cost && (
+                          <>
+                            <span
+                              data-testid="recruit-base-cost-strike"
+                              className="line-through text-slate-400 dark:text-slate-500"
+                            >
+                              {formatRewardAmount(recruitEval.baseCost)}
+                            </span>
+                            <span
+                              data-testid="recruit-discount-badge"
+                              className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold"
+                            >
+                              {t('civ.details.recruitDiscountBadge', {
+                                rate: formatRewardAmount(recruitEval.discountRate * 100),
+                              })}
+                            </span>
+                          </>
+                        )}
+                      <span>
+                        {t('civ.details.recruitCostLabel', {
+                          cost: formatRewardAmount(recruitEval.cost),
+                        })}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -781,7 +869,9 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         bonus: formatRewardAmount(VILLAGER_COMPLETE_TRIBE_COIN_BONUS * 100),
                       })}
                 </div>
-                {(currentEra === 'BRONZE_AGE' || currentBronzeCount > 0) && (
+                {(currentEra === 'BRONZE_AGE' ||
+                  currentEra === 'IRON_AGE' ||
+                  currentBronzeCount > 0) && (
                   <div className="pt-1 mt-1 border-t border-indigo-100 dark:border-indigo-900/50 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
                       <span>
@@ -835,6 +925,64 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                           })
                         : t('civ.details.buffBronzeGuildInactive', {
                             bonus: formatRewardAmount(BRONZE_VILLAGER_GUILD_COIN_BONUS * 100),
+                          })}
+                    </div>
+                  </div>
+                )}
+                {(currentEra === 'IRON_AGE' || currentIronCount > 0) && (
+                  <div className="pt-1 mt-1 border-t border-indigo-100 dark:border-indigo-900/50 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                      <span>
+                        {t('civ.details.buffBrokerRow', {
+                          count: buffSummary.ironCounts.broker,
+                          bonus: formatRewardAmount(buffSummary.brokerCoinBonus * 100),
+                        })}
+                      </span>
+                      {buffSummary.brokerAtCap && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                          {t('civ.details.buffCapBadge')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                      <span>
+                        {t('civ.details.buffMetallurgistRow', {
+                          count: buffSummary.ironCounts.metallurgist,
+                          discount: formatRewardAmount(buffSummary.recruitDiscountRate * 100),
+                        })}
+                      </span>
+                      {buffSummary.recruitAtCap && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                          {t('civ.details.buffCapBadge')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                      <span>
+                        {t('civ.details.buffArchitectRow', {
+                          count: buffSummary.ironCounts.architect,
+                          discount: formatRewardAmount(buffSummary.expandTimeDiscountRate * 100),
+                        })}
+                      </span>
+                      {buffSummary.expandTimeAtCap && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                          {t('civ.details.buffCapBadge')}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={
+                        buffSummary.hasIronGuild
+                          ? 'font-semibold text-emerald-700 dark:text-emerald-300 pt-0.5'
+                          : 'text-slate-500 dark:text-slate-400 pt-0.5'
+                      }
+                    >
+                      {buffSummary.hasIronGuild
+                        ? t('civ.details.buffIronGuildActive', {
+                            bonus: formatRewardAmount(IRON_VILLAGER_GUILD_COIN_BONUS * 100),
+                          })
+                        : t('civ.details.buffIronGuildInactive', {
+                            bonus: formatRewardAmount(IRON_VILLAGER_GUILD_COIN_BONUS * 100),
                           })}
                     </div>
                   </div>
@@ -966,10 +1114,33 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       })}
                     </span>
                   ) : (
-                    <span className="text-slate-600 dark:text-slate-300 tabular-nums">
-                      {t('civ.details.longhouseRecruitCostLabel', {
-                        cost: formatRewardAmount(bronzeRecruitEval.cost),
-                      })}
+                    <span className="text-slate-600 dark:text-slate-300 tabular-nums inline-flex items-center gap-1 flex-wrap">
+                      {bronzeRecruitEval.discountRate &&
+                        bronzeRecruitEval.discountRate > 0 &&
+                        bronzeRecruitEval.baseCost &&
+                        bronzeRecruitEval.baseCost > bronzeRecruitEval.cost && (
+                          <>
+                            <span
+                              data-testid="recruit-base-cost-strike"
+                              className="line-through text-slate-400 dark:text-slate-500"
+                            >
+                              {formatRewardAmount(bronzeRecruitEval.baseCost)}
+                            </span>
+                            <span
+                              data-testid="recruit-discount-badge"
+                              className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold"
+                            >
+                              {t('civ.details.recruitDiscountBadge', {
+                                rate: formatRewardAmount(bronzeRecruitEval.discountRate * 100),
+                              })}
+                            </span>
+                          </>
+                        )}
+                      <span>
+                        {t('civ.details.longhouseRecruitCostLabel', {
+                          cost: formatRewardAmount(bronzeRecruitEval.cost),
+                        })}
+                      </span>
                     </span>
                   )}
                 </div>
@@ -1094,6 +1265,286 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       })
                     : t('civ.details.buffBronzeGuildInactive', {
                         bonus: formatRewardAmount(BRONZE_VILLAGER_GUILD_COIN_BONUS * 100),
+                      })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Iron Hall Specialists & Recruitment (Milestone 5C-3) */}
+          {isIronHall && !placeJob && ironRecruitEval && (
+            <div
+              data-testid="iron-hall-village-section"
+              className="p-2.5 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/40 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                  {t('civ.details.ironHallVillageTitle')}
+                </div>
+                <span
+                  data-testid="iron-hall-capacity-counter"
+                  className="text-[11px] font-semibold text-slate-700 dark:text-cyan-300 tabular-nums"
+                >
+                  {t('civ.details.ironHallCapacityCounter', {
+                    current: currentIronCount,
+                    capacity: ironHallSlots,
+                  })}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {IRON_VILLAGER_ROLES.map((role) => {
+                  const roleLabel = t(`civ.villager.role.${role}`);
+                  const roleCount = buffSummary.ironCounts[role];
+                  const isRoleFull = roleCount >= IRON_VILLAGER_MAX_PER_ROLE;
+                  const isSelected = selectedIronRole === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      data-testid={`recruit-role-${role}`}
+                      aria-label={t('civ.details.selectRoleAria', { role: roleLabel })}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedIronRole(role)}
+                      className={`p-1.5 rounded-lg border flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-cyan-50 dark:bg-cyan-950/60 border-cyan-600 text-slate-900 dark:text-cyan-100 shadow-2xs'
+                          : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-cyan-400'
+                      }`}
+                    >
+                      <VillagerSprite
+                        role={role}
+                        animation="idle"
+                        scale={2}
+                        reducedMotion={true}
+                      />
+                      <span className="text-[10px] font-medium truncate max-w-full">
+                        {roleLabel}
+                      </span>
+                      <span
+                        data-testid={`iron-role-count-${role}`}
+                        className={`text-[9px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${
+                          isRoleFull
+                            ? 'bg-cyan-200/80 dark:bg-cyan-900/70 text-cyan-900 dark:text-cyan-200'
+                            : 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        {t('civ.details.ironRoleCount', {
+                          count: roleCount,
+                          cap: IRON_VILLAGER_MAX_PER_ROLE,
+                        })}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                data-testid="selected-iron-role-buff-preview"
+                className="text-[10px] text-slate-700 dark:text-cyan-300 bg-white/80 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1"
+              >
+                {selectedIronRole === 'metallurgist'
+                  ? t('civ.details.roleBuff.metallurgist', {
+                      rate: Math.round(IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE * 100),
+                      cap: Math.round(IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP * 100),
+                    })
+                  : selectedIronRole === 'broker'
+                  ? t('civ.details.roleBuff.broker', {
+                      rate: Math.round(IRON_VILLAGER_BROKER_COIN_BONUS_RATE * 100),
+                      cap: Math.round(IRON_VILLAGER_BROKER_COIN_BONUS_CAP * 100),
+                    })
+                  : t('civ.details.roleBuff.architect', {
+                      rate: Math.round(IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE * 100),
+                      cap: Math.round(IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP * 100),
+                    })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="min-w-0 text-[10px]">
+                  {ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ERA_LOCKED' ? (
+                    <span
+                      data-testid="recruit-era-locked-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.ironHallEraLockedHint')}
+                    </span>
+                  ) : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_CAPACITY_REACHED' ? (
+                    <span
+                      data-testid="recruit-capacity-full-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.ironHallRecruitFullHint')}
+                    </span>
+                  ) : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED' ? (
+                    <span
+                      data-testid="recruit-role-cap-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.ironHallRoleCapHint', {
+                        role: selectedIronRoleLabel,
+                        count: ironRecruitEval.roleCount ?? IRON_VILLAGER_MAX_PER_ROLE,
+                        cap: IRON_VILLAGER_MAX_PER_ROLE,
+                      })}
+                    </span>
+                  ) : ironRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
+                    <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
+                      {t('civ.details.recruitNeedCoins', {
+                        cost: formatRewardAmount(ironRecruitEval.cost),
+                        shortfall: formatRewardAmount(ironRecruitEval.shortfallCoins ?? 0),
+                      })}
+                    </span>
+                  ) : (
+                    <span className="text-slate-600 dark:text-slate-300 tabular-nums inline-flex items-center gap-1 flex-wrap">
+                      {ironRecruitEval.discountRate &&
+                        ironRecruitEval.discountRate > 0 &&
+                        ironRecruitEval.baseCost &&
+                        ironRecruitEval.baseCost > ironRecruitEval.cost && (
+                          <>
+                            <span
+                              data-testid="recruit-base-cost-strike"
+                              className="line-through text-slate-400 dark:text-slate-500"
+                            >
+                              {formatRewardAmount(ironRecruitEval.baseCost)}
+                            </span>
+                            <span
+                              data-testid="recruit-discount-badge"
+                              className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold"
+                            >
+                              {t('civ.details.recruitDiscountBadge', {
+                                rate: formatRewardAmount(ironRecruitEval.discountRate * 100),
+                              })}
+                            </span>
+                          </>
+                        )}
+                      <span>
+                        {t('civ.details.ironHallRecruitCostLabel', {
+                          cost: formatRewardAmount(ironRecruitEval.cost),
+                        })}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="recruit-villager-btn"
+                  disabled={!canTriggerRecruit}
+                  onClick={handleRecruitClick}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-md whitespace-nowrap shrink-0 transition-colors ${
+                    canTriggerRecruit
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                  }`}
+                >
+                  <span>
+                    {isRecruitInFlight
+                      ? t('civ.details.recruitingBtn')
+                      : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ERA_LOCKED'
+                      ? t('civ.details.ironEraLockedBtn')
+                      : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_CAPACITY_REACHED'
+                      ? t('civ.details.recruitFullBtn')
+                      : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED'
+                      ? t('civ.details.ironRoleFullBtn')
+                      : t('civ.details.recruitBtn', {
+                          cost: formatRewardAmount(ironRecruitEval.cost),
+                        })}
+                  </span>
+                </button>
+              </div>
+
+              {recruitSuccessRole && (
+                <div
+                  data-testid="recruit-villager-success"
+                  className={`flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 ${
+                    reducedMotion ? '' : 'animate-pulse'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t('civ.details.recruitSuccess', {
+                      role: t(`civ.villager.role.${recruitSuccessRole}`),
+                    })}
+                  </span>
+                </div>
+              )}
+
+              {recruitError && (
+                <div
+                  role="alert"
+                  data-testid="recruit-villager-error"
+                  className="flex items-start gap-1.5 text-[10px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-lg px-2 py-1"
+                >
+                  <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>
+                    {localizeErrorMessage(
+                      locale,
+                      recruitError.message,
+                      recruitError.code,
+                      recruitError.params
+                    )}
+                  </span>
+                </div>
+              )}
+
+              <div
+                data-testid="iron-hall-buff-summary"
+                className="p-2 rounded-lg bg-white/90 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1 text-[10px] tabular-nums"
+              >
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {t('civ.details.buffSummaryTitle')}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                  <span>
+                    {t('civ.details.buffBrokerRow', {
+                      count: buffSummary.ironCounts.broker,
+                      bonus: formatRewardAmount(buffSummary.brokerCoinBonus * 100),
+                    })}
+                  </span>
+                  {buffSummary.brokerAtCap && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                      {t('civ.details.buffCapBadge')}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                  <span>
+                    {t('civ.details.buffMetallurgistRow', {
+                      count: buffSummary.ironCounts.metallurgist,
+                      discount: formatRewardAmount(buffSummary.recruitDiscountRate * 100),
+                    })}
+                  </span>
+                  {buffSummary.recruitAtCap && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                      {t('civ.details.buffCapBadge')}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                  <span>
+                    {t('civ.details.buffArchitectRow', {
+                      count: buffSummary.ironCounts.architect,
+                      discount: formatRewardAmount(buffSummary.expandTimeDiscountRate * 100),
+                    })}
+                  </span>
+                  {buffSummary.expandTimeAtCap && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                      {t('civ.details.buffCapBadge')}
+                    </span>
+                  )}
+                </div>
+                <div
+                  className={
+                    buffSummary.hasIronGuild
+                      ? 'font-semibold text-emerald-700 dark:text-emerald-300 pt-0.5'
+                      : 'text-slate-500 dark:text-slate-400 pt-0.5'
+                  }
+                >
+                  {buffSummary.hasIronGuild
+                    ? t('civ.details.buffIronGuildActive', {
+                        bonus: formatRewardAmount(IRON_VILLAGER_GUILD_COIN_BONUS * 100),
+                      })
+                    : t('civ.details.buffIronGuildInactive', {
+                        bonus: formatRewardAmount(IRON_VILLAGER_GUILD_COIN_BONUS * 100),
                       })}
                 </div>
               </div>
@@ -1288,6 +1739,19 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         })}
                       </div>
                     )}
+                    {isIronHall && (
+                      <div
+                        data-testid="iron-hall-upgrade-slots-preview"
+                        className="text-indigo-700 dark:text-indigo-400 font-medium"
+                      >
+                        {t('civ.details.upgradeIronHallPreview', {
+                          current: ironHallSlots,
+                          next:
+                            (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) *
+                            IRON_HALL_SLOTS_PER_LEVEL,
+                        })}
+                      </div>
+                    )}
                     {upgradeEval.reason === 'PLAYER_LEVEL_REQUIRED' && (
                       <div className="text-amber-600 dark:text-amber-400 font-medium">
                         {t('civ.details.upgradeNeedLevel', {
@@ -1379,6 +1843,14 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
                 >
                   {t('civ.details.demolishBlockedLonghouse', { count: currentBronzeCount })}
+                </div>
+              )}
+              {isIronHall && !canDemolish && (
+                <div
+                  data-testid="demolish-blocked-iron-villagers-hint"
+                  className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
+                >
+                  {t('civ.details.demolishBlockedIronHall', { count: currentIronCount })}
                 </div>
               )}
               {!confirmDemolish ? (

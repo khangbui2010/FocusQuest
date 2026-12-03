@@ -86,11 +86,14 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
   const bronzeVillagers = Array.isArray(civilizationState?.bronzeVillagers)
     ? civilizationState.bronzeVillagers
     : [];
+  const ironVillagers = Array.isArray(civilizationState?.ironVillagers)
+    ? civilizationState.ironVillagers
+    : [];
   const founderRole = civilizationState?.founderRole ?? null;
   const buildings = Array.isArray(civilizationState?.buildings)
     ? civilizationState.buildings
     : [];
-  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers);
+  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers, ironVillagers);
 
   // Compute lowest pending/active upgrade level per building to guard sequential upgrade order
   const lowestUpgradeLevelByBuilding = useMemo(() => {
@@ -133,8 +136,15 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
   );
 
   const crewAllocation = useMemo(
-    () => assignVillagersToActiveJobs(previewAssignedJobs, villagers, founderRole, bronzeVillagers),
-    [previewAssignedJobs, villagers, founderRole, bronzeVillagers]
+    () =>
+      assignVillagersToActiveJobs(
+        previewAssignedJobs,
+        villagers,
+        founderRole,
+        bronzeVillagers,
+        ironVillagers
+      ),
+    [previewAssignedJobs, villagers, founderRole, bronzeVillagers, ironVillagers]
   );
 
   const usedCrew = useMemo(() => {

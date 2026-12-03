@@ -170,9 +170,31 @@ test('5C-2a UI: EraAdvanceModal renders enabled eligible button, localized error
   );
   assert.ok(viSuccess.includes('Chào mừng đến Thời đại Đồ Đồng!'));
 
-  const bronzeAlreadyStatus: EraAdvanceStatusResponseData = {
+  const bronzeNextStatus: EraAdvanceStatusResponseData = {
     enabled: true,
     currentEra: 'BRONZE_AGE',
+    nextEra: 'IRON_AGE',
+    eligible: false,
+    feeCoins: 2000,
+    checks: [],
+  };
+
+  const enBronzeNext = renderWithLocale(
+    'en',
+    React.createElement(EraAdvanceModal, {
+      isOpen: true,
+      currentEra: 'BRONZE_AGE',
+      status: bronzeNextStatus,
+      onClose: () => {},
+      onAdvanceEra: async () => {},
+    })
+  );
+  assert.ok(enBronzeNext.includes('data-testid="era-checklist"'));
+  assert.ok(enBronzeNext.includes('Iron Age'));
+
+  const ironAlreadyStatus: EraAdvanceStatusResponseData = {
+    enabled: true,
+    currentEra: 'IRON_AGE',
     nextEra: null,
     eligible: false,
     feeCoins: 0,
@@ -183,27 +205,27 @@ test('5C-2a UI: EraAdvanceModal renders enabled eligible button, localized error
     'en',
     React.createElement(EraAdvanceModal, {
       isOpen: true,
-      currentEra: 'BRONZE_AGE',
-      status: bronzeAlreadyStatus,
+      currentEra: 'IRON_AGE',
+      status: ironAlreadyStatus,
       onClose: () => {},
       onAdvanceEra: async () => {},
     })
   );
   assert.ok(enAlready.includes('data-testid="era-already-advanced-view"'));
-  assert.ok(enAlready.includes('Iron Age: coming later'));
+  assert.ok(enAlready.includes('Medieval Age: coming later'));
   assert.ok(!enAlready.includes('data-testid="era-advance-step1-btn"'));
 
   const viAlready = renderWithLocale(
     'vi',
     React.createElement(EraAdvanceModal, {
       isOpen: true,
-      currentEra: 'BRONZE_AGE',
-      status: bronzeAlreadyStatus,
+      currentEra: 'IRON_AGE',
+      status: ironAlreadyStatus,
       onClose: () => {},
       onAdvanceEra: async () => {},
     })
   );
-  assert.ok(viAlready.includes('Thời đại Đồ Sắt: sẽ có sau'));
+  assert.ok(viAlready.includes('Thời Trung Cổ: sẽ có sau'));
 });
 
 test('5C-2a UI: CivilizationHeader interactive Era button & top Header BRONZE_AGE display', () => {

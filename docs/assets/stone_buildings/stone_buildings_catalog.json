@@ -1,0 +1,263 @@
+{
+  "generatedAt": "2026-12-02T13:00:30.505Z",
+  "era": "STONE_AGE",
+  "buildings": [
+    {
+      "id": "stone_age_campfire",
+      "name": "Campfire",
+      "category": "DECORATIVE",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "cells": 1,
+      "spriteSizePx": {
+        "width": 16,
+        "height": 16
+      },
+      "source": "hand-drawn + Tiny Town tile refs [#106]",
+      "reusedTileIndices": [
+        106
+      ],
+      "constructionStagesCount": 0,
+      "catalogMaxLevel": 3,
+      "effectiveMaxLevel": 1,
+      "upgradeableInCurrentCode": false,
+      "buildLimit": 3,
+      "baseCost": 4,
+      "upgradeCostMultiplier": 1.5,
+      "placeJob": {
+        "crew": 0,
+        "durationSeconds": 0
+      },
+      "unlockRequirements": {
+        "minPlayerLevel": 1,
+        "minTotalFocusMinutes": 0,
+        "minEra": "STONE_AGE"
+      },
+      "effects": [],
+      "spritePerLevelStatus": "một sprite cho mọi cấp",
+      "files": {
+        "png1x": "docs/assets/stone_buildings/stone_age_campfire_1x.png",
+        "png4x": "docs/assets/stone_buildings/stone_age_campfire_4x.png"
+      }
+    },
+    {
+      "id": "stone_age_totem",
+      "name": "Standing Stone",
+      "category": "DECORATIVE",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "cells": 1,
+      "spriteSizePx": {
+        "width": 16,
+        "height": 16
+      },
+      "source": "hand-drawn (Tiny Town palette)",
+      "reusedTileIndices": [],
+      "constructionStagesCount": 4,
+      "catalogMaxLevel": 3,
+      "effectiveMaxLevel": 1,
+      "upgradeableInCurrentCode": false,
+      "buildLimit": 3,
+      "baseCost": 8,
+      "upgradeCostMultiplier": 1.6,
+      "placeJob": {
+        "crew": 1,
+        "durationSeconds": 3600
+      },
+      "unlockRequirements": {
+        "minPlayerLevel": 1,
+        "minTotalFocusMinutes": 25,
+        "minEra": "STONE_AGE"
+      },
+      "effects": [],
+      "spritePerLevelStatus": "một sprite cho mọi cấp",
+      "files": {
+        "png1x": "docs/assets/stone_buildings/stone_age_totem_1x.png",
+        "png4x": "docs/assets/stone_buildings/stone_age_totem_4x.png"
+      }
+    },
+    {
+      "id": "stone_age_study_cave",
+      "name": "Rock Shelter",
+      "category": "FOCUS_SUPPORT",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "cells": 9,
+      "spriteSizePx": {
+        "width": 48,
+        "height": 48
+      },
+      "source": "hand-drawn (Tiny Town palette)",
+      "reusedTileIndices": [],
+      "constructionStagesCount": 4,
+      "catalogMaxLevel": 5,
+      "effectiveMaxLevel": 5,
+      "upgradeableInCurrentCode": true,
+      "buildLimit": 1,
+      "baseCost": 12,
+      "upgradeCostMultiplier": 1.75,
+      "placeJob": {
+        "crew": 1,
+        "durationSeconds": 3600
+      },
+      "unlockRequirements": {
+        "minPlayerLevel": 1,
+        "minTotalFocusMinutes": 50,
+        "minEra": "STONE_AGE"
+      },
+      "effects": [
+        {
+          "type": "FOCUS_FEATURE_UNLOCK",
+          "featureId": "focus_preset_cave_retreat"
+        }
+      ],
+      "spritePerLevelStatus": "một sprite cho mọi cấp",
+      "files": {
+        "png1x": "docs/assets/stone_buildings/stone_age_study_cave_1x.png",
+        "png4x": "docs/assets/stone_buildings/stone_age_study_cave_4x.png"
+      }
+    },
+    {
+      "id": "stone_age_elder_hut",
+      "name": "Elder's Hut",
+      "category": "FOCUS_SUPPORT",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "cells": 4,
+      "spriteSizePx": {
+        "width": 32,
+        "height": 32
+      },
+      "source": "hand-drawn (Tiny Town palette)",
+      "reusedTileIndices": [],
+      "constructionStagesCount": 4,
+      "catalogMaxLevel": 5,
+      "effectiveMaxLevel": 1,
+      "upgradeableInCurrentCode": false,
+      "buildLimit": 2,
+      "baseCost": 20,
+      "upgradeCostMultiplier": 1.8,
+      "placeJob": {
+        "crew": 2,
+        "durationSeconds": 7200
+      },
+      "unlockRequirements": {
+        "minPlayerLevel": 2,
+        "minTotalFocusMinutes": 100,
+        "minEra": "STONE_AGE"
+      },
+      "effects": [
+        {
+          "type": "FOCUS_STAT_UNLOCK",
+          "statId": "focus_metric_streak_analysis"
+        }
+      ],
+      "spritePerLevelStatus": "một sprite cho mọi cấp",
+      "files": {
+        "png1x": "docs/assets/stone_buildings/stone_age_elder_hut_1x.png",
+        "png4x": "docs/assets/stone_buildings/stone_age_elder_hut_4x.png"
+      }
+    },
+    {
+      "id": "stone_age_foraging_post",
+      "name": "Foraging Post",
+      "category": "ECONOMY_EFFECT",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "cells": 4,
+      "spriteSizePx": {
+        "width": 32,
+        "height": 32
+      },
+      "source": "hand-drawn + Tiny Town tile refs [#5, #107, #130]",
+      "reusedTileIndices": [
+        5,
+        107,
+        130
+      ],
+      "constructionStagesCount": 4,
+      "catalogMaxLevel": 5,
+      "effectiveMaxLevel": 5,
+      "upgradeableInCurrentCode": true,
+      "buildLimit": 4,
+      "baseCost": 15,
+      "upgradeCostMultiplier": 1.6,
+      "placeJob": {
+        "crew": 1,
+        "durationSeconds": 3600
+      },
+      "unlockRequirements": {
+        "minPlayerLevel": 1,
+        "minTotalFocusMinutes": 60,
+        "minEra": "STONE_AGE"
+      },
+      "effects": [
+        {
+          "type": "COIN_BONUS",
+          "rate": 0.02
+        }
+      ],
+      "spritePerLevelStatus": "một sprite cho mọi cấp",
+      "files": {
+        "png1x": "docs/assets/stone_buildings/stone_age_foraging_post_1x.png",
+        "png4x": "docs/assets/stone_buildings/stone_age_foraging_post_4x.png"
+      }
+    },
+    {
+      "id": "stone_age_food_cache",
+      "name": "Primitive Granary",
+      "category": "ECONOMY_EFFECT",
+      "footprint": {
+        "width": 2,
+        "height": 3
+      },
+      "cells": 6,
+      "spriteSizePx": {
+        "width": 32,
+        "height": 48
+      },
+      "source": "hand-drawn + Tiny Town tile refs [#107, #130]",
+      "reusedTileIndices": [
+        107,
+        130
+      ],
+      "constructionStagesCount": 4,
+      "catalogMaxLevel": 5,
+      "effectiveMaxLevel": 5,
+      "upgradeableInCurrentCode": true,
+      "buildLimit": 4,
+      "baseCost": 30,
+      "upgradeCostMultiplier": 1.8,
+      "placeJob": {
+        "crew": 2,
+        "durationSeconds": 7200
+      },
+      "unlockRequirements": {
+        "minPlayerLevel": 2,
+        "minTotalFocusMinutes": 150,
+        "minEra": "STONE_AGE"
+      },
+      "effects": [
+        {
+          "type": "COIN_BONUS",
+          "rate": 0.03
+        }
+      ],
+      "spritePerLevelStatus": "một sprite cho mọi cấp",
+      "files": {
+        "png1x": "docs/assets/stone_buildings/stone_age_food_cache_1x.png",
+        "png4x": "docs/assets/stone_buildings/stone_age_food_cache_4x.png"
+      }
+    }
+  ]
+}

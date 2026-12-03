@@ -694,10 +694,10 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold">
-                Villager Sprites &amp; Animations (Kenney Tiny Dungeon CC0)
+                Stone Age Villager Sprites &amp; Animations (Custom Style-Synced)
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Elder (#100), Crafter (#88), Woodworker (#86) · 4 rows: idle (2 frames, 1200ms), walk down/right/left (4 frames, 600ms). Up direction intentionally maps to idle.
+                Elder, Crafter, Woodworker (custom pixel art synced with Bronze sheets) · 4 rows: idle (2 frames, 1200ms), walk down/right/left (4 frames, 600ms; walk_left mirrors walk_right). Up direction maps to idle.
               </p>
             </div>
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
@@ -717,7 +717,7 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                     {role}
                   </h3>
                   <span className="text-[10px] font-mono text-slate-500">
-                    {role === 'elder' ? 'Tile #100' : role === 'crafter' ? 'Tile #88' : 'Tile #86'}
+                    {`${role}.png`}
                   </span>
                 </div>
 
@@ -866,14 +866,14 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold">
-                Era-Based Assets Preview (Milestone 5G — Asset Only, Stone Age Gameplay Active)
+                Era-Based Assets Preview (Milestones 5G &amp; 5G-2)
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                tool_skins_16.png (64×48, 4×3), 10 Bronze Age building sprites, 4-stage Bronze construction matrices, and 3 Bronze villager sprite sheets (smith, merchant, mason).
+                tool_skins_16.png (64×48, 4×3), 10 Ancient Near East mudbrick Bronze building sprites, 4-stage Bronze construction matrices, and 3 Bronze villager sprite sheets (smith, merchant, mason).
               </p>
             </div>
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              Preview Only · Bronze Age Locked Until 5C-2
+              Original Pixel Art · Tiny Town Palette
             </span>
           </div>
 
@@ -970,28 +970,40 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-end gap-4">
-                      {[1, 2].map((scale) => {
-                        const w = sprite.width * scale;
-                        const h = sprite.height * scale;
+                      {(
+                        [
+                          { key: '1x-grass', label: '1×', scale: 1, bg: '#84c669' },
+                          { key: '2x-grass', label: '2× (grass)', scale: 2, bg: '#84c669' },
+                          { key: '2x-dirt', label: '2× (dirt)', scale: 2, bg: '#bd6c4a' },
+                        ] as const
+                      ).map((swatch) => {
+                        const w = sprite.width * swatch.scale;
+                        const h = sprite.height * swatch.scale;
                         return (
-                          <div key={scale} className="space-y-1">
+                          <div key={swatch.key} className="space-y-1">
                             <div className="text-[10px] font-mono text-slate-500">
-                              {`${scale}× (${w}×${h})`}
+                              {`${swatch.label} (${w}×${h})`}
                             </div>
                             <div
-                              style={{ width: w, height: h, backgroundColor: '#84c669' }}
+                              style={{ width: w, height: h, backgroundColor: swatch.bg }}
                               className="rounded border border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden"
                             >
                               <PixelSprite
                                 sprite={sprite}
                                 width={w}
                                 height={h}
-                                ariaLabel={`${id} ${scale}x`}
+                                ariaLabel={`${id} ${swatch.label}`}
                               />
                             </div>
                           </div>
                         );
                       })}
+                    </div>
+
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2">
+                      {sprite.reusedTiles.length > 0
+                        ? `Tiny Town ref: ${sprite.reusedTiles.map((r) => `#${r.tileIndex}`).join(', ')}`
+                        : 'Original pixel art (Tiny Town palette)'}
                     </div>
                   </div>
                 );

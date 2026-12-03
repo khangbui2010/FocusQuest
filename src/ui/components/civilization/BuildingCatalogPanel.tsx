@@ -312,7 +312,11 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                       : 'text-amber-900/70 dark:text-amber-300/70 hover:text-amber-900 dark:hover:text-amber-200'
                   }`}
                 >
-                  {t(`civ.catalog.era.${eraTab}`)}
+                  {eraTab === 'STONE_AGE'
+                    ? t('civ.catalog.era.STONE_AGE')
+                    : eraTab === 'BRONZE_AGE'
+                    ? t('civ.catalog.era.BRONZE_AGE')
+                    : t('civ.catalog.era.IRON_AGE')}
                 </button>
               ))}
             </div>

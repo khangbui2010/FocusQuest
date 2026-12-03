@@ -27,16 +27,15 @@
   - CC0 `kenney-tiny-dungeon/tilemap_packed.png`: Villager characters `86` (bearded craftsman), `88` (settler), `100` (tribal elder) and handheld tools `117` (hammer), `119` (axe) during active focus.
   - CC0 `kenney-tiny-town/tilemap_packed.png` & project `STONE_AGE_SPRITE_DATA`: Trees `3`/`15`, `4`/`16`, bush `5`, sprout `17`, mushrooms `29`, wood log `106`, alongside `stone_age_study_cave` and `stone_age_campfire` (`PixelSprite`).
 
-- **Milestone Villager — Animated Villager Sprite Sheets (`public/assets/sprites/villagers/`):**
-  - Character sprite sheets (`elder.png`, `crafter.png`, `woodworker.png`) are 64×64 pixel sheets (16×16 cell, 4 columns × 4 rows) procedurally generated from CC0 `kenney-tiny-dungeon/tilemap_packed.png`: tile `100` (tribal elder), tile `88` (crafter/settler), tile `86` (woodworker/craftsman).
-  - Row 0: `idle` (2 frames, 600ms/frame), Row 1: `walk_down` (4 frames, 150ms/frame), Row 2: `walk_right` (4 frames, 150ms/frame), Row 3: `walk_left` (4 frames, 150ms/frame).
+- **Milestone Villager (historical) & Milestone 5G-2 — Animated Villager Sprite Sheets (`public/assets/sprites/villagers/`):**
+  - All 6 Stone & Bronze character sprite sheets (`elder.png`, `crafter.png`, `woodworker.png`, `smith.png`, `merchant.png`, `mason.png`) are custom project-original `64×64` pixel-art sheets (`16×16` cell, `4 columns × 4 rows`, unified proportions & shading; `elder`/`crafter`/`woodworker` replaced the earlier Tiny Dungeon `#100/#88/#86` sheets in **Milestone 5G-2**, while Tiny Dungeon CC0 remains credited and used for Award badges).
+  - Row 0: `idle` (2 frames, 600ms/frame), Row 1: `walk_down` (4 frames, 150ms/frame), Row 2: `walk_right` (true side-profile, 4 frames, 150ms/frame), Row 3: `walk_left` (exact horizontal mirror of Row 2, 4 frames, 150ms/frame). Iron Age villagers (`metallurgist`, `broker`, `architect`) reuse `smith`/`merchant`/`mason` with a CSS hue shift.
 - **Milestone 5E-1 — Construction Stages & Clock Tiles:**
   - `public/assets/sprites/clock_tiles_16.png`: Project-original 48×16 pixel sheet (three 16×16 tiles: `0` = clock for active jobs, `1` = hourglass for waiting jobs, `2` = stopwatch icon).
   - `src/ui/components/civilization/constructionSpriteData.ts`: Project-original 4-stage progressive blueprint/scaffolding pixel matrices derived from the Tiny Town Stone Age building palette for `stone_age_totem` (Standing Stone), `stone_age_study_cave`, `stone_age_elder_hut`, `stone_age_foraging_post`, and `stone_age_food_cache`.
-- **Milestone 5G — Era Tool Skins, Bronze Age Building/Construction Matrices & Bronze Villagers (Kenney Tiny Town / Tiny Dungeon CC0):**
-  - `public/assets/sprites/era/tool_skins_16.png`: 64×48 pixel sheet (4 cols × 3 rows of 16×16 cells: `axe`, `pickaxe`, `sickle`, `hammer` across Stone Age, Bronze Age, and Iron Age+ tiers) adapted from CC0 Kenney tiles/palette.
-  - `src/ui/components/civilization/bronzeSpriteData.ts` & `src/ui/components/civilization/bronzeConstructionSpriteData.ts`: 10 Bronze Age building pixel matrices and 4-stage construction matrices quantized to the Tiny Town CC0 palette (`bronze_forge`, `bronze_market_stall`, `bronze_grain_silo`, `bronze_irrigated_field`, `bronze_apiary`, `bronze_scribe_hall`, `bronze_craft_workshop`, `bronze_watchtower`, `bronze_longhouse`, `bronze_town_hall`), generated with `docs/assets/era/gen_bronze_construction.py` (previews in `docs/assets/era/`).
-  - `public/assets/sprites/villagers/{smith,merchant,mason}.png`: 64×64 animated villager sprite sheets (4 cols × 4 rows of 16×16 cells) derived/recolored from CC0 Kenney Tiny Dungeon (`smith`, `merchant`, `mason`).
+- **Milestones 5G & 5G-2 — Era Tool Skins & Ancient Near East Bronze Buildings:**
+  - `public/assets/sprites/era/tool_skins_16.png`: 64×48 pixel sheet (4 cols × 3 rows of 16×16 cells: `axe`, `pickaxe`, `sickle`, `hammer` across Stone Age, Bronze Age [refreshed in 5G-2], and Iron Age+ tiers) adapted using CC0 Kenney palette conventions.
+  - `src/ui/components/civilization/bronzeSpriteData.ts` & `src/ui/components/civilization/bronzeConstructionSpriteData.ts`: Redesigned in **Milestone 5G-2** as hand-drawn Ancient Near East mudbrick original pixel art restricted to the Tiny Town palette (`reusedTiles: []`, no longer composed from medieval Tiny Town tiles `48-91`), with 4-stage construction matrices regenerated via `docs/assets/era/gen_bronze_construction.py` (reference previews including `villagers_stone_preview.png` kept in `docs/assets/era/`).
 
 ## Rule for adding new assets
 

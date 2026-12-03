@@ -48,9 +48,14 @@ import { getActiveTimeScale, notifySimTick } from '../services/devRuntimeBridge.
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
-import { BRONZE_COUNCIL_PRESETS, DurationPresetChips } from './DurationPresetChips.tsx';
+import {
+  BRONZE_COUNCIL_PRESETS,
+  DurationPresetChips,
+  IRON_DEEP_PRESETS,
+} from './DurationPresetChips.tsx';
 import {
   BRONZE_COUNCIL_PRESET_FEATURE_ID,
+  IRON_DEEP_PRESET_FEATURE_ID,
   hasFocusFeatureUnlock,
 } from '../utils/focusStatUnlock.ts';
 import { FocusSceneArea, resolveFocusSceneState } from './FocusSceneArea.tsx';
@@ -1281,6 +1286,15 @@ export const TimerView: React.FC<TimerViewProps> = ({
                   ? BRONZE_COUNCIL_PRESETS
                   : undefined
               }
+              ironPresets={
+                hasFocusFeatureUnlock(
+                  effectiveCivState?.buildings,
+                  IRON_DEEP_PRESET_FEATURE_ID,
+                  effectiveCivState?.jobs
+                )
+                  ? IRON_DEEP_PRESETS
+                  : undefined
+              }
               disabled={isLoading}
             />
 
@@ -1641,7 +1655,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
               const totalCrew = getTotalVillagerCount(
                 effectiveCivState?.villagers,
                 effectiveCivState?.founderRole,
-                effectiveCivState?.bronzeVillagers
+                effectiveCivState?.bronzeVillagers,
+                effectiveCivState?.ironVillagers
               );
               const fifoActive = assignJobsWithSchedule(jobs, totalCrew).jobs
                 .filter((j) => j.status === 'ACTIVE')
@@ -1655,7 +1670,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
             const totalCrew = getTotalVillagerCount(
               effectiveCivState?.villagers,
               effectiveCivState?.founderRole,
-              effectiveCivState?.bronzeVillagers
+              effectiveCivState?.bronzeVillagers,
+              effectiveCivState?.ironVillagers
             );
             const baseIds = autoAssignJobs
               ? assignJobsWithSchedule(jobs, totalCrew).jobs

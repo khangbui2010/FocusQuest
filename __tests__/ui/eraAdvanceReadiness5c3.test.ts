@@ -12,7 +12,7 @@ import type { EraAdvanceStatusResponseData } from '../../src/types/messages.ts';
 
 function wrapI18n(locale: 'en' | 'vi', node: React.ReactElement): string {
   return renderToString(
-    React.createElement(I18nProvider, { initialLocale: locale }, node)
+    React.createElement(I18nProvider, { locale }, node)
   );
 }
 

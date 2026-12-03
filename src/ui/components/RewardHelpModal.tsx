@@ -14,6 +14,7 @@ import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { DEFAULT_REWARD_CONFIG } from '../../core/reward/rewardEngine.ts';
 import { MultiplierRules } from '../../core/reward/multiplierRules.ts';
 import {
+  BRONZE_AGE_COIN_BONUS_CAP,
   BRONZE_VILLAGER_GUILD_COIN_BONUS,
   BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
@@ -22,6 +23,16 @@ import {
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
+  IRON_AGE_COIN_BONUS_CAP,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
+  IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE,
+  IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
+  IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
+  IRON_VILLAGER_BROKER_COIN_BONUS_RATE,
+  IRON_VILLAGER_GUILD_COIN_BONUS,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
+  IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
+  STONE_AGE_COIN_BONUS_CAP,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -267,6 +278,42 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
                 •{' '}
                 {t('help.villagerBronzeGuildRule', {
                   rate: Math.round(BRONZE_VILLAGER_GUILD_COIN_BONUS * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerMetallurgistRule', {
+                  rate: Math.round(IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE * 100),
+                  cap: Math.round(IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerBrokerRule', {
+                  rate: Math.round(IRON_VILLAGER_BROKER_COIN_BONUS_RATE * 100),
+                  cap: Math.round(IRON_VILLAGER_BROKER_COIN_BONUS_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerArchitectRule', {
+                  rate: Math.round(IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE * 100),
+                  cap: Math.round(IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP * 100),
+                  minSec: IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerIronGuildRule', {
+                  rate: Math.round(IRON_VILLAGER_GUILD_COIN_BONUS * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.coinBonusCapsRule', {
+                  stone: Math.round(STONE_AGE_COIN_BONUS_CAP * 100),
+                  bronze: Math.round(BRONZE_AGE_COIN_BONUS_CAP * 100),
+                  iron: Math.round(IRON_AGE_COIN_BONUS_CAP * 100),
                 })}
               </p>
             </div>

@@ -136,7 +136,7 @@ test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED stays false, VILLAGER_ROLES 
   assert.deepStrictEqual([...VILLAGER_ROLES], ['elder', 'crafter', 'woodworker']);
   assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 6);
   assert.equal(BRONZE_AGE_BUILDING_DEFINITIONS.length, 10);
-  assert.equal(ALL_BUILDING_DEFINITIONS.length, 16);
+  assert.equal(ALL_BUILDING_DEFINITIONS.length, 26);
   assert.deepStrictEqual(
     getBuildingDefinitionsByEra('BRONZE_AGE').map((d) => d.id),
     [

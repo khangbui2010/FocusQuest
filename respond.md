@@ -1,113 +1,165 @@
-# BÁO CÁO NGHIỆM THU — MILESTONE 5C — GIAI ĐOẠN 5C-2c-3: HOÀN THIỆN CHUYỂN ERA STONE → BRONZE, CÔNG CỤ XEM THỬ WEB PREVIEW, KIỂM ĐỊNH E2E & NGHIỆM THU TOÀN MILESTONE 5C
+# BÁO CÁO NGHIỆM THU MILESTONE ERA-2c — CÔNG TRÌNH NHIỀU HIỆU ỨNG, ĐƯỜNG CONG MƯỢT, CHỈNH CHỦ ĐỀ
 
-> **Lưu trữ báo cáo cũ:** Bản báo cáo **Milestone 5C-2c-2** trước đó đã được sao lưu nguyên vẹn từng byte tại `respond_5c2c3_prev.md` (`13,780` bytes); toàn bộ các tệp `respond_*_prev.md` trước đó (`respond_5c2c2_prev.md`, `respond_5c2c1c_prev.md`, `respond_5c2c1b_prev.md`, `respond_5c2c1_prev.md`, `respond_5c2a_prev.md`, `respond_5c2b_prev.md`, `respond_5g_prev.md`, v.v.) được giữ nguyên vẹn không chạm sửa.
-> **Trạng thái công tắc Era:** **`ERA_ADVANCE_ENABLED = false`** (`src/core/civilization/constants.ts:51`, `docs/design_numbers.json:5`) **VẪN TẮT MẶC ĐỊNH** trong bản phát hành chính thức; không thêm công trình/dân làng/thông số mới, không đổi công thức thưởng, Quests, Awards (tên/ngưỡng), nhạc LOFI, hay địa hình/camera.
-> **Trạng thái nghiệm thu:** Đã hoàn tất đóng toàn bộ đầu mục Step 0 của `5C-2c-2`, hoàn thiện UX chuyển Era & công cụ xem thử Web Preview (`5C-2c-3`), đồng bộ 7 tài liệu & đối soát toàn bộ bất biến Milestone 5C. **`npm run lint` (`tsc --noEmit`) = `0` lỗi**, **`npm run clean && npm run build` = PASS (`789 ms`)** (**`34` tệp / `1,432,735 B`**, **`0` leak**), và **`npm test` = `828 / 828 PASS` qua `3/3` lượt chạy liên tiếp** trên **`131`** tệp (`824` tĩnh + `4` ca vòng lặp `lifecycleRecovery`). **DỪNG chờ duyệt trước khi quyết định bật `ERA_ADVANCE_ENABLED = true`.**
-
----
-
-## 1. Đóng Các Đầu Mục Step 0 Từ `5C-2c-2`
-
-1. **Khôi phục & gia cố `__tests__/core/levelSystem.test.ts` + O(1) hardening (`src/core/economy/levelSystem.ts`):**
-   - Khôi phục đủ 4 ca kiểm thử chuẩn (`Lv.1 → Lv.5` exact boundaries, clamp âm/số thập phân, `xpPerLevelBase` tùy chỉnh, bất biến công thức tích lũy `((L-1)*L/2)*100` từ `Lv.1..Lv.25`) và bổ sung ca thứ 5 kiểm tra `NaN`, `Infinity`, `-Infinity`, `Number.MAX_SAFE_INTEGER`, cùng `xpPerLevelBase <= 0` hoặc `NaN` (`__tests__/core/levelSystem.test.ts:10-158`, `5/5 PASS`, `251 ms`).
-   - Gia cố `LevelSystem.calculateLevel` (`src/core/economy/levelSystem.ts:27-72`): dùng nghiệm đóng `Math.floor((1 + Math.sqrt(1 + 8*safeXP/base)) / 2)` kèm vòng lặp tinh chỉnh bị chặn biên `stepGuard < 16` để bảo đảm O(1) xác định, không treo với mọi giá trị `Number.MAX_SAFE_INTEGER` hay cấu hình sai.
-2. **Đóng đủ 11 hạng mục kiểm toán (trong đó làm rõ cơ chế đồng thời của `recruitVillager`):**
-   - `CivilizationCoordinator.recruitVillager` (`src/background/civilizationCoordinator.ts:1063-1265`) thực thi toàn bộ bên trong `this.storage.executeCivilizationTransaction(...)` (`src/storage/storageManager.ts:562-765`), được bảo vệ bởi `this.mutex.runExclusive(...)` (`storageManager.ts:567`). Mọi lần đọc `economy`, `civilization`, `dailyStats` và tính toán giá `getBronzeVillagerRecruitCost(currentBronzeCount)` / kiểm tra sức chứa `Longhouse` / kiểm tra trần `4/vai trò` / tái cấp phát hàng đợi FIFO (`assignJobsFifo(existingJobs, nextTotalCrew)`) đều diễn ra tuần tự trên ảnh chụp mới nhất trong vùng tới hạn, nên không cần thêm `expectedCount` lên payload mà vẫn an toàn tuyệt đối trước race condition.
-   - Đã bổ sung kiểm chứng thực tế hai cuộc đua `Promise.all` đồng thời (tranh suất cuối của `Longhouse` và tranh suất thứ 4 cùng vai trò `smith`), kiểm tra mã lỗi `CIV_INVALID_VILLAGER_ROLE`, kiểm tra bất biến không chạm `fq_daily_stats` / `fq_quests` / `fq_awards`, và kiểm chứng trực tiếp trần `CoinBonus` `+150%` (Stone) vs `+250%` (Bronze) qua `SessionCoordinator` (`__tests__/background/bronzeVillagers5c2c2.test.ts:500-672`, `4/4 PASS`, `595 ms`).
-3. **Đồng bộ `PRODUCT_SPEC.md` §7:**
-   - Cập nhật rõ cả hai quy tắc chặn phá dỡ công trình nhà ở khi còn dân: *Rock Shelter* (`CIV_CAVE_HAS_VILLAGERS`) và *Bronze Longhouse* (`CIV_LONGHOUSE_HAS_VILLAGERS`) tại `PRODUCT_SPEC.md:154`.
+> **TRẠNG THÁI BẮT BUỘC:** **HOÀN TẤT THIẾT KẾ & MÔ PHỎNG (`ERA-2c`) — CHƯA SỬA MÃ GAME, CHƯA KIỂM CHỨNG TRÊN CHROME THẬT.**
+> - **Phạm vi tuân thủ:** Tuyệt đối **không sửa** `src/`, `public/`, `__tests__/`, schema save, `i18n`, `package.json`, `public/manifest.json`, `docs/design_numbers.json`. Cờ `ERA_ADVANCE_ENABLED` vẫn giữ nguyên **`false`**.
+> - **Tệp đã cập nhật:** `scripts/simulateEra2.ts`, `docs/design_unified_buildings.md`, `docs/ERA_ASSET_PLAN.md`, `docs/MILESTONE_DIGEST.md`, `docs/reports_archive/INDEX.md`, `PROJECT_STATUS.md`, xoay vòng báo cáo sang `docs/reports/report_era2b.md` & `docs/reports_archive/report_5c2c2.md`, và `/respond.md`.
 
 ---
 
-## 2. Tóm Tắt Triển Khai Giai Đoạn `5C-2c-3` (`file:line`)
+## 1. TÓM TẮT ĐIỀU CHỈNH CỐT LÕI (`Q1` · `Q2` · `Q3`)
 
-| Hạng mục | Thực thi (`file:line`) | Chi tiết đã kiểm chứng |
-|---|---|---|
-| **Công cụ xem thử Web Preview (Dev Only)** | `src/dev/DevGodModePanel.tsx:30-31, 738-804`, `src/dev/devStateHelpers.ts:504-608, 1215-1310`, `src/dev/devSimulatorPlugin.ts:47, 59-65, 368-396, 481-522`, `src/dev/devBackgroundService.ts:450-462, 539-567`, `src/ui/services/devRuntimeBridge.ts:42, 89-101`, `src/ui/services/extensionClient.ts:503-518, 3100-3195` | Bổ sung preset `era_ready` (đạt đủ mọi điều kiện Stone → Bronze nhưng vẫn giữ `era: 'STONE_AGE'`) và `bronze_started` (`BRONZE_AGE`, Longhouse, 3 vai trò Bronze, Apiary, Market Stall); bổ sung mục **Era Readiness & Web Preview Switch** với `dev-meet-era-requirements` và `dev-toggle-era-override` nối qua `devRuntimeBridge` để xem thử luồng nâng Era ở Web Preview mà **không sửa `ERA_ADVANCE_ENABLED = false`** trên production/extension build. |
-| **UX Chuyển Era (`EraAdvanceModal` & CSS)** | `src/ui/components/civilization/EraAdvanceModal.tsx:27, 61, 96-97, 165-175, 253, 367-380, 446-489`, `src/index.css:394-446` | Bản địa hóa vai trò dân làng qua `getLocalizedVillagerRoleName`; chống bấm đúp với `isConfirmInFlightRef`; banner báo trạng thái khi `ERA_ADVANCE_ENABLED = false`; panel xác nhận 2 bước cảnh báo tính vĩnh viễn + phí `500 Coins`; màn chúc mừng `.fq-era-celebrate` tự tắt hoàn toàn trong `@media (prefers-reduced-motion: reduce)`. |
-| **Đồng bộ giao diện toàn cục theo Era** | `src/ui/components/Header.tsx:38-47, 113-119`, `src/ui/components/civilization/CivilizationHeader.tsx:53, 65-86`, `src/ui/components/civilization/BuildingCatalogPanel.tsx:180-192, 251-274`, `src/ui/components/FocusSceneArea.tsx:131`, `src/ui/components/DurationPresetChips.tsx:5`, `src/ui/components/TimerView.tsx:1278-1281`, `src/ui/components/StatsView.tsx:194-197` | Badge Era ở `Header` (`header-era-badge`) & `CivilizationHeader` (`civ-era-badge-btn` kèm chấm sẵn sàng khi vừa bật switch vừa đủ điều kiện), `BuildingCatalogPanel` tự chuyển sang tab `BRONZE_AGE` khi vừa mở khóa Bronze Age, `FocusSceneArea` đọc `toolEra` phản ứng tức thì (`civilizationState?.era ?? era ?? 'STONE_AGE'`), mở khóa preset `Bronze Council (75m/90m/120m)` khi xong *Town Hall* và `Era Focus Productivity` khi xong *Scribe Hall*. |
-| **Kiểm định E2E & UI `5C-2c-3`** | `__tests__/background/eraAdvanceE2e5c2c3.test.ts` (`409` dòng, `2` ca, `538 ms`), `__tests__/ui/eraAdvanceUi5c2c3.test.ts` (`317` dòng, `4` ca, `1,566 ms`), `__tests__/background/devGodMode5e2b.test.ts` (`405` dòng, `5` ca, `595 ms`) | Bao phủ trọn vẹn vòng đời từ lúc công tắc OFF chặn `ADVANCE_ERA` & Stone Age chặn tuyển dân Bronze → bật thử chuyển Era `STONE_AGE -> BRONZE_AGE` → xây `bronze_longhouse`, tuyển đủ `smith`/`merchant`/`mason`, mở khóa `bronze_town_hall` → kiểm tra trần `+250%`, XP độc lập, rollback nguyên tử, cách ly dữ liệu, UI SSR & cô lập `Preview Era Switch`. |
-
----
-
-## 3. Bảng Kiểm Toán Bất Biến Toàn Milestone 5C
-
-| Bất biến | Nơi thực thi (`file:line`) | Bằng chứng kiểm thử |
-|---|---|---|
-| **`ERA_ADVANCE_ENABLED = false` mặc định** | `src/core/civilization/constants.ts:51`, `src/background/civilizationCoordinator.ts:1385-1390`, `src/ui/services/extensionClient.ts:503-518, 3116-3123` | `eraAdvance5c2a.test.ts` (#1, #3), `bronzeBuildings5c2c1.test.ts` (#1), `bronzeBuildingsHardening5c2c1b.test.ts` (#5), `eraAdvanceE2e5c2c3.test.ts` (#1), `eraAdvanceUi5c2c3.test.ts` (#1) |
-| **Luật chuyển Era & Phương án A (`entryFloor`)** | `src/core/civilization/eraRules.ts:44-54, 78-98, 197-241, 247-417`, `docs/design_numbers.json:39` | `eraRules.test.ts` (`3/3`), `eraAdvance5c2a.test.ts` (#2), `bronzeAgeInvariants5c2c1b.test.ts` (#3), `eraAdvanceE2e5c2c3.test.ts` (#2) |
-| **10 công trình Bronze & 3 vai trò Bronze tách biệt** | `src/core/civilization/buildingCatalog.ts:240-396`, `src/core/civilization/buildingUpgrade.ts:95-141, 599-686`, `src/core/civilization/villager.ts:264-411`, `src/core/civilization/civilizationState.ts:40, 51, 79` | `bronzeBuildings5c2c1.test.ts` (`5/5`), `bronzeBuildingsHardening5c2c1b.test.ts` (`5/5`), `bronzeVillagers5c2c2.test.ts` [core] (`4/4`), `designNumbersSync5c2c1c.test.ts` (`1/1`) |
-| **Trần `CoinBonus` `+150%` (Stone) / `+250%` (Bronze+) & XP/Quests/Awards độc lập, 0 thu nhập thụ động** | `src/core/civilization/constants.ts:61-62`, `src/core/civilization/eraRules.ts:154-159`, `src/core/civilization/civilizationBonusHelper.ts:28-130` | `bronzeBuildings5c2c1.test.ts` (#4), `bronzeAgeInvariants5c2c1b.test.ts` (#4), `bronzeVillagers5c2c2.test.ts` [bg] (#2, #4 `571-672`), `eraAdvanceE2e5c2c3.test.ts` (#2) |
-| **Không rò chéo buff (`Smith`/`Elder`/`Mason`/`Woodworker`) & sàn `60s` Mason** | `src/core/civilization/villagerBuffs.ts:191-346`, `src/background/civilizationCoordinator.ts:357-366, 727-746` | `villagerBuffs.test.ts` (`7/7`), `villagerBuffsIntegration.test.ts` (`3/3`), `bronzeVillagers5c2c2.test.ts` [core] (#3) & [bg] (#2) |
-| **Chặn phá dỡ `Rock Shelter` & `Bronze Longhouse` khi còn dân** | `src/background/civilizationCoordinator.ts:506-513`, `src/ui/services/extensionClient.ts:2288-2378` | `recruitVillager.test.ts` (#1–2), `bronzeVillagers5c2c2.test.ts` [bg] (#1, #3) |
-| **Tính nguyên tử `StorageMutex`, chỉ ghi `['fq_civilization','fq_economy']` khi `advanceEra` & rollback IEEE-754** | `src/storage/storageManager.ts:562-765`, `src/background/civilizationCoordinator.ts:1074-1257, 1380-1505` | `civilizationTransactionAudit.test.ts` (`13/13`), `eraAdvance5c2a.test.ts` (#4), `bronzeVillagers5c2c2.test.ts` [bg] (#1, #4 `504-553`), `eraAdvanceE2e5c2c3.test.ts` (#2) |
-| **Cô lập Dev God Mode & `Preview Era Switch` khỏi production build** | `src/dev/devStateHelpers.ts:504-608`, `src/dev/devSimulatorPlugin.ts:47, 389-396`, `src/ui/services/devRuntimeBridge.ts:42, 89-101` | `devGodMode5e2b.test.ts` (#1, #5), kiểm toán `dist/` (`0` dấu vết God Mode / `DEV_*`) |
-| **`prefers-reduced-motion` đứng yên & 100% EN/VI Parity** | `src/index.css:414-446`, `src/ui/components/civilization/EraAdvanceModal.tsx:253`, `src/i18n/locales/{en,vi}.ts`, `src/i18n/errorTranslator.ts` | `eraAdvanceUi5c2c3.test.ts` (#1–4), `i18n.test.ts` (`8/8`), `errorCodesAndTranslator.test.ts` (`4/4`) |
+1. **`Q1` — Chỉnh chủ đề `line_survey` & `line_hearth`:**
+   - `line_survey` (`2×3`, mở ở Bronze): định danh lại thành **Nhà Thư Lại Đồng / Sở Địa Bạ Sắt** (*Bronze Scribe Hall* / *Iron Registry Hall*), tái sử dụng nguyên bản sprite **`bronze_scribe_hall`** (`32×48`, khớp 100% `2×3`); hiệu ứng chính **`RECRUIT_COST_DISCOUNT`**, kèm 2 hiệu ứng phụ theo chủ đề hành chính/đăng bạ đất là **`LAND_COST_DISCOUNT`** và **`EXPAND_TIME_REDUCTION`**.
+   - `line_hearth` (`1×1`, mở ở Stone): tách bỏ giảm giá mở đất; chuyển thành trạm nền móng thuần giảm xây: **`*BUILD_COST_DISCOUNT`** (`Primary`) + **`BUILD_TIME_REDUCTION`** (`Secondary`).
+2. **`Q2` — Toàn bộ `18/18` đường cong mượt, đơn điệu tăng, `0` cấp chết:**
+   - Sửa sạch toàn bộ `5` đường cong từng gãy/tụt ở `ERA-2b`: `line_provisions` (bỏ kiểu nhảy `10%→2%→3%`), `line_wisdom` (bỏ tụt `1.0%→0.8%`), `line_hearth` (bỏ `0%` tại `Lv.1`), `line_monument` (bỏ rơi `2.0%→1.0%→0.2%`), `line_workshop` (bỏ tụt `2.0%→0.8%`).
+   - Kết quả kiểm tra từ simulator: **`18/18` đường cong** đều đạt `monotonic = YES`, `zero = NO` (`Lv.1 > 0`), và tỉ lệ bước kề **`maxStep = 1.00×..1.25×`**.
+3. **`Q3` — Đa hiệu ứng (`1–3`) kích hoạt ngay từ `Lv.1`:**
+   - **`7/10` dòng** có `2–3` hiệu ứng kinh tế kích hoạt ngay từ `Lv.1`; **`3/10` dòng** giữ `1` hiệu ứng số (`line_provisions`, `line_dwelling` + unlock preset, `line_council` + unlock preset).
+   - Phủ đủ toàn bộ **`12` làn** yêu cầu (`COIN_BONUS`, `VILLAGER_CAPACITY`, `UPGRADE_COST_DISCOUNT`, `UPGRADE_TIME_REDUCTION`, `BUILD_COST_DISCOUNT`, `BUILD_TIME_REDUCTION`, `EXPAND_TIME_REDUCTION`, `RECRUIT_COST_DISCOUNT`, `LAND_COST_DISCOUNT`, `ALL_JOB_TIME_REDUCTION`, `IRON_HEAVY_UPGRADE_DISCOUNT`, `ACTIVE_JOB_SLOTS`), mỗi dòng giữ đúng **`1` `*Primary` duy nhất** không trùng nhau và mọi `Secondary` có giá trị hợp lý, không lấn át dòng chuyên biệt.
 
 ---
 
-## 4. So Sánh Trước/Sau Bundle, Kiểm Toán `dist/`, Lint, Parity & `3/3` Lần `npm test`
+## 2. BẢNG `10` DÒNG CÔNG TRÌNH THỐNG NHẤT (`ERA-2c`)
 
-### 4.1. So Sánh Bundle (`5C-2c-2` → `5C-2c-3`) & Kiểm Toán `dist/`
+> Tổng diện tích tối đa: **`104` ô (`23` công trình)** · `PLACE_GROSS = 1,026C` · `UPGRADE_GROSS = 30,648C` (`IronUpg = 22,368C`) · **`ALL_GROSS = 31,674C`**.
 
-| Chỉ số | Trước (`5C-2c-2`) | Sau (`5C-2c-3`) | Ghi chú kiểm toán |
-|---|---:|---:|---|
-| Tổng số tệp trong `dist/` | `34` | **`34`** | Cấu trúc 4 entrypoint giữ nguyên |
-| Tổng dung lượng `dist/` | `1,430,127 B` | **`1,432,735 B`** | Chênh `+2,608 B` (`+0.18%`) cho UX Era transition & i18n |
-| `dist/background.js` | `134,277 B` | **`134,277 B`** | Không rò rỉ code dev |
-| `dist/assets/popup-*.js` | `730,998 B` | **`733,059 B`** (`popup-DOjV_5J7.js`) | Production Vite bundle |
-| `dist/assets/popup-*.css` | `123,037 B` | **`123,357 B`** (`popup-9x8hMTIv.css`) | Gồm `@keyframes fq-era-celebrate` + `@media (prefers-reduced-motion: reduce)` |
-| `dist/blocked.js` / `dist/offscreen.js` | — | **`1,321 B` / `3,878 B`** | CSP-safe, 0 inline script |
-| Kiểm toán rò rỉ `dist/` & build verify | `0` leak | **`0` leak · `npm run clean && npm run build` PASS (`789 ms`)** | `0` tệp audio, `0` `.zip/.py/.ts/.tsx`, `0` God Mode / `DEV_*`, `0` `jsxDEV`/`validateDOMNesting` |
-
-### 4.2. Typecheck, Parity & `3/3` Lượt Chạy `npm test`
-
-- **Typecheck & Applet Verify:** `npm run lint` (`tsc --noEmit`) = **`0` lỗi**; `compile_applet` + `lint_applet` xác nhận thành công.
-- **Parity i18n & ErrorCodes:** `enKeys = 862`, `viKeys = 862`, `errorCodes = 144`, `ERA_ADVANCE_ENABLED = false`.
-- **Tổng kiểm thử hiện trên đĩa (`docs/test_inventory.md`):** **`131`** tệp · **`824`** tĩnh / **`828`** ca thực thi (`+13` ca tĩnh so với `811` của `5C-2c-2`: `+5` từ `levelSystem.test.ts`, `+1` từ `bronzeVillagers5c2c2.test.ts` [bg], `+1` từ `devGodMode5e2b.test.ts`, `+2` từ `eraAdvanceE2e5c2c3.test.ts`, `+4` từ `eraAdvanceUi5c2c3.test.ts`, cộng `+4` vòng lặp tại `lifecycleRecovery.test.ts:719-769`).
-- **Đo từng tệp tiêu biểu (`tsx --test`):** `levelSystem.test.ts` (`5/5`, `251 ms`), `bronzeVillagers5c2c2.test.ts` [bg] (`4/4`, `595 ms`), `devGodMode5e2b.test.ts` (`5/5`, `595 ms`), `eraAdvanceE2e5c2c3.test.ts` (`2/2`, `538 ms`), `eraAdvanceUi5c2c3.test.ts` (`4/4`, `1,566 ms`).
-
-| Lượt chạy (`npm test`) | Kết quả | `duration_ms` |
-|---|---|---:|
-| **Run 1** | **`828 / 828 PASS` (`0` fail, `0` skipped, `0` cancelled)** | `40,457.70 ms` |
-| **Run 2** | **`828 / 828 PASS` (`0` fail, `0` skipped, `0` cancelled)** | `38,058.37 ms` |
-| **Run 3** | **`828 / 828 PASS` (`0` fail, `0` skipped, `0` cancelled)** | `37,408.31 ms` |
+| # | `lineId` | Era mở | Tên 3 Band (`Stone` / `Bronze` / `Iron`) | Footprint | `lim` (`S/B/I`) | `maxLv` | `base / mult` · `place` | Hiệu ứng kích hoạt từ `Lv.1` & Tỉ lệ/cấp (`Lv.1–5` · `Lv.6–10` · `Lv.11–15`) | Asset |
+|---:|---|---|---|---|---:|---:|---|---|---|
+| 1 | `line_provisions` | `STONE_AGE` | **Kho Lương Sàn** (*Stilt Granary*) / **Kho Ngũ Cốc Đồng** (*Bronze Granary*) / **Xưởng Tiếp Tế Sắt** (*Iron Supply Depot*) | `2×2` | `4/5/6` | `5/10/15` | `8C` (`#5=4×`, `#6=10×`) / `1.24` · `1·600s` | **`*COIN_BONUS`**: `+6.5/7.0/7.0/7.5/7.5%` · `+7.5/7.5/8.0/8.0/8.0%` · `+8.0/8.0/8.5/8.5/8.5%` (`+116%/cụm`) | Vẽ mới cả 3 Band (`32×32`) |
+| 2 | `line_dwelling` | `STONE_AGE` | **Hang Trú Ẩn** (*Study Cave*) / **Nhà Dài Gạch** (*Mudbrick Longhouse*) / **Đại Sảnh Sắt** (*Iron Great Hall*) | `3×3` | `1/1/1` | `5/10/15` | `12C` / `1.32` · `1·3,600s` | **`*VILLAGER_CAPACITY`**: `+2` dân/cấp (`10/20/30` + `1` Founder = `31`) · `focus_preset_cave_retreat` (`Lv.1`) | Tái dùng Stone (`study_cave`); vẽ mới B & I (`48×48`) |
+| 3 | `line_wisdom` | `STONE_AGE` | **Lều Trưởng Lão** (*Elder Hut*) / **Phòng Hiền Giả** (*Scholar's Chamber*) / **Kho Biên Niên Sử** (*Chronicle Archive*) | `2×2` | `2/2/2` | `5/10/15` | `22C` / `1.24` · `2·7,200s` | **`*UPGRADE_COST_DISCOUNT`**: `0.70% / 0.80% / 0.90%` (`-24.0%`) · **`UPGRADE_TIME_REDUCTION`** *(Sec)*: `0.25% / 0.30% / 0.35%` (`-9.0%`) · `FOCUS_STAT_UNLOCK` | Tái dùng Stone (`elder_hut`); vẽ mới B & I (`32×32`) |
+| 4 | `line_hearth` | `STONE_AGE` | **Bếp Lửa Trại** (*Campfire*) / **Lò Rèn Đồng** (*Bronze Forge-Hearth*) / **Lò Luyện Kim Sắt** (*Iron Smelter*) | `1×1` | `3/3/3` | `5/10/15` | `2C` / `1.04` · `0·0s` | **`*BUILD_COST_DISCOUNT`**: `0.40% / 0.45% / 0.50%` (`-20.25%`) · **`BUILD_TIME_REDUCTION`** *(Sec)*: `0.15% / 0.18% / 0.21%` (`-8.1%`) | Tái dùng Stone (`campfire`); vẽ mới B & I (`16×16`) |
+| 5 | `line_monument` | `STONE_AGE` | **Đá Dựng** (*Standing Stone*) / **Bia Đồng** (*Bronze Stele*) / **Trụ Mốc Sắt** (*Iron Milestone Pillar*) | `1×1` | `3/3/3` | `5/10/15` | `10C` / `1.18` · `1·900s` | **`*BUILD_TIME_REDUCTION`**: `0.45% / 0.50% / 0.55%` (`-22.5%`) · **`EXPAND_TIME_REDUCTION`** *(Sec)*: `0.30% / 0.35% / 0.40%` (`-15.75%`) | Tái dùng Stone (`totem`); vẽ mới B & I (`16×16`) |
+| 6 | `line_survey` | `BRONZE_AGE` | *(—)* / **Nhà Thư Lại Đồng** (*Bronze Scribe Hall*) / **Sở Địa Bạ Sắt** (*Iron Registry Hall*) | `2×3` | `0/2/2` | `0/5/10` | `25C` / `1.12` · `2·5,400s` | **`*RECRUIT_COST_DISCOUNT`**: `0.80% / 1.00%` (`-18.0%`) · **`LAND_COST_DISCOUNT`** *(Sec)*: `0.80% / 0.90%` (`-17.0%`) · **`EXPAND_TIME_REDUCTION`** *(Sec)*: `0.50% / 0.60%` (`-11.0%`) | Tái dùng B (`bronze_scribe_hall`); vẽ mới I (`32×48`) |
+| 7 | `line_workshop` | `BRONZE_AGE` | *(—)* / **Xưởng Thủ Công Đồng** (*Bronze Craft Workshop*) / **Công Xưởng Đúc Sắt** (*Iron Foundry*) | `3×2` | `0/2/2` | `0/5/10` | `55C` / `1.22` · `3·9,000s` | **`*UPGRADE_TIME_REDUCTION`**: `1.00% / 1.20%` (`-22.0%`) · **`UPGRADE_COST_DISCOUNT`** *(Sec)*: `0.25% / 0.30%` (`-5.5%`) · **`BUILD_TIME_REDUCTION`** *(Sec)*: `0.25% / 0.30%` (`-5.5%`) | **Tái dùng 100%** B & I (`48×32`) |
+| 8 | `line_council` | `BRONZE_AGE` | *(—)* / **Nhà Hội Đồng** (*Bronze Town Hall*) / **Nghị Viện Sắt** (*Iron Senate*) | `4×3` | `0/1/1` | `0/1/2` | `180C` / `1.24` · `4·14,400s` | **`*ACTIVE_JOB_SLOTS`**: `+1`/cấp (`5` Bronze, `6` Iron, `0` cấp chết) · `focus_preset_bronze_council` (`Lv.1` 75m; `Lv.2` 60/90/120m) | **Tái dùng 100%** B & I (`64×48`) |
+| 9 | `line_aqueduct` | `IRON_AGE` | *(—)* / *(—)* / **Cầu Dẫn Nước** (*Iron Aqueduct*) | `3×2` | `0/0/2` | `0/0/5` | `160C` / `1.32` · `2·7,200s` | **`*ALL_JOB_TIME_REDUCTION`**: `1.50%` (`-15.0%` mọi job, trần Iron `50%`, sàn `>=60s`) · **`LAND_COST_DISCOUNT`** *(Sec)*: `1.00%` (`-10.0%`) | **Tái dùng 100%** I (`48×32`) |
+| 10 | `line_guildhouse` | `IRON_AGE` | *(—)* / *(—)* / **Thương Hội Sắt** (*Iron Guildhouse*) | `3×3` | `0/0/1` | `0/0/5` | `130C` / `1.20` · `4·14,400s` | **`*IRON_HEAVY_UPGRADE_DISCOUNT`**: `2.00%` (`-10.0%` nâng cấp `Lv.11–15`) · **`RECRUIT_COST_DISCOUNT`** *(Sec)*: `1.60%` (`-8.0%`) | **Tái dùng 100%** I (`48×48`) |
 
 ---
 
-## 5. Đồng Bộ Tài Liệu & Backlog Sau Milestone 5C
+## 3. ĐƯỜNG CONG `Lv.1..15` (`line_provisions`) & KIỂM ĐỊNH ĐỘ DỐC (`Q2`)
 
-- Toàn bộ **`7`** tài liệu kỹ thuật/sản phẩm đã được đối soát đồng bộ theo kết quả cuối cùng của `5C-2c-3`:
-  - `PRODUCT_SPEC.md` (`1.17.0-synced`, đồng bộ §7 gồm `CIV_LONGHOUSE_HAS_VILLAGERS`, `Bronze Council`, `Era Focus Productivity`, và trạng thái `5C-2c-3`).
-  - `ARCHITECTURE.md` (`1.22.0`).
-  - `PROJECT_STATUS.md` (cập nhật trạng thái `828 / 828 PASS`, `131` tệp, `34` tệp / `1,432,735 B` `dist/`, `ERA_ADVANCE_ENABLED = false`).
-  - `README.md`.
-  - `docs/BRONZE_AGE_DESIGN.md` (trạng thái `5C-2c-3` & toàn Milestone 5C).
-  - `docs/design_numbers.json` (`eraAdvanceEnabled: false`, đối soát bởi `designNumbersSync5c2c1c.test.ts`).
-  - `docs/test_inventory.md` (`131` tệp · `824` tĩnh · `828` thực tế với bảng tên từng ca kiểm thử đầy đủ).
-- **Backlog hậu Milestone 5C:** Kích hoạt chính thức `ERA_ADVANCE_ENABLED = true` (sau khi duyệt nghiệm thu & QA Chrome thật), các kỷ nguyên tiếp theo từ `IRON_AGE..INTERPLANETARY` (`provisional: true` trong `ERA_LEVEL_RULES`).
+### 3.1. Bảng `Lv.1..15` của `line_provisions` (`baseCost=8`, `mult=1.24`, đặt `10m`)
+| `Lv` | Band | `ERA-2b` cũ (`/lv` · tổng) | **`ERA-2c` mới (`/lv` · tổng)** | `step` | Giá slot `#1–4` | Giá `#5` (`4×`) | Giá `#6` (`10×`) |
+|---:|---|---|---|---|---:|---:|---:|
+| `1` | Stone | `+10.0%` (`+10.0%`) | **`+6.5%` (`+6.5%`)** | `—` | `8C` | `32C` | `80C` |
+| `2` | Stone | `+10.0%` (`+20.0%`) | **`+7.0%` (`+13.5%`)** | `1.08×` | `10C` | `40C` | `100C` |
+| `3` | Stone | `+10.0%` (`+30.0%`) | **`+7.0%` (`+20.5%`)** | `1.00×` | `12C` | `48C` | `120C` |
+| `4` | Stone | `+2.0%` *(gãy)* (`+32.0%`) | **`+7.5%` (`+28.0%`)** | `1.07×` | `15C` | `60C` | `150C` |
+| `5` | Stone | `+2.0%` (`+34.0%`) | **`+7.5%` (`+35.5%`)** | `1.00×` | `19C` | `76C` | `190C` |
+| `6` | Bronze | `+3.0%` (`+37.0%`) | **`+7.5%` (`+43.0%`)** | `1.00×` | `23C` | `92C` | `230C` |
+| `7` | Bronze | `+3.0%` (`+40.0%`) | **`+7.5%` (`+50.5%`)** | `1.00×` | `29C` | `116C` | `290C` |
+| `8` | Bronze | `+3.0%` (`+43.0%`) | **`+8.0%` (`+58.5%`)** | `1.07×` | `36C` | `144C` | `360C` |
+| `9` | Bronze | `+3.0%` (`+46.0%`) | **`+8.0%` (`+66.5%`)** | `1.00×` | `45C` | `180C` | `450C` |
+| `10` | Bronze | `+3.0%` (`+49.0%`) | **`+8.0%` (`+74.5%`)** | `1.00×` | `55C` | `220C` | `550C` |
+| `11` | Iron | `+3.0%` (`+52.0%`) | **`+8.0%` (`+82.5%`)** | `1.00×` | `69C` | `276C` | `690C` |
+| `12` | Iron | `+3.0%` (`+55.0%`) | **`+8.0%` (`+90.5%`)** | `1.00×` | `85C` | `340C` | `850C` |
+| `13` | Iron | `+3.0%` (`+58.0%`) | **`+8.5%` (`+99.0%`)** | `1.06×` | `106C` | `424C` | `1,060C` |
+| `14` | Iron | `+3.0%` (`+61.0%`) | **`+8.5%` (`+107.5%`)** | `1.00×` | `131C` | `524C` | `1,310C` |
+| `15` | Iron | `+3.0%` (`+64.0%`) | **`+8.5%` (`+116.0%`)** | `1.00×` | `163C` | `652C` | `1,630C` |
+
+### 3.2. Biểu đồ độ dốc & 4 đường cong khác đã sửa lỗi Q2
+```text
+ERA-2b: [10.0, 10.0, 10.0] \__ [2.0, 2.0] / [3.0 .. 3.0]         (tụt 5x tại Lv.4)
+ERA-2c: [6.5, 7.0, 7.0, 7.5, 7.5, 7.5, 7.5, 8.0, 8.0, 8.0, 8.0, 8.0, 8.5, 8.5, 8.5]  (maxStep = 1.08x)
+```
+- `line_wisdom`: bỏ tụt `1.0% → 0.8%` → **`0.70% → 0.80% → 0.90%`** (`UPGRADE_COST`, `maxStep = 1.14×`) + **`0.25% → 0.30% → 0.35%`** (`UPGRADE_TIME`, `maxStep = 1.20×`).
+- `line_hearth`: bỏ `0%` Lv.1 → **`0.40% → 0.45% → 0.50%`** (`BUILD_COST`, `maxStep = 1.13×`) + **`0.15% → 0.18% → 0.21%`** (`BUILD_TIME`, `maxStep = 1.20×`).
+- `line_monument`: bỏ rơi `2.0% → 1.0% → 0.2%` → **`0.45% → 0.50% → 0.55%`** (`BUILD_TIME`, `maxStep = 1.11×`) + **`0.30% → 0.35% → 0.40%`** (`EXPAND_TIME`, `maxStep = 1.17×`).
+- `line_workshop`: bỏ tụt `2.0% → 0.8%` → **`1.00% → 1.20%`** (`UPGRADE_TIME`, `maxStep = 1.20×`) + **`0.25% → 0.30%`** (`UPGRADE_COST` & `BUILD_TIME`, `maxStep = 1.20×`).
 
 ---
 
-## 6. Trung Thực Phạm Vi Runtime & Hướng Dẫn QA Thủ Công
+## 4. KẾT QUẢ SIMULATOR (`ERA-2b` vs `ERA-2c`) & HIỂN THỊ UI (`O6-B SLOT-SCALED`)
 
-> **Giới hạn môi trường kiểm thử tự động:** Toàn bộ **`828`** ca kiểm thử ở trên chạy trên **Node.js (`tsx --test`)** bằng **React SSR (`renderToString`)**, mock Canvas 2D và mock Chrome adapters (`chromeMock.ts` / `MemoryStorageAdapter`). **Luồng UI tương tác, Service Worker MV3, Offscreen Document và DNR trên trình duyệt Chrome thật (`>= 116`) cho chuỗi `5C-1 .. 5C-2c-3` chưa được kiểm chứng trực tiếp ở môi trường tự động và đang chờ QA thủ công.**
+### 4.1. `B1` — Tốc độ hoàn thành Era (`MEDIUM`: `2,200C/480m`, `12,000C/2,100m`)
+| Hồ sơ | Bản | `NO_INVEST` (`S→B` / `B→I`) | `PAYBACK_GREEDY` | `COIN_LANE_FIRST` | `BALANCED` | `DISCOUNT_ONLY` | `OPTIMAL` vs `NO_INVEST` (`S→B` / `B→I`) | `>= 20%` |
+|---|---|---|---|---|---|---|---|---|
+| `1h/d` | `ERA-2b` | `d13` / `d78` (`65d`) | `d10` / `d43` (`33d`) | `d9` / `d42` (`33d`) | `d10` / `d44` (`34d`) | `d24` / `d118` | `30.8%` / `49.2%` | PASS |
+| **`1h/d`** | **`ERA-2c`** | `d13` (`780m`) / `d78` (`65d`) | **`d10` (`600m`) / `d41` (`31d`, `2460m`)** | `d10` / `d41` (`31d`) | `d10` / `d41` (`31d`, max `d82`) | `d25` / `d119` (`94d`) | **`23.1%` / `52.3%`** | **PASS** |
+| `2h/d` | `ERA-2b` | `d7` / `d45` (`38d`) | `d5` / `d22` (`17d`) | `d5` / `d22` (`17d`) | `d5` / `d22` (`17d`) | `d14` / `d66` | `28.6%` / `55.3%` | PASS |
+| **`2h/d`** | **`ERA-2c`** | `d7` (`840m`) / `d45` (`38d`) | `d6` / `d22` (`16d`) | `d6` / `d22` (`16d`) | **`d5` (`600m`) / `d21` (`16d`, `2520m`)** *(max `d43`)* | `d14` / `d67` (`53d`) | **`28.6%` / `57.9%`** | **PASS** |
+| `4h/d` | `ERA-2b` | `d4` / `d25` (`21d`) | `d3` / `d12` (`9d`) | `d3` / `d12` (`9d`) | `d4` / `d13` (`9d`) | `d8` / `d36` | `25.0%` / `57.1%` | PASS |
+| **`4h/d`** | **`ERA-2c`** | `d4` (`3.75d`) / `d25` (`21d`) | **`d3` (`2.75d`, `660m`) / `d11` (`8d`, `2640m`)** | `d3` / `d11` (`8d`) | `d3` / `d12` (`9d`) | `d8` / `d36` (`28d`) | **`25.0%` / `61.9%`** | **PASS** |
 
-### 6.1. Hướng dẫn xem thử trên Web Preview (`npm run dev` — không ảnh hưởng build thật)
-1. Chạy `npm run dev` và mở giao diện Web Preview (`400×600`).
-2. Mở bảng **`GOD MODE (dev)`**, kiểm tra mục **`Era Readiness & Web Preview Switch`**:
-   - Bấm preset **`Era Ready`** (hoặc **`Meet Stone → Bronze Requirements (stays Stone Age)`**): xác minh bản đồ đạt đủ checklist lên Bronze nhưng vẫn ở **`STONE_AGE`**.
-   - Bấm mở modal Era từ `CivilizationHeader` (`civ-era-badge-btn`) khi **`Preview Era Switch = Default (OFF)`**: xác minh banner khóa `ERA_ADVANCE_ENABLED = false` hiện lên và nút nâng Era bị vô hiệu hóa.
-   - Bật **`Enable Preview Switch`** trong `GOD MODE (dev)` rồi mở lại modal Era → xác minh nút chuyển Era khả dụng, bấm bước 1 → xác nhận bước 2 (`500 Coins`) → kiểm tra màn chúc mừng `.fq-era-celebrate`, `Header` + `CivilizationHeader` đổi sang **Bronze Age**, `BuildingCatalogPanel` tự mở tab **Bronze Age**, đặt `Bronze Longhouse` / tuyển `Smith` / `Merchant` / `Mason`.
-   - Hoặc bấm preset **`Bronze Started`** để kiểm tra nhanh toàn bộ công trình/dân làng Bronze, preset `75m / 90m / 120m` (sau khi xây *Town Hall*) và thẻ Productivity (sau khi xây *Scribe Hall*).
+- Ở `2h/d`, **`BALANCED`** vượt cả `PAYBACK_GREEDY` & `COIN_LANE_FIRST` (`S→B d5`, `B→I d21`, Bronze `16d`, max Iron `d43`), xác nhận thiết kế đa hiệu ứng mượt khuyến khích đầu tư cân bằng thay vì dồn một nút.
 
-### 6.2. Hướng dẫn nạp Chrome Extension thật (`chrome://extensions`)
-1. Chạy `npm run clean && npm run build` để tạo thư mục `dist/` sạch (`34` tệp, `0` God Mode).
-2. Mở `chrome://extensions` trên Chrome `>= 116`, bật **Developer mode**, chọn **Load unpacked** và trỏ tới thư mục `dist/`.
-3. Kiểm tra thực tế: popup `400×600`, modal Era báo công tắc tắt mặc định (`ERA_ADVANCE_ENABLED = false`), luồng Focus Countdown/Stopwatch/Pomodoro, Service Worker wake-up, DNR `blocked.html`, Offscreen LOFI audio, và lưu bền vững qua `chrome.storage.local` khi reload extension.
+### 4.2. `B2` — Anti-Skip (`480m` / `2,100m`)
+- `5m/d`: `S→B d123 (615m)`, `B→I d>400` · `10m/d`: `d85 (850m)` · `15m/d`: `d67 (1,005m)` · `25m/d`: `d38 (950m)`, `B→I d239 (5,975m)`.
+- Kịch bản cực đoan `68.9C/d @ 5m/d` đạt Coins ở `d32 (160m < 480m)` vẫn bị khóa thời gian tới **`d96`** (`S→B`) / **`d420`** (`B→I`); `76.4C/d @ 10m/d` bị khóa tới **`d48`** / **`d210`**. Người chơi thật đạt `600–660m` (Stone) & `2,460–2,640m` (Bronze) → **Coins luôn là nút thắt 100%**.
+
+### 4.3. `B3 + B4` — Giá trị từng dòng & Cộng dồn `12` Lane Sub-Caps (`104` ô)
+| Dòng | Chi phí (`1u` / tất cả) | Thu / Tiết kiệm `Coins` | Lời ròng (`net`) | Thời gian tiết kiệm (`60m` sessions vs `buildSelf`) |
+|---|---:|---:|---:|---|
+| `line_provisions` (`6u`) | `806C` / `14,517C` | `26,460C` | **`+11,943C`** | `—` (`60m`) |
+| `line_dwelling` (`1u`) | `2,376C` / `2,376C` | `0C` *(30 dân)* | `-2,376C` | `—` (`60m`) |
+| `line_wisdom` (`2u`) | `2,216C` / `4,432C` | `7,356C` | **`+2,924C`** | **`1,557m` (`25.9` phiên vs `240m`)** |
+| `line_hearth` (`3u`) | `39C` / `117C` | `205C` | **`+88C`** | **`130m` (`2.2` phiên vs `0m`)** |
+| `line_monument` (`3u`) | `609C` / `1,827C` | `0C` | `-1,827C` | **`408m` (`6.8` phiên vs `45m`, `9.1×`)** |
+| `line_survey` (`2u`) | `437C` / `874C` | `1,811C` | **`+937C`** | `33m` (`expand -11%`) |
+| `line_workshop` (`2u`) | `1,576C` / `3,152C` | `1,686C` *(không lấn `line_wisdom`)* | `-1,466C` | **`3,895m` (`64.9` phiên vs `300m`, `13×`)** |
+| `line_council` (`1u`) | `403C` / `403C` | `0C` *(+2 slots)* | `-403C` | `—` (`240m`) |
+| `line_aqueduct` (`2u`) | `1,504C` / `3,008C` | `25C` | `-2,983C` | **`1,850m` (`30.8` phiên vs `240m`, `7.7×`)** |
+| `line_guildhouse` (`1u`) | `968C` / `968C` | `3,023C` | **`+2,055C`** | `—` (`240m`) |
+
+- **Kiểm tra cộng dồn `12` làn Building Sub-Caps:**
+  `COIN_BONUS: 696.0% → 350.0%` · `VILLAGER_CAPACITY: 30` · `UPGRADE_COST: 29.5% → 25.0%` · `UPGRADE_TIME: 31.0% → 25.0%` · `BUILD_COST: 20.2% → 20.0%` · `BUILD_TIME: 36.1% → 25.0%` · `EXPAND_TIME: 26.8% → 25.0%` · `RECRUIT_COST: 26.0% → 20.0%` · `LAND_COST: 27.0% → 25.0%` · `ACTIVE_JOB_SLOTS: 2` · `ALL_JOB_TIME: 15.0%` · `IRON_HEAVY_UPGRADE: 10.0%`. Mọi `Secondary` đều nhỏ hơn `Primary` cùng làn `2.1×–3.3×`.
+
+### 4.4. `B5` — `O6-B Slot-Scaled` & Yêu cầu Hiển thị UI
+- Với `line_provisions` (`base=8C`, `mult=1.24`): nếu không nhân slot, slot `#5` ở `Lv.1` chỉ tốn `8C` (`1.23 C/+1%`) và `Lv.1→5` tốn `64C` (`1.80 C/+1%`), rẻ hơn `Lv.5→6` (`23C`, `3.07 C/+1%`). Khi áp **`O6-B Slot-Scaled` (`#5=4×`, `#6=10×`)**, slot `#5` tốn **`32C` (`4.92 C/+1%`)** ở `Lv.1` và **`256C` (`7.21 C/+1%`)** cho `Lv.1→5` (`> 3.07 C/+1%`), triệt tiêu lệch biên; nhịp `2h/d` hầu như giữ nguyên (`S→B d6 | B->I d22 | Cap+250% d10 | IronMax d44` vs `d43` bản raw).
+- **Yêu cầu UI rõ ràng khi code:**
+  1. Thẻ catalog & inspector hiển thị đủ `1–3` hiệu ứng từ `Lv.1` (gắn sao/nhãn **`Primary`** ở dòng đầu, **`Secondary`** bên dưới, hiện rõ `+X% → +Y%` khi nâng cấp và badge tiến hóa Band ở `Lv.6 / Lv.11`).
+  2. Nút Đặt / Nâng cấp `line_provisions` slot `#5`/`#6` **luôn ghi đúng giá thực tế đã nhân `4×` / `10×` (sau giảm giá)** kèm huy hiệu **`Slot #5 (×4)` / `Slot #6 (×10)`** và 1 dòng giải thích ngắn để người chơi không bị bất ngờ.
 
 ---
 
-## 7. Điểm Dừng Chờ Duyệt
+## 5. PHÂN TÍCH FOOTPRINT (`(a)/(b)/(c)`) & TÁC ĐỘNG `v7 → v8`, `Awards`, `StatsView`, `RewardHelpModal`
 
-**ĐÃ HOÀN TẤT MILESTONE 5C — GIAI ĐOẠN 5C-2c-3 & NGHIỆM THU TOÀN MILESTONE 5C** (`ERA_ADVANCE_ENABLED = false` vẫn giữ TẮT ở bản phát hành). **DỪNG TẠI ĐÂY** chờ người dùng kiểm tra, QA thủ công và phê duyệt chính thức trước khi quyết định bật `ERA_ADVANCE_ENABLED = true`.
+- **Chính sách Footprint:** Chọn **`(a)` cố định theo Stone (`104` ô)**:
+  - `(a)` giữ `2×2 / 3×3 / 2×2 / 1×1 / 1×1` qua cả 3 Era → nâng `Lv.5→6` và `Lv.10→11` **không bao giờ kẹt va chạm** hay tự dời nhà, ổn định tọa độ `(x, y)` của save Stone cũ.
+  - `(b)` (phình kích thước tại `Lv.6/11`: `117–123` ô) có rủi ro chặn nâng cấp nếu quanh nhà đã xây kín; `(c)` (đặt trước `2×3 / 4×2` từ Stone: `123` ô) làm vỡ tọa độ save Stone `O1` và quá chật cho đất Stone.
+- **Tác động migration & hệ thống (`v7 → v8`):**
+  - `CURRENT_SCHEMA_VERSION: 7 → 8`, `CURRENT_CIVILIZATION_SCHEMA_VERSION: 2 → 3`: gộp `foraging_post + food_cache → line_provisions` (`2×2`), ánh xạ các nhà Stone/Bronze/Iron cũ và **hoàn trả `100%` Coins** cho nhà/cấp dư hoặc công trình trang trí/trùng lặp cũ (`bronze_market_stall`, `bronze_apiary`, `bronze_grain_silo`, `bronze_irrigated_field`, `iron_milestone_arch`, `iron_watermill`, `iron_quarry`, `iron_canal_wharf`).
+  - `Awards`: giữ nguyên ngưỡng `builder` (`1/3/6/10/15`, vì tổng `23` nhà) và `master_builder` (`1/3/5/7/9` nhà đạt `Lv.5`); `5` thành tựu Iron ánh xạ sang `line_dwelling >= Lv.11` / `line_aqueduct` / `line_guildhouse` / `line_council Lv.2` và bảo toàn một chiều thành tựu `v7`.
+  - `StatsView` & `RewardHelpModal`: kiểm tra `line_wisdom` (`Lv.1 / 6 / 11`) thay cho `id` tách rời; cập nhật Section 4 của `RewardHelpModal` đọc bảng hằng số `10` dòng & trần `O4`.
+
+---
+
+## 6. KẾ HOẠCH ASSET `ERA-2c` (`11` TÁI SỬ DỤNG + `12` VẼ MỚI = `23` SPRITE)
+
+Chi tiết đầy đủ trong [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md):
+- **Kiểm toán Stone thực tế (`6` → `4` giữ + `1` vẽ mới):** giữ `stone_age_study_cave` (`48×48`), `stone_age_elder_hut` (`32×32`), `stone_age_campfire` (`16×16`), `stone_age_totem` (`16×16`); **không dùng lại** `stone_age_foraging_post` vì quá thưa nét mà **vẽ mới `2×2` (`32×32`) *Kho Lương Sàn* (*Stilt Granary*)** lấy cảm hứng từ `food_cache` (đồng thời tái sinh `4` stage thi công `0..3`), rồi đưa `foraging_post` & `food_cache` vào nhóm tham chiếu.
+- **Đối soát pixel `Bronze` & `Iron` thực tế:**
+  - **Bronze tái dùng (`3`):** `bronze_scribe_hall` (`32×48` → `line_survey`), `bronze_craft_workshop` (`48×32` → `line_workshop`), `bronze_town_hall` (`64×48` → `line_council`).
+  - **Iron tái dùng (`4`):** `iron_foundry` (`48×32` → `line_workshop`), `iron_senate` (`64×48` → `line_council`), `iron_aqueduct` (`48×32` → `line_aqueduct`), `iron_guildhouse` (`48×48` → `line_guildhouse`).
+  - **Vẽ mới (`12` sprite, toàn bộ dùng bảng 26 màu Tiny Town, `reusedTiles: []`):** `1` Stone (`line_provisions` `32×32`) + `5` Bronze Cận Đông gạch bùn mái bằng (`provisions 32×32`, `dwelling 48×48`, `wisdom 32×32`, `hearth 16×16`, `monument 16×16`) + `6` Iron đá xám/sắt (`provisions 32×32`, `dwelling 48×48`, `wisdom 32×32`, `hearth 16×16`, `monument 16×16`, `survey 32×48`).
+  - **Sprite đưa sang kho tham chiếu / lưu trữ (`15`):** `2` Stone + `7` Bronze (`bronze_longhouse 4×2`, `grain_silo 2×3`, `irrigated_field 3×3`, `watchtower 2×3`, `forge 3×2`, `market_stall 2×2`, `apiary 2×2`) + `6` Iron (`iron_hall 4×2`, `chronicle_archive 3×2`, `watermill 2×3`, `milestone_arch 2×2`, `quarry 3×3`, `canal_wharf 3×2`).
+
+---
+
+## 7. XOAY VÒNG TÀI LIỆU & KIỂM ĐỊNH KỸ THUẬT
+
+- **Xoay vòng báo cáo theo `docs/WORKFLOW.md`:**
+  - Chuyển `docs/reports/report_5c2c2.md` → `docs/reports_archive/report_5c2c2.md`; đưa báo cáo `ERA-2b` cũ → `docs/reports/report_era2b.md`.
+  - Hiện trạng sạch: **`1` `/respond.md`** ở gốc, **`6` tệp** trong `docs/reports/` (`report_5c2c3`, `report_5c3`, `report_5g2`, `report_era2`, `report_doc1`, `report_era2b`), **`59` báo cáo lưu trữ** (+ `INDEX.md` + `PROJECT_STATUS_full_2026-12-02.md` = `61` mục) trong `docs/reports_archive/`, cập nhật `docs/MILESTONE_DIGEST.md` & `PROJECT_STATUS.md` (`8,245 B <= 20 KB`).
+- **Kiểm định chạy thực tế sau chỉnh sửa cuối:**
+  - `npm run lint` (`tsc --noEmit`): **`0` lỗi** toàn repo.
+  - `npx tsx scripts/simulateEra2.ts`: exit `0`, toàn bộ bảng `Q2`, `B1–B5` khớp 100%.
+  - `npm run clean && npm run build`: **`34` tệp, `1,510,800 B`** trong `dist/` (**trùng khớp từng byte** với bản gốc `DOC-1`, xác nhận không đổi bundle game).
+  - `npm test` **× 3 lượt liên tiếp** *(sau khi build `dist/` để `3` test đóng gói MV3/5E-2b/5G đọc `dist/` hợp lệ)*:
+    - Lượt 1: **`847 / 847 PASS`** (`0 fail`, `44.75s`)
+    - Lượt 2: **`847 / 847 PASS`** (`0 fail`, `45.43s`)
+    - Lượt 3: **`847 / 847 PASS`** (`0 fail`, `47.25s`)
+
+---
+
+## 8. CÁC QUYẾT ĐỊNH CHỦ DỰ ÁN CẦN CHỐT TRƯỚC KHI SANG MỐC CODE
+
+1. **Chốt bảng thông số & đường cong `ERA-2c` (`10` dòng đa hiệu ứng từ `Lv.1`, `104` ô, `ALL_GROSS = 31,674C`):** đồng ý đưa nguyên bộ thông số này vào `docs/design_numbers.json` và triển khai ở mốc code tiếp theo?
+2. **Chốt chính sách Footprint `(a)` cố định theo Stone (`2×2 / 3×3 / 2×2 / 1×1 / 1×1`) + vẽ mới `12` sprite (`1` Stone *Kho Lương Sàn `2×2`* + `5` Bronze + `6` Iron):** có cần đổi thứ tự ưu tiên hoặc kích thước nào không?
+3. **Chốt quy tắc hiển thị UI `O6-B Slot-Scaled` (`#5 = 4×`, `#6 = 10×`) & hiển thị đa hiệu ứng `Primary / Secondary`:** đồng ý cách trình bày giá đã nhân slot kèm huy hiệu `Slot #5 (×4)` / `Slot #6 (×10)` trên nút Đặt & Nâng cấp?
+4. **Phân chia nhịp triển khai sau duyệt:** Bạn muốn làm **(i) Vẽ/chuẩn bị `12` sprite trước** hay **(ii) Code logic + schema `v7→v8` + `10` dòng + UI + simulator test trước (dùng tạm sprite fallback trong lúc chờ art)**?
+
+**DỪNG CHỜ DUYỆT.**

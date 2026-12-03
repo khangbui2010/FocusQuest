@@ -119,6 +119,9 @@ test('5C-2c-2 Core Invariants: ERA_ADVANCE_ENABLED stays false, Stone VILLAGER_R
     'smith',
     'merchant',
     'mason',
+    'metallurgist',
+    'broker',
+    'architect',
   ]);
 
   assert.strictEqual(isVillagerRole('smith'), false);

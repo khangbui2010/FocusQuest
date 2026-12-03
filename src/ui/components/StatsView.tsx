@@ -9,6 +9,7 @@ import {
   Clock,
   Coins,
   Flame,
+  Landmark,
   Lock,
   RefreshCw,
   ScrollText,
@@ -33,6 +34,7 @@ import {
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
 import {
   ERA_PRODUCTIVITY_STAT_ID,
+  IRON_MASTERY_STAT_ID,
   STREAK_ANALYSIS_STAT_ID,
   getUnlockingBuildingDefinition,
   hasFocusStatUnlock,
@@ -199,14 +201,27 @@ export const StatsView: React.FC<StatsViewProps> = ({
     locale,
     productivityBuildingDef ?? 'bronze_scribe_hall'
   );
+  const isIronMasteryUnlocked = hasFocusStatUnlock(
+    effectiveBuildings,
+    IRON_MASTERY_STAT_ID,
+    effectiveJobs
+  );
+  const ironMasteryBuildingDef = getUnlockingBuildingDefinition(IRON_MASTERY_STAT_ID);
+  const ironMasteryBuildingName = getLocalizedBuildingName(
+    locale,
+    ironMasteryBuildingDef ?? 'iron_chronicle_archive'
+  );
   const eraProductivity = useMemo(() => {
     let totalFocusMinutes = 0;
     let totalCompleted = 0;
     let totalAbandoned = 0;
+    let totalCoins = 0;
+    let activeDays = 0;
     for (const rec of Object.values(effectiveDailyStats)) {
       if (!rec) continue;
       if (Number.isFinite(rec.totalFocusMinutes) && rec.totalFocusMinutes > 0) {
         totalFocusMinutes += rec.totalFocusMinutes;
+        activeDays += 1;
       }
       if (Number.isFinite(rec.completedSessions) && rec.completedSessions > 0) {
         totalCompleted += rec.completedSessions;
@@ -214,10 +229,15 @@ export const StatsView: React.FC<StatsViewProps> = ({
       if (Number.isFinite(rec.abandonedSessions) && rec.abandonedSessions > 0) {
         totalAbandoned += rec.abandonedSessions;
       }
+      if (Number.isFinite(rec.coinsEarned) && rec.coinsEarned > 0) {
+        totalCoins += rec.coinsEarned;
+      }
     }
     const totalAttempts = totalCompleted + totalAbandoned;
     const avgSessionMinutes =
       totalCompleted > 0 ? Math.round((totalFocusMinutes / totalCompleted) * 10) / 10 : 0;
+    const avgCoinsPerSession =
+      totalCompleted > 0 ? Math.round((totalCoins / totalCompleted) * 10) / 10 : 0;
     const completionRatePercent =
       totalAttempts > 0 ? Math.round((totalCompleted / totalAttempts) * 100) : null;
     return {
@@ -225,6 +245,8 @@ export const StatsView: React.FC<StatsViewProps> = ({
       totalCompleted,
       avgSessionMinutes,
       completionRatePercent,
+      avgCoinsPerSession,
+      activeDays,
     };
   }, [effectiveDailyStats]);
   const focusStreak = useMemo(
@@ -858,6 +880,86 @@ export const StatsView: React.FC<StatsViewProps> = ({
             className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
           >
             {t('stats.productivity.lockedHint', { building: productivityBuildingName })}
+          </p>
+        )}
+      </section>
+
+      {/* Iron Mastery Card (Chronicle Archive FOCUS_STAT_UNLOCK gate) */}
+      <section
+        data-testid="stats-iron-mastery-card"
+        data-unlocked={isIronMasteryUnlocked ? 'true' : 'false'}
+        className={`rounded-lg border p-3 space-y-1.5 ${
+          isIronMasteryUnlocked
+            ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-200/90 dark:border-slate-700/80'
+            : 'bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-800 opacity-85'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+            {isIronMasteryUnlocked ? (
+              <Landmark className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+            ) : (
+              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            )}
+            <span>{t('stats.ironMastery.title')}</span>
+          </div>
+          <span
+            className={`text-[11px] font-semibold ${
+              isIronMasteryUnlocked
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {isIronMasteryUnlocked
+              ? t('stats.ironMastery.unlockedBadge')
+              : t('stats.ironMastery.lockedBadge')}
+          </span>
+        </div>
+
+        {isIronMasteryUnlocked ? (
+          <div className="grid grid-cols-3 gap-2 pt-0.5">
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {t('stats.ironMastery.avgCoinsLabel')}
+              </div>
+              <div
+                data-testid="stats-iron-mastery-avg-coins"
+                className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+              >
+                {t('stats.ironMastery.coinsPerSessionValue', {
+                  coins: formatRewardAmount(eraProductivity.avgCoinsPerSession),
+                })}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {t('stats.ironMastery.activeDaysLabel')}
+              </div>
+              <div
+                data-testid="stats-iron-mastery-active-days"
+                className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+              >
+                {eraProductivity.activeDays}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                {t('stats.ironMastery.completedSessionsLabel')}
+              </div>
+              <div
+                data-testid="stats-iron-mastery-completed-sessions"
+                className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+              >
+                {eraProductivity.totalCompleted}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p
+            data-testid="stats-iron-mastery-locked-hint"
+            className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
+          >
+            {t('stats.ironMastery.lockedHint', { building: ironMasteryBuildingName })}
           </p>
         )}
       </section>

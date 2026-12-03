@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
   ERA_LEVEL_RULES,
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   evaluateEraAdvance,
@@ -71,9 +72,11 @@ test('EraRules: ERA_LEVEL_RULES caps, provisional flags, getEraUpgradeCap & getE
   assert.strictEqual(ERA_LEVEL_RULES.BRONZE_AGE.upgradeCap, 10);
   assert.strictEqual(ERA_LEVEL_RULES.BRONZE_AGE.entryFloor, 5);
   assert.strictEqual(ERA_LEVEL_RULES.BRONZE_AGE.provisional, false);
+  assert.strictEqual(ERA_LEVEL_RULES.IRON_AGE.upgradeCap, 15);
+  assert.strictEqual(ERA_LEVEL_RULES.IRON_AGE.entryFloor, 1);
+  assert.strictEqual(ERA_LEVEL_RULES.IRON_AGE.provisional, false);
 
   const provisionalEras: CivilizationEra[] = [
-    'IRON_AGE',
     'MEDIEVAL',
     'EARLY_MODERN',
     'MODERN',
@@ -96,9 +99,10 @@ test('EraRules: ERA_LEVEL_RULES caps, provisional flags, getEraUpgradeCap & getE
   assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_study_cave'), 'STONE_AGE'), 5);
   assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_foraging_post'), 'STONE_AGE'), 5);
   assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_food_cache'), 'STONE_AGE'), 5);
-  // Higher catalog maxLevel is capped by STONE_AGE (5) and allowed up to 10 in BRONZE_AGE
+  // Higher catalog maxLevel is capped by STONE_AGE (5), allowed up to 10 in BRONZE_AGE, and up to 15 in IRON_AGE
   assert.strictEqual(getEffectiveMaxLevel({ maxLevel: 10 }, 'STONE_AGE'), 5);
   assert.strictEqual(getEffectiveMaxLevel({ maxLevel: 10 }, 'BRONZE_AGE'), 10);
+  assert.strictEqual(getEffectiveMaxLevel({ maxLevel: 15 }, 'IRON_AGE'), 15);
   assert.strictEqual(getEffectiveMaxLevel(undefined, 'STONE_AGE'), 5);
 });
 
@@ -122,7 +126,8 @@ test('EraRules: getEntryLevel clamps Bronze Age floor [5..10] and safely guards 
 test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth table', () => {
   const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
   assert.deepStrictEqual(getEraAdvanceRequirements('STONE_AGE'), req);
-  assert.strictEqual(getEraAdvanceRequirements('BRONZE_AGE'), null);
+  assert.deepStrictEqual(getEraAdvanceRequirements('BRONZE_AGE'), BRONZE_TO_IRON_ADVANCE_REQUIREMENTS);
+  assert.strictEqual(getEraAdvanceRequirements('IRON_AGE'), null);
   assert.strictEqual(getEraAdvanceRequirements('BAD'), null);
 
   assert.strictEqual(req.minPlayerLevel, 9);

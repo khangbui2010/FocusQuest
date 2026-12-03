@@ -1,0 +1,83 @@
+# MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
+
+> Thư mục này lưu giữ **59 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
+
+---
+
+## 1. BẢNG ÁNH XẠ 59 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+
+| # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
+|---:|---|---|---|---|
+| 1 | `respond_plan_5B.4.3C.md` | `report_plan_5b43c.md` | Kế hoạch Milestone 5B.4.3C (`2026-11-12`) | Bản kế hoạch gốc |
+| 2 | `respond_5B.4.3C_report.md` | `report_plan_5b43c_dup.md` | Kế hoạch Milestone 5B.4.3C *(trùng SHA-256)* | Trùng nội dung 100% (`97b0c702fce5`) với #1; giữ nguyên không xóa |
+| 3 | `respond_docs_sync_report.md` | `report_docs_sync_5b43c.md` | Đồng bộ tài liệu sau 5B.4.3C (`2026-11-12`) | `371` tests |
+| 4 | `respond_5B.4.3C_final_report.md` | `report_5b43c_final.md` | Hoàn tất Milestone 5B.4.3C (`2026-11-14`) | `382` tests |
+| 5 | `respond_template_cleanup_report.md` | `report_template_cleanup.md` | Dọn tàn dư template AI Studio (`2026-11-14`) | `382` tests |
+| 6 | `respond_plan_5B.5.md` | `report_plan_5b5.md` | Kế hoạch tổng thể Milestone 5B.5 | `ĐC-1..ĐC-12` |
+| 7 | `respond_phase1a_report.md` | `report_5b5_1a.md` | 5B.5 Giai đoạn 1a (`2026-11-13`) | i18n lõi + `chimeEnabled`, `390` tests |
+| 8 | `respond_phase5a_report.md` | `report_5b5_5a.md` | 5B.5 Giai đoạn 5a (`2026-11-14`) | 3 tab đáy, Header gọn, `396` tests |
+| 9 | `respond_phase5b_report.md` | `report_5b5_5b.md` | 5B.5 Giai đoạn 5b (`2026-11-14`) | Start Focus + `ProfileBottomSheet`, `411` tests |
+| 10 | `respond_phase5b2_report.md` | `report_5b5_5b2.md` | 5B.5 Giai đoạn 5b-2 (`2026-11-14`) | Màn hình Đang tập trung, `425` tests |
+| 11 | `respond_phase5b3_report.md` | `report_5b5_5b3.md` | 5B.5 Giai đoạn 5b-3 (`2026-11-14`) | Vá 3 lỗi sau 5b-2, `433` tests |
+| 12 | `respond_phase4a_report.md` | `report_5b5_4a.md` | 5B.5 Giai đoạn 4a (`2026-11-14`) | Sprite CC0 bản đồ & Stone Age, `445` tests |
+| 13 | `respond_status_sync_report.md` | `report_status_sync_4a.md` | Cập nhật `PROJECT_STATUS.md` sau 4a (`2026-11-14/15`) | `445` tests |
+| 14 | `respond_phase4a2_v1_report.md` | `report_5b5_4a2_v1.md` | 5B.5 Giai đoạn 4a-2 V1 (`2026-11-14/15`) | Đất `8×8`, chunk `4×4`, `456` tests |
+| 15 | `respond_phase4a2_v2_report.md` | `report_5b5_4a2_v2.md` | 5B.5 Giai đoạn 4a-2 V2 + tán lá (`2026-11-14/15`) | Rừng UI thuần, `455` tests |
+| 16 | `respond_before_batch_report.md` | `report_5b6a.md` | Milestone 5B.6a (`2026-11-14/15`) | Mở đất chunk liền kề, `467` tests |
+| 17 | `respond_phase5b6a_report.md` | `report_batch_a_to_e.md` | Tổng hợp Lô 5 Chặng A→E (`2026-11-16`) | `4b`, `5B.6b`, 5 tab, `1b`, `483` tests |
+| 18 | `respond_phase4a3_prev.md` | `report_5b6a_fix.md` | Giai đoạn 5B.6a-fix (`2026-11-16`) | Đổi tên cũ bị lệch 1 nhịp; `483` tests |
+| 19 | `respond_phase4b_prev.md` | `report_5b5_4a3.md` | Giai đoạn 4a-3 (`2026-11-16`) | Đổi tên cũ bị lệch 1 nhịp; rừng 6 mẫu `M1–M6`, `485` tests |
+| 20 | `respond_plan_music_player.md` | `report_plan_music_player.md` | Kế hoạch Music Player & Notifications (`2026-11-16`) | Bản kế hoạch MP3 ban đầu (nền `490` tests) |
+| 21 | `respond_lofi1_prev.md` | `report_lofi1.md` | Milestone LOFI-1 (`2026-11-17`) | Offscreen streaming online, `515` tests |
+| 22 | `respond_ux1_prev.md` | `report_lofi2_v1.md` | Milestone LOFI-2 bản 1 (`2026-11-17`) | Đổi tên từ `ux1_prev`; `527` tests |
+| 23 | `respond_lofi2_prev.md` | `report_ux1.md` | Milestone UX-1 (`2026-11-17`) | Đổi tên từ `lofi2_prev`; `531` tests |
+| 24 | `respond_phase3_prev.md` | `report_lofi2.md` | Milestone LOFI-2 bản 2 (`2026-11-17`) | Đổi tên từ `phase3_prev`; `530` tests |
+| 25 | `respond_ux2_prev.md` | `report_5b5_3.md` | 5B.5 Giai đoạn 3 (`2026-11-18`) | Stats Engine & SVG chart, `545` tests |
+| 26 | `respond_ux3_prev.md` | `report_ux2.md` | Milestone UX-2 (`2026-11-18`) | Hiển thị Pomodoro Countdown, `551` tests |
+| 27 | `respond_ux4_prev.md` | `report_ux3.md` | Milestone UX-3 (`2026-11-18`) | Lớp tối trên cây & anti-seam, `554` tests |
+| 28 | `respond_2a_prev.md` | `report_ux4.md` | Milestone UX-4 (`2026-11-18`) | `getSessionRewardPreview` & half-up, `561` tests |
+| 29 | `respond_ux5_prev.md` | `report_5b5_2a.md` | 5B.5 Giai đoạn 2a & sync (`2026-11-18`) | Pure Quest Engine & v3, `574` tests |
+| 30 | `respond_2b_prev.md` | `report_ux5.md` | Milestone UX-5 (`2026-11-18`) | Terrain bitmap `<canvas>` 1 tấm, `579` tests |
+| 31 | `respond_5c_prev.md` | `report_5b5_2b.md` | 5B.5 Giai đoạn 2b (`2026-11-18`) | Atomic Quest + `QuestCoordinator`, `595` tests |
+| 32 | `respond_6_7_prev.md` | `report_5b5_5c.md` | 5B.5 Giai đoạn 5c (`2026-11-18`) | `QuestView` & nâng cấp `StatsView`, `604` tests |
+| 33 | `respond_phase67_prev.md` | `report_5b5_5c_dup.md` | 5B.5 Giai đoạn 5c *(trùng SHA-256)* | Trùng nội dung 100% (`f683c81dda39`) với #32; giữ nguyên |
+| 34 | `respond_ux6_prev.md` | `report_5b5_6_7.md` | 5B.5 Giai đoạn 6 + 7 (`2026-11-19`) | Đóng chính thức 5B.5, `605` tests |
+| 35 | `respond_ux51_prev.md` | `report_ux6.md` | Milestone UX-6 (`2026-11-19`) | Đóng băng terminal duration/rewards, `609` tests |
+| 36 | `respond_5c1_prev.md` | `report_ux51.md` | Milestone UX-5.1 (`2026-11-20`) | Persistent camera + cinematic recenter, `614` tests |
+| 37 | `respond_villager_prev.md` | `report_5c1.md` | Milestone 5C-1 (`2026-11-20`) | Upgrade, refund 50%, build limit 4, `625` tests |
+| 38 | `respond_villager_v2_prev.md` | `report_villager_v1.md` | Villager V1 đạt · V2 revert theo V2-E | `632` tests |
+| 39 | `respond_villager_v3_prev.md` | `report_villager_v2.md` | Milestone Villager V2 (`2026-11-22`) | Cave `3×3`, tuyển dân, schema v4, `650` tests |
+| 40 | `respond_villager_v4_prev.md` | `report_villager_v3.md` | Milestone Villager V3 (`2026-11-22`) | Dân làng đi lại UI thuần, `658` tests |
+| 41 | `respond_villager_v5_prev.md` | `report_villager_v4.md` | Milestone Villager V4 (`2026-11-22`) | Role buffs đầu tiên, `664` tests |
+| 42 | `respond_cleanup1_prev.md` | `report_villager_v5.md` | Milestone Villager V5 bản 3 (`2026-11-22`) | `107/107` V5 (`683/692` pre-cleanup) |
+| 43 | `respond_v5_2_prev.md` | `report_cleanup1.md` | Milestone CLEANUP-1 (`2026-11-22`) | Xanh toàn suite + i18n guard, `693` tests |
+| 44 | `respond_5d1_prev.md` | `report_villager_v5_2.md` | Milestone Villager V5.2 (`2026-11-23`) | Tái cân bằng Stone Age, `693` tests |
+| 45 | `respond_5e1_prev.md` | `report_5d1.md` | Milestone 5D-1 (`2026-11-23`) | Quest Pool 19 nhiệm vụ, schema v5, `698` tests |
+| 46 | `respond_5e1b_prev.md` | `report_5e1.md` | Milestone 5E-1 (`2026-11-25`) | Construction jobs FIFO, Founder, schema v6, `715` tests |
+| 47 | `respond_5e1c_prev.md` | `report_5e1b.md` | Milestone 5E-1b (`2026-11-25`) | Vá UI giàn gỗ, đồng hồ, dụng cụ, `712` tests |
+| 48 | `respond_5e2_prev.md` | `report_5e1c.md` | Milestone 5E-1c (`2026-11-25`) | `ConstructionFence` 4 cọc gỗ, `715` tests |
+| 49 | `respond_5e2b_prev.md` | `report_5e2.md` | Milestone 5E-2 (`2026-11-25`) | Giao việc trước phiên & Focus `1–4` ô, `725` tests |
+| 50 | `respond_5e2c_prev.md` | `report_5e2b.md` | Milestone 5E-2b (`2026-11-25`) | Tỉ lệ Map/Focus + `GOD MODE` dev-only, `738` tests |
+| 51 | `respond_5d2_5e3_prev.md` | `report_5e2b_dup.md` | Milestone 5E-2b *(trùng SHA-256)* | Trùng nội dung 100% (`b7943a472e58`) với #50; giữ nguyên |
+| 52 | `respond_5g_prev.md` | `report_5d2_5e3.md` | Milestone 5D-2 + 5E-3 gộp (`2026-11-26`) | `13` Awards thật (schema v7) + vào Hang, `768` tests |
+| 53 | `respond_5c2b_prev.md` | `report_5g.md` | Milestone 5G (`2026-11-26`) | Tích hợp asset Era cô lập & đổi tên `Standing Stone`, `775` tests |
+| 54 | `respond_5c2a_prev.md` | `report_5c2b.md` | Milestone 5C-2b (`2026-11-27`) | Thiết kế & mô phỏng Bronze Age, `771` tests |
+| 55 | `respond_5c2c1_prev.md` | `report_5c2a.md` | Milestone 5C-2a (`2026-11-28`) | Engine/UI chuyển Era (`ERA_ADVANCE_ENABLED=false`), `780` tests |
+| 56 | `respond_5c2c1b_prev.md` | `report_5c2c1.md` | Milestone 5C-2c-1 (`2026-11-28`) | `10` công trình Bronze Age, `789` tests |
+| 57 | `respond_5c2c1c_prev.md` | `report_5c2c1b.md` | Milestone 5C-2c-1b (`2026-11-28`) | Đối soát thiết kế & `+12` hardening tests, `805` tests |
+| 58 | `respond_5c2c2_prev.md` *(trước ở `docs/reports/`)* | `report_5c2c1c.md` | Milestone 5C-2c-1c (`2026-11-30`) | `design_numbers.json` & `test_inventory.md`, `808` tests |
+| 59 | *(xoay vòng từ `docs/reports/`)* | `report_5c2c2.md` | Milestone 5C-2c-2 (`2026-11-30`) | Dân làng Bronze & `entryFloor` Phương án A, `815` tests |
+
+---
+
+## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
+
+- **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của ERA-2c):**
+  1. [`docs/reports/report_5c2c3.md`](../reports/report_5c2c3.md) (`5C-2c-3`, `828` tests)
+  2. [`docs/reports/report_5c3.md`](../reports/report_5c3.md) (`5C-3`, `843` tests)
+  3. [`docs/reports/report_5g2.md`](../reports/report_5g2.md) (`5G-2`, `847` tests)
+  4. [`docs/reports/report_era2.md`](../reports/report_era2.md) (`ERA-2`, `847` tests)
+  5. [`docs/reports/report_doc1.md`](../reports/report_doc1.md) (`DOC-1`, `847` tests)
+  6. [`docs/reports/report_era2b.md`](../reports/report_era2b.md) (`ERA-2b`, `847` tests)

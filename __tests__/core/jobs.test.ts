@@ -50,7 +50,7 @@ test('Stage A Design Table: getPlaceJobSpec, getUpgradeJobSpec, EXPAND_JOB_SPEC 
   assert.deepEqual(getPlaceJobSpec('stone_age_foraging_post'), { crew: 1, durationSeconds: 3600 });
   assert.deepEqual(getPlaceJobSpec('stone_age_elder_hut'), { crew: 2, durationSeconds: 7200 });
   assert.deepEqual(getPlaceJobSpec('stone_age_food_cache'), { crew: 2, durationSeconds: 7200 });
-  assert.equal(Object.keys(CONSTRUCTION_PLACE_SPEC).length, 16);
+  assert.equal(Object.keys(CONSTRUCTION_PLACE_SPEC).length, 26);
 
   // Upgrade spec: crew = 1 if L <= 2 else 2; duration = 5 * L minutes (seconds)
   assert.deepEqual(getUpgradeJobSpec(1), { crew: 1, durationSeconds: 300 });

@@ -29,7 +29,7 @@ Characters (16x16, dark outline, front-facing, static):
 - 96-97 armored knights, 109-112 monsters / hooded figures (not needed)
 Tools / weapons: 103-107 daggers and swords, 117 hammer, 118 double axe, 119 axe, 113-116 potions
 Treasure chests 89-92.
-Used in Phase 4b (`src/ui/components/FocusSceneArea.tsx`): earth-toned characters `86`, `88`, `100` and hand-held tools `117`, `119` (alongside Tiny Town `3`/`15`, `4`/`16`, `5`, `17`, `29`, `106`).
+Used historically in Phase 4b (`src/ui/components/FocusSceneArea.tsx`) and now preserved strictly for **Awards badges** (`src/core/awards/awardsCatalog.ts` & `AwardIcon.tsx`: `#86` `tribe`, `#99` `tribe_complete`, `#96` `iron_guild`, `#109` `iron_master`; `#117` `builder` moved to `tool_skins_16.png`). Stone Age map & scene villagers (`elder.png`, `crafter.png`, `woodworker.png`) were replaced in **Milestone 5G-2** by custom hand-drawn style-synced 64×64 sheets.
 
 ## Clock & Construction UI Icons (`public/assets/sprites/clock_tiles_16.png`)
 - Horizontal strip: `48 × 16` px (`3` tiles × `16 × 16` px, rendered via `ClockTileIcon` / `CLOCK_TILE_INDEX` in `TileImage.tsx` & `spriteRegistry.ts`):
@@ -46,24 +46,25 @@ Used in Phase 4b (`src/ui/components/FocusSceneArea.tsx`): earth-toned character
     - Stage `2` (`50–74%`): Lower `65%` revealed + scaffolding frame
     - Stage `3` (`75–99%`): Lower `90%` revealed before full sprite swap upon job completion
 
-## Stone Age Awards Icons (`src/ui/components/awards/AwardIcon.tsx` & `src/core/awards/awardsCatalog.ts`)
-- **Zero new binary sprite assets** — all 13 Stone Age awards reuse existing CC0/origin tile sheets via `TileImage` & `ClockTileIcon`:
+## Stone Age & Iron Age Awards Icons (`src/ui/components/awards/AwardIcon.tsx` & `src/core/awards/awardsCatalog.ts`)
+- **Zero new binary sprite assets** — all 18 awards reuse existing CC0/origin tile sheets via `TileImage`, `ClockTileIcon`, and `EraToolTileIcon`:
   - `clock_tiles_16.png`: `#1` Hourglass (`focus_hours`), `#2` Stopwatch (`long_haul`)
-  - `kenney-tiny-town/tilemap_packed.png`: `#17` sprout (`player_level`), `#83` wooden sign (`quest_keeper`), `#93` coin (`perfect_day`), `#95` target (`focus_sessions`), `#106` wood log (`focus_streak`), `#115` pickaxe (`master_builder`), `#117` banner/flag (`era_ready`), `#127` woodcutter axe (`land_clearer`)
-  - `kenney-tiny-dungeon/tilemap_packed.png`: `#86` bearded villager (`tribe`), `#99` woman (`tribe_complete`), `#117` hammer (`builder`)
+  - `tool_skins_16.png`: `hammer` (`builder`), `pickaxe` (`master_builder`), `axe` (`land_clearer`)
+  - `kenney-tiny-town/tilemap_packed.png`: `#17` sprout (`player_level`), `#83` wooden sign (`quest_keeper`), `#93` coin (`perfect_day`), `#95` target (`focus_sessions`), `#106` wood log (`focus_streak`), `#117` banner/flag (`era_ready`), `#91`/`#84`/`#85` (Iron Age)
+  - `kenney-tiny-dungeon/tilemap_packed.png`: `#86` bearded villager (`tribe`), `#99` woman (`tribe_complete`), `#96` knight (`iron_guild`), `#109` hooded figure (`iron_master`)
 
-## Era Tool Skins (`public/assets/sprites/era/tool_skins_16.png` — Milestone 5G)
+## Era Tool Skins (`public/assets/sprites/era/tool_skins_16.png` — Milestones 5G & 5G-2)
 - Dimensions: `64 × 48` px (`4` columns × `3` rows of `16 × 16` px tiles, rendered via `EraToolTileIcon` & `getEraToolSkinSpec`):
   - **Columns (`ToolKind`):** `0` = `axe`, `1` = `pickaxe`, `2` = `sickle`, `3` = `hammer`.
-  - **Rows (`Era`):** `0` = `STONE_AGE`, `1` = `BRONZE_AGE`, `2` = `IRON_AGE` and later eras (`MEDIEVAL`, `EARLY_MODERN`, `MODERN`, `FUTURISTIC`, `INTERPLANETARY`).
+  - **Rows (`Era`):** `0` = `STONE_AGE` (unchanged), `1` = `BRONZE_AGE` (refreshed in **5G-2**), `2` = `IRON_AGE` and later eras (unchanged).
   - Wired into `FocusSceneArea` (camp & work sub-scenes) and `Awards` (`builder` -> `hammer`, `master_builder` -> `pickaxe`, `land_clearer` -> `axe`).
 
-## Bronze Age Sprites & Villager Sheets (Milestone 5G — Preview Only Until 5C-2)
-- **Bronze Age Buildings (`src/ui/components/civilization/bronzeSpriteData.ts`):** `10` quantized Tiny Town palette matrices (`BRONZE_AGE_SPRITE_DATA`, accessed via isolated `getBronzeBuildingSprite` without altering `STONE_AGE_BUILDING_DEFINITIONS`):
+## Bronze Age Sprites & Style-Synced Stone/Bronze Villager Sheets (Milestones 5G & 5G-2)
+- **Bronze Age Buildings (`src/ui/components/civilization/bronzeSpriteData.ts` — redesigned in 5G-2):** `10` hand-drawn Ancient Near East mudbrick original project pixel-art matrices restricted strictly to the Tiny Town palette (`BRONZE_AGE_SPRITE_DATA`, `reusedTiles: []` — no longer composed from medieval Tiny Town wall/roof tiles `48-91`):
   - `bronze_forge` (`48×32`, `3×2`), `bronze_market_stall` (`32×32`, `2×2`), `bronze_grain_silo` (`32×48`, `2×3`), `bronze_irrigated_field` (`48×48`, `3×3`), `bronze_apiary` (`32×32`, `2×2`), `bronze_scribe_hall` (`32×48`, `2×3`), `bronze_craft_workshop` (`48×32`, `3×2`), `bronze_watchtower` (`32×48`, `2×3`), `bronze_longhouse` (`64×32`, `4×2`), `bronze_town_hall` (`64×48`, `4×3`).
-- **Bronze Age 4-Stage Construction (`src/ui/components/civilization/bronzeConstructionSpriteData.ts`):** `4` progressive stages per Bronze building (`BRONZE_CONSTRUCTION_SPRITE_STAGES`, `getBronzeConstructionSprite`).
-- **Bronze Age Villagers (`public/assets/sprites/villagers/{smith,merchant,mason}.png`):** `64 × 64` px sheets (`4 × 4` grid of `16 × 16` px cells matching `VILLAGER_ANIMATIONS`), exposed via `BRONZE_VILLAGER_ROLES` / `getBronzeVillagerSheetUrl` in `spriteRegistry.ts` and previewed in `#sprites`.
-- **Reference Previews & Generator (`docs/assets/era/`):** `tool_skins_preview.png`, `bronze_buildings_preview.png`, `bronze_construction_stages_preview.png`, `villagers_bronze_preview.png`, `gen_bronze_construction.py` (kept strictly outside `public/` & `dist/`).
+- **Bronze Age 4-Stage Construction (`src/ui/components/civilization/bronzeConstructionSpriteData.ts`):** `4` progressive stages per Bronze building regenerated via `docs/assets/era/gen_bronze_construction.py` (`BRONZE_CONSTRUCTION_SPRITE_STAGES`, `reusedTiles: []`).
+- **Stone & Bronze Age Villagers (`public/assets/sprites/villagers/{elder,crafter,woodworker,smith,merchant,mason}.png` — 5G-2):** `6` custom hand-drawn `64 × 64` px style-synced sheets (`4 × 4` grid of `16 × 16` px cells matching `VILLAGER_ANIMATIONS`: Row 0 `idle` 2 frames, Row 1 `walk_down` 4 frames, Row 2 `walk_right` true side-profile 4 frames, Row 3 `walk_left` exact per-frame horizontal mirror of Row 2; zero held tools baked into sheets). `elder`, `crafter`, and `woodworker` replace the earlier Tiny Dungeon `#100/#88/#86` sheets; `IRON_VILLAGER_SHEETS` (`metallurgist`/`broker`/`architect`) reuse `smith`/`merchant`/`mason` with CSS `hue-rotate(195deg)`.
+- **Reference Previews & Generator (`docs/assets/era/`):** `tool_skins_preview.png`, `bronze_buildings_preview.png`, `bronze_construction_stages_preview.png`, `villagers_bronze_preview.png`, `villagers_stone_preview.png` (added in 5G-2), `gen_bronze_construction.py` (kept strictly outside `public/` & `dist/`).
 
 ## Palette used by Tiny Town (hex)
 Outline/dark: #3f2631, #3d212d, #262b44

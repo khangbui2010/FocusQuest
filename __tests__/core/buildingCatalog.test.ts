@@ -36,13 +36,19 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
   assert.ok(focusSupport.length >= 2, 'Should have at least 2 focus support buildings');
   assert.ok(economyEffect.length >= 2, 'Should have at least 2 economy effect buildings');
 
-  // Verify era filtering (Stage 5C-2c-1: 6 Stone Age + 10 Bronze Age = 16 total)
+  // Verify era filtering (Stage 5C-3: 6 Stone Age + 10 Bronze Age + 10 Iron Age = 26 total)
   const stoneAge = getBuildingDefinitionsByEra('STONE_AGE');
   assert.strictEqual(stoneAge.length, 6);
 
   const bronzeAge = getBuildingDefinitionsByEra('BRONZE_AGE');
   assert.strictEqual(bronzeAge.length, 10);
-  assert.strictEqual(stoneAge.length + bronzeAge.length, getAllBuildingDefinitions().length);
+
+  const ironAge = getBuildingDefinitionsByEra('IRON_AGE');
+  assert.strictEqual(ironAge.length, 10);
+  assert.strictEqual(
+    stoneAge.length + bronzeAge.length + ironAge.length,
+    getAllBuildingDefinitions().length
+  );
 });
 
 test('BuildingCatalog: lookups return definitions correctly and handle unknown IDs safely', () => {
@@ -66,7 +72,7 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
   for (const def of getAllBuildingDefinitions()) {
     assert.ok(def.name.length > 0);
     assert.ok(def.description.length > 0);
-    assert.ok(def.era === 'STONE_AGE' || def.era === 'BRONZE_AGE');
+    assert.ok(def.era === 'STONE_AGE' || def.era === 'BRONZE_AGE' || def.era === 'IRON_AGE');
 
     // Footprint
     assert.ok(Number.isInteger(def.footprint.width) && def.footprint.width >= 1);

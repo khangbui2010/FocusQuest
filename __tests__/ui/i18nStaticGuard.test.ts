@@ -129,12 +129,12 @@ test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ e
     'def.titleKey as TranslationKey', // QuestView QUEST_CATALOG verified below
     'def.descriptionKey as TranslationKey', // QuestView QUEST_CATALOG verified below
     'slotLabelKey', // QuestView SLOT_LABEL_KEYS verified below
-    'award.titleKey as TranslationKey', // AwardsView & AwardDetailsModal STONE_AGE_AWARDS_CATALOG verified below
-    'award.descriptionKey as TranslationKey', // AwardsView & AwardDetailsModal STONE_AGE_AWARDS_CATALOG verified below
-    'a.titleKey as TranslationKey', // awardFormatting.sortAwardsForDisplay verified across STONE_AGE_AWARDS_CATALOG below
-    'b.titleKey as TranslationKey', // awardFormatting.sortAwardsForDisplay verified across STONE_AGE_AWARDS_CATALOG below
+    'award.titleKey as TranslationKey', // AwardsView & AwardDetailsModal ALL_AWARDS_CATALOG verified below
+    'award.descriptionKey as TranslationKey', // AwardsView & AwardDetailsModal ALL_AWARDS_CATALOG verified below
+    'a.titleKey as TranslationKey', // awardFormatting.sortAwardsForDisplay verified across ALL_AWARDS_CATALOG below
+    'b.titleKey as TranslationKey', // awardFormatting.sortAwardsForDisplay verified across ALL_AWARDS_CATALOG below
     'CATEGORY_HEADING_KEYS[group.category]', // AwardsView typed Record<AwardCategory, TranslationKey> verified below
-    'awardToast.titleKey as TranslationKey', // App award unlock toast STONE_AGE_AWARDS_CATALOG verified below
+    'awardToast.titleKey as TranslationKey', // App award unlock toast ALL_AWARDS_CATALOG verified below
   ]);
 
   const staticCallRe = /(?:^|[^.\w$])(?:t\(|translate\(\s*[^,]+,)\s*(['"])([a-zA-Z0-9_.-]+)\1/gm;
@@ -223,11 +223,11 @@ test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ e
       }
     }
   }
-  const { STONE_AGE_AWARDS_CATALOG } = await import('../../src/core/awards/awardsCatalog.ts');
-  for (const award of STONE_AGE_AWARDS_CATALOG) {
+  const { ALL_AWARDS_CATALOG } = await import('../../src/core/awards/awardsCatalog.ts');
+  for (const award of ALL_AWARDS_CATALOG) {
     for (const key of [award.titleKey, award.descriptionKey]) {
       if (!enSet.has(key) || !viSet.has(key)) {
-        missingKeys.push(`STONE_AGE_AWARDS_CATALOG(${award.id}) -> '${key}'`);
+        missingKeys.push(`ALL_AWARDS_CATALOG(${award.id}) -> '${key}'`);
       }
     }
   }

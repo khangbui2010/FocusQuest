@@ -17,6 +17,7 @@ import {
 import {
   AnyVillager,
   findBronzeLonghouse,
+  findIronHall,
   findVillageCave,
 } from '../../../core/civilization/villager.ts';
 import { calculatePlayerLevel } from '../../../core/economy/levelSystem.ts';
@@ -44,6 +45,7 @@ import {
   AnyVillagerRole,
   VillagerRole,
   isBronzeVillagerRole,
+  isIronVillagerRole,
 } from './spriteRegistry.ts';
 import { CivilizationHeader } from './CivilizationHeader.tsx';
 import { MapGridView } from './MapGridView.tsx';
@@ -78,6 +80,7 @@ import {
   MAX_CONCURRENT_VILLAGER_ENTRIES,
   MapCameraViewportState,
   computeVillagerCaveEntryPlan,
+  computeVillagerIronHallEntryPlan,
   computeVillagerLonghouseEntryPlan,
   isBuildingVisibleInViewport,
   isCaveVisibleInViewport,
@@ -222,6 +225,24 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         }
         plan = computeVillagerLonghouseEntryPlan({
           longhouse,
+          buildings: nextCivState.buildings,
+          gridMap,
+        });
+      } else if (isIronVillagerRole(villager.role)) {
+        const ironHall = findIronHall(nextCivState.buildings, nextCivState.jobs);
+        if (!ironHall) return;
+        if (
+          cam &&
+          !isBuildingVisibleInViewport({
+            building: ironHall,
+            footprint: { width: 4, height: 2 },
+            ...cam,
+          })
+        ) {
+          return;
+        }
+        plan = computeVillagerIronHallEntryPlan({
+          ironHall,
           buildings: nextCivState.buildings,
           gridMap,
         });
@@ -568,7 +589,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         projectedCivState?.jobs ?? civState?.jobs,
         civState?.villagers,
         civState?.founderRole,
-        civState?.bronzeVillagers
+        civState?.bronzeVillagers,
+        civState?.ironVillagers
       ),
     [projectedCivState, civState]
   );
@@ -1127,6 +1149,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         placedJobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
         villagers={civState?.villagers ?? []}
         bronzeVillagers={civState?.bronzeVillagers ?? []}
+        ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         totalCrew={crewSummary.totalCrew}
         onSelectBuilding={handleSelectBuildingForPlacement}
@@ -1148,6 +1171,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         jobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
         villagers={civState?.villagers ?? []}
         bronzeVillagers={civState?.bronzeVillagers ?? []}
+        ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         playerLevel={playerLevel}
         playerCoins={economy.focusCoins}
@@ -1175,6 +1199,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         playerCoins={economy.focusCoins}
         villagers={civState?.villagers ?? []}
         bronzeVillagers={civState?.bronzeVillagers ?? []}
+        ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         onConfirm={handleConfirmExpandLand}
         onClose={handleCloseExpansionModal}
