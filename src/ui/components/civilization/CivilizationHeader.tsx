@@ -24,6 +24,9 @@ export interface CivilizationHeaderProps {
   onOpenEraModal?: () => void;
   eraAdvanceEligible?: boolean;
   eraAdvanceEnabled?: boolean;
+  coinBonusRaw?: number;
+  coinBonusCap?: number;
+  coinBonusClamped?: boolean;
 }
 
 export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
@@ -45,10 +48,15 @@ export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
   onOpenEraModal,
   eraAdvanceEligible = false,
   eraAdvanceEnabled = false,
+  coinBonusRaw,
+  coinBonusCap,
+  coinBonusClamped = false,
 }) => {
   const { locale, t } = useTranslation();
   const eraLabel = getLocalizedEraName(locale, era);
   const bonusPercent = formatRewardAmount(Math.max(0, activeBonusRate) * 100);
+  const rawBonusPercent = formatRewardAmount(Math.max(0, coinBonusRaw ?? activeBonusRate) * 100);
+  const capBonusPercent = formatRewardAmount(Math.max(0, coinBonusCap ?? activeBonusRate) * 100);
   const hasBonus = activeBonusRate > 0;
   const isEraReady = eraAdvanceEligible && eraAdvanceEnabled;
   const placingBuildingName = selectedBuildingDef
@@ -96,6 +104,20 @@ export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
               <TrendingUp className="w-3 h-3 shrink-0" />
               <span>{`+${bonusPercent}%`}</span>
             </span>
+            {coinBonusClamped && (
+              <span
+                data-testid="civ-header-cap-clamp-badge"
+                title={t('civ.header.coinBonusClampedTitle', {
+                  raw: rawBonusPercent,
+                  cap: capBonusPercent,
+                })}
+                className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700 text-[10px] font-semibold text-amber-800 dark:text-amber-200 whitespace-nowrap"
+              >
+                {t('civ.header.coinBonusClampedBadge', {
+                  cap: capBonusPercent,
+                })}
+              </span>
+            )}
           </div>
 
           <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums flex-wrap">

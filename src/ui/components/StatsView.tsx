@@ -189,7 +189,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
   const unlockingBuildingDef = getUnlockingBuildingDefinition(STREAK_ANALYSIS_STAT_ID);
   const unlockingBuildingName = getLocalizedBuildingName(
     locale,
-    unlockingBuildingDef ?? 'stone_age_elder_hut'
+    unlockingBuildingDef ?? 'line_wisdom'
   );
   const isProductivityUnlocked = hasFocusStatUnlock(
     effectiveBuildings,
@@ -199,7 +199,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
   const productivityBuildingDef = getUnlockingBuildingDefinition(ERA_PRODUCTIVITY_STAT_ID);
   const productivityBuildingName = getLocalizedBuildingName(
     locale,
-    productivityBuildingDef ?? 'bronze_scribe_hall'
+    productivityBuildingDef ?? 'line_wisdom'
   );
   const isIronMasteryUnlocked = hasFocusStatUnlock(
     effectiveBuildings,
@@ -209,7 +209,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
   const ironMasteryBuildingDef = getUnlockingBuildingDefinition(IRON_MASTERY_STAT_ID);
   const ironMasteryBuildingName = getLocalizedBuildingName(
     locale,
-    ironMasteryBuildingDef ?? 'iron_chronicle_archive'
+    ironMasteryBuildingDef ?? 'line_wisdom'
   );
   const eraProductivity = useMemo(() => {
     let totalFocusMinutes = 0;

@@ -79,7 +79,10 @@ export function getConstructionToolKind(
   if (kind === 'expand') {
     return 'axe';
   }
-  if (kind === 'place' && definitionId === 'stone_age_study_cave') {
+  if (
+    kind === 'place' &&
+    (definitionId === 'line_dwelling' || definitionId === 'stone_age_study_cave')
+  ) {
     return 'pickaxe';
   }
   return 'hammer';
@@ -125,7 +128,10 @@ export function getConstructionToolSpec(
       tileIndex: CONSTRUCTION_TOOL_TILES.AXE_TILE,
     };
   }
-  if (kind === 'place' && definitionId === 'stone_age_study_cave') {
+  if (
+    kind === 'place' &&
+    (definitionId === 'line_dwelling' || definitionId === 'stone_age_study_cave')
+  ) {
     return {
       pack: CONSTRUCTION_TOOL_TILES.PICKAXE_PACK,
       tileIndex: CONSTRUCTION_TOOL_TILES.PICKAXE_TILE,

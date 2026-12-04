@@ -12,7 +12,11 @@ import {
   BuildingInstance,
   CivilizationEra,
 } from '../../../core/civilization/buildingTypes.ts';
-import { getBuildingDefinition } from '../../../core/civilization/buildingCatalog.ts';
+import {
+  getBuildingDefinition,
+  getBuildingSkinBand,
+  getLineTotalEffectAtLevel,
+} from '../../../core/civilization/buildingCatalog.ts';
 import {
   calculateBuildingDemolishRefund,
   evaluateBuildingUpgrade,
@@ -20,7 +24,6 @@ import {
 import {
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
   BRONZE_VILLAGER_GUILD_COIN_BONUS,
-  BRONZE_VILLAGER_MASON_MIN_DURATION_SECONDS,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
   BRONZE_VILLAGER_MASON_TIME_DISCOUNT_RATE,
   BRONZE_VILLAGER_MAX_PER_ROLE,
@@ -37,6 +40,7 @@ import {
   IRON_VILLAGER_MAX_PER_ROLE,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
+  MIN_CONSTRUCTION_DURATION_SECONDS,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -45,6 +49,10 @@ import {
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE,
 } from '../../../core/civilization/constants.ts';
+import {
+  LaneCapDetail,
+  getCivilizationEffectSummary,
+} from '../../../core/civilization/civilizationBonusHelper.ts';
 import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
 import {
   applyDurationDiscount,
@@ -59,9 +67,10 @@ import {
 } from '../../../core/civilization/jobs.ts';
 import {
   BronzeVillager,
-  IRON_HALL_DEFINITION_ID,
   IronVillager,
-  VILLAGE_CAVE_DEFINITION_ID,
+  LEGACY_BRONZE_LONGHOUSE_ID,
+  LEGACY_IRON_HALL_ID,
+  VILLAGE_DWELLING_DEFINITION_ID,
   Villager,
   evaluateBronzeRecruitment,
   evaluateIronRecruitment,
@@ -95,14 +104,24 @@ import { formatRewardAmount } from '../../utils/formatters.ts';
 import {
   getLocalizedBuildingDescription,
   getLocalizedBuildingName,
+  getLocalizedEffectLabel,
+  getLocalizedEraName,
   getLocalizedVillagerRoleName,
 } from '../../utils/buildingI18n.ts';
+import {
+  BRONZE_COUNCIL_PRESET_FEATURE_ID,
+  ERA_PRODUCTIVITY_STAT_ID,
+  IRON_DEEP_PRESET_FEATURE_ID,
+  IRON_MASTERY_STAT_ID,
+  STREAK_ANALYSIS_STAT_ID,
+} from '../../utils/focusStatUnlock.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { localizeErrorMessage, UiErrorPayload } from '../../../i18n/errorTranslator.ts';
 import { prefersReducedMotion } from './expansionReveal.ts';
 
 export interface BuildingDetailsModalProps {
   building: BuildingInstance | null;
+  buildings?: readonly BuildingInstance[];
   onClose: () => void;
   onRemove: (instanceId: string) => Promise<void>;
   onUpgrade?: (instanceId: string, expectedLevel: number) => Promise<void>;
@@ -125,6 +144,7 @@ export interface BuildingDetailsModalProps {
 
 export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   building,
+  buildings = [],
   onClose,
   onRemove,
   onUpgrade,
@@ -151,6 +171,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const [inFlightBuildingId, setInFlightBuildingId] = useState<string | null>(null);
   const inFlightLockRef = useRef<string | null>(null);
   const cancelJobLockRef = useRef<string | null>(null);
+  const [dwellingTab, setDwellingTab] = useState<'STONE' | 'BRONZE' | 'IRON'>('STONE');
   const [selectedRole, setSelectedRole] = useState<VillagerRole>('elder');
   const [selectedBronzeRole, setSelectedBronzeRole] = useState<BronzeVillagerRole>('smith');
   const [selectedIronRole, setSelectedIronRole] = useState<IronVillagerRole>('metallurgist');
@@ -164,6 +185,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     cancelJobLockRef.current = null;
     setInFlightBuildingId(null);
     inFlightLockRef.current = null;
+    setDwellingTab('STONE');
     setIsRecruitInFlight(false);
     recruitLockRef.current = false;
   }, [building?.id]);
@@ -173,9 +195,14 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const def = getBuildingDefinition(building.definitionId);
   const placeJob = getPlaceJobForBuilding(building.id, jobs);
   const upgradeJobs = getUpgradeJobsForBuilding(building.id, jobs);
-  const baseSprite = getBuildingSprite(building.definitionId);
+  const baseSprite = getBuildingSprite(building.definitionId, building.level);
   const constructionSprite = placeJob
-    ? getConstructionSprite(building.definitionId, placeJob.remainingSeconds, placeJob.totalSeconds)
+    ? getConstructionSprite(
+        building.definitionId,
+        placeJob.remainingSeconds,
+        placeJob.totalSeconds,
+        building.level
+      )
     : null;
   const sprite = constructionSprite ?? baseSprite;
   const thumbScale = sprite
@@ -186,21 +213,37 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const name = getLocalizedBuildingName(
     locale,
     def ?? building.definitionId,
-    def?.name ?? building.definitionId
+    def?.name ?? building.definitionId,
+    building.level
   );
   const description = def
-    ? getLocalizedBuildingDescription(locale, def, def.description)
+    ? getLocalizedBuildingDescription(locale, def, def.description, building.level)
     : '';
+  const activeSkinBand = def ? getBuildingSkinBand(def, building.level) : undefined;
   const maxLevel = def ? getEffectiveMaxLevel(def, currentEra) : 1;
   const footprintLabel = def ? `${def.footprint.width}×${def.footprint.height}` : '1×1';
   const placedDate = new Date(building.placedAt).toISOString().slice(0, 10);
 
+  const coinLineEffect = def?.lineEffects?.find((e) => e.lane === 'COIN_BONUS');
   const coinBonusEffect = def?.effects.find((e) => e.type === 'COIN_BONUS');
+  const activeBonusRateForBuilding = coinLineEffect
+    ? getLineTotalEffectAtLevel(coinLineEffect, building.level)
+    : coinBonusEffect && coinBonusEffect.type === 'COIN_BONUS'
+    ? coinBonusEffect.rate * building.level
+    : 0;
   const activeBonusPercent =
-    coinBonusEffect && coinBonusEffect.type === 'COIN_BONUS'
-      ? formatRewardAmount(coinBonusEffect.rate * building.level * 100)
-      : null;
+    activeBonusRateForBuilding > 0 ? formatRewardAmount(activeBonusRateForBuilding * 100) : null;
 
+  const effectiveBuildings = buildings.length > 0 ? buildings : [building];
+  const effectSummary = getCivilizationEffectSummary({
+    era: currentEra,
+    buildings: effectiveBuildings,
+    villagers,
+    bronzeVillagers,
+    ironVillagers,
+    jobs,
+    founderRole,
+  });
   const buffSummary = getVillagerBuffSummary(
     villagers,
     founderRole,
@@ -219,23 +262,26 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     currentEra,
     playerLevel,
     playerCoins,
-    upgradeDiscountRate: buffSummary.upgradeDiscountRate,
+    upgradeDiscountRate: effectSummary.upgradeCostDiscount,
+    effectSummary,
     jobs,
     totalVillagers: totalCrew,
   });
   const nextUpgradeSpec = getUpgradeJobSpec(upgradeEval.currentLevel);
   const effectiveUpgradeDurationSeconds = applyDurationDiscount(
     nextUpgradeSpec.durationSeconds,
-    buffSummary.constructionTimeDiscountRate
+    effectSummary.upgradeTimeReduction,
+    MIN_CONSTRUCTION_DURATION_SECONDS
   );
   const hasMasonUpgradeDiscount =
-    buffSummary.constructionTimeDiscountRate > 0 &&
+    effectSummary.upgradeTimeReduction > 0 &&
     nextUpgradeSpec.durationSeconds > 0 &&
     effectiveUpgradeDurationSeconds < nextUpgradeSpec.durationSeconds;
 
-  const isCave = def?.id === VILLAGE_CAVE_DEFINITION_ID;
-  const isLonghouse = def?.id === 'bronze_longhouse';
-  const isIronHall = def?.id === IRON_HALL_DEFINITION_ID;
+  const isUnifiedDwelling = def?.id === VILLAGE_DWELLING_DEFINITION_ID;
+  const isCave = isUnifiedDwelling || def?.id === 'stone_age_study_cave';
+  const isLonghouse = isUnifiedDwelling || def?.id === LEGACY_BRONZE_LONGHOUSE_ID;
+  const isIronHall = isUnifiedDwelling || def?.id === LEGACY_IRON_HALL_ID;
   const longhouseSlots = isLonghouse ? getBronzeVillagerCapacity(building) : 0;
   const ironHallSlots = isIronHall ? getIronVillagerCapacity(building) : 0;
   const caveCapacity = isCave ? getVillagerCapacity(building) : 0;
@@ -264,44 +310,52 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         founderRole,
         playerCoins,
         role: selectedRole,
-        recruitDiscountRate: buffSummary.recruitDiscountRate,
+        recruitDiscountRate: effectSummary.recruitCostDiscount,
       })
     : null;
   const bronzeRecruitEval = isLonghouse
     ? evaluateBronzeRecruitment({
-        longhouseBuilding: placeJob ? undefined : building,
+        longhouseBuilding:
+          placeJob || (isUnifiedDwelling && building.level < 6) ? undefined : building,
         bronzeVillagers,
         playerCoins,
         role: selectedBronzeRole,
         era: currentEra,
-        recruitDiscountRate: buffSummary.recruitDiscountRate,
+        recruitDiscountRate: effectSummary.recruitCostDiscount,
       })
     : null;
   const ironRecruitEval = isIronHall
     ? evaluateIronRecruitment({
-        ironHallBuilding: placeJob ? undefined : building,
+        ironHallBuilding:
+          placeJob || (isUnifiedDwelling && building.level < 11) ? undefined : building,
         ironVillagers,
         playerCoins,
         role: selectedIronRole,
         era: currentEra,
-        recruitDiscountRate: buffSummary.recruitDiscountRate,
+        recruitDiscountRate: effectSummary.recruitCostDiscount,
       })
     : null;
   const selectedBronzeRoleLabel = getLocalizedVillagerRoleName(locale, selectedBronzeRole);
   const selectedIronRoleLabel = getLocalizedVillagerRoleName(locale, selectedIronRole);
+
+  const showCaveSection =
+    !placeJob && Boolean(recruitEval) && (isUnifiedDwelling ? dwellingTab === 'STONE' : isCave);
+  const showLonghouseSection =
+    !placeJob &&
+    Boolean(bronzeRecruitEval) &&
+    (isUnifiedDwelling ? dwellingTab === 'BRONZE' && building.level >= 6 : isLonghouse);
+  const showIronHallSection =
+    !placeJob &&
+    Boolean(ironRecruitEval) &&
+    (isUnifiedDwelling ? dwellingTab === 'IRON' && building.level >= 11 : isIronHall);
+
   const canTriggerRecruit =
-    (isCave &&
-      !placeJob &&
-      Boolean(onRecruitVillager) &&
-      Boolean(recruitEval?.canRecruit) &&
-      !isAnyBusy) ||
-    (isLonghouse &&
-      !placeJob &&
+    (showCaveSection && Boolean(onRecruitVillager) && Boolean(recruitEval?.canRecruit) && !isAnyBusy) ||
+    (showLonghouseSection &&
       Boolean(onRecruitVillager) &&
       Boolean(bronzeRecruitEval?.canRecruit) &&
       !isAnyBusy) ||
-    (isIronHall &&
-      !placeJob &&
+    (showIronHallSection &&
       Boolean(onRecruitVillager) &&
       Boolean(ironRecruitEval?.canRecruit) &&
       !isAnyBusy);
@@ -325,11 +379,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const handleRecruitClick = async () => {
     if (placeJob || !onRecruitVillager || isAnyBusy) return;
     const activeRole: AnyVillagerRole | null =
-      isCave && recruitEval?.canRecruit
+      showCaveSection && recruitEval?.canRecruit
         ? selectedRole
-        : isLonghouse && bronzeRecruitEval?.canRecruit
+        : showLonghouseSection && bronzeRecruitEval?.canRecruit
         ? selectedBronzeRole
-        : isIronHall && ironRecruitEval?.canRecruit
+        : showIronHallSection && ironRecruitEval?.canRecruit
         ? selectedIronRole
         : null;
     if (!activeRole) return;
@@ -582,11 +636,122 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
           {/* Active Effect */}
           {!placeJob && (
-            <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px]">
-              <div className="font-semibold text-slate-800 dark:text-slate-200 mb-0.5">
-                {t('civ.details.activeEffectTitle')}
+            <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {def?.lineEffects && def.lineEffects.length > 0
+                    ? t('civ.details.effectMultiLaneHeading')
+                    : t('civ.details.activeEffectTitle')}
+                </div>
+                {activeSkinBand && (
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    {t('civ.details.effectBandHeading', {
+                      band: getLocalizedEraName(
+                        locale,
+                        activeSkinBand.bandId === 'STONE'
+                          ? 'STONE_AGE'
+                          : activeSkinBand.bandId === 'BRONZE'
+                          ? 'BRONZE_AGE'
+                          : 'IRON_AGE'
+                      ),
+                    })}
+                  </span>
+                )}
               </div>
-              {isCave ? (
+
+              {def?.lineEffects && def.lineEffects.length > 0 ? (
+                <div data-testid="building-multi-lane-effects" className="space-y-1">
+                  {def.lineEffects.map((eff) => {
+                    const cumulative = getLineTotalEffectAtLevel(eff, building.level);
+                    const label = getLocalizedEffectLabel(locale, eff.labelKey);
+                    const laneDetail: LaneCapDetail | undefined = effectSummary.lanes[eff.lane];
+                    const isCoinLane = eff.lane === 'COIN_BONUS';
+                    const isClamped = isCoinLane
+                      ? effectSummary.coinBonusClamped
+                      : Boolean(laneDetail?.isClamped && laneDetail.combinedCap !== null);
+
+                    let formattedEffect: string;
+                    if (eff.lane === 'VILLAGER_CAPACITY') {
+                      formattedEffect = `${label}: +${Math.round(cumulative)}`;
+                    } else if (eff.lane === 'ACTIVE_JOB_SLOTS') {
+                      formattedEffect = t('civ.details.effectActiveJobSlots', {
+                        slots: Math.round(cumulative),
+                        max: effectSummary.maxActiveJobs,
+                      });
+                    } else if (eff.lane === 'IRON_HEAVY_UPGRADE_DISCOUNT') {
+                      formattedEffect = t('civ.details.effectIronHeavyDiscount', {
+                        percent: formatRewardAmount(cumulative * 100),
+                      });
+                    } else if (isCoinLane) {
+                      formattedEffect = `${label}: +${formatRewardAmount(cumulative * 100)}%`;
+                    } else {
+                      formattedEffect = `${label}: -${formatRewardAmount(cumulative * 100)}%`;
+                    }
+
+                    const clampBadgeText = isClamped
+                      ? isCoinLane
+                        ? t('civ.details.effectCapClampedBadge', {
+                            raw: `+${formatRewardAmount(effectSummary.coinBonusRaw * 100)}%`,
+                            effective: `+${formatRewardAmount(effectSummary.coinBonus * 100)}%`,
+                            cap: `+${formatRewardAmount(effectSummary.coinBonusCap * 100)}%`,
+                          })
+                        : laneDetail && laneDetail.combinedCap !== null
+                        ? t('civ.details.effectCapClampedBadge', {
+                            raw: `${formatRewardAmount(laneDetail.combinedRaw * 100)}%`,
+                            effective: `${formatRewardAmount(laneDetail.effectiveRate * 100)}%`,
+                            cap: `${formatRewardAmount(laneDetail.combinedCap * 100)}%`,
+                          })
+                        : null
+                      : null;
+
+                    return (
+                      <div key={eff.lane} className="space-y-0.5">
+                        <div
+                          className={
+                            isCoinLane
+                              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                              : 'text-indigo-700 dark:text-indigo-400 font-medium'
+                          }
+                        >
+                          {formattedEffect}
+                        </div>
+                        {clampBadgeText && (
+                          <div
+                            data-testid="effect-clamp-warning"
+                            data-lane={eff.lane}
+                            className="inline-block px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/45 border border-amber-300 dark:border-amber-700 text-[10px] font-semibold text-amber-800 dark:text-amber-200 tabular-nums"
+                          >
+                            {clampBadgeText}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {def.functionalUnlocks &&
+                    def.functionalUnlocks.length > 0 &&
+                    def.functionalUnlocks
+                      .filter((u) => building.level >= u.level)
+                      .map((u) => (
+                        <div
+                          key={u.unlockId}
+                          className="text-indigo-700 dark:text-indigo-400 text-[10px]"
+                        >
+                          {u.unlockId === ERA_PRODUCTIVITY_STAT_ID
+                            ? t('civ.details.effectScribeHall')
+                            : u.unlockId === IRON_MASTERY_STAT_ID
+                            ? t('civ.details.effectChronicleArchive')
+                            : u.unlockId === BRONZE_COUNCIL_PRESET_FEATURE_ID
+                            ? t('civ.details.effectTownHall')
+                            : u.unlockId === IRON_DEEP_PRESET_FEATURE_ID
+                            ? t('civ.details.effectIronSenate')
+                            : u.unlockId === STREAK_ANALYSIS_STAT_ID
+                            ? t('civ.details.effectFocusSupport')
+                            : t('civ.details.effectFocusSupport')}
+                        </div>
+                      ))}
+                </div>
+              ) : isCave ? (
                 <p className="text-indigo-700 dark:text-indigo-400">
                   {t('civ.details.effectCaveSupport', { capacity: caveCapacity })}
                 </p>
@@ -594,25 +759,9 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 <p className="text-indigo-700 dark:text-indigo-400">
                   {t('civ.details.effectLonghouse', { slots: longhouseSlots })}
                 </p>
-              ) : def?.id === 'bronze_scribe_hall' ? (
-                <p className="text-indigo-700 dark:text-indigo-400">
-                  {t('civ.details.effectScribeHall')}
-                </p>
-              ) : def?.id === 'bronze_town_hall' ? (
-                <p className="text-indigo-700 dark:text-indigo-400">
-                  {t('civ.details.effectTownHall')}
-                </p>
               ) : isIronHall ? (
                 <p className="text-indigo-700 dark:text-indigo-400">
                   {t('civ.details.effectIronHall', { slots: ironHallSlots })}
-                </p>
-              ) : def?.id === 'iron_chronicle_archive' ? (
-                <p className="text-indigo-700 dark:text-indigo-400">
-                  {t('civ.details.effectChronicleArchive')}
-                </p>
-              ) : def?.id === 'iron_senate' ? (
-                <p className="text-indigo-700 dark:text-indigo-400">
-                  {t('civ.details.effectIronSenate')}
                 </p>
               ) : activeBonusPercent ? (
                 <p className="text-emerald-700 dark:text-emerald-400">
@@ -630,8 +779,78 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             </div>
           )}
 
-          {/* Village & Villager Recruitment (Meditation Cave V2) */}
-          {isCave && !placeJob && recruitEval && (
+          {/* Unified Dwelling 3-Pool Switcher (Stone Lv.1-5 / Bronze Lv.6-10 / Iron Lv.11-15) */}
+          {isUnifiedDwelling && !placeJob && (
+            <div data-testid="dwelling-tier-tabs" className="space-y-1.5">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  data-testid="dwelling-tier-tab-STONE"
+                  onClick={() => setDwellingTab('STONE')}
+                  className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                    dwellingTab === 'STONE'
+                      ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {t('civ.details.dwellingTierTabStone', {
+                    current: currentVillagerCount,
+                    cap: caveCapacity,
+                  })}
+                </button>
+                <button
+                  type="button"
+                  data-testid="dwelling-tier-tab-BRONZE"
+                  onClick={() => setDwellingTab('BRONZE')}
+                  className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                    dwellingTab === 'BRONZE'
+                      ? 'bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {t('civ.details.dwellingTierTabBronze', {
+                    current: currentBronzeCount,
+                    cap: longhouseSlots,
+                  })}
+                </button>
+                <button
+                  type="button"
+                  data-testid="dwelling-tier-tab-IRON"
+                  onClick={() => setDwellingTab('IRON')}
+                  className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                    dwellingTab === 'IRON'
+                      ? 'bg-white dark:bg-slate-900 text-cyan-700 dark:text-cyan-300 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {t('civ.details.dwellingTierTabIron', {
+                    current: currentIronCount,
+                    cap: ironHallSlots,
+                  })}
+                </button>
+              </div>
+
+              {dwellingTab === 'BRONZE' && building.level < 6 && (
+                <div
+                  data-testid="dwelling-bronze-need-level"
+                  className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 text-[10px] text-amber-800 dark:text-amber-300"
+                >
+                  {t('civ.details.dwellingBronzeNeedLevel', { level: building.level })}
+                </div>
+              )}
+              {dwellingTab === 'IRON' && building.level < 11 && (
+                <div
+                  data-testid="dwelling-iron-need-level"
+                  className="p-2.5 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/40 text-[10px] text-slate-700 dark:text-slate-300"
+                >
+                  {t('civ.details.dwellingIronNeedLevel', { level: building.level })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Village & Villager Recruitment (Stone Age Lv.1-5 / Legacy Cave) */}
+          {showCaveSection && recruitEval && (
             <div
               data-testid="cave-village-section"
               className="p-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2"
@@ -991,8 +1210,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             </div>
           )}
 
-          {/* Bronze Longhouse Specialists & Recruitment (Milestone 5C-2c-2) */}
-          {isLonghouse && !placeJob && bronzeRecruitEval && (
+          {/* Bronze Longhouse Specialists & Recruitment (Bronze Lv.6-10 / Legacy Longhouse) */}
+          {showLonghouseSection && bronzeRecruitEval && (
             <div
               data-testid="longhouse-village-section"
               className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2"
@@ -1271,8 +1490,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             </div>
           )}
 
-          {/* Iron Hall Specialists & Recruitment (Milestone 5C-3) */}
-          {isIronHall && !placeJob && ironRecruitEval && (
+          {/* Iron Hall Specialists & Recruitment (Iron Lv.11-15 / Legacy Iron Hall) */}
+          {showIronHallSection && ironRecruitEval && (
             <div
               data-testid="iron-hall-village-section"
               className="p-2.5 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/40 space-y-2"
@@ -1698,7 +1917,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                           >
                             {t('civ.details.masonDiscountBadge', {
                               rate: formatRewardAmount(
-                                buffSummary.constructionTimeDiscountRate * 100
+                                effectSummary.upgradeTimeReduction * 100
                               ),
                             })}
                           </span>
@@ -1713,45 +1932,120 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         })}
                       </div>
                     )}
-                    {isCave && (
-                      <div
-                        data-testid="cave-upgrade-capacity-preview"
-                        className="text-indigo-700 dark:text-indigo-400 font-medium"
-                      >
-                        {t('civ.details.upgradeCaveCapacityPreview', {
-                          current: caveCapacity,
-                          next: getVillagerCapacity({
-                            level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
-                          }),
+                    {def?.lineEffects &&
+                      def.lineEffects.length > 0 &&
+                      upgradeEval.nextLevel !== null &&
+                      def.lineEffects
+                        .filter(
+                          (eff) =>
+                            eff.lane !== 'COIN_BONUS' && eff.lane !== 'VILLAGER_CAPACITY'
+                        )
+                        .map((eff) => {
+                          const curVal = getLineTotalEffectAtLevel(eff, upgradeEval.currentLevel);
+                          const nxtVal = getLineTotalEffectAtLevel(eff, upgradeEval.nextLevel!);
+                          if (nxtVal <= curVal) return null;
+                          if (eff.lane === 'ACTIVE_JOB_SLOTS') {
+                            return (
+                              <div
+                                key={eff.lane}
+                                className="text-indigo-700 dark:text-indigo-400 font-medium"
+                              >
+                                {t('civ.details.upgradeSlotsPreview', {
+                                  current: Math.round(curVal),
+                                  next: Math.round(nxtVal),
+                                })}
+                              </div>
+                            );
+                          }
+                          if (eff.lane === 'ALL_JOB_TIME_REDUCTION') {
+                            return (
+                              <div
+                                key={eff.lane}
+                                className="text-indigo-700 dark:text-indigo-400 font-medium"
+                              >
+                                {t('civ.details.upgradeAllJobTimeLinePreview', {
+                                  current: formatRewardAmount(curVal * 100),
+                                  next: formatRewardAmount(nxtVal * 100),
+                                })}
+                              </div>
+                            );
+                          }
+                          if (eff.lane === 'IRON_HEAVY_UPGRADE_DISCOUNT') {
+                            return (
+                              <div
+                                key={eff.lane}
+                                className="text-indigo-700 dark:text-indigo-400 font-medium"
+                              >
+                                {t('civ.details.upgradeIronHeavyLinePreview', {
+                                  current: formatRewardAmount(curVal * 100),
+                                  next: formatRewardAmount(nxtVal * 100),
+                                })}
+                              </div>
+                            );
+                          }
+                          return (
+                            <div
+                              key={eff.lane}
+                              className="text-indigo-700 dark:text-indigo-400 font-medium"
+                            >
+                              {`${getLocalizedEffectLabel(locale, eff.labelKey)}: ${t(
+                                'civ.details.upgradeDiscountLinePreview',
+                                {
+                                  current: formatRewardAmount(curVal * 100),
+                                  next: formatRewardAmount(nxtVal * 100),
+                                }
+                              )}`}
+                            </div>
+                          );
                         })}
-                      </div>
-                    )}
-                    {isLonghouse && (
-                      <div
-                        data-testid="longhouse-upgrade-slots-preview"
-                        className="text-indigo-700 dark:text-indigo-400 font-medium"
-                      >
-                        {t('civ.details.upgradeLonghousePreview', {
-                          current: longhouseSlots,
-                          next:
-                            (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) *
-                            BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
-                        })}
-                      </div>
-                    )}
-                    {isIronHall && (
-                      <div
-                        data-testid="iron-hall-upgrade-slots-preview"
-                        className="text-indigo-700 dark:text-indigo-400 font-medium"
-                      >
-                        {t('civ.details.upgradeIronHallPreview', {
-                          current: ironHallSlots,
-                          next:
-                            (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) *
-                            IRON_HALL_SLOTS_PER_LEVEL,
-                        })}
-                      </div>
-                    )}
+                    {isCave &&
+                      (!isUnifiedDwelling ||
+                        (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) <= 5) && (
+                        <div
+                          data-testid="cave-upgrade-capacity-preview"
+                          className="text-indigo-700 dark:text-indigo-400 font-medium"
+                        >
+                          {t('civ.details.upgradeCaveCapacityPreview', {
+                            current: caveCapacity,
+                            next: getVillagerCapacity({
+                              level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
+                            }),
+                          })}
+                        </div>
+                      )}
+                    {isLonghouse &&
+                      (!isUnifiedDwelling ||
+                        ((upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) >= 6 &&
+                          (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) <= 10)) && (
+                        <div
+                          data-testid="longhouse-upgrade-slots-preview"
+                          className="text-indigo-700 dark:text-indigo-400 font-medium"
+                        >
+                          {t('civ.details.upgradeLonghousePreview', {
+                            current: longhouseSlots,
+                            next: getBronzeVillagerCapacity({
+                              level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
+                              definitionId: building.definitionId,
+                            }),
+                          })}
+                        </div>
+                      )}
+                    {isIronHall &&
+                      (!isUnifiedDwelling ||
+                        (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) >= 11) && (
+                        <div
+                          data-testid="iron-hall-upgrade-slots-preview"
+                          className="text-indigo-700 dark:text-indigo-400 font-medium"
+                        >
+                          {t('civ.details.upgradeIronHallPreview', {
+                            current: ironHallSlots,
+                            next: getIronVillagerCapacity({
+                              level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
+                              definitionId: building.definitionId,
+                            }),
+                          })}
+                        </div>
+                      )}
                     {upgradeEval.reason === 'PLAYER_LEVEL_REQUIRED' && (
                       <div className="text-amber-600 dark:text-amber-400 font-medium">
                         {t('civ.details.upgradeNeedLevel', {
@@ -1829,7 +2123,19 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {/* Demolish Action */}
           {!placeJob && (
             <div className="pt-1 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
-              {isCave && !canDemolish && (
+              {isUnifiedDwelling &&
+                !canDemolish &&
+                currentVillagerCount + currentBronzeCount + currentIronCount > 0 && (
+                  <div
+                    data-testid="demolish-blocked-dwelling-hint"
+                    className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
+                  >
+                    {t('civ.details.demolishBlockedDwellingAll', {
+                      count: currentVillagerCount + currentBronzeCount + currentIronCount,
+                    })}
+                  </div>
+                )}
+              {isCave && currentVillagerCount > 0 && (
                 <div
                   data-testid="demolish-blocked-villagers-hint"
                   className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
@@ -1837,7 +2143,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   {t('civ.details.demolishBlockedVillagers', { count: currentVillagerCount })}
                 </div>
               )}
-              {isLonghouse && !canDemolish && (
+              {isLonghouse && currentBronzeCount > 0 && (
                 <div
                   data-testid="demolish-blocked-bronze-villagers-hint"
                   className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
@@ -1845,7 +2151,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   {t('civ.details.demolishBlockedLonghouse', { count: currentBronzeCount })}
                 </div>
               )}
-              {isIronHall && !canDemolish && (
+              {isIronHall && currentIronCount > 0 && (
                 <div
                   data-testid="demolish-blocked-iron-villagers-hint"
                   className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"

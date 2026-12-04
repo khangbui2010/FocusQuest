@@ -233,20 +233,447 @@ export interface TerrainTileSelection {
   readonly sheetPath: string;
 }
 
+export type BuildingSpriteBand = 'STONE' | 'BRONZE' | 'IRON';
+
+export interface LineSpriteResolution {
+  readonly lineId: string;
+  readonly bandId: BuildingSpriteBand;
+  readonly slotKey: string;
+  readonly spriteId: string;
+  readonly fallbackSpriteId: string;
+  readonly isPlaceholder: boolean;
+  readonly footprint: { readonly width: number; readonly height: number };
+  readonly expectedLabelVi: string;
+  readonly expectedLabelEn: string;
+  readonly sprite: PixelSpriteMatrix | null;
+}
+
+export interface PlaceholderBuildingSkinSpec {
+  readonly lineId: string;
+  readonly bandId: BuildingSpriteBand;
+  readonly slotKey: string;
+  readonly levelRange: string;
+  readonly footprint: { readonly width: number; readonly height: number };
+  readonly pixelSize: string;
+  readonly expectedNameVi: string;
+  readonly expectedNameEn: string;
+  readonly fallbackSpriteId: string;
+  readonly note: string;
+}
+
+interface LineBandSpriteConfig {
+  readonly bandId: BuildingSpriteBand;
+  readonly minLevel: number;
+  readonly maxLevel: number;
+  readonly slotKey: string;
+  readonly spriteId: string;
+  readonly isPlaceholder: boolean;
+  readonly footprint: { readonly width: number; readonly height: number };
+  readonly expectedNameVi: string;
+  readonly expectedNameEn: string;
+  readonly constructionSourceId?: string;
+}
+
+const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSpriteConfig[]>> = {
+  line_provisions: [
+    {
+      bandId: 'STONE',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_provisions:STONE',
+      spriteId: 'stone_age_foraging_post',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Kho Lương Sàn',
+      expectedNameEn: 'Stilt Granary',
+      constructionSourceId: 'stone_age_foraging_post',
+    },
+    {
+      bandId: 'BRONZE',
+      minLevel: 6,
+      maxLevel: 10,
+      slotKey: 'line_provisions:BRONZE',
+      spriteId: 'bronze_market_stall',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Kho Ngũ Cốc Đồng',
+      expectedNameEn: 'Bronze Granary',
+      constructionSourceId: 'stone_age_foraging_post',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 11,
+      maxLevel: 15,
+      slotKey: 'line_provisions:IRON',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Xưởng Tiếp Tế Sắt',
+      expectedNameEn: 'Iron Supply Depot',
+      constructionSourceId: 'stone_age_foraging_post',
+    },
+  ],
+  line_dwelling: [
+    {
+      bandId: 'STONE',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_dwelling:STONE',
+      spriteId: 'stone_age_study_cave',
+      isPlaceholder: false,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Hang Trú Ẩn',
+      expectedNameEn: 'Rock Shelter',
+      constructionSourceId: 'stone_age_study_cave',
+    },
+    {
+      bandId: 'BRONZE',
+      minLevel: 6,
+      maxLevel: 10,
+      slotKey: 'line_dwelling:BRONZE',
+      spriteId: 'bronze_irrigated_field',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Nhà Dài Gạch',
+      expectedNameEn: 'Mudbrick Longhouse',
+      constructionSourceId: 'stone_age_study_cave',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 11,
+      maxLevel: 15,
+      slotKey: 'line_dwelling:IRON',
+      spriteId: 'iron_quarry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Đại Sảnh Sắt',
+      expectedNameEn: 'Iron Great Hall',
+      constructionSourceId: 'stone_age_study_cave',
+    },
+  ],
+  line_wisdom: [
+    {
+      bandId: 'STONE',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_wisdom:STONE',
+      spriteId: 'stone_age_elder_hut',
+      isPlaceholder: false,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Lều Trưởng Lão',
+      expectedNameEn: "Elder's Hut",
+      constructionSourceId: 'stone_age_elder_hut',
+    },
+    {
+      bandId: 'BRONZE',
+      minLevel: 6,
+      maxLevel: 10,
+      slotKey: 'line_wisdom:BRONZE',
+      spriteId: 'bronze_apiary',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Phòng Hiền Giả',
+      expectedNameEn: "Bronze Scholar's Chamber",
+      constructionSourceId: 'stone_age_elder_hut',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 11,
+      maxLevel: 15,
+      slotKey: 'line_wisdom:IRON',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Kho Biên Niên Sử',
+      expectedNameEn: 'Iron Chronicle Archive',
+      constructionSourceId: 'stone_age_elder_hut',
+    },
+  ],
+  line_hearth: [
+    {
+      bandId: 'STONE',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_hearth:STONE',
+      spriteId: 'stone_age_campfire',
+      isPlaceholder: false,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Bếp Lửa Trại',
+      expectedNameEn: 'Campfire',
+    },
+    {
+      bandId: 'BRONZE',
+      minLevel: 6,
+      maxLevel: 10,
+      slotKey: 'line_hearth:BRONZE',
+      spriteId: 'stone_age_campfire',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Lò Rèn Đồng',
+      expectedNameEn: 'Bronze Kiln',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 11,
+      maxLevel: 15,
+      slotKey: 'line_hearth:IRON',
+      spriteId: 'stone_age_campfire',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Lò Luyện Kim Sắt',
+      expectedNameEn: 'Iron Smelter',
+    },
+  ],
+  line_monument: [
+    {
+      bandId: 'STONE',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_monument:STONE',
+      spriteId: 'stone_age_totem',
+      isPlaceholder: false,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Đá Dựng',
+      expectedNameEn: 'Standing Stone',
+      constructionSourceId: 'stone_age_totem',
+    },
+    {
+      bandId: 'BRONZE',
+      minLevel: 6,
+      maxLevel: 10,
+      slotKey: 'line_monument:BRONZE',
+      spriteId: 'stone_age_totem',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Bia Đồng',
+      expectedNameEn: 'Bronze Stele',
+      constructionSourceId: 'stone_age_totem',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 11,
+      maxLevel: 15,
+      slotKey: 'line_monument:IRON',
+      spriteId: 'stone_age_totem',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Trụ Mốc Sắt',
+      expectedNameEn: 'Iron Milestone Pillar',
+      constructionSourceId: 'stone_age_totem',
+    },
+  ],
+  line_survey: [
+    {
+      bandId: 'BRONZE',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_survey:BRONZE',
+      spriteId: 'bronze_scribe_hall',
+      isPlaceholder: false,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Nhà Thư Lại Đồng',
+      expectedNameEn: 'Bronze Scribe Hall',
+      constructionSourceId: 'bronze_scribe_hall',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 6,
+      maxLevel: 10,
+      slotKey: 'line_survey:IRON',
+      spriteId: 'iron_watermill',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Sở Địa Bạ Sắt',
+      expectedNameEn: 'Iron Registry Hall',
+      constructionSourceId: 'bronze_scribe_hall',
+    },
+  ],
+  line_workshop: [
+    {
+      bandId: 'BRONZE',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_workshop:BRONZE',
+      spriteId: 'bronze_craft_workshop',
+      isPlaceholder: false,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Xưởng Thủ Công Đồng',
+      expectedNameEn: 'Bronze Craft Workshop',
+      constructionSourceId: 'bronze_craft_workshop',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 6,
+      maxLevel: 10,
+      slotKey: 'line_workshop:IRON',
+      spriteId: 'iron_foundry',
+      isPlaceholder: false,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Công Xưởng Đúc Sắt',
+      expectedNameEn: 'Iron Foundry',
+      constructionSourceId: 'bronze_craft_workshop',
+    },
+  ],
+  line_council: [
+    {
+      bandId: 'BRONZE',
+      minLevel: 1,
+      maxLevel: 1,
+      slotKey: 'line_council:BRONZE',
+      spriteId: 'bronze_town_hall',
+      isPlaceholder: false,
+      footprint: { width: 4, height: 3 },
+      expectedNameVi: 'Nhà Hội Đồng',
+      expectedNameEn: 'Bronze Council Hall',
+      constructionSourceId: 'bronze_town_hall',
+    },
+    {
+      bandId: 'IRON',
+      minLevel: 2,
+      maxLevel: 2,
+      slotKey: 'line_council:IRON',
+      spriteId: 'iron_senate',
+      isPlaceholder: false,
+      footprint: { width: 4, height: 3 },
+      expectedNameVi: 'Nghị Viện Sắt',
+      expectedNameEn: 'Iron Senate',
+      constructionSourceId: 'bronze_town_hall',
+    },
+  ],
+  line_aqueduct: [
+    {
+      bandId: 'IRON',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_aqueduct:IRON',
+      spriteId: 'iron_aqueduct',
+      isPlaceholder: false,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Cầu Dẫn Nước',
+      expectedNameEn: 'Iron Aqueduct',
+      constructionSourceId: 'iron_aqueduct',
+    },
+  ],
+  line_guildhouse: [
+    {
+      bandId: 'IRON',
+      minLevel: 1,
+      maxLevel: 5,
+      slotKey: 'line_guildhouse:IRON',
+      spriteId: 'iron_guildhouse',
+      isPlaceholder: false,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Thương Hội Sắt',
+      expectedNameEn: 'Iron Guildhouse',
+      constructionSourceId: 'iron_guildhouse',
+    },
+  ],
+};
+
 /**
- * Safely returns the pixel-art sprite matrix for a registered building ID
- * (Stone Age, Bronze Age, or Iron Age). Returns null for unrecognized IDs so callers fall back to icons.
+ * Documented manifest of the 12 placeholder skin slots awaiting new pixel art
+ * (see docs/ERA_ASSET_PLAN.md). Each fallback guarantees 1:1 footprint match.
  */
-export function getBuildingSprite(buildingId: string): PixelSpriteMatrix | null {
+export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] = Object.freeze(
+  Object.entries(UNIFIED_LINE_SPRITE_BANDS).flatMap(([lineId, bands]) =>
+    bands
+      .filter((b) => b.isPlaceholder)
+      .map((b) => ({
+        lineId,
+        bandId: b.bandId,
+        slotKey: b.slotKey,
+        levelRange: `Lv.${b.minLevel}–${b.maxLevel}`,
+        footprint: b.footprint,
+        pixelSize: `${b.footprint.width * 16}×${b.footprint.height * 16}`,
+        expectedNameVi: b.expectedNameVi,
+        expectedNameEn: b.expectedNameEn,
+        fallbackSpriteId: b.spriteId,
+        note: `Temporary same-footprint fallback (${b.spriteId}) until dedicated pixel art is delivered.`,
+      }))
+  )
+);
+
+function lookupRawSpriteMatrix(spriteId: string): PixelSpriteMatrix | null {
+  return (
+    STONE_AGE_SPRITE_DATA[spriteId] ??
+    BRONZE_AGE_SPRITE_DATA[spriteId] ??
+    IRON_AGE_SPRITE_DATA[spriteId] ??
+    null
+  );
+}
+
+function findLineBandConfig(lineId: string, level = 1): LineBandSpriteConfig | null {
+  const bands = UNIFIED_LINE_SPRITE_BANDS[lineId];
+  if (!bands || bands.length === 0) return null;
+  const safeLevel = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
+  return (
+    bands.find((b) => safeLevel >= b.minLevel && safeLevel <= b.maxLevel) ??
+    bands[bands.length - 1] ??
+    bands[0]
+  );
+}
+
+/**
+ * Single-point resolver mapping `(lineId, level)` to its SkinBand sprite metadata & pixel matrix.
+ */
+export function getBuildingSpriteForLine(
+  lineId: string,
+  level = 1
+): LineSpriteResolution | null {
+  if (typeof lineId !== 'string' || lineId.length === 0) {
+    return null;
+  }
+  const band = findLineBandConfig(lineId, level);
+  if (!band) {
+    return null;
+  }
+  return {
+    lineId,
+    bandId: band.bandId,
+    slotKey: band.slotKey,
+    spriteId: band.spriteId,
+    fallbackSpriteId: band.spriteId,
+    isPlaceholder: band.isPlaceholder,
+    footprint: band.footprint,
+    expectedLabelVi: band.expectedNameVi,
+    expectedLabelEn: band.expectedNameEn,
+    sprite: lookupRawSpriteMatrix(band.spriteId),
+  };
+}
+
+/**
+ * Lists all SkinBand sprite resolutions for a given unified line ID (used by SpriteGallery & audits).
+ */
+export function getAllBuildingSpritesForLine(lineId: string): readonly LineSpriteResolution[] {
+  const bands = UNIFIED_LINE_SPRITE_BANDS[lineId];
+  if (!bands) return [];
+  return bands.map((band) => ({
+    lineId,
+    bandId: band.bandId,
+    slotKey: band.slotKey,
+    spriteId: band.spriteId,
+    fallbackSpriteId: band.spriteId,
+    isPlaceholder: band.isPlaceholder,
+    footprint: band.footprint,
+    expectedLabelVi: band.expectedNameVi,
+    expectedLabelEn: band.expectedNameEn,
+    sprite: lookupRawSpriteMatrix(band.spriteId),
+  }));
+}
+
+/**
+ * Safely returns the pixel-art sprite matrix for either a unified line ID (level-aware)
+ * or a direct legacy sprite matrix ID (Stone/Bronze/Iron).
+ */
+export function getBuildingSprite(buildingId: string, level = 1): PixelSpriteMatrix | null {
   if (typeof buildingId !== 'string' || buildingId.length === 0) {
     return null;
   }
-  return (
-    STONE_AGE_SPRITE_DATA[buildingId] ??
-    BRONZE_AGE_SPRITE_DATA[buildingId] ??
-    IRON_AGE_SPRITE_DATA[buildingId] ??
-    null
-  );
+  const resolved = getBuildingSpriteForLine(buildingId, level);
+  if (resolved?.sprite) {
+    return resolved.sprite;
+  }
+  return lookupRawSpriteMatrix(buildingId);
 }
 
 export const BRONZE_AGE_BUILDING_IDS: readonly string[] = Object.freeze(
@@ -328,20 +755,26 @@ export function getIronConstructionSprite(
 }
 
 /**
- * Unified 4-stage construction sprite resolver across Stone Age, Bronze Age, and Iron Age buildings.
+ * Unified 4-stage construction sprite resolver across unified line IDs and legacy IDs.
  */
 export function getConstructionSprite(
   buildingId: string,
   remaining: number,
-  total: number
+  total: number,
+  level = 1
 ): PixelSpriteMatrix | null {
   if (typeof buildingId !== 'string' || buildingId.length === 0) {
     return null;
   }
+  const band = findLineBandConfig(buildingId, level);
+  const lookupId = band ? band.constructionSourceId : buildingId;
+  if (!lookupId) {
+    return null;
+  }
   return (
-    getStoneConstructionSprite(buildingId, remaining, total) ??
-    getBronzeConstructionSprite(buildingId, remaining, total) ??
-    getIronConstructionSprite(buildingId, remaining, total)
+    getStoneConstructionSprite(lookupId, remaining, total) ??
+    getBronzeConstructionSprite(lookupId, remaining, total) ??
+    getIronConstructionSprite(lookupId, remaining, total)
   );
 }
 

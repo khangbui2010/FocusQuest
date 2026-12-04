@@ -31,12 +31,14 @@ import {
   CivilizationEra,
   isEraUnlocked,
 } from '../../../core/civilization/buildingTypes.ts';
-import { getAllBuildingDefinitions } from '../../../core/civilization/buildingCatalog.ts';
+import { getLineTotalEffectAtLevel, getAllBuildingDefinitions } from '../../../core/civilization/buildingCatalog.ts';
 import {
   canPlaceAnotherBuildingOfCategory,
   evaluateBuildingUnlockRequirements,
   isBuildingDefinitionUpgradeable,
 } from '../../../core/civilization/buildingUpgrade.ts';
+import { MIN_CONSTRUCTION_DURATION_SECONDS } from '../../../core/civilization/constants.ts';
+import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
 import { ConstructionJob, getPlaceJobSpec } from '../../../core/civilization/jobs.ts';
 import {
@@ -48,16 +50,16 @@ import {
 import {
   applyCostDiscount,
   applyDurationDiscount,
-  getVillagerBuffSummary,
 } from '../../../core/civilization/villagerBuffs.ts';
 import { PixelSprite, VillagerRole, getBuildingSprite } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { formatRewardAmount } from '../../utils/formatters.ts';
-import { TranslationKey } from '../../../i18n/types.ts';
+import { SupportedLocale, TranslationKey } from '../../../i18n/types.ts';
 import {
   getLocalizedBuildingDescription,
   getLocalizedBuildingName,
+  getLocalizedEffectLabel,
   getLocalizedVillagerRoleName,
 } from '../../utils/buildingI18n.ts';
 import {
@@ -150,8 +152,43 @@ export function renderBuildingIcon(iconIdentifier: string, className = 'w-4 h-4'
 
 function getEffectSummary(
   def: BuildingDefinition,
+  locale: SupportedLocale,
   t: ReturnType<typeof useTranslation>['t']
 ): string {
+  if (Array.isArray(def.lineEffects) && def.lineEffects.length > 0) {
+    const laneParts = def.lineEffects.map((eff) => {
+      const lv1Val = getLineTotalEffectAtLevel(eff, 1);
+      const label = getLocalizedEffectLabel(locale, eff.labelKey);
+      if (eff.lane === 'VILLAGER_CAPACITY') {
+        return `${label} +${Math.round(lv1Val)}`;
+      }
+      if (eff.lane === 'ACTIVE_JOB_SLOTS') {
+        return `${label} +${Math.round(lv1Val)}`;
+      }
+      return `${label} +${formatRewardAmount(lv1Val * 100)}%`;
+    });
+    if (Array.isArray(def.functionalUnlocks) && def.functionalUnlocks.length > 0) {
+      for (const unlock of def.functionalUnlocks) {
+        if (unlock.level <= 1) {
+          if (unlock.unlockId === BRONZE_COUNCIL_PRESET_FEATURE_ID) {
+            laneParts.push(t('civ.catalog.effect.bronzeCouncil'));
+          } else if (unlock.unlockId === IRON_DEEP_PRESET_FEATURE_ID) {
+            laneParts.push(t('civ.catalog.effect.ironDeepPreset'));
+          } else if (unlock.kind === 'FOCUS_FEATURE_UNLOCK') {
+            laneParts.push(t('civ.catalog.effect.focusPreset'));
+          } else if (unlock.unlockId === ERA_PRODUCTIVITY_STAT_ID) {
+            laneParts.push(t('civ.catalog.effect.eraProductivity'));
+          } else if (unlock.unlockId === IRON_MASTERY_STAT_ID) {
+            laneParts.push(t('civ.catalog.effect.ironMastery'));
+          } else {
+            laneParts.push(t('civ.catalog.effect.streakInsights'));
+          }
+        }
+      }
+    }
+    return laneParts.join(' · ');
+  }
+
   if (def.effects.length === 0) {
     return t('civ.catalog.effect.decor');
   }
@@ -230,12 +267,15 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
 
   if (!isOpen) return null;
 
-  const buffSummary = getVillagerBuffSummary(
-    villagers as readonly Villager[],
-    founderRole as VillagerRole | null | undefined,
+  const effectSummary = getCivilizationEffectSummary({
+    era: currentEra,
+    buildings: placedBuildings,
+    villagers: villagers as readonly Villager[],
     bronzeVillagers,
-    ironVillagers
-  );
+    ironVillagers,
+    jobs: placedJobs,
+    founderRole: founderRole as VillagerRole | null | undefined,
+  });
   const effectiveEraTab: CatalogEraTab = !isBronzeUnlocked
     ? 'STONE_AGE'
     : !isIronUnlocked && selectedEra === 'IRON_AGE'
@@ -355,18 +395,26 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               ironVillagers,
               founderRole,
             });
-            const limitCheck = canPlaceAnotherBuildingOfCategory(def, placedBuildings);
+            const limitCheck = canPlaceAnotherBuildingOfCategory(
+              def,
+              placedBuildings,
+              currentEra
+            );
             const capReached = !limitCheck.allowed;
             const placeSpec = getPlaceJobSpec(def.id);
-            const effectivePlaceCost = applyCostDiscount(def.baseCost, buffSummary.placeDiscountRate);
+            const effectivePlaceCost = applyCostDiscount(
+              def.baseCost,
+              effectSummary.buildCostDiscount
+            );
             const hasSmithDiscount =
-              buffSummary.placeDiscountRate > 0 && effectivePlaceCost < def.baseCost;
+              effectSummary.buildCostDiscount > 0 && effectivePlaceCost < def.baseCost;
             const effectiveDurationSeconds = applyDurationDiscount(
               placeSpec.durationSeconds,
-              buffSummary.constructionTimeDiscountRate
+              effectSummary.buildTimeReduction,
+              MIN_CONSTRUCTION_DURATION_SECONDS
             );
             const hasMasonDiscount =
-              buffSummary.constructionTimeDiscountRate > 0 &&
+              effectSummary.buildTimeReduction > 0 &&
               placeSpec.durationSeconds > 0 &&
               effectiveDurationSeconds < placeSpec.durationSeconds;
             const crewShort =
@@ -420,18 +468,19 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                 ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/60'
                 : 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800/60';
 
-            const sprite = getBuildingSprite(def.id);
+            const sprite = getBuildingSprite(def.id, 1);
             const thumbScale = sprite
               ? sprite.width === 16 && sprite.height === 16
                 ? 2
                 : Math.min(1, 36 / sprite.width, 36 / sprite.height)
               : 1;
 
-            const localizedName = getLocalizedBuildingName(locale, def, def.name);
+            const localizedName = getLocalizedBuildingName(locale, def, def.name, 1);
             const localizedDescription = getLocalizedBuildingDescription(
               locale,
               def,
-              def.description
+              def.description,
+              1
             );
 
             const prereqIds = def.unlockRequirements.prerequisiteBuildingIds ?? [];
@@ -489,7 +538,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                             className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-semibold"
                           >
                             {t('civ.catalog.smithDiscountBadge', {
-                              rate: formatRewardAmount(buffSummary.placeDiscountRate * 100),
+                              rate: formatRewardAmount(effectSummary.buildCostDiscount * 100),
                             })}
                           </span>
                         )}
@@ -527,7 +576,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                           >
                             {t('civ.catalog.masonDiscountBadge', {
                               rate: formatRewardAmount(
-                                buffSummary.constructionTimeDiscountRate * 100
+                                effectSummary.buildTimeReduction * 100
                               ),
                             })}
                           </span>
@@ -616,7 +665,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        {getEffectSummary(def, t)}
+                        {getEffectSummary(def, locale, t)}
                       </span>
 
                       <button

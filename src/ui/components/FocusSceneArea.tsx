@@ -5,7 +5,7 @@ import { CivilizationState } from '../../core/civilization/civilizationState.ts'
 import { SessionSnapshot } from '../../types/session.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
-import { REUSED_TINY_TOWN_TILES, STONE_AGE_SPRITE_DATA } from './civilization/spriteData.ts';
+import { REUSED_TINY_TOWN_TILES } from './civilization/spriteData.ts';
 import {
   CLOCK_TILE_INDEX,
   ClockTileIcon,
@@ -726,9 +726,11 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
 
                   {/* Built Stone Age Structures (strictly 1 sprite per built definitionId) */}
                   {sceneModel.buildings.map((building) => {
-                    const sprite = STONE_AGE_SPRITE_DATA[building.definitionId];
+                    const sprite = getBuildingSprite(building.definitionId, building.level);
                     if (!sprite) return null;
-                    const isCampfire = building.definitionId === 'stone_age_campfire';
+                    const isCampfire =
+                      building.definitionId === 'line_hearth' ||
+                      building.definitionId === 'stone_age_campfire';
 
                     return (
                       <div

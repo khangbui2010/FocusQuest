@@ -43,9 +43,9 @@ export const BRONZE_LONGHOUSE_DEFINITION_ID = VILLAGE_DWELLING_DEFINITION_ID;
 export const IRON_HALL_DEFINITION_ID = VILLAGE_DWELLING_DEFINITION_ID;
 export const FOUNDER_VILLAGER_ID = 'founder_villager';
 
-const LEGACY_STONE_CAVE_ID = 'stone_age_study_cave';
-const LEGACY_BRONZE_LONGHOUSE_ID = 'bronze_longhouse';
-const LEGACY_IRON_HALL_ID = 'iron_hall';
+export const LEGACY_STONE_CAVE_ID = 'stone_age_study_cave';
+export const LEGACY_BRONZE_LONGHOUSE_ID = 'bronze_longhouse';
+export const LEGACY_IRON_HALL_ID = 'iron_hall';
 
 export interface Villager {
   readonly id: string;

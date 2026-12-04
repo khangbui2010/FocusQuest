@@ -395,9 +395,12 @@ export function computeVillagerLonghouseEntryPlan({
   gridMap,
 }: ComputeVillagerLonghouseEntryInput): VillagerEntryPlan | null {
   if (!longhouse) return null;
+  const isUnified3x3 =
+    longhouse.definitionId === 'line_dwelling' ||
+    longhouse.definitionId === 'stone_age_study_cave';
   return computeDoorwayEntryPlan({
-    doorwayCell: { x: longhouse.position.x + 1, y: longhouse.position.y + 1 },
-    entranceCell: { x: longhouse.position.x + 1, y: longhouse.position.y + 2 },
+    doorwayCell: { x: longhouse.position.x + 1, y: longhouse.position.y + (isUnified3x3 ? 2 : 1) },
+    entranceCell: { x: longhouse.position.x + 1, y: longhouse.position.y + (isUnified3x3 ? 3 : 2) },
     buildings,
     gridMap,
   });
@@ -405,7 +408,7 @@ export function computeVillagerLonghouseEntryPlan({
 
 /**
  * Pure planner computing a UI-only entry path for a newly recruited Iron villager
- * walking into the 4x2 Iron Hall doorway (`ironHall.x + 1, ironHall.y + 1`).
+ * walking into the Iron-tier Dwelling doorway (3×3 `line_dwelling` or legacy 4×2 `iron_hall`).
  */
 export function computeVillagerIronHallEntryPlan({
   ironHall,
@@ -413,9 +416,12 @@ export function computeVillagerIronHallEntryPlan({
   gridMap,
 }: ComputeVillagerIronHallEntryInput): VillagerEntryPlan | null {
   if (!ironHall) return null;
+  const isUnified3x3 =
+    ironHall.definitionId === 'line_dwelling' ||
+    ironHall.definitionId === 'stone_age_study_cave';
   return computeDoorwayEntryPlan({
-    doorwayCell: { x: ironHall.position.x + 1, y: ironHall.position.y + 1 },
-    entranceCell: { x: ironHall.position.x + 1, y: ironHall.position.y + 2 },
+    doorwayCell: { x: ironHall.position.x + 1, y: ironHall.position.y + (isUnified3x3 ? 2 : 1) },
+    entranceCell: { x: ironHall.position.x + 1, y: ironHall.position.y + (isUnified3x3 ? 3 : 2) },
     buildings,
     gridMap,
   });

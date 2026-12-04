@@ -3,9 +3,9 @@ import { Hammer, MapPin } from 'lucide-react';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import {
   ConstructionJob,
-  MAX_ACTIVE_CONSTRUCTION_JOBS,
   assignJobsWithSchedule,
   assignVillagersToActiveJobs,
+  getEffectiveMaxActiveJobs,
   getTotalVillagerCount,
 } from '../../core/civilization/jobs.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
@@ -109,12 +109,14 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
     return map;
   }, [jobs]);
 
+  const maxActiveJobs = getEffectiveMaxActiveJobs(buildings, jobs);
+
   const effectiveSchedule = useMemo(() => {
     const scheduleOpts = autoMode
-      ? undefined
-      : { priorityJobIds: selectedJobIds, autoContinue: false };
+      ? { buildings, maxActiveJobs }
+      : { priorityJobIds: selectedJobIds, autoContinue: false, buildings, maxActiveJobs };
     return assignJobsWithSchedule(jobs, totalCrew, scheduleOpts);
-  }, [jobs, totalCrew, autoMode, selectedJobIds]);
+  }, [jobs, totalCrew, autoMode, selectedJobIds, buildings, maxActiveJobs]);
 
   const effectiveSelectedSet = useMemo(() => {
     if (autoMode) {
@@ -142,9 +144,10 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
         villagers,
         founderRole,
         bronzeVillagers,
-        ironVillagers
+        ironVillagers,
+        maxActiveJobs
       ),
-    [previewAssignedJobs, villagers, founderRole, bronzeVillagers, ironVillagers]
+    [previewAssignedJobs, villagers, founderRole, bronzeVillagers, ironVillagers, maxActiveJobs]
   );
 
   const usedCrew = useMemo(() => {
@@ -285,17 +288,22 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
                 lowestTarget !== undefined &&
                 job.targetLevel !== lowestTarget;
               const isMaxSlotsBlocked =
-                !isSelected && selectedCount >= MAX_ACTIVE_CONSTRUCTION_JOBS;
+                !isSelected && selectedCount >= maxActiveJobs;
               const isCrewBlocked =
                 !isSelected && usedCrew + job.crewRequired > totalCrew;
               const isItemDisabled =
                 disabled || (!autoMode && (isSequentialLocked || isMaxSlotsBlocked || isCrewBlocked));
 
+              const buildingLevel = defId
+                ? (job.buildingId
+                    ? buildings.find((b) => b.id === job.buildingId)?.level
+                    : undefined) ?? (job.targetLevel ? Math.max(1, job.targetLevel - 1) : 1)
+                : 1;
               const sprite =
                 job.kind === 'place' && defId
-                  ? getConstructionSprite(defId, job.remainingSeconds, job.totalSeconds)
+                  ? getConstructionSprite(defId, job.remainingSeconds, job.totalSeconds, buildingLevel)
                   : defId
-                  ? getBuildingSprite(defId)
+                  ? getBuildingSprite(defId, buildingLevel)
                   : null;
 
               let lockReason: string | null = null;
@@ -305,7 +313,7 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
                 } else if (isCrewBlocked) {
                   lockReason = t('timer.jobs.needMoreCrew', { crew: job.crewRequired });
                 } else if (isMaxSlotsBlocked) {
-                  lockReason = t('timer.jobs.maxSlotsReached');
+                  lockReason = t('timer.jobs.maxSlotsReached', { max: maxActiveJobs });
                 }
               }
 

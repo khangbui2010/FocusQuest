@@ -7,6 +7,16 @@ import { translate } from '../../i18n/translator.ts';
 import { SupportedLocale, TranslationKey } from '../../i18n/types.ts';
 
 const BUILDING_NAME_KEYS: Record<string, TranslationKey> = {
+  line_provisions: 'buildings.line_provisions.name',
+  line_dwelling: 'buildings.line_dwelling.name',
+  line_wisdom: 'buildings.line_wisdom.name',
+  line_hearth: 'buildings.line_hearth.name',
+  line_monument: 'buildings.line_monument.name',
+  line_survey: 'buildings.line_survey.name',
+  line_workshop: 'buildings.line_workshop.name',
+  line_council: 'buildings.line_council.name',
+  line_aqueduct: 'buildings.line_aqueduct.name',
+  line_guildhouse: 'buildings.line_guildhouse.name',
   stone_age_campfire: 'buildings.stone_age_campfire.name',
   stone_age_totem: 'buildings.stone_age_totem.name',
   stone_age_study_cave: 'buildings.stone_age_study_cave.name',
@@ -36,6 +46,16 @@ const BUILDING_NAME_KEYS: Record<string, TranslationKey> = {
 };
 
 const BUILDING_DESC_KEYS: Record<string, TranslationKey> = {
+  line_provisions: 'buildings.line_provisions.description',
+  line_dwelling: 'buildings.line_dwelling.description',
+  line_wisdom: 'buildings.line_wisdom.description',
+  line_hearth: 'buildings.line_hearth.description',
+  line_monument: 'buildings.line_monument.description',
+  line_survey: 'buildings.line_survey.description',
+  line_workshop: 'buildings.line_workshop.description',
+  line_council: 'buildings.line_council.description',
+  line_aqueduct: 'buildings.line_aqueduct.description',
+  line_guildhouse: 'buildings.line_guildhouse.description',
   stone_age_campfire: 'buildings.stone_age_campfire.description',
   stone_age_totem: 'buildings.stone_age_totem.description',
   stone_age_study_cave: 'buildings.stone_age_study_cave.description',
@@ -64,6 +84,70 @@ const BUILDING_DESC_KEYS: Record<string, TranslationKey> = {
   iron_guildhouse: 'buildings.iron_guildhouse.description',
 };
 
+const BAND_TEXT_KEY_MAP: Record<string, TranslationKey> = {
+  'buildings.line_provisions.bands.stone.name': 'buildings.line_provisions.bands.stone.name',
+  'buildings.line_provisions.bands.stone.desc': 'buildings.line_provisions.bands.stone.desc',
+  'buildings.line_provisions.bands.bronze.name': 'buildings.line_provisions.bands.bronze.name',
+  'buildings.line_provisions.bands.bronze.desc': 'buildings.line_provisions.bands.bronze.desc',
+  'buildings.line_provisions.bands.iron.name': 'buildings.line_provisions.bands.iron.name',
+  'buildings.line_provisions.bands.iron.desc': 'buildings.line_provisions.bands.iron.desc',
+  'buildings.line_dwelling.bands.stone.name': 'buildings.line_dwelling.bands.stone.name',
+  'buildings.line_dwelling.bands.stone.desc': 'buildings.line_dwelling.bands.stone.desc',
+  'buildings.line_dwelling.bands.bronze.name': 'buildings.line_dwelling.bands.bronze.name',
+  'buildings.line_dwelling.bands.bronze.desc': 'buildings.line_dwelling.bands.bronze.desc',
+  'buildings.line_dwelling.bands.iron.name': 'buildings.line_dwelling.bands.iron.name',
+  'buildings.line_dwelling.bands.iron.desc': 'buildings.line_dwelling.bands.iron.desc',
+  'buildings.line_wisdom.bands.stone.name': 'buildings.line_wisdom.bands.stone.name',
+  'buildings.line_wisdom.bands.stone.desc': 'buildings.line_wisdom.bands.stone.desc',
+  'buildings.line_wisdom.bands.bronze.name': 'buildings.line_wisdom.bands.bronze.name',
+  'buildings.line_wisdom.bands.bronze.desc': 'buildings.line_wisdom.bands.bronze.desc',
+  'buildings.line_wisdom.bands.iron.name': 'buildings.line_wisdom.bands.iron.name',
+  'buildings.line_wisdom.bands.iron.desc': 'buildings.line_wisdom.bands.iron.desc',
+  'buildings.line_hearth.bands.stone.name': 'buildings.line_hearth.bands.stone.name',
+  'buildings.line_hearth.bands.stone.desc': 'buildings.line_hearth.bands.stone.desc',
+  'buildings.line_hearth.bands.bronze.name': 'buildings.line_hearth.bands.bronze.name',
+  'buildings.line_hearth.bands.bronze.desc': 'buildings.line_hearth.bands.bronze.desc',
+  'buildings.line_hearth.bands.iron.name': 'buildings.line_hearth.bands.iron.name',
+  'buildings.line_hearth.bands.iron.desc': 'buildings.line_hearth.bands.iron.desc',
+  'buildings.line_monument.bands.stone.name': 'buildings.line_monument.bands.stone.name',
+  'buildings.line_monument.bands.stone.desc': 'buildings.line_monument.bands.stone.desc',
+  'buildings.line_monument.bands.bronze.name': 'buildings.line_monument.bands.bronze.name',
+  'buildings.line_monument.bands.bronze.desc': 'buildings.line_monument.bands.bronze.desc',
+  'buildings.line_monument.bands.iron.name': 'buildings.line_monument.bands.iron.name',
+  'buildings.line_monument.bands.iron.desc': 'buildings.line_monument.bands.iron.desc',
+  'buildings.line_survey.bands.bronze.name': 'buildings.line_survey.bands.bronze.name',
+  'buildings.line_survey.bands.bronze.desc': 'buildings.line_survey.bands.bronze.desc',
+  'buildings.line_survey.bands.iron.name': 'buildings.line_survey.bands.iron.name',
+  'buildings.line_survey.bands.iron.desc': 'buildings.line_survey.bands.iron.desc',
+  'buildings.line_workshop.bands.bronze.name': 'buildings.line_workshop.bands.bronze.name',
+  'buildings.line_workshop.bands.bronze.desc': 'buildings.line_workshop.bands.bronze.desc',
+  'buildings.line_workshop.bands.iron.name': 'buildings.line_workshop.bands.iron.name',
+  'buildings.line_workshop.bands.iron.desc': 'buildings.line_workshop.bands.iron.desc',
+  'buildings.line_council.bands.bronze.name': 'buildings.line_council.bands.bronze.name',
+  'buildings.line_council.bands.bronze.desc': 'buildings.line_council.bands.bronze.desc',
+  'buildings.line_council.bands.iron.name': 'buildings.line_council.bands.iron.name',
+  'buildings.line_council.bands.iron.desc': 'buildings.line_council.bands.iron.desc',
+  'buildings.line_aqueduct.bands.iron.name': 'buildings.line_aqueduct.bands.iron.name',
+  'buildings.line_aqueduct.bands.iron.desc': 'buildings.line_aqueduct.bands.iron.desc',
+  'buildings.line_guildhouse.bands.iron.name': 'buildings.line_guildhouse.bands.iron.name',
+  'buildings.line_guildhouse.bands.iron.desc': 'buildings.line_guildhouse.bands.iron.desc',
+};
+
+const EFFECT_LABEL_KEYS: Record<string, TranslationKey> = {
+  'buildings.effects.coinBonus': 'buildings.effects.coinBonus',
+  'buildings.effects.villagerCapacity': 'buildings.effects.villagerCapacity',
+  'buildings.effects.upgradeCostDiscount': 'buildings.effects.upgradeCostDiscount',
+  'buildings.effects.upgradeTimeReduction': 'buildings.effects.upgradeTimeReduction',
+  'buildings.effects.buildCostDiscount': 'buildings.effects.buildCostDiscount',
+  'buildings.effects.buildTimeReduction': 'buildings.effects.buildTimeReduction',
+  'buildings.effects.expandTimeReduction': 'buildings.effects.expandTimeReduction',
+  'buildings.effects.recruitCostDiscount': 'buildings.effects.recruitCostDiscount',
+  'buildings.effects.landCostDiscount': 'buildings.effects.landCostDiscount',
+  'buildings.effects.activeJobSlots': 'buildings.effects.activeJobSlots',
+  'buildings.effects.allJobTimeReduction': 'buildings.effects.allJobTimeReduction',
+  'buildings.effects.ironHeavyUpgradeDiscount': 'buildings.effects.ironHeavyUpgradeDiscount',
+};
+
 const VILLAGER_ROLE_KEYS: Record<string, TranslationKey> = {
   elder: 'civ.villager.role.elder',
   crafter: 'civ.villager.role.crafter',
@@ -87,11 +171,38 @@ const ERA_KEYS: Record<CivilizationEra, TranslationKey> = {
   INTERPLANETARY: 'eras.INTERPLANETARY',
 };
 
+function resolveActiveBand(
+  defOrId: BuildingDefinition | string | null | undefined,
+  level?: number
+) {
+  if (typeof level !== 'number' || !Number.isFinite(level) || level < 1) {
+    return null;
+  }
+  const def =
+    typeof defOrId === 'string'
+      ? getBuildingDefinition(defOrId)
+      : defOrId ?? null;
+  if (!def?.skinBands || def.skinBands.length === 0) {
+    return null;
+  }
+  const safeLevel = Math.floor(level);
+  return (
+    def.skinBands.find((b) => safeLevel >= b.minLevel && safeLevel <= b.maxLevel) ??
+    def.skinBands[def.skinBands.length - 1] ??
+    null
+  );
+}
+
 export function getLocalizedBuildingName(
   locale: SupportedLocale,
   defOrId: BuildingDefinition | string | null | undefined,
-  fallbackName?: string
+  fallbackName?: string,
+  level?: number
 ): string {
+  const band = resolveActiveBand(defOrId, level);
+  if (band && BAND_TEXT_KEY_MAP[band.nameKey]) {
+    return translate(locale, BAND_TEXT_KEY_MAP[band.nameKey]);
+  }
   const id = typeof defOrId === 'string' ? defOrId : defOrId?.id;
   if (id && BUILDING_NAME_KEYS[id]) {
     return translate(locale, BUILDING_NAME_KEYS[id]);
@@ -108,8 +219,13 @@ export function getLocalizedBuildingName(
 export function getLocalizedBuildingDescription(
   locale: SupportedLocale,
   defOrId: BuildingDefinition | string | null | undefined,
-  fallbackDescription?: string
+  fallbackDescription?: string,
+  level?: number
 ): string {
+  const band = resolveActiveBand(defOrId, level);
+  if (band && BAND_TEXT_KEY_MAP[band.descKey]) {
+    return translate(locale, BAND_TEXT_KEY_MAP[band.descKey]);
+  }
   const id = typeof defOrId === 'string' ? defOrId : defOrId?.id;
   if (id && BUILDING_DESC_KEYS[id]) {
     return translate(locale, BUILDING_DESC_KEYS[id]);
@@ -121,6 +237,17 @@ export function getLocalizedBuildingDescription(
     if (def?.description) return def.description;
   }
   return '';
+}
+
+export function getLocalizedEffectLabel(
+  locale: SupportedLocale,
+  labelKey: string
+): string {
+  const mapped = EFFECT_LABEL_KEYS[labelKey];
+  if (mapped) {
+    return translate(locale, mapped);
+  }
+  return labelKey;
 }
 
 export function getLocalizedVillagerRoleName(

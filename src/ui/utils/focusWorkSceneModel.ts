@@ -10,9 +10,9 @@ import { CivilizationState } from '../../core/civilization/civilizationState.ts'
 import { GridMap } from '../../core/civilization/gridMap.ts';
 import {
   ConstructionJob,
-  MAX_ACTIVE_CONSTRUCTION_JOBS,
   assignJobsWithSchedule,
   assignVillagersToActiveJobs,
+  getEffectiveMaxActiveJobs,
   getTotalVillagerCount,
   projectJobs,
 } from '../../core/civilization/jobs.ts';
@@ -75,7 +75,7 @@ const EXPAND_SUBJECT_TREES: readonly number[] = [
 ];
 
 /**
- * Computes CSS grid layout classes for 1..4 equal work sub-scenes inside FocusSceneArea.
+ * Computes CSS grid layout classes for 1..6 equal work sub-scenes inside FocusSceneArea.
  */
 export function getWorkSceneGridClass(count: number): string {
   if (count <= 1) {
@@ -87,7 +87,10 @@ export function getWorkSceneGridClass(count: number): string {
   if (count === 3) {
     return 'grid-cols-3 grid-rows-1';
   }
-  return 'grid-cols-2 grid-rows-2';
+  if (count <= 4) {
+    return 'grid-cols-2 grid-rows-2';
+  }
+  return 'grid-cols-3 grid-rows-2';
 }
 
 export function buildWorkSubSceneModels(
@@ -170,19 +173,24 @@ export function buildWorkSubSceneModels(
     effectiveJobs = projected.jobs ?? [];
     effectiveBuildings = projected.buildings;
   } else {
-    effectiveJobs = assignJobsWithSchedule(civState.jobs, totalCrew, scheduleOpts).jobs;
+    effectiveJobs = assignJobsWithSchedule(civState.jobs, totalCrew, {
+      ...scheduleOpts,
+      buildings,
+    }).jobs;
   }
 
+  const effectiveMaxActiveJobs = getEffectiveMaxActiveJobs(effectiveBuildings, effectiveJobs);
   const { assignments, idleVillagers } = assignVillagersToActiveJobs(
     effectiveJobs,
     villagers,
     civState.founderRole,
     bronzeVillagers,
-    ironVillagers
+    ironVillagers,
+    effectiveMaxActiveJobs
   );
 
   const activeSubScenes: WorkSubSceneModel[] = assignments
-    .slice(0, MAX_ACTIVE_CONSTRUCTION_JOBS)
+    .slice(0, effectiveMaxActiveJobs)
     .map(({ job, villagers: assigned }) => {
       const buildingDefId =
         job.definitionId ??

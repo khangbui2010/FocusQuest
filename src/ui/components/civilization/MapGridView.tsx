@@ -8,7 +8,7 @@ import {
 import { GridCoordinate, PlacementFailureReason } from '../../../core/civilization/types.ts';
 import { CHUNK_WIDTH, CHUNK_HEIGHT } from '../../../core/civilization/constants.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
-import { getBuildingDefinition } from '../../../core/civilization/buildingCatalog.ts';
+import { getBuildingDefinition, getLineTotalEffectAtLevel } from '../../../core/civilization/buildingCatalog.ts';
 import {
   Villager,
   getEffectiveVillagersForDisplay,
@@ -1108,7 +1108,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
         {/* Placed Buildings (aligned to renderBox origin) */}
         {civilizationState.buildings.map((inst) => {
           const def = getBuildingDefinition(inst.definitionId);
-          const baseSprite = getBuildingSprite(inst.definitionId);
+          const baseSprite = getBuildingSprite(inst.definitionId, inst.level);
           const placeJob = getPlaceJobForBuilding(inst.id, effectiveJobs);
           const upgradeJobs = getUpgradeJobsForBuilding(inst.id, effectiveJobs);
           const nextUpgrade = upgradeJobs[0];
@@ -1116,7 +1116,8 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
             ? getConstructionSprite(
                 inst.definitionId,
                 placeJob.remainingSeconds,
-                placeJob.totalSeconds
+                placeJob.totalSeconds,
+                inst.level
               )
             : null;
           const sprite = constructionSprite ?? baseSprite;
@@ -1135,16 +1136,23 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               ? 'bg-indigo-100/95 dark:bg-indigo-900/85 border-indigo-500 dark:border-indigo-400 text-indigo-900 dark:text-indigo-100'
               : 'bg-amber-100/95 dark:bg-amber-900/85 border-amber-500 dark:border-amber-400 text-amber-900 dark:text-amber-100';
 
+          const coinLineEffect = def?.lineEffects?.find((e) => e.lane === 'COIN_BONUS');
           const coinBonusEffect = def?.effects.find((e) => e.type === 'COIN_BONUS');
+          const resolvedBonusRate = coinLineEffect
+            ? getLineTotalEffectAtLevel(coinLineEffect, inst.level)
+            : coinBonusEffect && coinBonusEffect.type === 'COIN_BONUS'
+            ? coinBonusEffect.rate * inst.level
+            : 0;
           const bonusPercent =
-            !placeJob && coinBonusEffect && coinBonusEffect.type === 'COIN_BONUS'
-              ? formatRewardAmount(coinBonusEffect.rate * inst.level * 100)
+            !placeJob && resolvedBonusRate > 0
+              ? formatRewardAmount(resolvedBonusRate * 100)
               : null;
 
           const localizedName = getLocalizedBuildingName(
             locale,
             def ?? inst.definitionId,
-            def?.name ?? inst.definitionId
+            def?.name ?? inst.definitionId,
+            inst.level
           );
 
           const placeBadgeText = placeJob
@@ -1159,7 +1167,9 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
             : '';
 
           const isDiggingCave = Boolean(
-            placeJob && inst.definitionId === 'stone_age_study_cave'
+            placeJob &&
+              (inst.definitionId === 'line_dwelling' ||
+                inst.definitionId === 'stone_age_study_cave')
           );
 
           return (

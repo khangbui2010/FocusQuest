@@ -8,7 +8,7 @@ import {
 } from '../../../core/civilization/buildingTypes.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
-import { getCappedCivilizationCoinBonusRate } from '../../../core/civilization/civilizationBonusHelper.ts';
+import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import {
   getClearingOrigins,
   getCrewSummary,
@@ -16,6 +16,7 @@ import {
 } from '../../../core/civilization/jobs.ts';
 import {
   AnyVillager,
+  VILLAGE_DWELLING_DEFINITION_ID,
   findBronzeLonghouse,
   findIronHall,
   findVillageCave,
@@ -217,7 +218,10 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           cam &&
           !isBuildingVisibleInViewport({
             building: longhouse,
-            footprint: { width: 4, height: 2 },
+            footprint:
+              longhouse.definitionId === VILLAGE_DWELLING_DEFINITION_ID
+                ? { width: 3, height: 3 }
+                : { width: 4, height: 2 },
             ...cam,
           })
         ) {
@@ -235,7 +239,10 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           cam &&
           !isBuildingVisibleInViewport({
             building: ironHall,
-            footprint: { width: 4, height: 2 },
+            footprint:
+              ironHall.definitionId === VILLAGE_DWELLING_DEFINITION_ID
+                ? { width: 3, height: 3 }
+                : { width: 4, height: 2 },
             ...cam,
           })
         ) {
@@ -608,10 +615,11 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     );
   }, [inspectedClearingJobId, projectedCivState, civState]);
 
-  const activeBonusRate = useMemo(() => {
-    if (!civState) return 0;
-    return getCappedCivilizationCoinBonusRate(civState);
+  const effectSummary = useMemo(() => {
+    if (!civState) return null;
+    return getCivilizationEffectSummary(civState);
   }, [civState]);
+  const activeBonusRate = effectSummary?.coinBonus ?? 0;
 
   const playerLevel = useMemo(
     () =>
@@ -1047,6 +1055,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         focusCoins={economy.focusCoins}
         lifetimeFocusMinutes={effectiveLifetimeFocusMinutes}
         activeBonusRate={activeBonusRate}
+        coinBonusRaw={effectSummary?.coinBonusRaw}
+        coinBonusCap={effectSummary?.coinBonusCap}
+        coinBonusClamped={Boolean(effectSummary?.coinBonusClamped)}
         busyCrew={crewSummary.busyCrew}
         totalCrew={crewSummary.totalCrew}
         isPlacementMode={Boolean(placementDef)}
@@ -1157,6 +1168,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
       <BuildingDetailsModal
         building={liveInspectedBuilding}
+        buildings={civState?.buildings ?? []}
         onClose={() => {
           setInspectedBuilding(null);
           setUpgradeModalError(null);
@@ -1197,6 +1209,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         chunksCount={chunksCount}
         playerLevel={playerLevel}
         playerCoins={economy.focusCoins}
+        currentEra={civState?.era ?? 'STONE_AGE'}
+        buildings={civState?.buildings ?? []}
         villagers={civState?.villagers ?? []}
         bronzeVillagers={civState?.bronzeVillagers ?? []}
         ironVillagers={civState?.ironVillagers ?? []}

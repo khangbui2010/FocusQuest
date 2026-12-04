@@ -3,8 +3,12 @@ import { X, Compass, Coins, ShieldAlert, Award, Wallet, Users } from 'lucide-rea
 import {
   CHUNK_HEIGHT,
   CHUNK_WIDTH,
-  IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
+  MIN_CONSTRUCTION_DURATION_SECONDS,
 } from '../../../core/civilization/constants.ts';
+import {
+  BuildingInstance,
+  CivilizationEra,
+} from '../../../core/civilization/buildingTypes.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import {
   evaluateExpansion,
@@ -19,10 +23,8 @@ import {
   IronVillager,
   Villager,
 } from '../../../core/civilization/villager.ts';
-import {
-  applyDurationDiscount,
-  getVillagerBuffSummary,
-} from '../../../core/civilization/villagerBuffs.ts';
+import { applyDurationDiscount } from '../../../core/civilization/villagerBuffs.ts';
+import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon, VillagerRole } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
 import { formatRewardAmount } from '../../utils/formatters.ts';
@@ -34,6 +36,8 @@ export interface LandExpansionModalProps {
   chunksCount: number;
   playerLevel: number;
   playerCoins: number;
+  currentEra?: CivilizationEra;
+  buildings?: readonly BuildingInstance[];
   villagers?: readonly Villager[];
   bronzeVillagers?: readonly BronzeVillager[];
   ironVillagers?: readonly IronVillager[];
@@ -49,6 +53,8 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   chunksCount,
   playerLevel,
   playerCoins,
+  currentEra = 'STONE_AGE',
+  buildings = [],
   villagers = [],
   bronzeVillagers = [],
   ironVillagers = [],
@@ -61,12 +67,15 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
 
   if (!isOpen || !selectedOrigin) return null;
 
-  const buffSummary = getVillagerBuffSummary(
+  const effectSummary = getCivilizationEffectSummary({
+    era: currentEra,
+    buildings,
     villagers,
-    founderRole,
     bronzeVillagers,
-    ironVillagers
-  );
+    ironVillagers,
+    jobs: [],
+    founderRole,
+  });
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
@@ -77,7 +86,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
     chunkCount: chunksCount,
     playerLevel,
     coins: playerCoins,
-    discountRate: buffSummary.expansionDiscountRate,
+    discountRate: effectSummary.landCostDiscount,
   });
   const addedCellsPerChunk = CHUNK_WIDTH * CHUNK_HEIGHT;
   const focusEstimate = getExpansionFocusMinuteEstimate(evaluation.cost);
@@ -87,11 +96,11 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   const hasEnoughCrew = totalCrew >= EXPAND_JOB_SPEC.crew;
   const effectiveExpandSeconds = applyDurationDiscount(
     EXPAND_JOB_SPEC.durationSeconds,
-    buffSummary.expandTimeDiscountRate,
-    IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS
+    effectSummary.expandTimeReduction,
+    MIN_CONSTRUCTION_DURATION_SECONDS
   );
   const hasArchitectDiscount =
-    buffSummary.expandTimeDiscountRate > 0 &&
+    effectSummary.expandTimeReduction > 0 &&
     effectiveExpandSeconds < EXPAND_JOB_SPEC.durationSeconds;
   const baseClearingMinutes = formatJobDurationMinutes(EXPAND_JOB_SPEC.durationSeconds);
   const clearingMinutes = formatJobDurationMinutes(effectiveExpandSeconds);
@@ -272,7 +281,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                       className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold"
                     >
                       {t('civ.expand.architectDiscountBadge', {
-                        rate: formatRewardAmount(buffSummary.expandTimeDiscountRate * 100),
+                        rate: formatRewardAmount(effectSummary.expandTimeReduction * 100),
                       })}
                     </span>
                   </div>

@@ -62,8 +62,8 @@ import { FocusSceneArea, resolveFocusSceneState } from './FocusSceneArea.tsx';
 import { FocusJobAssignmentCard } from './FocusJobAssignmentCard.tsx';
 import { computeLiveSessionElapsedFocusSeconds } from './civilization/jobProjection.ts';
 import {
-  MAX_ACTIVE_CONSTRUCTION_JOBS,
   assignJobsWithSchedule,
+  getEffectiveMaxActiveJobs,
   getTotalVillagerCount,
 } from '../../core/civilization/jobs.ts';
 import { getSessionModeLabel } from '../utils/sessionModeLabel.ts';
@@ -1652,13 +1652,17 @@ export const TimerView: React.FC<TimerViewProps> = ({
           onToggleAutoMode={(nextAuto) => {
             if (!nextAuto) {
               const jobs = Array.isArray(effectiveCivState?.jobs) ? effectiveCivState.jobs : [];
+              const maxActiveJobs = getEffectiveMaxActiveJobs(effectiveCivState?.buildings, jobs);
               const totalCrew = getTotalVillagerCount(
                 effectiveCivState?.villagers,
                 effectiveCivState?.founderRole,
                 effectiveCivState?.bronzeVillagers,
                 effectiveCivState?.ironVillagers
               );
-              const fifoActive = assignJobsWithSchedule(jobs, totalCrew).jobs
+              const fifoActive = assignJobsWithSchedule(jobs, totalCrew, {
+                buildings: effectiveCivState?.buildings,
+                maxActiveJobs,
+              }).jobs
                 .filter((j) => j.status === 'ACTIVE')
                 .map((j) => j.id);
               setManualJobIds(fifoActive);
@@ -1667,6 +1671,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           }}
           onToggleJob={(jobId) => {
             const jobs = Array.isArray(effectiveCivState?.jobs) ? effectiveCivState.jobs : [];
+            const maxActiveJobs = getEffectiveMaxActiveJobs(effectiveCivState?.buildings, jobs);
             const totalCrew = getTotalVillagerCount(
               effectiveCivState?.villagers,
               effectiveCivState?.founderRole,
@@ -1674,7 +1679,10 @@ export const TimerView: React.FC<TimerViewProps> = ({
               effectiveCivState?.ironVillagers
             );
             const baseIds = autoAssignJobs
-              ? assignJobsWithSchedule(jobs, totalCrew).jobs
+              ? assignJobsWithSchedule(jobs, totalCrew, {
+                  buildings: effectiveCivState?.buildings,
+                  maxActiveJobs,
+                }).jobs
                   .filter((j) => j.status === 'ACTIVE')
                   .map((j) => j.id)
               : [...validManualJobIds];
@@ -1685,7 +1693,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               setManualJobIds(baseIds.filter((id) => id !== jobId));
               return;
             }
-            if (baseIds.length >= MAX_ACTIVE_CONSTRUCTION_JOBS) {
+            if (baseIds.length >= maxActiveJobs) {
               return;
             }
             const jobMap = new Map(jobs.map((j) => [j.id, j]));

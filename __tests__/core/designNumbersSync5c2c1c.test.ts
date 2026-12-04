@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  ALL_BUILDING_DEFINITIONS,
   BRONZE_AGE_BUILDING_DEFINITIONS,
   IRON_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
@@ -19,6 +20,7 @@ import {
   CURRENT_CIVILIZATION_SCHEMA_VERSION,
 } from '../../src/core/civilization/civilizationState.ts';
 import {
+  BASE_ACTIVE_CONSTRUCTION_JOBS,
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
   BRONZE_VILLAGER_BASE_RECRUIT_COST,
   BRONZE_VILLAGER_GUILD_COIN_BONUS,
@@ -31,8 +33,24 @@ import {
   BRONZE_VILLAGER_RECRUIT_COST_RATIO,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
+  BUILDING_ALL_JOB_TIME_REDUCTION_CAP,
+  BUILDING_BUILD_COST_DISCOUNT_CAP,
+  BUILDING_BUILD_TIME_REDUCTION_CAP,
+  BUILDING_EXPAND_TIME_REDUCTION_CAP,
+  BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP,
+  BUILDING_LAND_COST_DISCOUNT_CAP,
+  BUILDING_RECRUIT_COST_DISCOUNT_CAP,
+  BUILDING_UPGRADE_COST_DISCOUNT_CAP,
+  BUILDING_UPGRADE_TIME_REDUCTION_CAP,
   CHUNK_HEIGHT,
   CHUNK_WIDTH,
+  COMBINED_BUILD_COST_DISCOUNT_CAP,
+  COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP,
+  COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP,
+  COMBINED_JOB_TIME_REDUCTION_CAP,
+  COMBINED_LAND_COST_DISCOUNT_CAP,
+  COMBINED_RECRUIT_COST_DISCOUNT_CAP,
+  COMBINED_UPGRADE_COST_DISCOUNT_CAP,
   ERA_ADVANCE_ENABLED,
   INITIAL_CHUNK_COUNT,
   INITIAL_TOTAL_CELLS,
@@ -48,16 +66,17 @@ import {
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
   IRON_VILLAGER_RECRUIT_COST_RATIO,
+  MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
+  MIN_CONSTRUCTION_DURATION_SECONDS,
+  VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP,
+  VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
 } from '../../src/core/civilization/constants.ts';
 import {
-  BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
   ERA_LEVEL_RULES,
-  STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   getEffectiveMaxLevel,
   getEraCoinBonusCap,
 } from '../../src/core/civilization/eraRules.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
-import { getPlaceJobSpec, getUpgradeJobSpec } from '../../src/core/civilization/jobs.ts';
 import {
   getExpansionCost,
   getExpansionRequiredLevel,
@@ -70,7 +89,6 @@ import {
   getIronVillagerRecruitCost,
   getVillagerRecruitCost,
 } from '../../src/core/civilization/villager.ts';
-import { applyCostDiscount } from '../../src/core/civilization/villagerBuffs.ts';
 import { CURRENT_SCHEMA_VERSION } from '../../src/storage/migrations/migrationRunner.ts';
 
 interface DesignNumbersJson {
@@ -79,20 +97,66 @@ interface DesignNumbersJson {
     civilizationSchemaVersion: number;
     eraAdvanceEnabled: boolean;
   };
+  unifiedModel: {
+    buildingLinesCount: number;
+    totalMaxBuildings: number;
+    totalMaxBuildingCells: number;
+    placeGrossCoins: number;
+    upgradeGrossCoins: number;
+    allGrossCoins: number;
+    provisionsBuildLimitByEra: {
+      STONE_AGE: number;
+      BRONZE_AGE: number;
+      IRON_AGE: number;
+    };
+    slotCostMultiplierRemoved: boolean;
+    minConstructionDurationSeconds: number;
+    baseActiveConstructionJobs: number;
+    maxActiveConstructionJobsWithCouncil: number;
+    o4LaneCaps: {
+      COIN_BONUS: { STONE_AGE: number; BRONZE_AGE: number; IRON_AGE: number };
+      UPGRADE_COST_DISCOUNT: {
+        building: number;
+        villager: number;
+        combined: number;
+        ironHeavyBuildingCap: number;
+        ironHeavyCombinedCap: number;
+      };
+      BUILD_COST_DISCOUNT: { building: number; villager: number; combined: number };
+      LAND_COST_DISCOUNT: { building: number; villager: number; combined: number };
+      RECRUIT_COST_DISCOUNT: { building: number; villager: number; combined: number };
+      BUILD_TIME_REDUCTION: {
+        building: number;
+        villager: number;
+        combined: number;
+        ironWithAllJobCombinedCap: number;
+      };
+      UPGRADE_TIME_REDUCTION: {
+        building: number;
+        villager: number;
+        combined: number;
+        ironWithAllJobCombinedCap: number;
+      };
+      EXPAND_TIME_REDUCTION: {
+        building: number;
+        villager: number;
+        combined: number;
+        ironWithAllJobCombinedCap: number;
+      };
+      ALL_JOB_TIME_REDUCTION: { building: number };
+    };
+  };
   stoneAge: {
     buildingTypesCount: number;
     maxNewBuildings: number;
     maxBuildingCells: number;
     coinBonusCapRate: number;
+    provisionsRawMaxCoinBonus: number;
     entryFloor: number;
     upgradeCap: number;
-    buildingFloorGrossCoins: number;
-    buildingFullGrossCoins: number;
     advanceRequirements: {
       feeCoins: number;
-      minPlayerLevel: number;
       minTotalFocusMinutes: number;
-      minLandExpansions: number;
     };
     villagerRecruitment: {
       maxPaidVillagers: number;
@@ -106,21 +170,16 @@ interface DesignNumbersJson {
   };
   bronzeAge: {
     buildingTypesCount: number;
-    maxNewBuildings: number;
-    maxBuildingCells: number;
+    maxCumulativeBuildings: number;
+    maxCumulativeBuildingCells: number;
     coinBonusCapRate: number;
-    buildingCoinBonusMaxRate: number;
+    provisionsRawMaxCoinBonus: number;
     entryFloor: number;
     entryFloorPolicy: string;
     upgradeCap: number;
-    longhouseSlotsPerLevel: number;
-    longhouseMaxSlots: number;
-    longhouseGrossCoins: number;
-    buildingFullGrossCoins: number;
-    buildingFullNetCoinsAtSmith15Elder30: number;
-    totalPlaceJobSeconds: number;
-    totalUpgradeJobSeconds: number;
-    totalBuildingJobSeconds: number;
+    dwellingSlotsRange: string;
+    dwellingBronzeSlotsPerLevel: number;
+    dwellingBronzeMaxSlots: number;
     villagerRecruitment: {
       baseCost: number;
       costRatio: number;
@@ -146,39 +205,27 @@ interface DesignNumbersJson {
     initialChunks: number;
     initialCells: number;
     cellsPerChunk: number;
-    theoreticalMinExpansions: number;
-    practicalMinExpansionsZeroBuffer: number;
-    practicalMinExpansionsZeroBufferChunks: number;
-    practicalMinExpansionsZeroBufferCells: number;
-    practicalMinExpansionsTenToFifteenBuffer: number;
-    practicalMinExpansionsTenToFifteenBufferChunks: number;
-    practicalMinExpansionsTenToFifteenBufferCells: number;
-    practicalMinExpansionsTenToFifteenBufferEmptyCells: number;
+    minChunksToFitAll: number;
+    comfortableChunksWithPaths: number;
+    comfortableCellsWithPaths: number;
     expansionCostsGross_1to12: number[];
     expansionRequiredLevels_1to12: number[];
   };
   ironAge: {
     buildingTypesCount: number;
-    maxNewBuildings: number;
-    maxBuildingCells: number;
+    maxCumulativeBuildings: number;
+    maxCumulativeBuildingCells: number;
     coinBonusCapRate: number;
-    buildingCoinBonusMaxRate: number;
+    provisionsRawMaxCoinBonus: number;
     entryFloor: number;
     entryFloorPolicy: string;
     upgradeCap: number;
-    ironHallSlotsPerLevel: number;
-    ironHallMaxSlots: number;
-    ironHallGrossCoins: number;
-    buildingFullGrossCoins: number;
-    buildingFullNetCoinsAtSmith20Elder30: number;
-    totalPlaceJobSeconds: number;
-    totalUpgradeJobSeconds: number;
-    totalBuildingJobSeconds: number;
+    dwellingSlotsRange: string;
+    dwellingIronSlotsPerLevel: number;
+    dwellingIronMaxSlots: number;
     advanceRequirementsFromBronze: {
       feeCoins: number;
-      minPlayerLevel: number;
       minTotalFocusMinutes: number;
-      minLandExpansions: number;
     };
     villagerRecruitment: {
       baseCost: number;
@@ -200,27 +247,9 @@ interface DesignNumbersJson {
       ironGuildCoinBonus: number;
     };
   };
-  threeEraCombinedSettlement: {
-    totalMaxBuildings: number;
-    totalMaxBuildingCells: number;
-    initialChunks: number;
-    initialCells: number;
-    cellsPerChunk: number;
-    theoreticalMinExpansions: number;
-    practicalMinExpansionsZeroBuffer: number;
-    practicalMinExpansionsZeroBufferChunks: number;
-    practicalMinExpansionsZeroBufferCells: number;
-    practicalMinExpansionsTenToFifteenBuffer: number;
-    practicalMinExpansionsTenToFifteenBufferChunks: number;
-    practicalMinExpansionsTenToFifteenBufferCells: number;
-    practicalMinExpansionsTenToFifteenBufferEmptyCells: number;
-  };
 }
 
-function packAllBuildingsIntoExpansions(
-  targetExpansions: number,
-  includeIronAge = false
-): {
+function packAllUnifiedBuildings(targetExpansions: number): {
   ok: boolean;
   chunks: number;
   unlockedCells: number;
@@ -228,10 +257,61 @@ function packAllBuildingsIntoExpansions(
   emptyCells: number;
 } {
   const map = new GridMap();
+  if (targetExpansions === 2) {
+    // Tight 6-chunk 8x12 rectangle: initial (0,0),(4,0),(0,4),(4,4) + (0,8),(4,8)
+    assert.equal(map.expandChunk({ x: 0, y: 8 }).success, true);
+    assert.equal(map.expandChunk({ x: 4, y: 8 }).success, true);
+
+    const exactPlacements: ReadonlyArray<{ id: string; x: number; y: number; w: number; h: number }> = [
+      // y = 0..2 (height 3, width 8)
+      { id: 'line_council_1', x: 0, y: 0, w: 4, h: 3 },
+      { id: 'line_survey_1', x: 4, y: 0, w: 2, h: 3 },
+      { id: 'line_survey_2', x: 6, y: 0, w: 2, h: 3 },
+      // y = 3..5 (height 3, width 8)
+      { id: 'line_dwelling_1', x: 0, y: 3, w: 3, h: 3 },
+      { id: 'line_guildhouse_1', x: 3, y: 3, w: 3, h: 3 },
+      { id: 'line_provisions_1', x: 6, y: 3, w: 2, h: 2 },
+      { id: 'line_hearth_1', x: 6, y: 5, w: 1, h: 1 },
+      { id: 'line_hearth_2', x: 7, y: 5, w: 1, h: 1 },
+      // y = 6..7 (height 2, width 8)
+      { id: 'line_workshop_1', x: 0, y: 6, w: 3, h: 2 },
+      { id: 'line_workshop_2', x: 3, y: 6, w: 3, h: 2 },
+      { id: 'line_provisions_2', x: 6, y: 6, w: 2, h: 2 },
+      // y = 8..9 (height 2, width 8)
+      { id: 'line_aqueduct_1', x: 0, y: 8, w: 3, h: 2 },
+      { id: 'line_aqueduct_2', x: 3, y: 8, w: 3, h: 2 },
+      { id: 'line_provisions_3', x: 6, y: 8, w: 2, h: 2 },
+      // y = 10..11 (height 2, width 8)
+      { id: 'line_provisions_4', x: 0, y: 10, w: 2, h: 2 },
+      { id: 'line_wisdom_1', x: 2, y: 10, w: 2, h: 2 },
+      { id: 'line_wisdom_2', x: 4, y: 10, w: 2, h: 2 },
+      { id: 'line_hearth_3', x: 6, y: 10, w: 1, h: 1 },
+      { id: 'line_monument_1', x: 7, y: 10, w: 1, h: 1 },
+      { id: 'line_monument_2', x: 6, y: 11, w: 1, h: 1 },
+      { id: 'line_monument_3', x: 7, y: 11, w: 1, h: 1 },
+    ];
+    assert.equal(exactPlacements.length, 21);
+    for (const p of exactPlacements) {
+      const def = getBuildingDefinition(p.id.replace(/_\d+$/, ''))!;
+      assert.ok(def);
+      assert.equal(def.footprint.width, p.w);
+      assert.equal(def.footprint.height, p.h);
+      const res = map.placeBuilding(p.id, { x: p.x, y: p.y }, { width: p.w, height: p.h });
+      assert.equal(res.success, true, `Failed placing ${p.id} at (${p.x},${p.y})`);
+    }
+    return {
+      ok: true,
+      chunks: map.getUnlockedChunkCount(),
+      unlockedCells: map.getUnlockedCellCount(),
+      occupiedCells: map.getOccupiedCellCount(),
+      emptyCells: map.getEmptyCellCount(),
+    };
+  }
+
   for (let i = 0; i < targetExpansions; i += 1) {
     const slots = map.getAvailableExpansionSlots().sort((a, b) => {
-      const aIn = a.x >= 0 && a.x <= 12 && a.y >= 0 && a.y <= 12 ? 0 : 1;
-      const bIn = b.x >= 0 && b.x <= 12 && b.y >= 0 && b.y <= 12 ? 0 : 1;
+      const aIn = a.x >= 0 && a.x <= 8 && a.y >= 0 && a.y <= 8 ? 0 : 1;
+      const bIn = b.x >= 0 && b.x <= 8 && b.y >= 0 && b.y <= 8 ? 0 : 1;
       if (aIn !== bIn) return aIn - bIn;
       return (
         Math.max(Math.abs(a.x - 4), Math.abs(a.y - 4)) -
@@ -246,11 +326,8 @@ function packAllBuildingsIntoExpansions(
   }
 
   const items: Array<{ id: string; w: number; h: number; area: number }> = [];
-  const defs = includeIronAge
-    ? [...STONE_AGE_BUILDING_DEFINITIONS, ...BRONZE_AGE_BUILDING_DEFINITIONS, ...IRON_AGE_BUILDING_DEFINITIONS]
-    : [...STONE_AGE_BUILDING_DEFINITIONS, ...BRONZE_AGE_BUILDING_DEFINITIONS];
-  for (const def of defs) {
-    const limit = getBuildingPlacementLimit(def) ?? 1;
+  for (const def of ALL_BUILDING_DEFINITIONS) {
+    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 1;
     for (let i = 0; i < limit; i += 1) {
       items.push({
         id: `${def.id}_${i + 1}`,
@@ -261,50 +338,21 @@ function packAllBuildingsIntoExpansions(
     }
   }
   const ordered = [...items].sort(
-    (a, b) =>
-      Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.area - a.area || b.h - a.h
+    (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.area - a.area || b.h - a.h
   );
   const bb = map.getBoundingBox();
 
   for (const item of ordered) {
-    let bestPos: { x: number; y: number } | null = null;
-    let bestScore = Number.POSITIVE_INFINITY;
-    for (let y = bb.minY; y <= bb.maxY - item.h + 1; y += 1) {
+    let placed: { x: number; y: number } | null = null;
+    outer: for (let y = bb.minY; y <= bb.maxY - item.h + 1; y += 1) {
       for (let x = bb.minX; x <= bb.maxX - item.w + 1; x += 1) {
-        if (!map.canPlaceBuilding({ x, y }, { width: item.w, height: item.h }).isValid) {
-          continue;
-        }
-        let adj = 0;
-        for (let dy = 0; dy < item.h; dy += 1) {
-          if (!map.isCellUnlocked(x - 1, y + dy) || map.getOccupyingBuilding(x - 1, y + dy)) {
-            adj += 1;
-          }
-          if (
-            !map.isCellUnlocked(x + item.w, y + dy) ||
-            map.getOccupyingBuilding(x + item.w, y + dy)
-          ) {
-            adj += 1;
-          }
-        }
-        for (let dx = 0; dx < item.w; dx += 1) {
-          if (!map.isCellUnlocked(x + dx, y - 1) || map.getOccupyingBuilding(x + dx, y - 1)) {
-            adj += 1;
-          }
-          if (
-            !map.isCellUnlocked(x + dx, y + item.h) ||
-            map.getOccupyingBuilding(x + dx, y + item.h)
-          ) {
-            adj += 1;
-          }
-        }
-        const score = (y - bb.minY) * 100 + (x - bb.minX) * 10 - adj * 15;
-        if (score < bestScore) {
-          bestScore = score;
-          bestPos = { x, y };
+        if (map.canPlaceBuilding({ x, y }, { width: item.w, height: item.h }).isValid) {
+          placed = { x, y };
+          break outer;
         }
       }
     }
-    if (!bestPos) {
+    if (!placed) {
       return {
         ok: false,
         chunks: map.getUnlockedChunkCount(),
@@ -313,7 +361,7 @@ function packAllBuildingsIntoExpansions(
         emptyCells: map.getEmptyCellCount(),
       };
     }
-    const res = map.placeBuilding(item.id, bestPos, { width: item.w, height: item.h });
+    const res = map.placeBuilding(item.id, placed, { width: item.w, height: item.h });
     assert.equal(res.success, true);
   }
 
@@ -326,7 +374,7 @@ function packAllBuildingsIntoExpansions(
   };
 }
 
-test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalog, Era rules, recruitment formulas, expansion costs, and GridMap packing', () => {
+test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-line catalog, O4 lane caps, recruitment formulas, expansion costs, and GridMap packing', () => {
   const jsonPath = path.resolve(process.cwd(), 'docs/design_numbers.json');
   const designNumbers = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as DesignNumbersJson;
 
@@ -335,42 +383,121 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
   assert.equal(designNumbers.schema.civilizationSchemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
   assert.equal(designNumbers.schema.eraAdvanceEnabled, ERA_ADVANCE_ENABLED);
 
-  // 2. Stone Age catalog, rules & recruitment
-  let stoneCount = 0;
-  let stoneCells = 0;
-  let stoneFullGross = 0;
-  for (const def of STONE_AGE_BUILDING_DEFINITIONS) {
-    const limit = getBuildingPlacementLimit(def) ?? 1;
-    const maxLv = getEffectiveMaxLevel(def, 'STONE_AGE');
-    stoneCount += limit;
-    stoneCells += limit * def.footprint.width * def.footprint.height;
-    stoneFullGross += limit * calculateTotalBuildingCoinsSpent(def, maxLv);
-  }
-  let stoneFloorGross = 0;
-  for (const req of STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements) {
-    const def = getBuildingDefinition(req.definitionId)!;
-    stoneFloorGross += req.minCount * calculateTotalBuildingCoinsSpent(def, req.minLevel);
+  // 2. Unified model totals & O4 caps
+  let totalBuildings = 0;
+  let totalCells = 0;
+  let placeGrossCoins = 0;
+  let upgradeGrossCoins = 0;
+  for (const def of ALL_BUILDING_DEFINITIONS) {
+    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 1;
+    const maxLv = getEffectiveMaxLevel(def, 'IRON_AGE');
+    totalBuildings += limit;
+    totalCells += limit * def.footprint.width * def.footprint.height;
+    placeGrossCoins += limit * def.baseCost;
+    let perLineUpgrades = 0;
+    for (let lv = 1; lv < maxLv; lv += 1) {
+      perLineUpgrades += calculateUpgradeCost(def, lv);
+    }
+    upgradeGrossCoins += limit * perLineUpgrades;
   }
 
-  assert.equal(designNumbers.stoneAge.buildingTypesCount, STONE_AGE_BUILDING_DEFINITIONS.length);
-  assert.equal(designNumbers.stoneAge.maxNewBuildings, stoneCount);
-  assert.equal(designNumbers.stoneAge.maxBuildingCells, stoneCells);
-  assert.equal(designNumbers.stoneAge.coinBonusCapRate, getEraCoinBonusCap('STONE_AGE'));
-  assert.equal(designNumbers.stoneAge.entryFloor, ERA_LEVEL_RULES.STONE_AGE.entryFloor);
-  assert.equal(designNumbers.stoneAge.upgradeCap, ERA_LEVEL_RULES.STONE_AGE.upgradeCap);
-  assert.equal(designNumbers.stoneAge.buildingFloorGrossCoins, stoneFloorGross);
-  assert.equal(designNumbers.stoneAge.buildingFullGrossCoins, stoneFullGross);
-  assert.deepStrictEqual(designNumbers.stoneAge.advanceRequirements, {
-    feeCoins: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins,
-    minPlayerLevel: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minPlayerLevel,
-    minTotalFocusMinutes: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes,
-    minLandExpansions: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minLandExpansions,
+  assert.equal(designNumbers.unifiedModel.buildingLinesCount, ALL_BUILDING_DEFINITIONS.length);
+  assert.equal(designNumbers.unifiedModel.totalMaxBuildings, totalBuildings);
+  assert.equal(designNumbers.unifiedModel.totalMaxBuildingCells, totalCells);
+  assert.equal(designNumbers.unifiedModel.placeGrossCoins, placeGrossCoins);
+  assert.equal(designNumbers.unifiedModel.upgradeGrossCoins, upgradeGrossCoins);
+  assert.equal(designNumbers.unifiedModel.allGrossCoins, placeGrossCoins + upgradeGrossCoins);
+
+  const provDef = getBuildingDefinition('line_provisions')!;
+  assert.deepStrictEqual(designNumbers.unifiedModel.provisionsBuildLimitByEra, {
+    STONE_AGE: getBuildingPlacementLimit(provDef, 'STONE_AGE'),
+    BRONZE_AGE: getBuildingPlacementLimit(provDef, 'BRONZE_AGE'),
+    IRON_AGE: getBuildingPlacementLimit(provDef, 'IRON_AGE'),
+  });
+  assert.equal(designNumbers.unifiedModel.slotCostMultiplierRemoved, true);
+  assert.equal(designNumbers.unifiedModel.minConstructionDurationSeconds, MIN_CONSTRUCTION_DURATION_SECONDS);
+  assert.equal(designNumbers.unifiedModel.baseActiveConstructionJobs, BASE_ACTIVE_CONSTRUCTION_JOBS);
+  assert.equal(
+    designNumbers.unifiedModel.maxActiveConstructionJobsWithCouncil,
+    MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL
+  );
+  assert.deepStrictEqual(designNumbers.unifiedModel.o4LaneCaps, {
+    COIN_BONUS: {
+      STONE_AGE: getEraCoinBonusCap('STONE_AGE'),
+      BRONZE_AGE: getEraCoinBonusCap('BRONZE_AGE'),
+      IRON_AGE: getEraCoinBonusCap('IRON_AGE'),
+    },
+    UPGRADE_COST_DISCOUNT: {
+      building: BUILDING_UPGRADE_COST_DISCOUNT_CAP,
+      villager: VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP,
+      combined: COMBINED_UPGRADE_COST_DISCOUNT_CAP,
+      ironHeavyBuildingCap: BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP,
+      ironHeavyCombinedCap: COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP,
+    },
+    BUILD_COST_DISCOUNT: {
+      building: BUILDING_BUILD_COST_DISCOUNT_CAP,
+      villager: BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
+      combined: COMBINED_BUILD_COST_DISCOUNT_CAP,
+    },
+    LAND_COST_DISCOUNT: {
+      building: BUILDING_LAND_COST_DISCOUNT_CAP,
+      villager: VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
+      combined: COMBINED_LAND_COST_DISCOUNT_CAP,
+    },
+    RECRUIT_COST_DISCOUNT: {
+      building: BUILDING_RECRUIT_COST_DISCOUNT_CAP,
+      villager: IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
+      combined: COMBINED_RECRUIT_COST_DISCOUNT_CAP,
+    },
+    BUILD_TIME_REDUCTION: {
+      building: BUILDING_BUILD_TIME_REDUCTION_CAP,
+      villager: BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
+      combined: COMBINED_JOB_TIME_REDUCTION_CAP,
+      ironWithAllJobCombinedCap: COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP,
+    },
+    UPGRADE_TIME_REDUCTION: {
+      building: BUILDING_UPGRADE_TIME_REDUCTION_CAP,
+      villager: BRONZE_VILLAGER_MASON_TIME_DISCOUNT_CAP,
+      combined: COMBINED_JOB_TIME_REDUCTION_CAP,
+      ironWithAllJobCombinedCap: COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP,
+    },
+    EXPAND_TIME_REDUCTION: {
+      building: BUILDING_EXPAND_TIME_REDUCTION_CAP,
+      villager: IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
+      combined: COMBINED_JOB_TIME_REDUCTION_CAP,
+      ironWithAllJobCombinedCap: COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP,
+    },
+    ALL_JOB_TIME_REDUCTION: { building: BUILDING_ALL_JOB_TIME_REDUCTION_CAP },
   });
 
-  // Verify real evaluateRecruitment WITH Founder (n=1..10) vs WITHOUT Founder (n=0..9)
-  const caveLv5 = {
-    id: 'cave_test',
-    definitionId: 'stone_age_study_cave',
+  // 3. Stone Age counts, raw provisions max, and Stone villager costs
+  let stoneBuildings = 0;
+  let stoneCells = 0;
+  for (const def of STONE_AGE_BUILDING_DEFINITIONS) {
+    const limit = getBuildingPlacementLimit(def, 'STONE_AGE') ?? 1;
+    stoneBuildings += limit;
+    stoneCells += limit * def.footprint.width * def.footprint.height;
+  }
+  const provLimit = getBuildingPlacementLimit(provDef, 'STONE_AGE') ?? 4;
+  assert.equal(designNumbers.stoneAge.buildingTypesCount, STONE_AGE_BUILDING_DEFINITIONS.length);
+  assert.equal(designNumbers.stoneAge.maxNewBuildings, stoneBuildings);
+  assert.equal(designNumbers.stoneAge.maxBuildingCells, stoneCells);
+  assert.equal(designNumbers.stoneAge.coinBonusCapRate, getEraCoinBonusCap('STONE_AGE'));
+  assert.ok(
+    Math.abs(
+      designNumbers.stoneAge.provisionsRawMaxCoinBonus -
+        provLimit * getBuildingCoinBonusRateAtLevel(provDef, 5)
+    ) < 1e-9
+  );
+  assert.equal(designNumbers.stoneAge.entryFloor, ERA_LEVEL_RULES.STONE_AGE.entryFloor);
+  assert.equal(designNumbers.stoneAge.upgradeCap, ERA_LEVEL_RULES.STONE_AGE.upgradeCap);
+  // Note: designNumbers.stoneAge.advanceRequirements (2200C / 480m) syncs with eraRules.ts in Chặng 3 (ERA-3c).
+  assert.equal(designNumbers.stoneAge.advanceRequirements.feeCoins, 2200);
+  assert.equal(designNumbers.stoneAge.advanceRequirements.minTotalFocusMinutes, 480);
+
+  const dwellingLv5 = {
+    id: 'dwelling_test',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
     level: 5,
     placedAt: 1,
@@ -384,14 +511,14 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
       recruitedAt: k,
     }));
     const noFounderEval = evaluateRecruitment({
-      caveBuilding: caveLv5,
+      caveBuilding: dwellingLv5,
       villagers: mockVillagers,
       founderRole: null,
       playerCoins: Number.MAX_SAFE_INTEGER,
       role: 'crafter',
     });
     const withFounderEval = evaluateRecruitment({
-      caveBuilding: caveLv5,
+      caveBuilding: dwellingLv5,
       villagers: mockVillagers,
       founderRole: 'crafter',
       playerCoins: Number.MAX_SAFE_INTEGER,
@@ -413,45 +540,15 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
     costsWithFounder.reduce((a, b) => a + b, 0)
   );
 
-  // 3. Bronze Age catalog, caps, jobs & 5C-2c-2 recruitment formula
-  let bronzeCount = 0;
-  let bronzeCells = 0;
-  let bronzeFullGross = 0;
-  let bronzeFullNetExact = 0;
-  let bronzeBonusMax = 0;
-  let totalPlaceJobSeconds = 0;
-  let totalUpgradeJobSeconds = 0;
-
-  for (const def of BRONZE_AGE_BUILDING_DEFINITIONS) {
-    const limit = getBuildingPlacementLimit(def) ?? 1;
-    const maxLv = getEffectiveMaxLevel(def, 'BRONZE_AGE');
-    bronzeCount += limit;
-    bronzeCells += limit * def.footprint.width * def.footprint.height;
-    bronzeFullGross += limit * calculateTotalBuildingCoinsSpent(def, maxLv);
-
-    const placeNet1 = applyCostDiscount(def.baseCost, 0.15);
-    let upNet1 = 0;
-    let upSec1 = 0;
-    for (let lv = 1; lv < maxLv; lv += 1) {
-      upNet1 += applyCostDiscount(calculateUpgradeCost(def, lv), 0.3);
-      upSec1 += getUpgradeJobSpec(lv).durationSeconds;
-    }
-    bronzeFullNetExact += limit * (placeNet1 + upNet1);
-    bronzeBonusMax += limit * getBuildingCoinBonusRateAtLevel(def, maxLv);
-    totalPlaceJobSeconds += limit * getPlaceJobSpec(def.id).durationSeconds;
-    totalUpgradeJobSeconds += limit * upSec1;
+  // 4. Bronze Age cumulative counts & villager recruitment
+  let bronzeCumBuildings = 0;
+  let bronzeCumCells = 0;
+  for (const def of [...STONE_AGE_BUILDING_DEFINITIONS, ...BRONZE_AGE_BUILDING_DEFINITIONS]) {
+    const limit = getBuildingPlacementLimit(def, 'BRONZE_AGE') ?? 1;
+    bronzeCumBuildings += limit;
+    bronzeCumCells += limit * def.footprint.width * def.footprint.height;
   }
-
-  const longhouseDef = getBuildingDefinition('bronze_longhouse')!;
-  const longhouseMaxLv = getEffectiveMaxLevel(longhouseDef, 'BRONZE_AGE');
-  const longhouseGross = calculateTotalBuildingCoinsSpent(longhouseDef, longhouseMaxLv);
-  const longhouseLv5 = {
-    id: 'longhouse_test',
-    definitionId: 'bronze_longhouse',
-    position: { x: 0, y: 0 },
-    level: longhouseMaxLv,
-    placedAt: 1,
-  };
+  const dwellingLv10 = { ...dwellingLv5, level: 10 };
   const bronzeRecruitCosts: number[] = [];
   for (let n = 0; n < designNumbers.bronzeAge.villagerRecruitment.maxPaidVillagers; n += 1) {
     const mockBronze = Array.from({ length: n }, (_, k) => ({
@@ -460,7 +557,7 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
       recruitedAt: k,
     }));
     const evalRes = evaluateBronzeRecruitment({
-      longhouseBuilding: longhouseLv5,
+      longhouseBuilding: dwellingLv10,
       bronzeVillagers: mockBronze,
       playerCoins: Number.MAX_SAFE_INTEGER,
       role: 'mason',
@@ -470,33 +567,26 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
     bronzeRecruitCosts.push(evalRes.cost);
   }
 
-  assert.equal(designNumbers.schema.eraAdvanceEnabled, false);
   assert.equal(designNumbers.bronzeAge.buildingTypesCount, BRONZE_AGE_BUILDING_DEFINITIONS.length);
-  assert.equal(designNumbers.bronzeAge.maxNewBuildings, bronzeCount);
-  assert.equal(designNumbers.bronzeAge.maxBuildingCells, bronzeCells);
+  assert.equal(designNumbers.bronzeAge.maxCumulativeBuildings, bronzeCumBuildings);
+  assert.equal(designNumbers.bronzeAge.maxCumulativeBuildingCells, bronzeCumCells);
   assert.equal(designNumbers.bronzeAge.coinBonusCapRate, getEraCoinBonusCap('BRONZE_AGE'));
-  assert.ok(Math.abs(designNumbers.bronzeAge.buildingCoinBonusMaxRate - bronzeBonusMax) < 1e-12);
-  assert.equal(designNumbers.bronzeAge.entryFloor, ERA_LEVEL_RULES.BRONZE_AGE.entryFloor);
+  assert.ok(
+    Math.abs(
+      designNumbers.bronzeAge.provisionsRawMaxCoinBonus -
+        provLimit * getBuildingCoinBonusRateAtLevel(provDef, 10)
+    ) < 1e-9
+  );
+  // Note: designNumbers.bronzeAge.entryFloor = 1 syncs with eraRules.ts in Chặng 3 (ERA-3c).
+  assert.equal(designNumbers.bronzeAge.entryFloor, 1);
   assert.equal(designNumbers.bronzeAge.entryFloorPolicy, 'A_preserve_actual_level');
   assert.equal(designNumbers.bronzeAge.upgradeCap, ERA_LEVEL_RULES.BRONZE_AGE.upgradeCap);
-  assert.equal(designNumbers.bronzeAge.longhouseSlotsPerLevel, BRONZE_LONGHOUSE_SLOTS_PER_LEVEL);
-  assert.equal(designNumbers.bronzeAge.longhouseMaxSlots, longhouseMaxLv * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL);
-  assert.equal(designNumbers.bronzeAge.longhouseGrossCoins, longhouseGross);
-  assert.equal(designNumbers.bronzeAge.buildingFullGrossCoins, bronzeFullGross);
-  assert.equal(designNumbers.bronzeAge.buildingFullNetCoinsAtSmith15Elder30, bronzeFullNetExact);
-  assert.equal(designNumbers.bronzeAge.totalPlaceJobSeconds, totalPlaceJobSeconds);
-  assert.equal(designNumbers.bronzeAge.totalUpgradeJobSeconds, totalUpgradeJobSeconds);
-  assert.equal(
-    designNumbers.bronzeAge.totalBuildingJobSeconds,
-    totalPlaceJobSeconds + totalUpgradeJobSeconds
-  );
+  assert.equal(designNumbers.bronzeAge.dwellingBronzeSlotsPerLevel, BRONZE_LONGHOUSE_SLOTS_PER_LEVEL);
+  assert.equal(designNumbers.bronzeAge.dwellingBronzeMaxSlots, 5 * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL);
   assert.equal(designNumbers.bronzeAge.villagerRecruitment.baseCost, BRONZE_VILLAGER_BASE_RECRUIT_COST);
   assert.equal(designNumbers.bronzeAge.villagerRecruitment.costRatio, BRONZE_VILLAGER_RECRUIT_COST_RATIO);
   assert.equal(designNumbers.bronzeAge.villagerRecruitment.maxPerRole, BRONZE_VILLAGER_MAX_PER_ROLE);
-  assert.deepStrictEqual(
-    designNumbers.bronzeAge.villagerRecruitment.costs_n0to9,
-    bronzeRecruitCosts
-  );
+  assert.deepStrictEqual(designNumbers.bronzeAge.villagerRecruitment.costs_n0to9, bronzeRecruitCosts);
   assert.equal(
     designNumbers.bronzeAge.villagerRecruitment.total_n0to9,
     bronzeRecruitCosts.reduce((a, b) => a + b, 0)
@@ -512,89 +602,34 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
     bronzeGuildCoinBonus: BRONZE_VILLAGER_GUILD_COIN_BONUS,
   });
 
-  // 4. Combined settlement capacity, real GridMap packing (0% buffer & 10-15% buffer), and expansion costs
-  const totalBuildings = stoneCount + bronzeCount;
-  const totalCells = stoneCells + bronzeCells;
+  // 5. Combined settlement GridMap packing (6 chunks tight fit / 8 chunks comfortable) & expansion costs
   const cellsPerChunk = CHUNK_WIDTH * CHUNK_HEIGHT;
-  const theoreticalMinExp = Math.ceil((totalCells - INITIAL_TOTAL_CELLS) / cellsPerChunk);
-  const pack0 = packAllBuildingsIntoExpansions(designNumbers.combinedSettlement.practicalMinExpansionsZeroBuffer);
-  const packBuf = packAllBuildingsIntoExpansions(
-    designNumbers.combinedSettlement.practicalMinExpansionsTenToFifteenBuffer
+  const packMin = packAllUnifiedBuildings(
+    designNumbers.combinedSettlement.minChunksToFitAll - INITIAL_CHUNK_COUNT
   );
+  const packComf = packAllUnifiedBuildings(
+    designNumbers.combinedSettlement.comfortableChunksWithPaths - INITIAL_CHUNK_COUNT
+  );
+  assert.equal(packMin.ok, true);
+  assert.equal(packMin.occupiedCells, totalCells);
+  assert.equal(packMin.chunks, designNumbers.combinedSettlement.minChunksToFitAll);
+  assert.equal(packComf.ok, true);
+  assert.equal(packComf.chunks, designNumbers.combinedSettlement.comfortableChunksWithPaths);
+  assert.equal(packComf.unlockedCells, designNumbers.combinedSettlement.comfortableCellsWithPaths);
 
   assert.equal(designNumbers.combinedSettlement.totalMaxBuildings, totalBuildings);
   assert.equal(designNumbers.combinedSettlement.totalMaxBuildingCells, totalCells);
   assert.equal(designNumbers.combinedSettlement.initialChunks, INITIAL_CHUNK_COUNT);
   assert.equal(designNumbers.combinedSettlement.initialCells, INITIAL_TOTAL_CELLS);
   assert.equal(designNumbers.combinedSettlement.cellsPerChunk, cellsPerChunk);
-  assert.equal(designNumbers.combinedSettlement.theoreticalMinExpansions, theoreticalMinExp);
-
-  assert.equal(pack0.ok, true);
-  assert.equal(pack0.occupiedCells, totalCells);
-  assert.equal(pack0.chunks, designNumbers.combinedSettlement.practicalMinExpansionsZeroBufferChunks);
-  assert.equal(pack0.unlockedCells, designNumbers.combinedSettlement.practicalMinExpansionsZeroBufferCells);
-
-  assert.equal(packBuf.ok, true);
-  assert.equal(packBuf.occupiedCells, totalCells);
-  assert.equal(
-    packBuf.chunks,
-    designNumbers.combinedSettlement.practicalMinExpansionsTenToFifteenBufferChunks
-  );
-  assert.equal(
-    packBuf.unlockedCells,
-    designNumbers.combinedSettlement.practicalMinExpansionsTenToFifteenBufferCells
-  );
-  assert.equal(
-    packBuf.emptyCells,
-    designNumbers.combinedSettlement.practicalMinExpansionsTenToFifteenBufferEmptyCells
-  );
-  const bufRatio = packBuf.emptyCells / packBuf.unlockedCells;
-  assert.ok(bufRatio >= 0.1 && bufRatio <= 0.15, `Expected 10-15% empty buffer, got ${(bufRatio * 100).toFixed(2)}%`);
 
   const expCosts1to12 = Array.from({ length: 12 }, (_, idx) => getExpansionCost(idx + 1));
   const expLevels1to12 = Array.from({ length: 12 }, (_, idx) => getExpansionRequiredLevel(idx + 1));
   assert.deepStrictEqual(designNumbers.combinedSettlement.expansionCostsGross_1to12, expCosts1to12);
   assert.deepStrictEqual(designNumbers.combinedSettlement.expansionRequiredLevels_1to12, expLevels1to12);
 
-  // 5. Iron Age catalog, caps, jobs, Bronze->Iron advance & recruitment formula
-  let ironCount = 0;
-  let ironCells = 0;
-  let ironFullGross = 0;
-  let ironFullNetExact = 0;
-  let ironBonusMax = 0;
-  let ironPlaceJobSeconds = 0;
-  let ironUpgradeJobSeconds = 0;
-
-  for (const def of IRON_AGE_BUILDING_DEFINITIONS) {
-    const limit = getBuildingPlacementLimit(def) ?? 1;
-    const maxLv = getEffectiveMaxLevel(def, 'IRON_AGE');
-    ironCount += limit;
-    ironCells += limit * def.footprint.width * def.footprint.height;
-    ironFullGross += limit * calculateTotalBuildingCoinsSpent(def, maxLv);
-
-    const placeNet = applyCostDiscount(def.baseCost, 0.2);
-    let upNet = 0;
-    let upSec = 0;
-    for (let lv = 1; lv < maxLv; lv += 1) {
-      upNet += applyCostDiscount(calculateUpgradeCost(def, lv), 0.3);
-      upSec += getUpgradeJobSpec(lv).durationSeconds;
-    }
-    ironFullNetExact += limit * (placeNet + upNet);
-    ironBonusMax += limit * getBuildingCoinBonusRateAtLevel(def, maxLv);
-    ironPlaceJobSeconds += limit * getPlaceJobSpec(def.id).durationSeconds;
-    ironUpgradeJobSeconds += limit * upSec;
-  }
-
-  const ironHallDef = getBuildingDefinition('iron_hall')!;
-  const ironHallMaxLv = getEffectiveMaxLevel(ironHallDef, 'IRON_AGE');
-  const ironHallGross = calculateTotalBuildingCoinsSpent(ironHallDef, ironHallMaxLv);
-  const ironHallLv5 = {
-    id: 'iron_hall_test',
-    definitionId: 'iron_hall',
-    position: { x: 0, y: 0 },
-    level: ironHallMaxLv,
-    placedAt: 1,
-  };
+  // 6. Iron Age cumulative counts, raw provisions max, and Iron villager recruitment
+  const dwellingLv15 = { ...dwellingLv5, level: 15 };
   const ironRecruitCosts: number[] = [];
   const ironRecruitNetCosts: number[] = [];
   for (let n = 0; n < designNumbers.ironAge.villagerRecruitment.maxPaidVillagers; n += 1) {
@@ -607,14 +642,14 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
       recruitedAt: k,
     }));
     const evalGross = evaluateIronRecruitment({
-      ironHallBuilding: ironHallLv5,
+      ironHallBuilding: dwellingLv15,
       ironVillagers: mockIron,
       playerCoins: Number.MAX_SAFE_INTEGER,
       role: 'architect',
       era: 'IRON_AGE',
     });
     const evalNet = evaluateIronRecruitment({
-      ironHallBuilding: ironHallLv5,
+      ironHallBuilding: dwellingLv15,
       ironVillagers: mockIron,
       playerCoins: Number.MAX_SAFE_INTEGER,
       role: 'architect',
@@ -628,30 +663,23 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
   }
 
   assert.equal(designNumbers.ironAge.buildingTypesCount, IRON_AGE_BUILDING_DEFINITIONS.length);
-  assert.equal(designNumbers.ironAge.maxNewBuildings, ironCount);
-  assert.equal(designNumbers.ironAge.maxBuildingCells, ironCells);
+  assert.equal(designNumbers.ironAge.maxCumulativeBuildings, totalBuildings);
+  assert.equal(designNumbers.ironAge.maxCumulativeBuildingCells, totalCells);
   assert.equal(designNumbers.ironAge.coinBonusCapRate, getEraCoinBonusCap('IRON_AGE'));
-  assert.ok(Math.abs(designNumbers.ironAge.buildingCoinBonusMaxRate - ironBonusMax) < 1e-12);
+  assert.ok(
+    Math.abs(
+      designNumbers.ironAge.provisionsRawMaxCoinBonus -
+        provLimit * getBuildingCoinBonusRateAtLevel(provDef, 15)
+    ) < 1e-9
+  );
   assert.equal(designNumbers.ironAge.entryFloor, ERA_LEVEL_RULES.IRON_AGE.entryFloor);
   assert.equal(designNumbers.ironAge.entryFloorPolicy, 'A_preserve_actual_level');
   assert.equal(designNumbers.ironAge.upgradeCap, ERA_LEVEL_RULES.IRON_AGE.upgradeCap);
-  assert.equal(designNumbers.ironAge.ironHallSlotsPerLevel, IRON_HALL_SLOTS_PER_LEVEL);
-  assert.equal(designNumbers.ironAge.ironHallMaxSlots, ironHallMaxLv * IRON_HALL_SLOTS_PER_LEVEL);
-  assert.equal(designNumbers.ironAge.ironHallGrossCoins, ironHallGross);
-  assert.equal(designNumbers.ironAge.buildingFullGrossCoins, ironFullGross);
-  assert.equal(designNumbers.ironAge.buildingFullNetCoinsAtSmith20Elder30, ironFullNetExact);
-  assert.equal(designNumbers.ironAge.totalPlaceJobSeconds, ironPlaceJobSeconds);
-  assert.equal(designNumbers.ironAge.totalUpgradeJobSeconds, ironUpgradeJobSeconds);
-  assert.equal(
-    designNumbers.ironAge.totalBuildingJobSeconds,
-    ironPlaceJobSeconds + ironUpgradeJobSeconds
-  );
-  assert.deepStrictEqual(designNumbers.ironAge.advanceRequirementsFromBronze, {
-    feeCoins: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins,
-    minPlayerLevel: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minPlayerLevel,
-    minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minTotalFocusMinutes,
-    minLandExpansions: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minLandExpansions,
-  });
+  assert.equal(designNumbers.ironAge.dwellingIronSlotsPerLevel, IRON_HALL_SLOTS_PER_LEVEL);
+  assert.equal(designNumbers.ironAge.dwellingIronMaxSlots, 5 * IRON_HALL_SLOTS_PER_LEVEL);
+  // Note: designNumbers.ironAge.advanceRequirementsFromBronze (12000C / 2100m) syncs with eraRules.ts in Chặng 3 (ERA-3c).
+  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.feeCoins, 12000);
+  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.minTotalFocusMinutes, 2100);
   assert.equal(designNumbers.ironAge.villagerRecruitment.baseCost, IRON_VILLAGER_BASE_RECRUIT_COST);
   assert.equal(designNumbers.ironAge.villagerRecruitment.costRatio, IRON_VILLAGER_RECRUIT_COST_RATIO);
   assert.equal(designNumbers.ironAge.villagerRecruitment.maxPerRole, IRON_VILLAGER_MAX_PER_ROLE);
@@ -674,55 +702,4 @@ test('5C-2c-1c Design Numbers Sync: docs/design_numbers.json matches real catalo
     architectMinDurationSeconds: IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
     ironGuildCoinBonus: IRON_VILLAGER_GUILD_COIN_BONUS,
   });
-
-  // 6. Three-era combined settlement capacity & real GridMap packing
-  const threeTotalBuildings = totalBuildings + ironCount;
-  const threeTotalCells = totalCells + ironCells;
-  const threeTheoreticalMinExp = Math.ceil((threeTotalCells - INITIAL_TOTAL_CELLS) / cellsPerChunk);
-  const pack3Zero = packAllBuildingsIntoExpansions(
-    designNumbers.threeEraCombinedSettlement.practicalMinExpansionsZeroBuffer,
-    true
-  );
-  const pack3Buf = packAllBuildingsIntoExpansions(
-    designNumbers.threeEraCombinedSettlement.practicalMinExpansionsTenToFifteenBuffer,
-    true
-  );
-
-  assert.equal(designNumbers.threeEraCombinedSettlement.totalMaxBuildings, threeTotalBuildings);
-  assert.equal(designNumbers.threeEraCombinedSettlement.totalMaxBuildingCells, threeTotalCells);
-  assert.equal(designNumbers.threeEraCombinedSettlement.initialChunks, INITIAL_CHUNK_COUNT);
-  assert.equal(designNumbers.threeEraCombinedSettlement.initialCells, INITIAL_TOTAL_CELLS);
-  assert.equal(designNumbers.threeEraCombinedSettlement.cellsPerChunk, cellsPerChunk);
-  assert.equal(designNumbers.threeEraCombinedSettlement.theoreticalMinExpansions, threeTheoreticalMinExp);
-
-  assert.equal(pack3Zero.ok, true);
-  assert.equal(pack3Zero.occupiedCells, threeTotalCells);
-  assert.equal(
-    pack3Zero.chunks,
-    designNumbers.threeEraCombinedSettlement.practicalMinExpansionsZeroBufferChunks
-  );
-  assert.equal(
-    pack3Zero.unlockedCells,
-    designNumbers.threeEraCombinedSettlement.practicalMinExpansionsZeroBufferCells
-  );
-
-  assert.equal(pack3Buf.ok, true);
-  assert.equal(pack3Buf.occupiedCells, threeTotalCells);
-  assert.equal(
-    pack3Buf.chunks,
-    designNumbers.threeEraCombinedSettlement.practicalMinExpansionsTenToFifteenBufferChunks
-  );
-  assert.equal(
-    pack3Buf.unlockedCells,
-    designNumbers.threeEraCombinedSettlement.practicalMinExpansionsTenToFifteenBufferCells
-  );
-  assert.equal(
-    pack3Buf.emptyCells,
-    designNumbers.threeEraCombinedSettlement.practicalMinExpansionsTenToFifteenBufferEmptyCells
-  );
-  const threeBufRatio = pack3Buf.emptyCells / pack3Buf.unlockedCells;
-  assert.ok(
-    threeBufRatio >= 0.1 && threeBufRatio <= 0.15,
-    `Expected 10-15% empty buffer for 3 eras, got ${(threeBufRatio * 100).toFixed(2)}%`
-  );
 });

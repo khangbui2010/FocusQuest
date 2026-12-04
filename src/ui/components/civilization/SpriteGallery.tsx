@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { STONE_AGE_BUILDING_DEFINITIONS } from '../../../core/civilization/buildingCatalog.ts';
-import { REUSED_TINY_TOWN_TILES } from './spriteData.ts';
+import { UNIFIED_BUILDING_LINES } from '../../../core/civilization/buildingCatalog.ts';
+import { REUSED_TINY_TOWN_TILES, STONE_AGE_SPRITE_DATA } from './spriteData.ts';
 import {
   BRONZE_AGE_BUILDING_IDS,
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
@@ -10,6 +10,7 @@ import {
   CONSTRUCTION_SPRITE_STAGES,
   ClockTileIcon,
   EraToolTileIcon,
+  PLACEHOLDER_BUILDING_SKINS,
   PixelSprite,
   TileImage,
   VILLAGER_ANIMATIONS,
@@ -18,9 +19,9 @@ import {
   VILLAGER_SHEET_COLUMNS,
   VillagerAnimationName,
   VillagerSprite,
+  getAllBuildingSpritesForLine,
   getBronzeBuildingSprite,
   getBronzeVillagerSheetUrl,
-  getBuildingSprite,
   getTerrainTile,
 } from './spriteRegistry.ts';
 import type { ToolKind } from './constructionTools.ts';
@@ -294,69 +295,141 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
           </div>
         </section>
 
-        {/* Section 2: All 6 Stone Age Buildings at 1x, 2x, 4x */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {STONE_AGE_BUILDING_DEFINITIONS.map((def) => {
-            const sprite = getBuildingSprite(def.id);
-            if (!sprite) return null;
+        {/* Section 2A: Unified 10 Building Lines × 23 SkinBand Slots (11 Reused + 12 Placeholders) */}
+        <section
+          data-testid="gallery-unified-lines"
+          className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold">
+                ERA-3 Unified Building Lines ({UNIFIED_BUILDING_LINES.length} Lines ·{' '}
+                {PLACEHOLDER_BUILDING_SKINS.length} Placeholder Skins Documented)
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Single-point (lineId, level) SkinBand resolution using 11 reused matrices + 12 temporary matching-footprint fallbacks.
+              </p>
+            </div>
+          </div>
 
-            return (
-              <div
-                key={def.id}
-                data-testid={`gallery-building-${def.id}`}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {def.name}
-                    </h3>
-                    <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      {`${def.id} · ${def.footprint.width}×${def.footprint.height} cells (${sprite.width}×${sprite.height}px)`}
-                    </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {UNIFIED_BUILDING_LINES.map((def) => {
+              const bandResolutions = getAllBuildingSpritesForLine(def.id);
+              return (
+                <div
+                  key={def.id}
+                  data-testid={`gallery-unified-line-${def.id}`}
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2.5 bg-slate-50/50 dark:bg-slate-800/30"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        {def.name}
+                      </h3>
+                      <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                        {`${def.id} · ${def.footprint.width}×${def.footprint.height} · Max Lv.${def.maxLevel}`}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                      {def.era}
+                    </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
-                    {def.category}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-end gap-5 pt-1">
-                  {SCALES.map((scale) => {
-                    const scaledW = sprite.width * scale;
-                    const scaledH = sprite.height * scale;
-                    return (
-                      <div key={scale} className="space-y-1">
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                          {`${scale}× (${scaledW}×${scaledH})`}
+                  <div className="flex flex-wrap items-end gap-4">
+                    {bandResolutions.map((res) => (
+                      <div key={res.slotKey} className="space-y-1">
+                        <div className="flex items-center gap-1 text-[10px] font-mono text-slate-600 dark:text-slate-300">
+                          <span>{res.bandId}</span>
+                          {res.isPlaceholder ? (
+                            <span className="px-1 py-0.2 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[9px]">
+                              Placeholder → {res.fallbackSpriteId}
+                            </span>
+                          ) : (
+                            <span className="px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-[9px]">
+                              Reused
+                            </span>
+                          )}
                         </div>
-                        <div
-                          style={{
-                            width: scaledW,
-                            height: scaledH,
-                            backgroundColor: '#84c669',
-                          }}
-                          className="rounded border border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden"
-                        >
-                          <PixelSprite
-                            sprite={sprite}
-                            width={scaledW}
-                            height={scaledH}
-                            ariaLabel={`${def.name} ${scale}x`}
-                          />
-                        </div>
+                        {res.sprite && (
+                          <div
+                            style={{
+                              width: res.sprite.width * 2,
+                              height: res.sprite.height * 2,
+                              backgroundColor: '#84c669',
+                            }}
+                            className="rounded border border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden"
+                          >
+                            <PixelSprite
+                              sprite={res.sprite}
+                              width={res.sprite.width * 2}
+                              height={res.sprite.height * 2}
+                              ariaLabel={`${res.expectedLabelEn} 2x`}
+                            />
+                          </div>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-
-                {sprite.reusedTiles.length > 0 && (
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2">
-                    Tiny Town ref: {sprite.reusedTiles.map((r) => `#${r.tileIndex}`).join(', ')}
+                    ))}
                   </div>
-                )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Section 2B: All 6 Legacy Stone Age Pixel Matrices at 1x, 2x, 4x */}
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {Object.values(STONE_AGE_SPRITE_DATA).map((sprite) => (
+            <div
+              key={sprite.id}
+              data-testid={`gallery-building-${sprite.id}`}
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {sprite.id}
+                  </h3>
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    {`${sprite.width / 16}×${sprite.height / 16} cells (${sprite.width}×${sprite.height}px)`}
+                  </p>
+                </div>
               </div>
-            );
-          })}
+
+              <div className="flex flex-wrap items-end gap-5 pt-1">
+                {SCALES.map((scale) => {
+                  const scaledW = sprite.width * scale;
+                  const scaledH = sprite.height * scale;
+                  return (
+                    <div key={scale} className="space-y-1">
+                      <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                        {`${scale}× (${scaledW}×${scaledH})`}
+                      </div>
+                      <div
+                        style={{
+                          width: scaledW,
+                          height: scaledH,
+                          backgroundColor: '#84c669',
+                        }}
+                        className="rounded border border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden"
+                      >
+                        <PixelSprite
+                          sprite={sprite}
+                          width={scaledW}
+                          height={scaledH}
+                          ariaLabel={`${sprite.id} ${scale}x`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {sprite.reusedTiles.length > 0 && (
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-2">
+                  Tiny Town ref: {sprite.reusedTiles.map((r) => `#${r.tileIndex}`).join(', ')}
+                </div>
+              )}
+            </div>
+          ))}
         </section>
 
         {/* Section 3: Stage 4a-2 (V2) Assembled Canopy Forest Blocks + Unlocked vs Locked Landscape */}
@@ -814,21 +887,18 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
             </div>
           </div>
 
-          {/* 4 Construction Stages for 5 Timed Buildings */}
+          {/* 4 Construction Stages for 5 Timed Stone Sprites */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {STONE_AGE_BUILDING_DEFINITIONS.filter((def) =>
-              Boolean(CONSTRUCTION_SPRITE_STAGES[def.id])
-            ).map((def) => {
-              const stages = CONSTRUCTION_SPRITE_STAGES[def.id];
+            {Object.entries(CONSTRUCTION_SPRITE_STAGES).map(([spriteId, stages]) => {
               return (
                 <div
-                  key={def.id}
-                  data-testid={`gallery-construction-${def.id}`}
+                  key={spriteId}
+                  data-testid={`gallery-construction-${spriteId}`}
                   className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2 bg-slate-50/50 dark:bg-slate-800/30"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                      {def.name}
+                      {spriteId}
                     </h3>
                     <span className="text-[10px] font-mono text-slate-500">
                       {`${stages[0].width}×${stages[0].height}px · 4 stages`}
@@ -846,7 +916,7 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                             sprite={stageMatrix}
                             width={stageMatrix.width}
                             height={stageMatrix.height}
-                            ariaLabel={`${def.name} stage ${idx}`}
+                            ariaLabel={`${spriteId} stage ${idx}`}
                           />
                         </div>
                       </div>
