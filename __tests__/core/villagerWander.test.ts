@@ -57,7 +57,7 @@ test('Villager Wander Engine (V3): strictly deterministic over 250 ticks for ide
   };
   const campfire: BuildingInstance = {
     id: 'fire-1',
-    definitionId: 'stone_age_campfire',
+    definitionId: 'line_hearth',
     position: { x: 5, y: 2 },
     level: 1,
     placedAt: 200,
@@ -101,14 +101,14 @@ test('Villager Wander Engine (V3): zero building collisions, zero locked cells, 
   };
   const hut: BuildingInstance = {
     id: 'hut-1',
-    definitionId: 'stone_age_elder_hut',
+    definitionId: 'line_wisdom',
     position: { x: 4, y: 1 },
     level: 1,
     placedAt: 200,
   };
   const campfire: BuildingInstance = {
     id: 'fire-1',
-    definitionId: 'stone_age_campfire',
+    definitionId: 'line_hearth',
     position: { x: -2, y: 2 },
     level: 1,
     placedAt: 300,
@@ -191,14 +191,14 @@ test('Villager Wander Engine (V3): weighted attractors bias trajectories signifi
   };
   const campfire: BuildingInstance = {
     id: 'fire-1',
-    definitionId: 'stone_age_campfire',
+    definitionId: 'line_hearth',
     position: { x: 6, y: 6 },
     level: 1,
     placedAt: 200,
   };
   const totem: BuildingInstance = {
     id: 'totem-1',
-    definitionId: 'stone_age_totem',
+    definitionId: 'line_monument',
     position: { x: 1, y: 6 },
     level: 1,
     placedAt: 300,
@@ -210,10 +210,10 @@ test('Villager Wander Engine (V3): weighted attractors bias trajectories signifi
   const buildings = [cave, campfire, totem];
   const attractors = getWanderAttractors(buildings, map);
   const maxCampfireWeight = Math.max(
-    ...attractors.filter((a) => a.definitionId === 'stone_age_campfire').map((a) => a.weight)
+    ...attractors.filter((a) => a.definitionId === 'line_hearth').map((a) => a.weight)
   );
   const maxTotemWeight = Math.max(
-    ...attractors.filter((a) => a.definitionId === 'stone_age_totem').map((a) => a.weight)
+    ...attractors.filter((a) => a.definitionId === 'line_monument').map((a) => a.weight)
   );
   assert.ok(maxCampfireWeight > maxTotemWeight);
 
@@ -338,7 +338,7 @@ test('Villager Wander Engine (V3): getSpawnCell & syncWanderStates spawn new vil
   // Now recruit v3 while existing villagers are away on the map AND place a campfire directly on vil-1's cell (5,2)!
   const campfireOnV1: BuildingInstance = {
     id: 'fire-overlap',
-    definitionId: 'stone_age_campfire',
+    definitionId: 'line_hearth',
     position: { x: 5, y: 2 },
     level: 1,
     placedAt: 250,
@@ -387,7 +387,7 @@ test('Villager Wander Engine (V3): pure static checks — zero Date.now(), zero 
   const path = await import('node:path');
   const { CURRENT_SCHEMA_VERSION } = await import('../../src/storage/migrations/migrationRunner.ts');
 
-  assert.equal(CURRENT_SCHEMA_VERSION, 7);
+  assert.equal(CURRENT_SCHEMA_VERSION, 8);
 
   const stripComments = (src: string) =>
     src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');

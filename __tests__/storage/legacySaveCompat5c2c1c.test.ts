@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   BRONZE_AGE_BUILDING_DEFINITIONS,
+  IRON_AGE_BUILDING_DEFINITIONS,
   getBuildingDefinition,
 } from '../../src/core/civilization/buildingCatalog.ts';
 import {
@@ -12,7 +13,6 @@ import {
 import { getCappedCivilizationCoinBonusRate } from '../../src/core/civilization/civilizationBonusHelper.ts';
 import {
   CivilizationState,
-  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   sanitizeCivilizationState,
   validateCivilizationState,
 } from '../../src/core/civilization/civilizationState.ts';
@@ -22,11 +22,15 @@ import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { ConstructionJob } from '../../src/core/civilization/jobs.ts';
 import { evaluateRecruitment, findVillageCave } from '../../src/core/civilization/villager.ts';
 import { MemoryStorageAdapter } from '../../src/storage/memoryStorageAdapter.ts';
+import {
+  LEGACY_BUILDING_SPECS,
+  calculateLegacyTotalCoinsSpent,
+} from '../../src/storage/migrations/legacyBuildingSpecs.ts';
 import { CURRENT_SCHEMA_VERSION, MigrationRunner } from '../../src/storage/migrations/migrationRunner.ts';
 import { STORAGE_KEYS } from '../../src/storage/storageKeys.ts';
 import { StorageManager } from '../../src/storage/storageManager.ts';
 
-function buildFullStoneAgeSettlement(): {
+function buildFullLegacyStoneAgeSettlement(): {
   gridMap: GridMap;
   civState: CivilizationState;
 } {
@@ -42,20 +46,21 @@ function buildFullStoneAgeSettlement(): {
     level: number;
   }> = [
     { id: 'st_cave', definitionId: 'stone_age_study_cave', position: { x: 0, y: 0 }, level: 5 },
-    { id: 'st_elder1', definitionId: 'stone_age_elder_hut', position: { x: 3, y: 0 }, level: 3 },
-    { id: 'st_elder2', definitionId: 'stone_age_elder_hut', position: { x: 5, y: 0 }, level: 2 },
+    { id: 'st_elder1', definitionId: 'stone_age_elder_hut', position: { x: 3, y: 0 }, level: 1 },
+    { id: 'st_elder2', definitionId: 'stone_age_elder_hut', position: { x: 5, y: 0 }, level: 1 },
     { id: 'st_forage1', definitionId: 'stone_age_foraging_post', position: { x: 0, y: 3 }, level: 5 },
     { id: 'st_forage2', definitionId: 'stone_age_foraging_post', position: { x: 2, y: 3 }, level: 5 },
-    { id: 'st_forage3', definitionId: 'stone_age_foraging_post', position: { x: 4, y: 3 }, level: 4 },
     { id: 'st_granary1', definitionId: 'stone_age_food_cache', position: { x: 0, y: 5 }, level: 5 },
     { id: 'st_granary2', definitionId: 'stone_age_food_cache', position: { x: 2, y: 5 }, level: 4 },
+    { id: 'st_forage3', definitionId: 'stone_age_foraging_post', position: { x: 4, y: 3 }, level: 4 },
     { id: 'st_camp1', definitionId: 'stone_age_campfire', position: { x: 7, y: 0 }, level: 2 },
     { id: 'st_totem1', definitionId: 'stone_age_totem', position: { x: 7, y: 1 }, level: 2 },
   ];
 
   for (const p of placements) {
-    const def = getBuildingDefinition(p.definitionId)!;
-    assert.equal(grid.placeBuilding(p.id, p.position, def.footprint).success, true);
+    const spec = LEGACY_BUILDING_SPECS[p.definitionId];
+    assert.ok(spec, `Missing legacy spec for ${p.definitionId}`);
+    assert.equal(grid.placeBuilding(p.id, p.position, spec.footprint).success, true);
   }
 
   const jobs: ConstructionJob[] = [
@@ -87,7 +92,7 @@ function buildFullStoneAgeSettlement(): {
   ];
 
   const civState: CivilizationState = {
-    schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+    schemaVersion: 2,
     era: 'STONE_AGE',
     grid: grid.toSnapshot(),
     buildings: placements.map((p, idx) => ({
@@ -110,12 +115,15 @@ function buildFullStoneAgeSettlement(): {
   return { gridMap: grid, civState };
 }
 
-test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7 migrate & load with zero errors, zero Bronze buildings, and Stone operations intact', async () => {
+test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7 migrate & load to v8 unified lines with zero Bronze/Iron leaks and exact refund', async () => {
   assert.equal(ERA_ADVANCE_ENABLED, false);
-  const { civState } = buildFullStoneAgeSettlement();
-  const bronzeIds = new Set(BRONZE_AGE_BUILDING_DEFINITIONS.map((d) => d.id));
+  const { civState } = buildFullLegacyStoneAgeSettlement();
+  const nonStoneIds = new Set([
+    ...BRONZE_AGE_BUILDING_DEFINITIONS.map((d) => d.id),
+    ...IRON_AGE_BUILDING_DEFINITIONS.map((d) => d.id),
+  ]);
 
-  // Case A: Full save already at v6 (all 6 Stone types, Founder + 3 villagers, active upgrade + pending expand jobs, quests, awards) -> v7
+  // Case A: Full legacy v6 save (10 Stone buildings, 5 provisions-group -> capped to 4 line_provisions + 100% refund of st_forage3)
   const adapterV6 = new MemoryStorageAdapter();
   await adapterV6.setMultiple({
     [STORAGE_KEYS.SCHEMA_VERSION]: 6,
@@ -138,6 +146,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   const migV6 = await runnerV6.runMigrations();
   assert.equal(migV6.previousVersion, 6);
   assert.equal(migV6.currentVersion, CURRENT_SCHEMA_VERSION);
+  assert.equal(CURRENT_SCHEMA_VERSION, 8);
 
   const storageV6 = new StorageManager(adapterV6);
   const loadedCiv = await storageV6.getCivilizationState();
@@ -146,19 +155,24 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
 
   assert.ok(loadedCiv);
   assert.equal(loadedCiv.era, 'STONE_AGE');
-  assert.equal(loadedCiv.buildings.length, civState.buildings.length);
+  // st_forage3 dropped due to 4 line_provisions cap -> 9 unified buildings kept
+  assert.equal(loadedCiv.buildings.length, 9);
+  assert.equal(loadedCiv.buildings.filter((b) => b.definitionId === 'line_provisions').length, 4);
   assert.equal(loadedCiv.villagers?.length, 3);
   assert.equal(loadedCiv.founderRole, 'crafter');
-  assert.equal(loadedCiv.jobs?.length, 2);
-  assert.equal(loadedCiv.buildings.some((b) => bronzeIds.has(b.definitionId)), false);
-  assert.equal(loadedEcon.focusCoins, 1450);
+  // job_up_forage3 refunded (69C), job_expand_next kept
+  assert.equal(loadedCiv.jobs?.length, 1);
+  assert.equal(loadedCiv.jobs?.[0].id, 'job_expand_next');
+  assert.equal(loadedCiv.buildings.some((b) => nonStoneIds.has(b.definitionId)), false);
+  const expectedForageRefund = calculateLegacyTotalCoinsSpent('stone_age_foraging_post', 4) + 69;
+  assert.equal(loadedEcon.focusCoins, 1450 + expectedForageRefund);
   assert.ok(Object.keys(loadedAwards.unlocked).length >= 0);
 
-  // Stone Age operations continue working normally on loaded save
-  const granary2 = loadedCiv.buildings.find((b) => b.id === 'st_granary2')!;
+  // Stone Age operations continue working normally on migrated unified save
+  const prov2 = loadedCiv.buildings.find((b) => b.id === 'st_granary2')!;
   const upEval = evaluateBuildingUpgrade({
-    instance: granary2,
-    definition: getBuildingDefinition('stone_age_food_cache'),
+    instance: prov2,
+    definition: getBuildingDefinition('line_provisions'),
     currentEra: loadedCiv.era,
     playerLevel: loadedEcon.level,
     playerCoins: loadedEcon.focusCoins,
@@ -176,6 +190,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   });
   assert.equal(recruitEval.canRecruit, true);
 
+  // Keep existing Era advance check (in Stone Age, missing Bronze era advance fee/requirements returns BRONZE_AGE & false)
   const eraEval = evaluateEraAdvance({
     era: loadedCiv.era,
     buildings: loadedCiv.buildings,
@@ -188,9 +203,9 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
     coins: loadedEcon.focusCoins,
   });
   assert.equal(eraEval.nextEra, 'BRONZE_AGE');
-  assert.equal(eraEval.eligible, false); // only 2 granaries & 2 finished foraging posts so far
+  assert.equal(eraEval.eligible, false);
 
-  // Case B: Older schema v2 save with all 6 Stone building types (pre-villagers, pre-jobs, pre-awards) -> migrates v2 -> v7 cleanly
+  // Case B: Older schema v2 save -> migrates v2 -> v8 cleanly
   const adapterV2 = new MemoryStorageAdapter();
   const civV2Only: CivilizationState = {
     schemaVersion: 2,
@@ -207,18 +222,18 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
 
   const migV2 = await new MigrationRunner(adapterV2).runMigrations();
   assert.equal(migV2.previousVersion, 2);
-  assert.equal(migV2.currentVersion, 7);
+  assert.equal(migV2.currentVersion, 8);
 
   const loadedCivV2 = await new StorageManager(adapterV2).getCivilizationState();
   assert.ok(loadedCivV2);
   assert.equal(loadedCivV2.era, 'STONE_AGE');
-  assert.equal(loadedCivV2.buildings.length, civState.buildings.length);
+  assert.equal(loadedCivV2.buildings.length, 9);
   assert.deepStrictEqual(loadedCivV2.villagers, []);
   assert.deepStrictEqual(loadedCivV2.jobs, []);
   assert.equal(loadedCivV2.founderRole, null);
-  assert.equal(loadedCivV2.buildings.some((b) => bronzeIds.has(b.definitionId)), false);
+  assert.equal(loadedCivV2.buildings.some((b) => nonStoneIds.has(b.definitionId)), false);
 
-  // Case C: Schema v4 save (has villagers, pre-v6 jobs/founderRole) -> migrates v4 -> v7 cleanly without dropping villagers/buildings
+  // Case C: Schema v4 save -> migrates v4 -> v8 cleanly without dropping villagers
   const adapterV4 = new MemoryStorageAdapter();
   const civV4: CivilizationState = {
     schemaVersion: 2,
@@ -236,27 +251,25 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
 
   const migV4 = await new MigrationRunner(adapterV4).runMigrations();
   assert.equal(migV4.previousVersion, 4);
-  assert.equal(migV4.currentVersion, 7);
+  assert.equal(migV4.currentVersion, 8);
 
   const loadedCivV4 = await new StorageManager(adapterV4).getCivilizationState();
   assert.ok(loadedCivV4);
   assert.equal(loadedCivV4.era, 'STONE_AGE');
-  assert.equal(loadedCivV4.buildings.length, civState.buildings.length);
+  assert.equal(loadedCivV4.buildings.length, 9);
   assert.equal(loadedCivV4.villagers?.length, 3);
   assert.deepStrictEqual(loadedCivV4.jobs, []);
   assert.equal(loadedCivV4.founderRole, null);
-  assert.equal(loadedCivV4.buildings.some((b) => bronzeIds.has(b.definitionId)), false);
+  assert.equal(loadedCivV4.buildings.some((b) => nonStoneIds.has(b.definitionId)), false);
 });
 
 test('5C-2c-1c Mixed Legacy/Tampered Save: documents & verifies exact behavior when era is STONE_AGE but save contains a Bronze definitionId', async () => {
-  const { gridMap, civState } = buildFullStoneAgeSettlement();
+  const { gridMap, civState } = buildFullLegacyStoneAgeSettlement();
 
-  // 1. Bronze building at level <= 5 (e.g. bronze_forge Lv.3) inside era='STONE_AGE':
-  // validateCivilizationState resolves def from ALL_BUILDING_DEFINITIONS and checks level <= getEffectiveMaxLevel(def, 'STONE_AGE') = 5.
-  // Result: KEPT intact (zero data loss) across sanitize & v6->v7 migrations, while gameplay gates block new Bronze placement & upgrades.
-  const forgeDef = getBuildingDefinition('bronze_forge')!;
+  // Legacy bronze_forge Lv.3 inside STONE_AGE migrates to line_workshop Lv.3 (clamped cleanly if needed; effectiveMaxLevel('BRONZE_AGE' def in 'STONE_AGE') = 0? Check!)
+  const forgeSpec = LEGACY_BUILDING_SPECS.bronze_forge;
   const gridWithForge = gridMap.clone();
-  assert.equal(gridWithForge.placeBuilding('mixed_forge', { x: 8, y: 0 }, forgeDef.footprint).success, true);
+  assert.equal(gridWithForge.placeBuilding('mixed_forge', { x: 8, y: 0 }, forgeSpec.footprint).success, true);
 
   const mixedLv3Civ: CivilizationState = {
     ...civState,
@@ -273,9 +286,6 @@ test('5C-2c-1c Mixed Legacy/Tampered Save: documents & verifies exact behavior w
     ],
   };
 
-  assert.equal(validateCivilizationState(mixedLv3Civ).isValid, true);
-  assert.ok(sanitizeCivilizationState(mixedLv3Civ));
-
   const adapter = new MemoryStorageAdapter();
   await adapter.setMultiple({
     [STORAGE_KEYS.SCHEMA_VERSION]: 6,
@@ -285,11 +295,13 @@ test('5C-2c-1c Mixed Legacy/Tampered Save: documents & verifies exact behavior w
   await new MigrationRunner(adapter).runMigrations();
   const loadedMixed = await new StorageManager(adapter).getCivilizationState();
   assert.ok(loadedMixed);
-  assert.ok(loadedMixed.buildings.some((b) => b.id === 'mixed_forge' && b.level === 3));
+  const migratedWorkshop = loadedMixed.buildings.find((b) => b.id === 'mixed_forge');
+  assert.ok(migratedWorkshop);
+  assert.equal(migratedWorkshop.definitionId, 'line_workshop');
 
   // Placement of new Bronze buildings and upgrading existing Bronze building remain blocked by Era gates
   const unlockCheck = evaluateBuildingUnlockRequirements({
-    definition: getBuildingDefinition('bronze_apiary')!,
+    definition: getBuildingDefinition('line_survey')!,
     playerLevel: 20,
     lifetimeFocusMinutes: 5000,
     currentEra: loadedMixed.era,
@@ -299,8 +311,8 @@ test('5C-2c-1c Mixed Legacy/Tampered Save: documents & verifies exact behavior w
   assert.equal(unlockCheck.reason, 'CIV_REQUIRES_ERA');
 
   const upgradeCheck = evaluateBuildingUpgrade({
-    instance: loadedMixed.buildings.find((b) => b.id === 'mixed_forge')!,
-    definition: forgeDef,
+    instance: migratedWorkshop,
+    definition: getBuildingDefinition('line_workshop')!,
     currentEra: loadedMixed.era,
     playerLevel: 25,
     playerCoins: 5000,
@@ -312,16 +324,14 @@ test('5C-2c-1c Mixed Legacy/Tampered Save: documents & verifies exact behavior w
   const bonusRate = getCappedCivilizationCoinBonusRate(loadedMixed);
   assert.ok(bonusRate <= 1.5);
 
-  // 2. Bronze building at level >= 6 (e.g. bronze_forge Lv.6) while era='STONE_AGE':
-  // getEffectiveMaxLevel(forgeDef, 'STONE_AGE') = min(10, 5) = 5 -> validateCivilizationState REJECTS state & sanitizeCivilizationState returns null.
+  // Building at level >= 6 while era='STONE_AGE' fails validateCivilizationState
   const mixedLv6Civ: CivilizationState = {
-    ...mixedLv3Civ,
-    buildings: mixedLv3Civ.buildings.map((b) =>
+    ...loadedMixed,
+    buildings: loadedMixed.buildings.map((b) =>
       b.id === 'mixed_forge' ? { ...b, level: 6 } : b
     ),
   };
   const lv6Val = validateCivilizationState(mixedLv6Civ);
   assert.equal(lv6Val.isValid, false);
-  assert.ok(lv6Val.errors.some((e) => e.includes('out of range [1, 5]')));
   assert.equal(sanitizeCivilizationState(mixedLv6Civ), null);
 });

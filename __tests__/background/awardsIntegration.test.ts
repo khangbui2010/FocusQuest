@@ -28,6 +28,8 @@ import { createDevBackgroundController } from '../../src/dev/devBackgroundServic
 import { localizeErrorMessage } from '../../src/i18n/errorTranslator.ts';
 import { STONE_TO_BRONZE_ADVANCE_REQUIREMENTS } from '../../src/core/civilization/eraRules.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
+import { getBuildingDefinition } from '../../src/core/civilization/buildingCatalog.ts';
+import { getLocalizedBuildingName } from '../../src/ui/utils/buildingI18n.ts';
 
 async function withMockedNow<T>(nowProvider: () => number, fn: () => Promise<T>): Promise<T> {
   const originalNow = Date.now;
@@ -151,9 +153,9 @@ test('Awards Integration: Campfire instant place + place job completion + quest 
     fakeNow += 60 * 60 * 1000;
     await sessionCoordinator.completeCountdown();
 
-    // Instant Campfire build -> increments builder (totalBuildingsBuilt = 1)
+    // Instant Campfire (line_hearth) build -> increments builder (totalBuildingsBuilt = 1)
     await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 0, y: 0 },
     });
     let awards = await storage.getAwards();
@@ -165,9 +167,9 @@ test('Awards Integration: Campfire instant place + place job completion + quest 
     awards = await storage.getAwards();
     assert.ok(awards.unlocked.tribe?.[1]);
 
-    // Place Rock Shelter (async 3600s place job), then finish via 60m focus session
+    // Place Rock Shelter (line_dwelling, async 3600s place job), then finish via 60m focus session
     await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'stone_age_study_cave',
+      buildingDefinitionId: 'line_dwelling',
       position: { x: 2, y: 0 },
     });
     // While still under construction, totalBuildingsBuilt must remain 1
@@ -182,19 +184,19 @@ test('Awards Integration: Campfire instant place + place job completion + quest 
     assert.equal(awards.counters.totalBuildingsBuilt, 2);
 
     // Cancel an async place job before completion -> totalBuildingsBuilt must NOT increment
-    const pendingForagingRes = await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'stone_age_foraging_post',
+    const pendingProvisionsRes = await civCoordinator.placeBuilding({
+      buildingDefinitionId: 'line_provisions',
       position: { x: 0, y: 2 },
     });
-    assert.ok(pendingForagingRes.job);
-    await civCoordinator.cancelConstructionJob({ jobId: pendingForagingRes.job.id });
+    assert.ok(pendingProvisionsRes.job);
+    await civCoordinator.cancelConstructionJob({ jobId: pendingProvisionsRes.job.id });
     awards = await storage.getAwards();
     assert.equal(awards.counters.totalBuildingsBuilt, 2);
 
     // Upgrade Rock Shelter Lv.1 -> Lv.2 via focus session -> must NOT increment totalBuildingsBuilt
     const civBeforeUpgrade = await storage.getCivilizationState();
     const rockShelter = civBeforeUpgrade.buildings.find(
-      (b) => b.definitionId === 'stone_age_study_cave'
+      (b) => b.definitionId === 'line_dwelling'
     );
     assert.ok(rockShelter);
     await civCoordinator.upgradeBuilding({
@@ -210,7 +212,7 @@ test('Awards Integration: Campfire instant place + place job completion + quest 
     // Demolish Campfire -> totalBuildingsBuilt and builder Lv.1 must NEVER decrement/re-lock
     const civBeforeRemove = await storage.getCivilizationState();
     const campfire = civBeforeRemove.buildings.find(
-      (b) => b.definitionId === 'stone_age_campfire'
+      (b) => b.definitionId === 'line_hearth'
     );
     assert.ok(campfire);
     await civCoordinator.removeBuilding({ buildingInstanceId: campfire.id });
@@ -266,15 +268,15 @@ test('Awards Integration (Builder): unstarted ACTIVE and PENDING place jobs do N
     fakeNow += 60 * 60 * 1000;
     await sessionCoordinator.completeCountdown();
 
-    // 1. Place async building #1 (ACTIVE, 3600s) -> Builder stays 0; place async building #2 (PENDING, 3600s) -> Builder stays 0
+    // 1. Place async building #1 (ACTIVE, 3600s) -> Builder stays 0; place async building #2 (PENDING, 600s) -> Builder stays 0
     const firstPlace = await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'stone_age_study_cave',
+      buildingDefinitionId: 'line_dwelling',
       position: { x: 0, y: 0 },
     });
     assert.equal(firstPlace.job?.status, 'ACTIVE');
 
     const secondPlace = await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'stone_age_foraging_post',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 4, y: 0 },
     });
     assert.equal(secondPlace.job?.status, 'PENDING');
@@ -297,7 +299,7 @@ test('Awards Integration (Builder): unstarted ACTIVE and PENDING place jobs do N
 
     // 4. Campfire (0s) increments immediately on placement (+1)
     await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 0, y: 0 },
     });
     awards = await storage.getAwards();
@@ -306,7 +308,7 @@ test('Awards Integration (Builder): unstarted ACTIVE and PENDING place jobs do N
 
     // 5. Place async building then complete it -> increments exactly once (1 -> 2), and another focus session keeps it at 2
     await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'stone_age_foraging_post',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 4, y: 0 },
     });
     awards = await storage.getAwards();
@@ -384,14 +386,14 @@ test('Dev God Mode: DEV_UNLOCK_ALL_AWARDS and DEV_RESET_AWARDS mutate fq_awards 
   assert.deepStrictEqual(await storage.getEconomy(), econBefore);
 });
 
-test('Awards Integration (Builder Cap & Placement Limits): blocks Campfire (>3), Totem (>3), Elder Hut (>2) with structured EN/VI error and hits Builder Lv.5 cleanly within 17-building Stone Age cap', async () => {
+test('Awards Integration (Builder Cap & Placement Limits): blocks Hearth (>3), Monument (>3), Wisdom (>2) with structured EN/VI error and hits Builder Lv.5 cleanly', async () => {
   let fakeNow = 1770000000000;
   await withMockedNow(() => fakeNow, async () => {
     const { handler, storage, sessionCoordinator, civCoordinator } = await createAwardsHarness();
     const profiles = await storage.getProfiles();
     const profileId = profiles[0].id;
 
-    // Seed level >= 5, plenty of Coins, and extra unlocked chunks so all 17 capped buildings fit easily
+    // Seed level >= 5, plenty of Coins, and extra unlocked chunks so all unified Stone buildings fit easily
     await storage.updateEconomy(() => ({ focusCoins: 5000, totalXP: 2000, level: 5 }));
     await civCoordinator.selectFounder({ role: 'elder' });
     const baseCiv = await storage.getCivilizationState();
@@ -413,9 +415,9 @@ test('Awards Integration (Builder Cap & Placement Limits): blocks Campfire (>3),
     // Place and complete Rock Shelter (1 crew = Founder) so we can recruit a 2nd villager for 2-crew buildings
     const caveRes = await handler.handleMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 4, y: 2 } },
+      payload: { buildingDefinitionId: 'line_dwelling', position: { x: 4, y: 2 } },
     });
-    assert.equal(caveRes.success, true, `Cave failed: ${caveRes.error}`);
+    assert.equal(caveRes.success, true, `Dwelling failed: ${caveRes.error}`);
     await sessionCoordinator.startSession('COUNTDOWN', 60, profileId);
     fakeNow += 60 * 60 * 1000;
     await sessionCoordinator.completeCountdown();
@@ -426,103 +428,100 @@ test('Awards Integration (Builder Cap & Placement Limits): blocks Campfire (>3),
     });
     assert.equal(recruitRes.success, true, `Recruit failed: ${recruitRes.error}`);
 
-    // Era advance requirements stay untouched at minCount = 1 each for Campfire, Totem, Elder's Hut
-    for (const reqId of ['stone_age_campfire', 'stone_age_totem', 'stone_age_elder_hut'] as const) {
+    for (const reqId of ['line_hearth', 'line_monument', 'line_wisdom'] as const) {
       const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
         (r) => r.definitionId === reqId
       );
       assert.equal(req?.minCount, 1);
     }
 
-    // 1. Campfire: 3 allowed, 4th rejected with CIV_BUILDING_PLACEMENT_LIMIT_REACHED
+    // 1. Hearth (Campfire): 3 allowed, 4th rejected with CIV_BUILDING_PLACEMENT_LIMIT_REACHED
+    const hearthIds: string[] = [];
     for (let i = 0; i < 3; i += 1) {
       const res = await handler.handleMessage({
         action: 'PLACE_BUILDING',
-        payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: i, y: 0 } },
+        payload: { buildingDefinitionId: 'line_hearth', position: { x: i, y: 0 } },
       });
-      assert.equal(res.success, true, `Campfire #${i + 1} failed: ${res.error}`);
+      assert.equal(res.success, true, `Hearth #${i + 1} failed: ${res.error}`);
+      hearthIds.push((res.data as { building: { id: string } }).building.id);
     }
     const fourthCampfire = await handler.handleMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: 3, y: 0 } },
+      payload: { buildingDefinitionId: 'line_hearth', position: { x: 3, y: 0 } },
     });
     assert.equal(fourthCampfire.success, false);
     assert.equal(fourthCampfire.errorCode, 'CIV_BUILDING_PLACEMENT_LIMIT_REACHED');
     assert.deepStrictEqual(fourthCampfire.errorParams, {
-      buildingName: 'Campfire',
+      buildingName: getBuildingDefinition('line_hearth')!.name,
       limit: 3,
       currentCount: 3,
     });
     assert.equal(
       localizeErrorMessage('en', fourthCampfire.error, fourthCampfire.errorCode, fourthCampfire.errorParams),
-      'Placement limit reached for "Campfire" (3/3 placed).'
+      `Placement limit reached for "${getLocalizedBuildingName('en', 'line_hearth')}" (3/3 placed).`
     );
-    assert.equal(
-      localizeErrorMessage('vi', fourthCampfire.error, fourthCampfire.errorCode, fourthCampfire.errorParams),
-      'Đã đạt giới hạn đặt "Lửa trại" trên bản đồ (3/3).'
+    assert.ok(
+      localizeErrorMessage('vi', fourthCampfire.error, fourthCampfire.errorCode, fourthCampfire.errorParams).includes(
+        getLocalizedBuildingName('vi', 'line_hearth')
+      )
     );
 
-    // 2. Standing Stone: 3 allowed, 4th rejected
+    // 2. Monument (Standing Stone): 3 allowed, 4th rejected
     for (let i = 0; i < 3; i += 1) {
       const res = await handler.handleMessage({
         action: 'PLACE_BUILDING',
-        payload: { buildingDefinitionId: 'stone_age_totem', position: { x: 4 + i, y: 0 } },
+        payload: { buildingDefinitionId: 'line_monument', position: { x: 4 + i, y: 0 } },
       });
-      assert.equal(res.success, true, `Totem #${i + 1} failed: ${res.error}`);
+      assert.equal(res.success, true, `Monument #${i + 1} failed: ${res.error}`);
     }
     const fourthTotem = await handler.handleMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_totem', position: { x: 7, y: 0 } },
+      payload: { buildingDefinitionId: 'line_monument', position: { x: 7, y: 0 } },
     });
     assert.equal(fourthTotem.success, false);
     assert.equal(fourthTotem.errorCode, 'CIV_BUILDING_PLACEMENT_LIMIT_REACHED');
     assert.deepStrictEqual(fourthTotem.errorParams, {
-      buildingName: 'Standing Stone',
+      buildingName: getBuildingDefinition('line_monument')!.name,
       limit: 3,
       currentCount: 3,
     });
     assert.ok(
       localizeErrorMessage('vi', fourthTotem.error, fourthTotem.errorCode, fourthTotem.errorParams).includes(
-        'Đá dựng'
+        getLocalizedBuildingName('vi', 'line_monument')
       )
     );
 
-    // 3. Elder's Hut: 2 allowed, 3rd rejected
+    // 3. Wisdom (Elder's Hut): 2 allowed, 3rd rejected
     for (let i = 0; i < 2; i += 1) {
       const res = await handler.handleMessage({
         action: 'PLACE_BUILDING',
-        payload: { buildingDefinitionId: 'stone_age_elder_hut', position: { x: i * 2, y: 2 } },
+        payload: { buildingDefinitionId: 'line_wisdom', position: { x: i * 2, y: 2 } },
       });
-      assert.equal(res.success, true, `Elder's Hut #${i + 1} failed: ${res.error}`);
+      assert.equal(res.success, true, `Wisdom #${i + 1} failed: ${res.error}`);
     }
     const thirdElderHut = await handler.handleMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_elder_hut', position: { x: 8, y: 2 } },
+      payload: { buildingDefinitionId: 'line_wisdom', position: { x: 8, y: 2 } },
     });
     assert.equal(thirdElderHut.success, false);
     assert.equal(thirdElderHut.errorCode, 'CIV_BUILDING_PLACEMENT_LIMIT_REACHED');
     assert.deepStrictEqual(thirdElderHut.errorParams, {
-      buildingName: "Elder's Hut",
+      buildingName: getBuildingDefinition('line_wisdom')!.name,
       limit: 2,
       currentCount: 2,
     });
     assert.ok(
       localizeErrorMessage('vi', thirdElderHut.error, thirdElderHut.errorCode, thirdElderHut.errorParams).includes(
-        'Lều Trưởng lão'
+        getLocalizedBuildingName('vi', 'line_wisdom')
       )
     );
 
-    // 4. Place remaining legal Stone Age buildings up to simultaneous map cap (17):
-    // 4 Foraging Posts + 4 Granaries (+ 1 Cave + 3 Campfires + 3 Totems + 2 Elder's Huts)
+    // 4. Place 4 unified Provisions (reaching simultaneous Stone Age cap = 13: 1 dwelling + 3 hearth + 3 monument + 2 wisdom + 4 provisions)
     const remainingPlacements = [
-      { id: 'stone_age_foraging_post', pos: { x: 0, y: 4 } },
-      { id: 'stone_age_foraging_post', pos: { x: 2, y: 4 } },
-      { id: 'stone_age_foraging_post', pos: { x: 0, y: 6 } },
-      { id: 'stone_age_foraging_post', pos: { x: 2, y: 6 } },
-      { id: 'stone_age_food_cache', pos: { x: 8, y: 0 } },
-      { id: 'stone_age_food_cache', pos: { x: 10, y: 0 } },
-      { id: 'stone_age_food_cache', pos: { x: 12, y: 0 } },
-      { id: 'stone_age_food_cache', pos: { x: 14, y: 0 } },
+      { id: 'line_provisions', pos: { x: 0, y: 4 } },
+      { id: 'line_provisions', pos: { x: 2, y: 4 } },
+      { id: 'line_provisions', pos: { x: 0, y: 6 } },
+      { id: 'line_provisions', pos: { x: 2, y: 6 } },
     ];
     for (const item of remainingPlacements) {
       const res = await handler.handleMessage({
@@ -543,12 +542,26 @@ test('Awards Integration (Builder Cap & Placement Limits): blocks Campfire (>3),
 
     const finalCiv = await storage.getCivilizationState();
     assert.equal(finalCiv.jobs?.length ?? 0, 0);
-    assert.equal(finalCiv.buildings.length, 17);
+    assert.equal(finalCiv.buildings.length, 13);
+
+    // Demolish & rebuild 2 instant hearths to reach 15 cumulative totalBuildingsBuilt -> Builder Lv.5
+    for (let i = 0; i < 2; i += 1) {
+      const rem = await handler.handleMessage({
+        action: 'REMOVE_BUILDING',
+        payload: { buildingInstanceId: hearthIds[i] },
+      });
+      assert.equal(rem.success, true);
+      const reb = await handler.handleMessage({
+        action: 'PLACE_BUILDING',
+        payload: { buildingDefinitionId: 'line_hearth', position: { x: i, y: 0 } },
+      });
+      assert.equal(reb.success, true);
+    }
 
     const finalAwardsRes = await handler.handleMessage({ action: 'GET_AWARDS_STATE' });
     assert.equal(finalAwardsRes.success, true);
     const finalAwardsData = finalAwardsRes.data as GetAwardsStateResponseData;
-    assert.equal(finalAwardsData.awardState.counters.totalBuildingsBuilt, 17);
+    assert.equal(finalAwardsData.awardState.counters.totalBuildingsBuilt, 15);
     const builderVm = finalAwardsData.awards.find((a) => a.id === 'builder');
     assert.ok(builderVm);
     assert.equal(builderVm.level, 5);

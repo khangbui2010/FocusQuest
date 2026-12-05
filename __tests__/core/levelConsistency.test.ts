@@ -84,7 +84,7 @@ test('Level Consistency: CivilizationCoordinator placeBuilding checks unlock req
     buildings: [
       {
         id: 'cave_seed',
-        definitionId: 'stone_age_study_cave',
+        definitionId: 'line_dwelling',
         position: { x: 5, y: 5 },
         level: 1,
         placedAt: 1,
@@ -97,8 +97,8 @@ test('Level Consistency: CivilizationCoordinator placeBuilding checks unlock req
   const civCoordinator = new CivilizationCoordinator(storage);
   await civCoordinator.ensureInitialized();
 
-  // Find a building that requires minPlayerLevel > 1 (e.g. Elder Hut requires Level 2)
-  const elderHut = getBuildingDefinition('stone_age_elder_hut')!;
+  // Find a building that requires minPlayerLevel > 1 (e.g. Elder's Hut / line_wisdom requires Level 2)
+  const elderHut = getBuildingDefinition('line_wisdom')!;
   assert.ok(elderHut.unlockRequirements.minPlayerLevel >= 2);
 
   // Player has 0 XP (Level 1) and 500 coins -> placing should be rejected
@@ -106,7 +106,7 @@ test('Level Consistency: CivilizationCoordinator placeBuilding checks unlock req
   await assert.rejects(
     async () => {
       await civCoordinator.placeBuilding({
-        buildingDefinitionId: 'stone_age_elder_hut',
+        buildingDefinitionId: 'line_wisdom',
         position: { x: 0, y: 0 },
       });
     },
@@ -127,9 +127,9 @@ test('Level Consistency: CivilizationCoordinator placeBuilding checks unlock req
   });
 
   const res = await civCoordinator.placeBuilding({
-    buildingDefinitionId: 'stone_age_elder_hut',
+    buildingDefinitionId: 'line_wisdom',
     position: { x: 0, y: 0 },
   });
   assert.ok(res.building);
-  assert.strictEqual(res.building.definitionId, 'stone_age_elder_hut');
+  assert.strictEqual(res.building.definitionId, 'line_wisdom');
 });

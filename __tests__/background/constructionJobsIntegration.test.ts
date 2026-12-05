@@ -116,35 +116,36 @@ test('Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus set
   await h.seed({ founderRole: null });
   const profile = await h.profileManager.createProfile('Stage A Settlement', []);
 
-  // Campfire requires 0 crew, 0s -> succeeds instantly with 0 jobs created
+  // Hearth requires 0 crew, 0s -> succeeds instantly with 0 jobs created
   const campRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_hearth', position: { x: 0, y: 0 } },
   });
   assert.equal(campRes.success, true);
   assert.equal((campRes.data as PlaceBuildingResponseData).job, undefined);
   assert.equal((await h.storage.getCivilizationState()).jobs?.length, 0);
 
-  // Foraging Post requires 1 crew -> rejected with CIV_NOT_ENOUGH_VILLAGERS
+  // Dwelling requires 1 crew, 3600s -> rejected with CIV_NOT_ENOUGH_VILLAGERS
   const noCrewRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 2, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 2, y: 0 } },
   });
   assert.equal(noCrewRes.success, false);
   assert.equal(noCrewRes.errorCode, 'CIV_NOT_ENOUGH_VILLAGERS');
   assert.equal(noCrewRes.errorParams?.requiredCrew, 1);
 
-  // Assign founder (1 crew) -> Foraging Post queues as ACTIVE 3600s
+  // Assign founder (1 crew) -> Dwelling queues as ACTIVE 3600s
   const curCiv = await h.storage.getCivilizationState();
   await h.storage.setCivilizationState({ ...curCiv, founderRole: 'woodworker' });
-  const forageRes = await h.handler.handleMessage({
+  const dwellRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 2, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 2, y: 0 } },
   });
-  assert.equal(forageRes.success, true);
-  const forageData = forageRes.data as PlaceBuildingResponseData;
-  assert.equal(forageData.job?.status, 'ACTIVE');
-  assert.equal(forageData.job?.remainingSeconds, 3600);
+  assert.equal(dwellRes.success, true);
+  const dwellData = dwellRes.data as PlaceBuildingResponseData;
+  assert.equal(dwellData.job?.status, 'ACTIVE');
+  // 3600s base with line_hearth Lv.1 (-0.15% BUILD_TIME_REDUCTION) -> Math.round(3600 * 0.9985) = 3595s
+  assert.equal(dwellData.job?.remainingSeconds, 3595);
   // Bonus remains 0 while building is UNDER_CONSTRUCTION
   assert.equal(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()), 0);
 
@@ -153,7 +154,7 @@ test('Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus set
   await h.sessionCoordinator.giveUpCountdown();
   assert.equal(
     (await h.storage.getCivilizationState()).jobs?.[0].remainingSeconds,
-    3600,
+    3595,
     'Abandoned session must give 0 construction seconds'
   );
 
@@ -168,7 +169,7 @@ test('Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus set
   } finally {
     Date.now = realNow;
   }
-  assert.equal((await h.storage.getCivilizationState()).jobs?.[0].remainingSeconds, 3600);
+  assert.equal((await h.storage.getCivilizationState()).jobs?.[0].remainingSeconds, 3595);
 
   // Interrupted Countdown after 10m focus (EXTENSION_RELOADED) -> INTERRUPTED must advance jobs by 0s!
   const realNowForInterrupt = Date.now;
@@ -184,7 +185,7 @@ test('Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus set
   }
   assert.equal(
     (await h.storage.getCivilizationState()).jobs?.[0].remainingSeconds,
-    3600,
+    3595,
     'Interrupted session must give 0 construction seconds'
   );
 
@@ -203,11 +204,11 @@ test('Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus set
   );
   assert.equal(
     (await h.storage.getCivilizationState()).jobs?.[0].remainingSeconds,
-    3600,
+    3595,
     'Mid-Pomodoro break transition must not advance jobs until full Pomodoro completes'
   );
 
-  // Advance Break 1 -> Focus 2 -> Complete full 30m Pomodoro (advances job by 1800s -> 1800s left)
+  // Advance Break 1 -> Focus 2 -> Complete full 30m Pomodoro (advances job by 1800s -> 1795s left)
   pomoSnap = (await h.storage.getCurrentSession())!;
   await h.sessionCoordinator.advancePomodoroStage(
     buildPomodoroStageAlarmName(pomoSnap.id, 1, 'SHORT_BREAK', pomoSnap.pomodoroState!.phaseStartedAt)
@@ -216,14 +217,25 @@ test('Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus set
   await h.sessionCoordinator.advancePomodoroStage(
     buildPomodoroStageAlarmName(pomoSnap.id, 2, 'FOCUS', pomoSnap.pomodoroState!.phaseStartedAt)
   );
-  assert.equal((await h.storage.getCivilizationState()).jobs?.[0].remainingSeconds, 1800);
+  assert.equal((await h.storage.getCivilizationState()).jobs?.[0].remainingSeconds, 1795);
   assert.equal(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()), 0);
 
-  // Finish remaining 30m Countdown -> completes building and unlocks +2% CoinBonus immediately
+  // Finish remaining 30m Countdown -> completes Dwelling job
   await h.sessionCoordinator.startSession('COUNTDOWN', 30, profile.id);
   await h.sessionCoordinator.completeCountdown();
   assert.equal((await h.storage.getCivilizationState()).jobs?.length, 0);
-  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.02) < 1e-9);
+
+  // Place Granary Platform (10m = 600s) -> 0% CoinBonus while UNDER_CONSTRUCTION, unlocks +6.5% after 10m completion
+  const provRes = await h.handler.handleMessage({
+    action: 'PLACE_BUILDING',
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 0, y: 4 } },
+  });
+  assert.equal(provRes.success, true);
+  assert.equal(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()), 0);
+  await h.sessionCoordinator.startSession('COUNTDOWN', 10, profile.id);
+  await h.sessionCoordinator.completeCountdown();
+  assert.equal((await h.storage.getCivilizationState()).jobs?.length, 0);
+  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.065) < 1e-9);
 });
 
 test('Stage A Integration: CANCEL_CONSTRUCTION_JOB 100% vs 50% refund, upgrade cascade, place grid release, expand duplicate guard, recruit wakeup', async () => {
@@ -234,10 +246,10 @@ test('Stage A Integration: CANCEL_CONSTRUCTION_JOB 100% vs 50% refund, upgrade c
   });
   const profile = await h.profileManager.createProfile('Cancel & Cascade', []);
 
-  // 1. Place Cave (12 Coins, 1 crew, 3600s) and finish 60m Focus, then recruit 1 crafter (2 crew total)
+  // 1. Place Dwelling (12 Coins, 1 crew, 3600s) and finish 60m Focus, then recruit 1 crafter (2 crew total)
   const caveRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   assert.equal(caveRes.success, true);
   const caveId = (caveRes.data as PlaceBuildingResponseData).building.id;
@@ -249,10 +261,10 @@ test('Stage A Integration: CANCEL_CONSTRUCTION_JOB 100% vs 50% refund, upgrade c
   });
   assert.equal(recruitCrafter.success, true);
 
-  // Place Foraging Post (15 Coins, 1 crew, 3600s) and cancel BEFORE any Focus elapsed -> 100% refund & grid cells released
+  // Place Granary Platform (8 Coins, 1 crew, 600s) and cancel BEFORE any Focus elapsed -> 100% refund & grid cells released
   const forageRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 4, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 4, y: 0 } },
   });
   assert.equal(forageRes.success, true);
   const forageData = forageRes.data as PlaceBuildingResponseData;
@@ -264,8 +276,8 @@ test('Stage A Integration: CANCEL_CONSTRUCTION_JOB 100% vs 50% refund, upgrade c
   });
   assert.equal(cancelPlaceRes.success, true);
   const cancelPlaceData = cancelPlaceRes.data as CancelConstructionJobResponseData;
-  assert.equal(cancelPlaceData.refundedCoins, 15);
-  assert.equal(cancelPlaceData.economy.focusCoins, econBeforeCancelPlace + 15);
+  assert.equal(cancelPlaceData.refundedCoins, 8);
+  assert.equal(cancelPlaceData.economy.focusCoins, econBeforeCancelPlace + 8);
   assert.equal(
     GridMap.fromSnapshot(cancelPlaceData.civilizationState.grid).getOccupyingBuilding(4, 0),
     undefined
@@ -315,14 +327,14 @@ test('Stage A Integration: CANCEL_CONSTRUCTION_JOB 100% vs 50% refund, upgrade c
   const recElder1 = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'elder' } });
   assert.equal(recElder1.success, true);
 
-  // Queue granary1 (2 crew -> ACTIVE, 1 free crew left) & expand (2 crew -> PENDING)
-  const granary1 = await h.handler.handleMessage({
+  // Queue line_wisdom (22 Coins, 2 crew, 7200s -> ACTIVE, 1 free crew left) & expand (2 crew -> PENDING)
+  const wisdom1 = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_food_cache', position: { x: 4, y: 0 } },
+    payload: { buildingDefinitionId: 'line_wisdom', position: { x: 4, y: 0 } },
   });
-  assert.equal(granary1.success, true);
-  const granary1Job = (granary1.data as PlaceBuildingResponseData).job!;
-  assert.equal(granary1Job.status, 'ACTIVE');
+  assert.equal(wisdom1.success, true);
+  const wisdom1Job = (wisdom1.data as PlaceBuildingResponseData).job!;
+  assert.equal(wisdom1Job.status, 'ACTIVE');
 
   const exp1 = await h.handler.handleMessage({
     action: 'EXPAND_LAND',
@@ -346,13 +358,13 @@ test('Stage A Integration: CANCEL_CONSTRUCTION_JOB 100% vs 50% refund, upgrade c
   const wokenCiv = await h.storage.getCivilizationState();
   assert.equal(wokenCiv.jobs?.find((j) => j.id === expJob.id)?.status, 'ACTIVE');
 
-  // Demolish granary1 under construction -> 50% refund of 30 = 15 Coins & removes its job
+  // Demolish line_wisdom under construction -> 50% refund of 22 = 11 Coins & removes its job
   const demRes = await h.handler.handleMessage({
     action: 'REMOVE_BUILDING',
-    payload: { buildingInstanceId: (granary1.data as PlaceBuildingResponseData).building.id },
+    payload: { buildingInstanceId: (wisdom1.data as PlaceBuildingResponseData).building.id },
   });
   assert.equal(demRes.success, true);
-  assert.equal((demRes.data as RemoveBuildingResponseData).refundedCoins, 15);
+  assert.equal((demRes.data as RemoveBuildingResponseData).refundedCoins, 11);
   assert.equal((await h.storage.getCivilizationState()).jobs?.length, 1); // only expand remains
 
   // Finish 60m Focus -> expand unlocks chunk (8,0)

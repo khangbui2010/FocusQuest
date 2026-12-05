@@ -103,26 +103,28 @@ test('Awards Catalog: defines all 13 Stone Age awards with strict ordering, vali
   assert.equal(getAwardDefinition('era_ready')?.tiers.length, 1);
 });
 
-test('Awards Engine: master_builder counts only completed upgradeable buildings at Stone Age cap (excludes Campfire and under-construction upgrades)', () => {
+test('Awards Engine: master_builder counts only completed upgradeable buildings at Stone Age cap (excludes WIP upgrades and below-cap buildings)', () => {
   const baseCiv = createInitialCivilizationState();
   const civWithBuildings = {
     ...baseCiv,
     buildings: [
-      // Campfire is non-upgradeable -> must NOT count
-      { id: 'b_camp', definitionId: 'stone_age_campfire', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
-      // Rock Shelter at Lv.5 (cap) -> counts
-      { id: 'b_cave', definitionId: 'stone_age_study_cave', position: { x: 2, y: 0 }, level: ERA_LEVEL_RULES.STONE_AGE.upgradeCap, placedAt: 2 },
-      // Hut at Lv.5 but currently under a construction job -> must NOT count
-      { id: 'b_hut', definitionId: 'stone_age_hut', position: { x: 0, y: 2 }, level: ERA_LEVEL_RULES.STONE_AGE.upgradeCap, placedAt: 3 },
-      // Gathering post at Lv.4 (below cap) -> must NOT count
-      { id: 'b_gp', definitionId: 'stone_age_gathering_post', position: { x: 6, y: 0 }, level: ERA_LEVEL_RULES.STONE_AGE.upgradeCap - 1, placedAt: 4 },
+      // Hearth at Lv.1 (below Stone Age cap 5) -> must NOT count
+      { id: 'b_camp', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
+      // Dwelling at Lv.5 (cap) -> counts
+      { id: 'b_cave', definitionId: 'line_dwelling', position: { x: 2, y: 0 }, level: ERA_LEVEL_RULES.STONE_AGE.upgradeCap, placedAt: 2 },
+      // Wisdom Lv.4 currently upgrading toward 5 -> must NOT count
+      { id: 'b_hut', definitionId: 'line_wisdom', position: { x: 0, y: 2 }, level: ERA_LEVEL_RULES.STONE_AGE.upgradeCap - 1, placedAt: 3 },
+      // Hearth Lv.5 but under a 'place' job (WIP) -> must NOT count
+      { id: 'b_wip_place', definitionId: 'line_hearth', position: { x: 5, y: 5 }, level: ERA_LEVEL_RULES.STONE_AGE.upgradeCap, placedAt: 4 },
+      // Provisions at Lv.4 (below cap) -> must NOT count
+      { id: 'b_gp', definitionId: 'line_provisions', position: { x: 6, y: 0 }, level: ERA_LEVEL_RULES.STONE_AGE.upgradeCap - 1, placedAt: 5 },
     ],
     jobs: [
       {
         id: 'job_1',
         kind: 'upgrade' as const,
         status: 'ACTIVE' as const,
-        definitionId: 'stone_age_hut',
+        definitionId: 'line_wisdom',
         buildingId: 'b_hut',
         targetLevel: ERA_LEVEL_RULES.STONE_AGE.upgradeCap,
         crewRequired: 1,
@@ -130,6 +132,18 @@ test('Awards Engine: master_builder counts only completed upgradeable buildings 
         remainingSeconds: 900,
         paidCoins: 100,
         createdAt: 10,
+      },
+      {
+        id: 'job_2',
+        kind: 'place' as const,
+        status: 'ACTIVE' as const,
+        definitionId: 'line_hearth',
+        buildingId: 'b_wip_place',
+        crewRequired: 0,
+        totalSeconds: 600,
+        remainingSeconds: 300,
+        paidCoins: 2,
+        createdAt: 11,
       },
     ],
   };
@@ -306,25 +320,21 @@ test('Awards Engine: all 13 Stone Age awards reach max level cleanly under real 
   }));
 
   const realStoneAgeBuildings = [
-    { id: 'c1', definitionId: 'stone_age_campfire', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
-    { id: 'c2', definitionId: 'stone_age_campfire', position: { x: 1, y: 0 }, level: 1, placedAt: 2 },
-    { id: 'c3', definitionId: 'stone_age_campfire', position: { x: 2, y: 0 }, level: 1, placedAt: 3 },
-    { id: 't1', definitionId: 'stone_age_totem', position: { x: 3, y: 0 }, level: 1, placedAt: 4 },
-    { id: 't2', definitionId: 'stone_age_totem', position: { x: 4, y: 0 }, level: 1, placedAt: 5 },
-    { id: 't3', definitionId: 'stone_age_totem', position: { x: 5, y: 0 }, level: 1, placedAt: 6 },
-    { id: 'eh1', definitionId: 'stone_age_elder_hut', position: { x: 0, y: 2 }, level: 1, placedAt: 7 },
-    { id: 'eh2', definitionId: 'stone_age_elder_hut', position: { x: 5, y: 2 }, level: 1, placedAt: 8 },
-    { id: 'cave1', definitionId: 'stone_age_study_cave', position: { x: 2, y: 2 }, level: 5, placedAt: 9 },
-    { id: 'fp1', definitionId: 'stone_age_foraging_post', position: { x: 8, y: 0 }, level: 5, placedAt: 10 },
-    { id: 'fp2', definitionId: 'stone_age_foraging_post', position: { x: 12, y: 0 }, level: 5, placedAt: 11 },
-    { id: 'fp3', definitionId: 'stone_age_foraging_post', position: { x: 16, y: 0 }, level: 5, placedAt: 12 },
-    { id: 'fp4', definitionId: 'stone_age_foraging_post', position: { x: 20, y: 0 }, level: 5, placedAt: 13 },
-    { id: 'fg1', definitionId: 'stone_age_food_cache', position: { x: 24, y: 0 }, level: 5, placedAt: 14 },
-    { id: 'fg2', definitionId: 'stone_age_food_cache', position: { x: 28, y: 0 }, level: 5, placedAt: 15 },
-    { id: 'fg3', definitionId: 'stone_age_food_cache', position: { x: 32, y: 0 }, level: 5, placedAt: 16 },
-    { id: 'fg4', definitionId: 'stone_age_food_cache', position: { x: 36, y: 0 }, level: 5, placedAt: 17 },
+    { id: 'c1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 5, placedAt: 1 },
+    { id: 'c2', definitionId: 'line_hearth', position: { x: 1, y: 0 }, level: 5, placedAt: 2 },
+    { id: 'c3', definitionId: 'line_hearth', position: { x: 2, y: 0 }, level: 5, placedAt: 3 },
+    { id: 't1', definitionId: 'line_monument', position: { x: 3, y: 0 }, level: 5, placedAt: 4 },
+    { id: 't2', definitionId: 'line_monument', position: { x: 4, y: 0 }, level: 5, placedAt: 5 },
+    { id: 't3', definitionId: 'line_monument', position: { x: 5, y: 0 }, level: 5, placedAt: 6 },
+    { id: 'eh1', definitionId: 'line_wisdom', position: { x: 0, y: 2 }, level: 5, placedAt: 7 },
+    { id: 'eh2', definitionId: 'line_wisdom', position: { x: 5, y: 2 }, level: 5, placedAt: 8 },
+    { id: 'cave1', definitionId: 'line_dwelling', position: { x: 2, y: 2 }, level: 5, placedAt: 9 },
+    { id: 'fp1', definitionId: 'line_provisions', position: { x: 8, y: 0 }, level: 5, placedAt: 10 },
+    { id: 'fp2', definitionId: 'line_provisions', position: { x: 12, y: 0 }, level: 5, placedAt: 11 },
+    { id: 'fp3', definitionId: 'line_provisions', position: { x: 16, y: 0 }, level: 5, placedAt: 12 },
+    { id: 'fp4', definitionId: 'line_provisions', position: { x: 20, y: 0 }, level: 5, placedAt: 13 },
   ];
-  assert.equal(realStoneAgeBuildings.length, 17);
+  assert.equal(realStoneAgeBuildings.length, 13);
 
   // 500 sessions * 60 mins = 30,000 mins across 60 consecutive days ending 2026-02-02:
   // 20 days * 9 sessions/day (540m) + 40 days * 8 sessions/day (480m) = 500 sessions & 30,000 mins
@@ -353,7 +363,7 @@ test('Awards Engine: all 13 Stone Age awards reach max level cleanly under real 
       totalQuestsClaimed: 150,
       perfectDaysCount: 60,
       perfectDayDateKeys: [],
-      totalBuildingsBuilt: realStoneAgeBuildings.length,
+      totalBuildingsBuilt: 15,
     },
   };
 
@@ -434,7 +444,7 @@ test('Awards Engine: backfillAwardsFromHistory marks prior achievements seen and
         { id: 'v2', role: 'woodworker', recruitedAt: nowMs },
       ],
       buildings: [
-        { id: 'b1', definitionId: 'stone_age_campfire', position: { x: 0, y: 0 }, level: 1, placedAt: nowMs },
+        { id: 'b1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: nowMs },
       ],
     },
   });

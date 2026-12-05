@@ -120,7 +120,7 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   // 1. Place 1st Cave (3x3 at (1,1), baseCost 12, 60m build) -> coins 4988
   const placeRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 1, y: 1 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 1, y: 1 } },
   });
   assert.equal(placeRes.success, true);
   const cave = (placeRes.data as PlaceBuildingResponseData).building;

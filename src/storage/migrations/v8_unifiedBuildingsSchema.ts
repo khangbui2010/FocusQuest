@@ -255,16 +255,25 @@ export const v8_unifiedBuildingsSchema: Migration = {
         }
       }
 
-      const rawBuildings = rawObj.buildings.filter(
-        (b): b is BuildingInstance =>
-          Boolean(b) &&
-          typeof b === 'object' &&
-          typeof (b as BuildingInstance).id === 'string' &&
-          typeof (b as BuildingInstance).definitionId === 'string' &&
-          Boolean((b as BuildingInstance).position) &&
-          typeof (b as BuildingInstance).position.x === 'number' &&
-          typeof (b as BuildingInstance).position.y === 'number'
-      );
+      const seenBuildingIds = new Set<string>();
+      const rawBuildings = rawObj.buildings.filter((b): b is BuildingInstance => {
+        if (!b || typeof b !== 'object') return false;
+        const inst = b as BuildingInstance;
+        if (typeof inst.id !== 'string' || inst.id.trim().length === 0) return false;
+        if (typeof inst.definitionId !== 'string' || inst.definitionId.trim().length === 0) return false;
+        if (
+          !inst.position ||
+          !Number.isInteger(inst.position.x) ||
+          !Number.isInteger(inst.position.y)
+        ) {
+          return false;
+        }
+        if (seenBuildingIds.has(inst.id)) {
+          return false;
+        }
+        seenBuildingIds.add(inst.id);
+        return true;
+      });
 
       // Helper to refund a dropped building instance and its queued jobs
       const refundDroppedBuilding = (b: BuildingInstance): void => {
@@ -352,40 +361,48 @@ export const v8_unifiedBuildingsSchema: Migration = {
             refundDroppedBuilding(sorted[i]);
           }
 
-          let targetLevel =
+          const primaryLevel =
             typeof primary.level === 'number' && Number.isInteger(primary.level) && primary.level >= 1
               ? primary.level
               : 1;
+          let targetLevel = primaryLevel;
 
-          // Ensure dwelling level covers any existing Bronze/Iron villagers or merged tier buildings
+          // Ensure dwelling level covers both existing Bronze/Iron villagers AND merged tier buildings
           const minStoneLv = safeVillagers.length > 0 ? Math.ceil(safeVillagers.length / 2) : 0;
-          const minBronzeLv =
+          const minBronzeFromVillagers =
             safeBronzeVillagers.length > 0
               ? 5 + Math.ceil(safeBronzeVillagers.length / 2)
-              : longhouse && !underConstructionIds.has(longhouse.id)
-              ? 5 + Math.min(5, Math.max(1, longhouse.level))
               : 0;
-          const minIronLv =
+          const minBronzeFromBuilding =
+            longhouse && !underConstructionIds.has(longhouse.id)
+              ? 5 + Math.min(5, Math.max(1, Number.isInteger(longhouse.level) ? longhouse.level : 1))
+              : 0;
+          const minBronzeLv = Math.max(minBronzeFromVillagers, minBronzeFromBuilding);
+
+          const minIronFromVillagers =
             safeIronVillagers.length > 0
               ? 10 + Math.ceil(safeIronVillagers.length / 2)
-              : ironHall && !underConstructionIds.has(ironHall.id)
-              ? 10 + Math.min(5, Math.max(1, ironHall.level))
               : 0;
+          const minIronFromBuilding =
+            ironHall && !underConstructionIds.has(ironHall.id)
+              ? 10 + Math.min(5, Math.max(1, Number.isInteger(ironHall.level) ? ironHall.level : 1))
+              : 0;
+          const minIronLv = Math.max(minIronFromVillagers, minIronFromBuilding);
 
           targetLevel = Math.max(targetLevel, minStoneLv, minBronzeLv, minIronLv);
           const effMax = getEffectiveMaxLevel(newDef, era);
           const clampedLevel = Math.max(1, Math.min(targetLevel, effMax));
-          if (primary.level > clampedLevel) {
+          if (primaryLevel > clampedLevel) {
             refundTotal += Math.max(
               0,
-              computeLegacySpent(primary.definitionId, primary.level) -
+              computeLegacySpent(primary.definitionId, primaryLevel) -
                 computeLegacySpent(primary.definitionId, clampedLevel)
             );
           }
 
           keptCandidates.push({
             oldDefinitionId: primary.definitionId,
-            oldLevel: primary.level,
+            oldLevel: primaryLevel,
             def: newDef,
             instance: {
               ...primary,
@@ -400,25 +417,29 @@ export const v8_unifiedBuildingsSchema: Migration = {
         if (lineId === 'line_council') {
           const sorted = [...group].sort(sortPriority);
           const primary = sorted[0];
+          const primaryLevel =
+            typeof primary.level === 'number' && Number.isInteger(primary.level) && primary.level >= 1
+              ? primary.level
+              : 1;
           const hasCompletedIronSenate = group.some(
             (b) => b.definitionId === 'iron_senate' && !underConstructionIds.has(b.id)
           );
           for (let i = 1; i < sorted.length; i += 1) {
             refundDroppedBuilding(sorted[i]);
           }
-          const desiredLevel = hasCompletedIronSenate ? Math.max(2, primary.level) : primary.level;
+          const desiredLevel = hasCompletedIronSenate ? Math.max(2, primaryLevel) : primaryLevel;
           const effMax = getEffectiveMaxLevel(newDef, era);
           const clampedLevel = Math.max(1, Math.min(desiredLevel, effMax));
-          if (primary.level > clampedLevel) {
+          if (primaryLevel > clampedLevel) {
             refundTotal += Math.max(
               0,
-              computeLegacySpent(primary.definitionId, primary.level) -
+              computeLegacySpent(primary.definitionId, primaryLevel) -
                 computeLegacySpent(primary.definitionId, clampedLevel)
             );
           }
           keptCandidates.push({
             oldDefinitionId: primary.definitionId,
-            oldLevel: primary.level,
+            oldLevel: primaryLevel,
             def: newDef,
             instance: {
               ...primary,

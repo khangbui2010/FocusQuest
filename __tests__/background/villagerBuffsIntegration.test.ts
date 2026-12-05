@@ -112,7 +112,7 @@ test('VillagerBuffs Integration: SW restart rehydration, Countdown/Stopwatch Coi
   // Place Cave (12, 60m build) -> finish 60m -> upgrade to Lv.2 (5m build) -> finish 5m -> capacity 4
   const caveRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   assert.strictEqual(caveRes.success, true);
   const caveId = (caveRes.data as PlaceBuildingResponseData).building.id;
@@ -173,7 +173,7 @@ test('VillagerBuffs Integration: Elder discounts ONLY building upgrades (never r
   // Place Cave (12, 60m build) + finish 60m
   const caveRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   const caveId = (caveRes.data as PlaceBuildingResponseData).building.id;
   await h.runFocusMinutes(profile.id, 60);
@@ -211,24 +211,24 @@ test('VillagerBuffs Integration: Elder discounts ONLY building upgrades (never r
     assert.strictEqual((rec.data as RecruitVillagerResponseData).cost, remainingCosts[i]);
   }
 
-  // Place Foraging Post: NOT discounted (exact baseCost = 15, 60m build)
+  // Place Granary Platform: NOT discounted by Elders (exact baseCost = 8, 10m build)
   const econBeforePlace = (await h.storage.getEconomy()).focusCoins;
   const placeForage = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 4, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 4, y: 0 } },
   });
   assert.strictEqual(placeForage.success, true);
-  assert.strictEqual((await h.storage.getEconomy()).focusCoins, econBeforePlace - 15);
+  assert.strictEqual((await h.storage.getEconomy()).focusCoins, econBeforePlace - 8);
   const forageId = (placeForage.data as PlaceBuildingResponseData).building.id;
-  await h.runFocusMinutes(profile.id, 60);
+  await h.runFocusMinutes(profile.id, 10);
 
-  // Upgrade Foraging Post L1->L2: baseCost 24 with -30% Elder discount = round(24 * 0.7) = 17 Coins
+  // Upgrade Granary Platform L1->L2: baseCost 10 with -30% Elder discount = round(10 * 0.7) = 7 Coins
   const upForage = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: forageId, expectedLevel: 1 },
   });
   assert.strictEqual(upForage.success, true);
-  assert.strictEqual((upForage.data as UpgradeBuildingResponseData).cost, 17);
+  assert.strictEqual((upForage.data as UpgradeBuildingResponseData).cost, 7);
 
   // Expand land k=1: baseCost 30 with -10% Woodworker discount = round(30 * 0.9) = 27 Coins (60m clearing)
   const exp1 = await h.handler.handleMessage({
@@ -257,7 +257,7 @@ test('VillagerBuffs Integration: Concurrent Promise.all mutations serialize clea
   // Setup Cave L2 (60m + 5m) + 1 elder + 1 woodworker (+ 1 elder founder = 2 elders -12%, 1 woodworker -5%, 3 crew)
   const caveRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   const caveId = (caveRes.data as PlaceBuildingResponseData).building.id;
   await h.runFocusMinutes(profile.id, 60);
@@ -268,13 +268,13 @@ test('VillagerBuffs Integration: Concurrent Promise.all mutations serialize clea
 
   const fRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 4, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 4, y: 0 } },
   });
   const forageId = (fRes.data as PlaceBuildingResponseData).building.id;
-  await h.runFocusMinutes(profile.id, 60);
+  await h.runFocusMinutes(profile.id, 10);
 
   const coinsBefore = (await h.storage.getEconomy()).focusCoins;
-  // Concurrently run: upgrade Foraging Post (round(24*0.88)=21, 5m, 1 crew),
+  // Concurrently run: upgrade Granary Platform (round(10*0.88)=9, 5m, 1 crew),
   // expand East (round(30*0.95)=29, 60m, 2 crew), recruit Crafter (cost at total=3 is 62).
   // Total crew = 3 (1+2 run concurrently!), then recruit brings crew to 4.
   const [upR, expR, recR] = await Promise.all([
@@ -287,16 +287,16 @@ test('VillagerBuffs Integration: Concurrent Promise.all mutations serialize clea
   assert.strictEqual(expR.success, true);
   assert.strictEqual(recR.success, true);
 
-  // Coins must match exact deduction 21 + 29 + 62 = 112
+  // Coins must match exact deduction 9 + 29 + 62 = 100
   const coinsAfterQueued = (await h.storage.getEconomy()).focusCoins;
-  assert.strictEqual(coinsAfterQueued, coinsBefore - (21 + 29 + 62));
+  assert.strictEqual(coinsAfterQueued, coinsBefore - (9 + 29 + 62));
 
   // Complete 60m Focus -> both 5m upgrade & 60m expand complete
   await h.runFocusMinutes(profile.id, 60);
   const coinsAfter = (await h.storage.getEconomy()).focusCoins;
 
-  // Complete Tribe (+10%) + 1 Crafter (+5%) + Lv.2 Foraging Post (+4%) = +19%
-  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.19) < EPSILON);
+  // Complete Tribe (+10%) + 1 Crafter (+5%) + Lv.2 Granary Platform (+13.5%) = +28.5%
+  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.285) < EPSILON);
 
   // Partial write failure rollback test on upgrade/recruit must preserve balance, buildings, villagers, and cache
   const origSetMultiple = h.adapter.setMultiple.bind(h.adapter);
@@ -316,5 +316,5 @@ test('VillagerBuffs Integration: Concurrent Promise.all mutations serialize clea
   });
   assert.strictEqual(failedUp.success, false);
   assert.strictEqual((await h.storage.getEconomy()).focusCoins, coinsAfter);
-  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.19) < EPSILON);
+  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.285) < EPSILON);
 });

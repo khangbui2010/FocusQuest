@@ -117,10 +117,10 @@ test('Migration v3: upgrades v2 -> v3 preserving 100% of player data with zero h
   await storage.set(STORAGE_KEYS.CIVILIZATION, v2Civ);
   await storage.set(STORAGE_KEYS.CURRENT_SESSION, v2Session);
 
-  assert.strictEqual(CURRENT_SCHEMA_VERSION, 7);
+  assert.strictEqual(CURRENT_SCHEMA_VERSION, 8);
 
   const runner = new MigrationRunner(storage);
-  const res = await runner.runMigrations();
+  const res = await runner.runMigrations(7);
   assert.strictEqual(res.previousVersion, 2);
   assert.strictEqual(res.currentVersion, 7);
   assert.strictEqual(await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION), 7);

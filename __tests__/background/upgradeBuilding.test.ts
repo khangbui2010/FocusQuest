@@ -92,7 +92,7 @@ function createStage5C1Harness() {
       buildings: [
         {
           id: 'cave_seed',
-          definitionId: 'stone_age_study_cave',
+          definitionId: 'line_dwelling',
           position: { x: 5, y: 5 },
           level: 1,
           placedAt: 1,
@@ -152,18 +152,18 @@ test('Stage 5C-1 Handler & Coordinator: UPGRADE_BUILDING validates payload stric
   assert.equal(missingRes.success, false);
   assert.equal(missingRes.errorCode, 'BUILDING_NOT_FOUND');
 
-  // Place Decorative + Fixed Focus Support + Economy buildings
+  // Place Hearth + Elder's Hut + Granary Platform
   const campRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_hearth', position: { x: 0, y: 0 } },
   });
   const elderHutRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_elder_hut', position: { x: 5, y: 0 } },
+    payload: { buildingDefinitionId: 'line_wisdom', position: { x: 5, y: 0 } },
   });
   const granaryRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_food_cache', position: { x: 0, y: 4 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 0, y: 4 } },
   });
   assert.equal(campRes.success, true);
   assert.equal(elderHutRes.success, true);
@@ -173,7 +173,7 @@ test('Stage 5C-1 Handler & Coordinator: UPGRADE_BUILDING validates payload stric
   const elderHutData = elderHutRes.data as PlaceBuildingResponseData;
   const granaryData = granaryRes.data as PlaceBuildingResponseData;
 
-  // Granary is UNDER_CONSTRUCTION until its 120m build job finishes
+  // Granary Platform is UNDER_CONSTRUCTION until its 10m build job finishes
   const underConsRes = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: granaryData.building.id, expectedLevel: 1 },
@@ -181,32 +181,39 @@ test('Stage 5C-1 Handler & Coordinator: UPGRADE_BUILDING validates payload stric
   assert.equal(underConsRes.success, false);
   assert.equal(underConsRes.errorCode, 'CIV_BUILDING_UNDER_CONSTRUCTION');
 
-  // Finish both 120m build jobs (240m sequential Focus with 2 crew)
+  // Finish both build jobs (120m + 10m = 130m <= 240m Focus with 2 crew)
   await h.runFocusMinutes(profile.id, 240);
-  // Restore Level 2 for level-gate assertion
-  await h.storage.setEconomy({ focusCoins: 1900, totalXP: 100, level: 2 });
+  // Restore Level 1 (0 XP) so Granary L1->L2 requires Player Level 2
+  await h.storage.setEconomy({ focusCoins: 1900, totalXP: 0, level: 1 });
 
-  // Decorative & fixed-effect Focus Support reject upgrade with CIV_UPGRADE_NOT_SUPPORTED
-  for (const bldId of [campData.building.id, elderHutData.building.id]) {
-    const upRes = await h.handler.handleMessage({
-      action: 'UPGRADE_BUILDING',
-      payload: { buildingId: bldId, expectedLevel: 1 },
-    });
-    assert.equal(upRes.success, false);
-    assert.equal(upRes.errorCode, 'CIV_UPGRADE_NOT_SUPPORTED');
-  }
+  // Unified lines Hearth & Wisdom are upgradeable (both fail on Player Level gate at Player Lv.1, never CIV_UPGRADE_NOT_SUPPORTED)
+  const wisdomLvErr = await h.handler.handleMessage({
+    action: 'UPGRADE_BUILDING',
+    payload: { buildingId: elderHutData.building.id, expectedLevel: 1 },
+  });
+  assert.equal(wisdomLvErr.success, false);
+  assert.equal(wisdomLvErr.errorCode, 'UPGRADE_PLAYER_LEVEL_REQUIRED');
+  assert.equal(wisdomLvErr.errorParams?.requiredLevel, 3);
 
-  // Granary L1->L2 requires Player Level 3 (minPlayerLevel 2 + 1 = 3); player is Lv. 2
+  // Hearth at Lv.1 requires Lv.2
+  const hearthLvErr = await h.handler.handleMessage({
+    action: 'UPGRADE_BUILDING',
+    payload: { buildingId: campData.building.id, expectedLevel: 1 },
+  });
+  assert.equal(hearthLvErr.success, false);
+  assert.equal(hearthLvErr.errorCode, 'UPGRADE_PLAYER_LEVEL_REQUIRED');
+
+  // Granary Platform L1->L2 requires Player Level 2 (minPlayerLevel 1 + 1 = 2); player is Lv. 1
   const lvErrRes = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: granaryData.building.id, expectedLevel: 1 },
   });
   assert.equal(lvErrRes.success, false);
   assert.equal(lvErrRes.errorCode, 'UPGRADE_PLAYER_LEVEL_REQUIRED');
-  assert.equal(lvErrRes.errorParams?.requiredLevel, 3);
+  assert.equal(lvErrRes.errorParams?.requiredLevel, 2);
 
   // Low coins -> CIV_INSUFFICIENT_BUILDING_COINS
-  await h.storage.setEconomy({ focusCoins: 50, totalXP: 1500, level: 6 });
+  await h.storage.setEconomy({ focusCoins: 5, totalXP: 1500, level: 6 });
   const coinErrRes = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: granaryData.building.id, expectedLevel: 1 },
@@ -220,25 +227,25 @@ test('Stage 5C-1 Reward Integration: upgrading L1->L5 deducts exact Coins, updat
   await h.seedPlayer(2000, 1500, 6, 500);
   const profile = await h.profileManager.createProfile('Upgrade Integration', []);
 
-  // Place Foraging Post (cost 15 -> 1985 Coins left, 60m build -> 0% bonus while under construction)
+  // Place Granary Platform (cost 8 -> 1992 Coins left, 10m build -> 0% bonus while under construction)
   const placeRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 0, y: 0 } },
   });
   assert.equal(placeRes.success, true);
   const bldId = (placeRes.data as PlaceBuildingResponseData).building.id;
   assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses())) < EPSILON);
 
-  // Complete 60m Focus to finish Foraging Post (+2% bonus unlocked)
-  await h.runFocusMinutes(profile.id, 60);
-  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.02) < EPSILON);
+  // Complete 10m Focus to finish Granary Platform (+6.5% bonus unlocked)
+  await h.runFocusMinutes(profile.id, 10);
+  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.065) < EPSILON);
 
   const beforeStats = await h.storage.getDailyStats();
   const beforeQuests = await h.storage.getQuests();
   const econBeforeUpgrades = await h.storage.getEconomy();
 
-  // Queue sequential upgrades L1 -> L5: costs [24, 38, 61, 98] (total = 221)
-  const expectedCosts = [24, 38, 61, 98];
+  // Queue sequential upgrades L1 -> L5 (8 * 1.24^k): costs [10, 12, 15, 19] (total = 56)
+  const expectedCosts = [10, 12, 15, 19];
   let expectedCoins = econBeforeUpgrades.focusCoins;
   for (let idx = 0; idx < expectedCosts.length; idx += 1) {
     const expectedLevel = idx + 1;
@@ -267,17 +274,17 @@ test('Stage 5C-1 Reward Integration: upgrading L1->L5 deducts exact Coins, updat
   assert.deepEqual(await h.storage.getDailyStats(), beforeStats);
   assert.deepEqual(await h.storage.getQuests(), beforeQuests);
 
-  // Complete 5+10+15+20 = 50m Focus -> Foraging Post reaches Lv.5 (+10% CoinBonus)
+  // Complete 5+10+15+20 = 50m Focus -> Granary Platform reaches Lv.5 (+35.5% CoinBonus)
   await h.runFocusMinutes(profile.id, 50);
-  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.1) < EPSILON);
+  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.355) < EPSILON);
 
-  // Subsequent Focus session uses +10% CoinBonus (10m Countdown = 10 * 1.5 * 1.0 * 1.10 = 16.5 Coins, XP = 50)
+  // Subsequent Focus session uses +35.5% CoinBonus (10m Countdown = 10 * 1.5 * 1.0 * 1.355 = 20.325 Coins, XP = 50)
   const econBeforeSession = await h.storage.getEconomy();
   await h.sessionCoordinator.startSession('COUNTDOWN', 10, profile.id);
   await h.sessionCoordinator.completeCountdown();
 
   const afterEcon = await h.storage.getEconomy();
-  assert.ok(Math.abs(afterEcon.focusCoins - (econBeforeSession.focusCoins + 16.5)) < EPSILON);
+  assert.ok(Math.abs(afterEcon.focusCoins - (econBeforeSession.focusCoins + 20.325)) < EPSILON);
   assert.equal(afterEcon.totalXP, econBeforeSession.totalXP + 50);
 });
 
@@ -288,11 +295,11 @@ test('Stage 5C-1 Concurrency & Rollback: concurrent upgrades enforce expectedLev
 
   const placeRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 0, y: 0 } },
   });
   assert.equal(placeRes.success, true);
   const bldId = (placeRes.data as PlaceBuildingResponseData).building.id;
-  await h.runFocusMinutes(profile.id, 60);
+  await h.runFocusMinutes(profile.id, 10);
   const coinsAfterBuild = (await h.storage.getEconomy()).focusCoins;
 
   // 1. Two concurrent upgrade requests with same expectedLevel: 1
@@ -314,14 +321,14 @@ test('Stage 5C-1 Concurrency & Rollback: concurrent upgrades enforce expectedLev
   assert.equal(failures[0].errorCode, 'BUILDING_LEVEL_MISMATCH');
 
   const econAfterRace = await h.storage.getEconomy();
-  assert.equal(econAfterRace.focusCoins, coinsAfterBuild - 24, 'Coins must only be deducted once');
+  assert.equal(econAfterRace.focusCoins, coinsAfterBuild - 10, 'Coins must only be deducted once');
 
-  // Complete 5m Focus to finish L1->L2 upgrade (+4% bonus)
+  // Complete 5m Focus to finish L1->L2 upgrade (+13.5% bonus)
   await h.runFocusMinutes(profile.id, 5);
   const coinsAtLv2 = (await h.storage.getEconomy()).focusCoins;
-  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.04) < EPSILON);
+  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.135) < EPSILON);
 
-  // 2. Partial storage write failure during L2->L3 must rollback economy & civilization and preserve +4% cache
+  // 2. Partial storage write failure during L2->L3 must rollback economy & civilization and preserve +13.5% cache
   const originalSetMultiple = h.adapter.setMultiple.bind(h.adapter);
   let failOnce = true;
   h.adapter.setMultiple = async (items: Record<string, unknown>) => {
@@ -342,69 +349,68 @@ test('Stage 5C-1 Concurrency & Rollback: concurrent upgrades enforce expectedLev
   const rolledEcon = await h.storage.getEconomy();
   const rolledCiv = await h.storage.getCivilizationState();
   assert.equal(rolledEcon.focusCoins, coinsAtLv2);
-  const rolledForage = rolledCiv.buildings.find((b) => b.id === bldId);
-  assert.equal(rolledForage?.level, 2);
-  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.04) < EPSILON);
+  const rolledProv = rolledCiv.buildings.find((b) => b.id === bldId);
+  assert.equal(rolledProv?.level, 2);
+  assert.ok(Math.abs(aggregateCoinBonus(h.civCoordinator.getActiveCoinBonuses()) - 0.135) < EPSILON);
 });
 
-test('Stage 5C-1 Placement Cap & 50% Demolish Refund: enforces 4 Economy max, refunds 50% of base + upgrades, and handles rollback', async () => {
+test('Stage 5C-1 Placement Cap & 50% Demolish Refund: enforces 4 Provisions max, refunds 50% of base + upgrades, and handles rollback', async () => {
   const h = createStage5C1Harness();
   await h.seedPlayer(2000, 1500, 6, 500);
   const profile = await h.profileManager.createProfile('Placement Cap Profile', []);
 
-  // Place 4 Foraging Posts (each 2x2) inside initial 8x8 map: (0,0), (2,0), (4,0), (6,0)
+  // Place 4 Granary Platforms (each 2x2) inside initial 8x8 map: (0,0), (2,0), (4,0), (6,0)
   const placedIds: string[] = [];
   for (const x of [0, 2, 4, 6]) {
     const res = await h.handler.handleMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x, y: 0 } },
+      payload: { buildingDefinitionId: 'line_provisions', position: { x, y: 0 } },
     });
-    assert.equal(res.success, true, `Failed placing Foraging Post #${placedIds.length + 1}: ${res.error}`);
+    assert.equal(res.success, true, `Failed placing Granary Platform #${placedIds.length + 1}: ${res.error}`);
     placedIds.push((res.data as PlaceBuildingResponseData).building.id);
   }
 
-  // 5th Foraging Post must be rejected with CIV_ECONOMY_BUILDING_LIMIT_REACHED
-  const fifthForageRes = await h.handler.handleMessage({
+  // 5th Granary Platform must be rejected with CIV_ECONOMY_BUILDING_LIMIT_REACHED
+  const fifthProvRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 0, y: 2 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 0, y: 2 } },
   });
-  assert.equal(fifthForageRes.success, false);
-  assert.equal(fifthForageRes.errorCode, 'CIV_ECONOMY_BUILDING_LIMIT_REACHED');
-  assert.equal(fifthForageRes.errorParams?.buildingName, 'Foraging Post');
+  assert.equal(fifthProvRes.success, false);
+  assert.equal(fifthProvRes.errorCode, 'CIV_ECONOMY_BUILDING_LIMIT_REACHED');
+  assert.equal(fifthProvRes.errorParams?.buildingName, 'Granary Platform');
 
-  // Primitive Granary has its own independent 0/4 Build Limit and can still be placed 4 times (2x3 footprint)
+  // Standing Stone has its own independent 3/3/3 limit
   for (const pos of [
     { x: 0, y: 2 },
+    { x: 1, y: 2 },
     { x: 2, y: 2 },
-    { x: 4, y: 2 },
-    { x: 6, y: 2 },
   ]) {
     const gRes = await h.handler.handleMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_food_cache', position: pos },
+      payload: { buildingDefinitionId: 'line_monument', position: pos },
     });
-    assert.equal(gRes.success, true, `Failed placing Primitive Granary at (${pos.x},${pos.y}): ${gRes.error}`);
+    assert.equal(gRes.success, true, `Failed placing Standing Stone at (${pos.x},${pos.y}): ${gRes.error}`);
   }
 
-  // 5th Primitive Granary hits CIV_ECONOMY_BUILDING_LIMIT_REACHED
-  const fifthGranaryRes = await h.handler.handleMessage({
+  // 4th Standing Stone hits CIV_BUILDING_PLACEMENT_LIMIT_REACHED
+  const fourthMonumentRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_food_cache', position: { x: 0, y: 5 } },
+    payload: { buildingDefinitionId: 'line_monument', position: { x: 3, y: 2 } },
   });
-  assert.equal(fifthGranaryRes.success, false);
-  assert.equal(fifthGranaryRes.errorCode, 'CIV_ECONOMY_BUILDING_LIMIT_REACHED');
-  assert.equal(fifthGranaryRes.errorParams?.buildingName, 'Primitive Granary');
+  assert.equal(fourthMonumentRes.success, false);
+  assert.equal(fourthMonumentRes.errorCode, 'CIV_BUILDING_PLACEMENT_LIMIT_REACHED');
+  assert.equal(fourthMonumentRes.errorParams?.buildingName, 'Standing Stone');
 
-  // Decorative & Focus Support buildings are still allowed when Economy caps are full
+  // Hearth is still allowed when Provisions & Monument caps are full
   const decorRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: 0, y: 5 } },
+    payload: { buildingDefinitionId: 'line_hearth', position: { x: 0, y: 5 } },
   });
   assert.equal(decorRes.success, true);
   const decorData = decorRes.data as PlaceBuildingResponseData;
 
-  // Finish first Foraging Post (60m Focus via FIFO), then queue+finish upgrades L1->L3 (5+10=15m Focus)
-  await h.runFocusMinutes(profile.id, 60);
+  // Finish first Granary Platform (10m Focus via FIFO), then queue L1->L3 upgrades (cost 10 + 12)
+  await h.runFocusMinutes(profile.id, 10);
   const firstId = placedIds[0];
   await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
@@ -414,9 +420,7 @@ test('Stage 5C-1 Placement Cap & 50% Demolish Refund: enforces 4 Economy max, re
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: firstId, expectedLevel: 2 },
   });
-  // First 3 Foraging Posts + 4 Granaries occupy remaining queue behind Foraging Post #1?
-  // Wait: Foraging Post #2, #3, #4 and 4 Granaries were queued BEFORE upgrades!
-  // Let's check: even if upgrades are queued at the tail, REMOVE_BUILDING refunds 50% of base + paid upgrades!
+  // Demolish refunds 50% of base (8) + paid queued upgrades (10 + 12) = 15 Coins
   const econBeforeDemolish = await h.storage.getEconomy();
   const removeRes = await h.handler.handleMessage({
     action: 'REMOVE_BUILDING',
@@ -424,17 +428,17 @@ test('Stage 5C-1 Placement Cap & 50% Demolish Refund: enforces 4 Economy max, re
   });
   assert.equal(removeRes.success, true);
   const removeData = removeRes.data as RemoveBuildingResponseData;
-  assert.equal(removeData.refundedCoins, 38.5);
-  assert.equal(removeData.economy!.focusCoins, econBeforeDemolish.focusCoins + 38.5);
+  assert.equal(removeData.refundedCoins, 15);
+  assert.equal(removeData.economy!.focusCoins, econBeforeDemolish.focusCoins + 15);
 
-  // Removing 1 Foraging Post frees a Foraging Post slot while Granary remains capped
+  // Removing 1 Granary Platform frees a slot while Standing Stone remains capped
   const replacementRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 0, y: 0 } },
   });
   assert.equal(replacementRes.success, true);
 
-  // Rollback check on REMOVE_BUILDING partial storage failure (e.g. Campfire 2 refund)
+  // Rollback check on REMOVE_BUILDING partial storage failure
   const originalSetMultiple = h.adapter.setMultiple.bind(h.adapter);
   const econBeforeFailRemove = await h.storage.getEconomy();
   let failRemoveOnce = true;

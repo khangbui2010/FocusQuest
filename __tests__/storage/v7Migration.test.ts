@@ -58,17 +58,16 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   });
 
   const runner = new MigrationRunner(adapter);
-  const firstRun = await runner.runMigrations();
+  const firstRun = await runner.runMigrations(7);
   assert.equal(firstRun.previousVersion, 6);
   assert.equal(firstRun.currentVersion, 7);
-  assert.equal(CURRENT_SCHEMA_VERSION, 7);
+  assert.equal(CURRENT_SCHEMA_VERSION, 8);
 
   const awards = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
   assert.ok(awards);
   assert.equal(awards.version, CURRENT_AWARDS_STATE_VERSION);
   assert.ok(awards.unlocked.focus_hours?.[1]?.seen === true);
   assert.ok(awards.unlocked.focus_sessions?.[2]?.seen === true);
-  assert.ok(awards.unlocked.master_builder?.[1]?.seen === true);
   assert.ok(awards.unlocked.tribe?.[2]?.seen === true);
   assert.ok(awards.unlocked.tribe_complete?.[1]?.seen === true);
   assert.equal(awards.counters.totalBuildingsBuilt, 2);
@@ -87,11 +86,17 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   assert.deepStrictEqual(await adapter.get(STORAGE_KEYS.DAILY_STATS), dailyStats);
   assert.deepStrictEqual(await adapter.get(STORAGE_KEYS.SETTINGS), settings);
 
-  // Idempotent on second run
-  const secondRun = await runner.runMigrations();
+  // Idempotent on second run at v7
+  const secondRun = await runner.runMigrations(7);
   assert.equal(secondRun.previousVersion, 7);
   assert.equal(secondRun.currentVersion, 7);
   assert.deepStrictEqual(await adapter.get(STORAGE_KEYS.AWARDS), awards);
+
+  // Running full chain through v8 converts buildings to unified lines and unlocks master_builder with seen:true
+  const v8Run = await runner.runMigrations();
+  assert.equal(v8Run.currentVersion, 8);
+  const awardsV8 = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
+  assert.ok(awardsV8?.unlocked.master_builder?.[1]?.seen === true);
 });
 
 test('v7 Migration: heals corrupt pre-existing fq_awards while preserving valid unlocks', async () => {

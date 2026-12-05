@@ -88,7 +88,7 @@ function createAuditHarness(initialCoins = 500, initialLevel = 3, initialMinutes
         buildings: [
           {
             id: 'cave_audit_seed',
-            definitionId: 'stone_age_study_cave',
+            definitionId: 'line_dwelling',
             position: { x: 5, y: 0 },
             level: 1,
             placedAt: 1,
@@ -199,7 +199,7 @@ test('Audit 2: Corrupt economy or invalid candidate state aborts transaction bef
           buildings: [
             {
               id: 'orphan_building',
-              definitionId: 'stone_age_campfire',
+              definitionId: 'line_hearth',
               position: { x: 0, y: 0 },
               level: 1,
               placedAt: Date.now(),
@@ -243,7 +243,7 @@ test('Audit 3: Partial storage write failure executes rollback compensation and 
   const placeResult = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_foraging_post',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 0, y: 0 },
     },
   });
@@ -251,7 +251,7 @@ test('Audit 3: Partial storage write failure executes rollback compensation and 
   assert.strictEqual(placeResult.success, false);
   assert.ok(placeResult.error?.includes('SIMULATED_PARTIAL_DISK_FAILURE'));
 
-  // Verify rollback restored economy balance to 200 (not 140)
+  // Verify rollback restored economy balance to 200 (not 192)
   const restoredEcon = await h.storage.getEconomy();
   assert.strictEqual(restoredEcon.focusCoins, initialEcon.focusCoins, 'Economy must be rolled back');
 
@@ -342,14 +342,14 @@ test('Audit 6: Concurrent mutation arriving while prior transaction is handling 
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire', // costs 4
+        buildingDefinitionId: 'line_hearth', // costs 2
         position: { x: 0, y: 0 },
       },
     }),
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire', // costs 4
+        buildingDefinitionId: 'line_hearth', // costs 2
         position: { x: 5, y: 5 },
       },
     }),
@@ -365,13 +365,13 @@ test('Audit 6: Concurrent mutation arriving while prior transaction is handling 
   assert.strictEqual(succCount, 1, 'Second mutation must succeed after first rollback finishes');
   assert.strictEqual(failCount, 1, 'First mutation must report failure');
 
-  // Storage must contain exactly 1 building at (5, 5) and deducted 4 coins
+  // Storage must contain exactly 1 building at (5, 5) and deducted 2 coins
   const civ = await h.storage.getCivilizationState();
   assert.strictEqual(civ.buildings.length, 1);
   assert.strictEqual(civ.buildings[0].position.x, 5);
 
   const econ = await h.storage.getEconomy();
-  assert.strictEqual(econ.focusCoins, 296);
+  assert.strictEqual(econ.focusCoins, 298);
 });
 
 // -----------------------------------------------------------------------------
@@ -382,29 +382,29 @@ test('Audit 7: Settlement occurring concurrently with Campfire placement or comp
   await h.seedPrerequisites(300, 3, 300);
   const profile = await h.profileManager.createProfile('Bonus Settlement Race', []);
 
-  // Place Foraging Post (60m) first, then start 60m session so completing it finishes the job and refreshes CoinBonus
+  // Place Granary Platform (10m, +6.5%) first, then complete 10m session to finish job and refresh CoinBonus
   const placeResp = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_foraging_post',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 0, y: 0 },
     },
   });
   assert.strictEqual(placeResp.success, true);
-  await h.sessionCoordinator.startSession('COUNTDOWN', 60, profile.id);
+  await h.sessionCoordinator.startSession('COUNTDOWN', 10, profile.id);
   await h.sessionCoordinator.completeCountdown();
   await h.sessionCoordinator.resetSession();
 
   const coinsBefore = (await h.storage.getEconomy()).focusCoins;
   const xpBefore = (await h.storage.getEconomy()).totalXP;
 
-  // Next 20-minute Countdown session runs concurrently with Campfire placement (4 Coins, 0% CoinBonus)
+  // Next 20-minute Countdown session runs concurrently with Hearth placement (2 Coins, 0% CoinBonus)
   await h.sessionCoordinator.startSession('COUNTDOWN', 20, profile.id);
   const [campResp, compResp] = await Promise.all([
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire',
+        buildingDefinitionId: 'line_hearth',
         position: { x: 2, y: 2 },
       },
     }),
@@ -414,11 +414,11 @@ test('Audit 7: Settlement occurring concurrently with Campfire placement or comp
   assert.strictEqual(campResp.success, true);
   assert.ok(compResp);
 
-  // 20 * 1.5 * 1.02 = 30.6 earned, -4 Campfire cost => coinsBefore + 26.6
+  // 20 * 1.5 * 1.065 = 31.95 earned, -2 Hearth cost => coinsBefore + 29.95
   const finalEcon = await h.storage.getEconomy();
   assert.ok(
-    Math.abs(finalEcon.focusCoins - (coinsBefore + 26.6)) < EPSILON,
-    `Final balance ${finalEcon.focusCoins} expected ${coinsBefore + 26.6}`
+    Math.abs(finalEcon.focusCoins - (coinsBefore + 29.95)) < EPSILON,
+    `Final balance ${finalEcon.focusCoins} expected ${coinsBefore + 29.95}`
   );
   assert.strictEqual(finalEcon.totalXP, xpBefore + 100);
 });
@@ -431,24 +431,24 @@ test('Audit 8: Settlement occurring concurrently with building removal immediate
   await h.seedPrerequisites(300, 3, 300);
   const profile = await h.profileManager.createProfile('Bonus Revoke Race', []);
 
-  // 1. Place Foraging Post (60m job)
+  // 1. Place Granary Platform (8C, 10m job)
   const placeResp = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_foraging_post',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 0, y: 0 },
     },
   });
   assert.strictEqual(placeResp.success, true);
   const bldId = (placeResp.data as { building: { id: string } }).building.id;
 
-  // Complete 60m Focus session to finish construction and activate +2% bonus
-  await h.sessionCoordinator.startSession('COUNTDOWN', 60, profile.id);
+  // Complete 10m Focus session to finish construction and activate +6.5% bonus
+  await h.sessionCoordinator.startSession('COUNTDOWN', 10, profile.id);
   await h.sessionCoordinator.completeCountdown();
   await h.sessionCoordinator.resetSession();
 
   const econAfterBuild = (await h.storage.getEconomy()).focusCoins;
-  // Active bonuses must contain +2% bonus
+  // Active bonuses must contain +6.5% bonus
   assert.strictEqual(h.civilizationCoordinator.getActiveCoinBonuses().length, 1);
 
   // 2. Start a 20-minute Countdown session
@@ -469,9 +469,9 @@ test('Audit 8: Settlement occurring concurrently with building removal immediate
   // Active bonuses must now be empty
   assert.strictEqual(h.civilizationCoordinator.getActiveCoinBonuses().length, 0);
 
-  // Final economy must be serialized accurately (Stage 5C-1 includes 50% demolish refund = +7.5 Coins)
+  // Final economy must be serialized accurately (includes 50% demolish refund of 8C = +4 Coins)
   const econ = await h.storage.getEconomy();
-  const validBalances = [econAfterBuild + 7.5 + 30.0, econAfterBuild + 30.6 + 7.5];
+  const validBalances = [econAfterBuild + 4 + 30.0, econAfterBuild + 31.95 + 4];
   const matched = validBalances.some((b) => Math.abs(econ.focusCoins - b) < EPSILON);
   assert.ok(matched, `Final balance ${econ.focusCoins} must match serialized outcomes`);
 });
@@ -484,20 +484,18 @@ test('Audit 9: Fresh Service Worker instance rehydrates CoinBonus cache accurate
   await h.seedPrerequisites(300, 3, 300);
   const profile = await h.profileManager.createProfile('SW Restart', []);
 
-  // 1. Queue 2 buildings (1 crew 60m + 2 crew 120m = 180m total Focus):
-  // - stone_age_foraging_post (+2% coin bonus)
-  // - stone_age_food_cache (+3% coin bonus)
+  // 1. Queue 2 Granary Platforms (1 crew 10m each -> 2 crew concurrent, +6.5% coin bonus each = +13%):
   const r1 = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_foraging_post',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 0, y: 0 },
     },
   });
   const r2 = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_food_cache',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 4, y: 4 },
     },
   });
@@ -507,8 +505,8 @@ test('Audit 9: Fresh Service Worker instance rehydrates CoinBonus cache accurate
   // Under construction -> 0 bonuses before completion
   assert.strictEqual(h.civilizationCoordinator.getActiveCoinBonuses().length, 0);
 
-  // Finish both constructions via 180m Focus session
-  await h.sessionCoordinator.startSession('COUNTDOWN', 180, profile.id);
+  // Finish both constructions via 20m Focus session
+  await h.sessionCoordinator.startSession('COUNTDOWN', 20, profile.id);
   await h.sessionCoordinator.completeCountdown();
 
   // 2. Simulate Service Worker termination and restart with fresh coordinator instance
@@ -524,11 +522,11 @@ test('Audit 9: Fresh Service Worker instance rehydrates CoinBonus cache accurate
     newCivCoordinator.ensureInitialized(),
   ]);
 
-  // Cache must be accurately recovered: 2 bonuses summing to +5% (+0.05)
+  // Cache must be accurately recovered: 2 bonuses summing to +13% (+0.13)
   const bonuses = newCivCoordinator.getActiveCoinBonuses();
   assert.strictEqual(bonuses.length, 2);
   const totalFactor = bonuses.reduce((acc, b) => acc + b.rate, 0);
-  assert.ok(Math.abs(totalFactor - 0.05) < EPSILON, `Expected 0.05, got ${totalFactor}`);
+  assert.ok(Math.abs(totalFactor - 0.13) < EPSILON, `Expected 0.13, got ${totalFactor}`);
 });
 
 // -----------------------------------------------------------------------------
@@ -543,7 +541,7 @@ test('Audit 10: Corrupt CivilizationState re-initializes cleanly via executeCivi
 
   // getCivilizationState() must detect the corruption and reset state cleanly under mutex
   const recoveredState = await h.civilizationCoordinator.getCivilizationState();
-  assert.strictEqual(recoveredState.schemaVersion, 2);
+  assert.strictEqual(recoveredState.schemaVersion, 3);
   assert.strictEqual(recoveredState.era, 'STONE_AGE');
   assert.strictEqual(recoveredState.buildings.length, 0);
 
@@ -611,7 +609,7 @@ test('Audit 12: Corrupt storage data does NOT deadlock when concurrent mutation 
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire',
+        buildingDefinitionId: 'line_hearth',
         position: { x: 0, y: 0 },
       },
     }),
@@ -619,14 +617,14 @@ test('Audit 12: Corrupt storage data does NOT deadlock when concurrent mutation 
 
   // Both operations must succeed
   assert.ok(getStateRes);
-  assert.strictEqual(getStateRes.schemaVersion, 2);
+  assert.strictEqual(getStateRes.schemaVersion, 3);
   assert.strictEqual(placeRes.success, true, `Placement failed: ${placeRes.error}`);
 
   // Storage must now be fully healed and contain the new building
   const finalCiv = await h.storage.getCivilizationState();
-  assert.strictEqual(finalCiv.schemaVersion, 2);
+  assert.strictEqual(finalCiv.schemaVersion, 3);
   assert.strictEqual(finalCiv.buildings.length, 1);
-  assert.strictEqual(finalCiv.buildings[0].definitionId, 'stone_age_campfire');
+  assert.strictEqual(finalCiv.buildings[0].definitionId, 'line_hearth');
 });
 
 // -----------------------------------------------------------------------------

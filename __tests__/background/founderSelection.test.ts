@@ -96,7 +96,7 @@ test('Chặng D Backend: SELECT_FOUNDER persists role once, unlocks 1-crew build
   // Before selecting Founder: Rock Shelter placement fails with CIV_NOT_ENOUGH_VILLAGERS
   const prePlace = await handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   assert.equal(prePlace.success, false);
   assert.equal(prePlace.errorCode, 'CIV_NOT_ENOUGH_VILLAGERS');
@@ -132,7 +132,7 @@ test('Chặng D Backend: SELECT_FOUNDER persists role once, unlocks 1-crew build
   // With 1 Founder crew, placing Rock Shelter succeeds cleanly (queued as 3600s ACTIVE job)
   const postPlace = await handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   assert.equal(postPlace.success, true);
 
@@ -178,7 +178,7 @@ test('Chặng D Simulator: extensionClient supports SELECT_FOUNDER & duplicate r
 });
 
 test('Chặng D Display & Rename: Founder renders on MapGridView & FocusSceneArea, and Rock Shelter/Hang trú ẩn rename preserves ID', () => {
-  const caveDef = getBuildingDefinition('stone_age_study_cave');
+  const caveDef = getBuildingDefinition('line_dwelling');
   assert.ok(caveDef);
   assert.equal(caveDef.name, 'Rock Shelter');
 

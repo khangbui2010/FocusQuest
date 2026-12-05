@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   BRONZE_AGE_BUILDING_DEFINITIONS,
+  IRON_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
   ALL_BUILDING_DEFINITIONS,
   getBuildingDefinition,
@@ -12,12 +13,15 @@ import {
 import {
   BRONZE_AGE_COIN_BONUS_CAP,
   ERA_ADVANCE_ENABLED,
-  MAX_BRONZE_APIARY_BUILDINGS,
-  MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS,
-  MAX_BRONZE_LONGHOUSE_BUILDINGS,
-  MAX_BRONZE_SCRIBE_HALL_BUILDINGS,
-  MAX_BRONZE_TOWN_HALL_BUILDINGS,
-  MAX_BRONZE_WATCHTOWER_BUILDINGS,
+  IRON_AGE_COIN_BONUS_CAP,
+  MAX_COUNCIL_BUILDINGS,
+  MAX_DWELLING_BUILDINGS,
+  MAX_HEARTH_BUILDINGS,
+  MAX_MONUMENT_BUILDINGS,
+  MAX_PROVISIONS_BUILDINGS,
+  MAX_SURVEY_BUILDINGS,
+  MAX_WISDOM_BUILDINGS,
+  MAX_WORKSHOP_BUILDINGS,
   STONE_AGE_COIN_BONUS_CAP,
 } from '../../src/core/civilization/constants.ts';
 import {
@@ -131,48 +135,36 @@ function makeInstance(
   };
 }
 
-test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED stays false, VILLAGER_ROLES stays 3 Stone roles, and Stone Age catalog is untouched', () => {
+test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED stays false, VILLAGER_ROLES stays 3 Stone roles, and unified 10-line catalog matches', () => {
   assert.equal(ERA_ADVANCE_ENABLED, false);
   assert.deepStrictEqual([...VILLAGER_ROLES], ['elder', 'crafter', 'woodworker']);
-  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 6);
-  assert.equal(BRONZE_AGE_BUILDING_DEFINITIONS.length, 10);
-  assert.equal(ALL_BUILDING_DEFINITIONS.length, 26);
+  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 5);
+  assert.equal(BRONZE_AGE_BUILDING_DEFINITIONS.length, 3);
+  assert.equal(IRON_AGE_BUILDING_DEFINITIONS.length, 2);
+  assert.equal(ALL_BUILDING_DEFINITIONS.length, 10);
   assert.deepStrictEqual(
     getBuildingDefinitionsByEra('BRONZE_AGE').map((d) => d.id),
-    [
-      'bronze_apiary',
-      'bronze_watchtower',
-      'bronze_longhouse',
-      'bronze_scribe_hall',
-      'bronze_town_hall',
-      'bronze_market_stall',
-      'bronze_irrigated_field',
-      'bronze_grain_silo',
-      'bronze_craft_workshop',
-      'bronze_forge',
-    ]
+    ['line_survey', 'line_workshop', 'line_council']
   );
 
-  // Option 5.1A: Stone buildings keep maxLevel 3 or 5 even when currentEra is BRONZE_AGE
+  // Unified Stone lines evolve across Stone (5) -> Bronze (10) -> Iron (15)
   for (const stoneDef of STONE_AGE_BUILDING_DEFINITIONS) {
-    assert.equal(getEffectiveMaxLevel(stoneDef, 'STONE_AGE'), stoneDef.maxLevel);
-    assert.equal(getEffectiveMaxLevel(stoneDef, 'BRONZE_AGE'), stoneDef.maxLevel);
-    assert.ok(stoneDef.maxLevel <= 5);
+    assert.equal(getEffectiveMaxLevel(stoneDef, 'STONE_AGE'), 5);
+    assert.equal(getEffectiveMaxLevel(stoneDef, 'BRONZE_AGE'), 10);
+    assert.equal(getEffectiveMaxLevel(stoneDef, 'IRON_AGE'), 15);
   }
 });
 
-test('5C-2c-1 Catalog, Specs, Placement Limits & Upgrade Rules: exact match with docs/BRONZE_AGE_DESIGN.md', () => {
+test('5C-2c-1 Catalog, Specs, Placement Limits & Upgrade Rules: exact match with unified ERA-3a spec (4/4/4)', () => {
   const expectedSpecs = [
-    { id: 'bronze_apiary', w: 2, h: 2, cost: 70, mult: 1.0, maxLv: 1, limit: MAX_BRONZE_APIARY_BUILDINGS, crew: 1, sec: 3600, upgradeable: false },
-    { id: 'bronze_watchtower', w: 2, h: 3, cost: 110, mult: 1.0, maxLv: 1, limit: MAX_BRONZE_WATCHTOWER_BUILDINGS, crew: 2, sec: 5400, upgradeable: false },
-    { id: 'bronze_longhouse', w: 4, h: 2, cost: 120, mult: 1.55, maxLv: 5, limit: MAX_BRONZE_LONGHOUSE_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
-    { id: 'bronze_scribe_hall', w: 2, h: 3, cost: 180, mult: 1.0, maxLv: 1, limit: MAX_BRONZE_SCRIBE_HALL_BUILDINGS, crew: 2, sec: 7200, upgradeable: false },
-    { id: 'bronze_town_hall', w: 4, h: 3, cost: 420, mult: 1.0, maxLv: 1, limit: MAX_BRONZE_TOWN_HALL_BUILDINGS, crew: 4, sec: 14400, upgradeable: false },
-    { id: 'bronze_market_stall', w: 2, h: 2, cost: 80, mult: 1.28, maxLv: 10, limit: MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS, crew: 1, sec: 3600, upgradeable: true },
-    { id: 'bronze_irrigated_field', w: 3, h: 3, cost: 100, mult: 1.28, maxLv: 10, limit: MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
-    { id: 'bronze_grain_silo', w: 2, h: 3, cost: 120, mult: 1.28, maxLv: 10, limit: MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
-    { id: 'bronze_craft_workshop', w: 3, h: 2, cost: 150, mult: 1.3, maxLv: 10, limit: MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS, crew: 3, sec: 9000, upgradeable: true },
-    { id: 'bronze_forge', w: 3, h: 2, cost: 190, mult: 1.3, maxLv: 10, limit: MAX_BRONZE_ECONOMY_EFFECT_BUILDINGS, crew: 3, sec: 10800, upgradeable: true },
+    { id: 'line_provisions', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 8, mult: 1.24, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_PROVISIONS_BUILDINGS, crew: 1, sec: 600, upgradeable: true },
+    { id: 'line_dwelling', era: 'STONE_AGE' as const, w: 3, h: 3, cost: 12, mult: 1.32, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_DWELLING_BUILDINGS, crew: 1, sec: 3600, upgradeable: true },
+    { id: 'line_wisdom', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 22, mult: 1.24, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_WISDOM_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
+    { id: 'line_hearth', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 2, mult: 1.04, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_HEARTH_BUILDINGS, crew: 0, sec: 0, upgradeable: true },
+    { id: 'line_monument', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 10, mult: 1.18, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_MONUMENT_BUILDINGS, crew: 1, sec: 900, upgradeable: true },
+    { id: 'line_survey', era: 'BRONZE_AGE' as const, w: 2, h: 3, cost: 25, mult: 1.12, maxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_SURVEY_BUILDINGS, crew: 2, sec: 5400, upgradeable: true },
+    { id: 'line_workshop', era: 'BRONZE_AGE' as const, w: 3, h: 2, cost: 55, mult: 1.22, maxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_WORKSHOP_BUILDINGS, crew: 3, sec: 9000, upgradeable: true },
+    { id: 'line_council', era: 'BRONZE_AGE' as const, w: 4, h: 3, cost: 180, mult: 1.24, maxLv: 2, stoneMaxLv: 1, bronzeMaxLv: 1, limit: MAX_COUNCIL_BUILDINGS, crew: 4, sec: 14400, upgradeable: true },
   ] as const;
 
   assert.equal(isBuildingCategoryUpgradeable('FOCUS_SUPPORT'), false);
@@ -182,71 +174,80 @@ test('5C-2c-1 Catalog, Specs, Placement Limits & Upgrade Rules: exact match with
   for (const s of expectedSpecs) {
     const def = getBuildingDefinition(s.id);
     assert.ok(def, `Missing definition ${s.id}`);
-    assert.equal(def.era, 'BRONZE_AGE');
+    assert.equal(def.era, s.era);
     assert.deepStrictEqual(def.footprint, { width: s.w, height: s.h });
     assert.equal(def.baseCost, s.cost);
     assert.equal(def.upgradeCostMultiplier, s.mult);
     assert.equal(def.maxLevel, s.maxLv);
-    assert.equal(getBuildingPlacementLimit(def), s.limit);
+    assert.equal(getBuildingPlacementLimit(def, 'BRONZE_AGE'), s.limit);
     assert.deepStrictEqual(getPlaceJobSpec(def.id), { crew: s.crew, durationSeconds: s.sec });
     assert.equal(isBuildingDefinitionUpgradeable(def), s.upgradeable, `${s.id} upgradeability`);
-    assert.equal(getEffectiveMaxLevel(def, 'BRONZE_AGE'), s.maxLv);
+    assert.equal(getEffectiveMaxLevel(def, 'BRONZE_AGE'), s.bronzeMaxLv);
   }
 
-  // Longhouse upgrade cost Lv.1 -> Lv.2 = Math.round(120 * 1.55^1) = 186
-  const longhouseDef = getBuildingDefinition('bronze_longhouse')!;
-  assert.equal(calculateUpgradeCost(longhouseDef, 1), 186);
-  const longhouseUp = evaluateBuildingUpgrade({
-    instance: makeInstance('lh1', 'bronze_longhouse', 1),
-    definition: longhouseDef,
+  // Council Hall upgrade cost Lv.1 -> Lv.2 = Math.round(180 * 1.24) = 223 (requires IRON_AGE)
+  const councilDef = getBuildingDefinition('line_council')!;
+  assert.equal(calculateUpgradeCost(councilDef, 1), 223);
+  const councilBronzeUp = evaluateBuildingUpgrade({
+    instance: makeInstance('cn1', 'line_council', 1),
+    definition: councilDef,
     currentEra: 'BRONZE_AGE',
-    playerLevel: 15,
-    playerCoins: 500,
-    totalVillagers: 5,
-  });
-  assert.equal(longhouseUp.canUpgrade, true);
-  assert.equal(longhouseUp.nextLevel, 2);
-  assert.equal(longhouseUp.cost, 186);
-
-  // Scribe Hall & Town Hall remain non-upgradeable even in BRONZE_AGE
-  const scribeEval = evaluateBuildingUpgrade({
-    instance: makeInstance('sh1', 'bronze_scribe_hall', 1),
-    definition: getBuildingDefinition('bronze_scribe_hall')!,
-    currentEra: 'BRONZE_AGE',
-    playerLevel: 30,
+    playerLevel: 25,
     playerCoins: 5000,
-    totalVillagers: 15,
+    totalVillagers: 10,
   });
-  assert.equal(scribeEval.canUpgrade, false);
-  assert.equal(scribeEval.reason, 'NON_UPGRADEABLE_CATEGORY');
+  assert.equal(councilBronzeUp.canUpgrade, false);
+  assert.equal(councilBronzeUp.reason, 'BUILDING_MAX_LEVEL');
 
-  // Bronze Forge at Lv.1..10 reaches +10% per building (+20% for 2)
-  const forgeDef = getBuildingDefinition('bronze_forge')!;
-  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(forgeDef, 10) - 0.1) < EPSILON);
+  const councilIronUp = evaluateBuildingUpgrade({
+    instance: makeInstance('cn1', 'line_council', 1),
+    definition: councilDef,
+    currentEra: 'IRON_AGE',
+    playerLevel: 25,
+    playerCoins: 5000,
+    totalVillagers: 10,
+  });
+  assert.equal(councilIronUp.canUpgrade, true);
+  assert.equal(councilIronUp.nextLevel, 2);
+  assert.equal(councilIronUp.cost, 223);
 
-  // Per-type cap check: 2 market stalls -> blocked, 0 irrigated fields -> allowed
-  const twoStalls = [
-    makeInstance('ms1', 'bronze_market_stall'),
-    makeInstance('ms2', 'bronze_market_stall'),
+  // Granary Platform (line_provisions): +35.5% at Lv.5, +74.5% at Lv.10, +116% at Lv.15
+  const provDef = getBuildingDefinition('line_provisions')!;
+  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(provDef, 5) - 0.355) < EPSILON);
+  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(provDef, 10) - 0.745) < EPSILON);
+  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(provDef, 15) - 1.16) < EPSILON);
+
+  // Hướng A: line_provisions cap = 4 across Stone/Bronze/Iron
+  const fourProvisions = [
+    makeInstance('p1', 'line_provisions'),
+    makeInstance('p2', 'line_provisions'),
+    makeInstance('p3', 'line_provisions'),
+    makeInstance('p4', 'line_provisions'),
   ];
   assert.equal(
-    canPlaceAnotherBuildingOfCategory(getBuildingDefinition('bronze_market_stall')!, twoStalls).allowed,
+    canPlaceAnotherBuildingOfCategory(provDef, fourProvisions, 'STONE_AGE').allowed,
     false
   );
   assert.equal(
-    canPlaceAnotherBuildingOfCategory(getBuildingDefinition('bronze_irrigated_field')!, twoStalls).allowed,
+    canPlaceAnotherBuildingOfCategory(provDef, fourProvisions, 'BRONZE_AGE').allowed,
+    false
+  );
+  assert.equal(
+    canPlaceAnotherBuildingOfCategory(provDef, fourProvisions, 'IRON_AGE').allowed,
+    false
+  );
+  assert.equal(
+    canPlaceAnotherBuildingOfCategory(provDef, fourProvisions.slice(0, 3), 'BRONZE_AGE').allowed,
     true
   );
 });
 
-test('5C-2c-1 Pure Unlock Evaluator: enforces Era, Prerequisite (excluding under-construction), Villager count, and Role gates', () => {
-  const marketDef = getBuildingDefinition('bronze_market_stall')!;
-  const watchtowerDef = getBuildingDefinition('bronze_watchtower')!;
-  const forgeDef = getBuildingDefinition('bronze_forge')!;
+test('5C-2c-1 Pure Unlock Evaluator: enforces Era and generic Prerequisite, Villager count, and Role gates', () => {
+  const surveyDef = getBuildingDefinition('line_survey')!;
 
-  // 1. Stone Age blocks Bronze buildings
+  // 1. Stone Age blocks Bronze lines
   const stoneGate = evaluateBuildingUnlockRequirements({
-    definition: getBuildingDefinition('bronze_apiary')!,
+    definition: surveyDef,
     playerLevel: 20,
     lifetimeFocusMinutes: 2000,
     currentEra: 'STONE_AGE',
@@ -255,48 +256,61 @@ test('5C-2c-1 Pure Unlock Evaluator: enforces Era, Prerequisite (excluding under
   assert.equal(stoneGate.unlocked, false);
   assert.equal(stoneGate.reason, 'CIV_REQUIRES_ERA');
 
-  // 2. Under-construction prerequisite does NOT satisfy Market Stall's bronze_longhouse requirement
-  const longhouseInst = makeInstance('lh_wip', 'bronze_longhouse', 1);
+  // 2. Under-construction prerequisite check (synthetic override testing generic prerequisite engine)
+  const syntheticWithPrereq = {
+    ...surveyDef,
+    unlockRequirements: {
+      ...surveyDef.unlockRequirements,
+      prerequisiteBuildingIds: ['line_dwelling'],
+    },
+  };
+  const dwellingInst = makeInstance('dw_wip', 'line_dwelling', 1);
   const wipPrereq = evaluateBuildingUnlockRequirements({
-    definition: marketDef,
+    definition: syntheticWithPrereq,
     playerLevel: 15,
     lifetimeFocusMinutes: 1000,
     currentEra: 'BRONZE_AGE',
-    placedBuildings: [longhouseInst],
+    placedBuildings: [dwellingInst],
     jobs: [
       {
-        id: 'job_lh',
+        id: 'job_dw',
         kind: 'place',
         status: 'ACTIVE',
-        definitionId: 'bronze_longhouse',
-        buildingId: 'lh_wip',
-        crewRequired: 2,
-        totalSeconds: 7200,
-        remainingSeconds: 3600,
-        paidCoins: 120,
+        definitionId: 'line_dwelling',
+        buildingId: 'dw_wip',
+        crewRequired: 1,
+        totalSeconds: 3600,
+        remainingSeconds: 1800,
+        paidCoins: 12,
         createdAt: 100,
       },
     ],
   });
   assert.equal(wipPrereq.unlocked, false);
   assert.equal(wipPrereq.reason, 'CIV_REQUIRES_PREREQUISITE_BUILDING');
-  assert.deepStrictEqual(wipPrereq.missingPrerequisites, ['bronze_longhouse']);
+  assert.deepStrictEqual(wipPrereq.missingPrerequisites, ['line_dwelling']);
 
-  // Completed Longhouse unlocks Market Stall
   const okPrereq = evaluateBuildingUnlockRequirements({
-    definition: marketDef,
+    definition: syntheticWithPrereq,
     playerLevel: 15,
     lifetimeFocusMinutes: 1000,
     currentEra: 'BRONZE_AGE',
-    placedBuildings: [longhouseInst],
+    placedBuildings: [dwellingInst],
     jobs: [],
   });
   assert.equal(okPrereq.unlocked, true);
 
-  // 3. Watchtower requires 11 total villagers (founder + recruited)
+  // 3. Generic requiredVillagers requirement check
+  const syntheticPopGate = {
+    ...surveyDef,
+    unlockRequirements: {
+      ...surveyDef.unlockRequirements,
+      requiredVillagers: 11,
+    },
+  };
   const tenVillagers = Array.from({ length: 9 }, (_, i) => ({ role: i % 2 === 0 ? 'crafter' : 'elder' }));
   const lowPop = evaluateBuildingUnlockRequirements({
-    definition: watchtowerDef,
+    definition: syntheticPopGate,
     playerLevel: 15,
     lifetimeFocusMinutes: 1200,
     currentEra: 'BRONZE_AGE',
@@ -310,7 +324,7 @@ test('5C-2c-1 Pure Unlock Evaluator: enforces Era, Prerequisite (excluding under
   assert.equal(lowPop.requiredVillagers, 11);
 
   const okPop = evaluateBuildingUnlockRequirements({
-    definition: watchtowerDef,
+    definition: syntheticPopGate,
     playerLevel: 15,
     lifetimeFocusMinutes: 1200,
     currentEra: 'BRONZE_AGE',
@@ -320,9 +334,16 @@ test('5C-2c-1 Pure Unlock Evaluator: enforces Era, Prerequisite (excluding under
   });
   assert.equal(okPop.unlocked, true);
 
-  // 4. Bronze Forge requires 13 villagers AND 'smith' role (deferred to 5C-2c-2)
+  // 4. Generic requiredRoles check
+  const syntheticRoleGate = {
+    ...surveyDef,
+    unlockRequirements: {
+      ...surveyDef.unlockRequirements,
+      requiredRoles: ['smith'] as const,
+    },
+  };
   const missingRole = evaluateBuildingUnlockRequirements({
-    definition: forgeDef,
+    definition: syntheticRoleGate,
     playerLevel: 20,
     lifetimeFocusMinutes: 2000,
     currentEra: 'BRONZE_AGE',
@@ -335,43 +356,36 @@ test('5C-2c-1 Pure Unlock Evaluator: enforces Era, Prerequisite (excluding under
   assert.deepStrictEqual(missingRole.missingRoles, ['smith']);
 });
 
-test('5C-2c-1 Global Era CoinBonus Cap: enforces +150% in STONE_AGE and +250% in BRONZE_AGE across helper, Coordinator, SessionCoordinator & simulator', async () => {
+test('5C-2c-1 Global Era CoinBonus Cap: enforces +150% Stone, +250% Bronze, and +350% Iron across helper, Coordinator & SessionCoordinator', async () => {
   assert.equal(STONE_AGE_COIN_BONUS_CAP, 1.5);
   assert.equal(BRONZE_AGE_COIN_BONUS_CAP, 2.5);
+  assert.equal(IRON_AGE_COIN_BONUS_CAP, 3.5);
   assert.equal(getEraCoinBonusCap('STONE_AGE'), 1.5);
   assert.equal(getEraCoinBonusCap('BRONZE_AGE'), 2.5);
+  assert.equal(getEraCoinBonusCap('IRON_AGE'), 3.5);
   assert.equal(getEraCoinBonusCap('UNKNOWN'), 1.5);
 
-  // Build fleet exceeding 150% raw if in Stone Age and exceeding 250% in Bronze Age
-  const stoneFleet: BuildingInstance[] = [
-    makeInstance('f1', 'stone_age_foraging_post', 5),
-    makeInstance('f2', 'stone_age_foraging_post', 5),
-    makeInstance('f3', 'stone_age_foraging_post', 5),
-    makeInstance('f4', 'stone_age_foraging_post', 5), // +40%
-    makeInstance('g1', 'stone_age_food_cache', 5),
-    makeInstance('g2', 'stone_age_food_cache', 5),
-    makeInstance('g3', 'stone_age_food_cache', 5),
-    makeInstance('g4', 'stone_age_food_cache', 5), // +60%
-    makeInstance('bf1', 'bronze_forge', 10),
-    makeInstance('bf2', 'bronze_forge', 10), // +20%
-    makeInstance('cw1', 'bronze_craft_workshop', 10),
-    makeInstance('cw2', 'bronze_craft_workshop', 10), // +20%
-    makeInstance('ms1', 'bronze_market_stall', 10),
-    makeInstance('ms2', 'bronze_market_stall', 10), // +10%
-    makeInstance('if1', 'bronze_irrigated_field', 10),
-    makeInstance('if2', 'bronze_irrigated_field', 10), // +10%
-    makeInstance('gs1', 'bronze_grain_silo', 10),
-    makeInstance('gs2', 'bronze_grain_silo', 10), // +10% -> buildings = +170%
+  const stoneFleetLv5: BuildingInstance[] = [
+    makeInstance('p1', 'line_provisions', 5),
+    makeInstance('p2', 'line_provisions', 5),
+    makeInstance('p3', 'line_provisions', 5),
+    makeInstance('p4', 'line_provisions', 5), // +142% raw
+  ];
+  const bronzeFleetLv10: BuildingInstance[] = [
+    makeInstance('p1', 'line_provisions', 10),
+    makeInstance('p2', 'line_provisions', 10),
+    makeInstance('p3', 'line_provisions', 10),
+    makeInstance('p4', 'line_provisions', 10), // +298% raw -> clamps at +250% in BRONZE_AGE!
   ];
   const stoneVillagers = [
     ...Array.from({ length: 8 }, (_, i) => ({ id: `vc_${i}`, role: 'crafter' as const, recruitedAt: 1 })), // +40%
     { id: 've_1', role: 'elder' as const, recruitedAt: 2 },
   ];
-  const founderRole = 'woodworker' as const; // +10% complete tribe -> villagers = +50%, total raw = +220%
+  const founderRole = 'woodworker' as const; // +10% complete tribe -> villagers = +50%, Stone raw = +192%, Bronze raw = +348%
 
   const stoneCapped = getCappedCivilizationCoinBonusRate({
     era: 'STONE_AGE',
-    buildings: stoneFleet,
+    buildings: stoneFleetLv5,
     villagers: stoneVillagers,
     founderRole,
   });
@@ -379,35 +393,29 @@ test('5C-2c-1 Global Era CoinBonus Cap: enforces +150% in STONE_AGE and +250% in
 
   const bronzeRate = getCappedCivilizationCoinBonusRate({
     era: 'BRONZE_AGE',
-    buildings: stoneFleet,
+    buildings: bronzeFleetLv10,
     villagers: stoneVillagers,
     founderRole,
   });
-  assert.ok(Math.abs(bronzeRate - 2.2) < EPSILON);
+  assert.ok(Math.abs(bronzeRate - 2.5) < EPSILON);
 
-  // Add another synthetic bonus pushing raw past +250% -> aggregateCoinBonus(..., 2.5) clamps at 2.5
   const cappedArr = extractCappedCivilizationCoinBonuses(
-    stoneFleet,
+    bronzeFleetLv10,
     stoneVillagers,
     [],
     founderRole,
     'BRONZE_AGE'
   );
-  const overflow = [...cappedArr, { id: 'extra_test', source: 'OTHER' as const, rate: 0.6 }];
-  assert.ok(Math.abs(aggregateCoinBonus(overflow, getEraCoinBonusCap('BRONZE_AGE')) - 2.5) < EPSILON);
+  assert.ok(Math.abs(aggregateCoinBonus(cappedArr, getEraCoinBonusCap('BRONZE_AGE')) - 2.5) < EPSILON);
 
   // Verify Background Coordinator + SessionCoordinator + RewardEngine integration
   const adapter = new MemoryStorageAdapter();
   const storage = new StorageManager(adapter);
   const profileManager = new ProfileManager(storage);
   const profile = await profileManager.createProfile('BronzeCapTest', []);
-  const stoneFleetLv5Valid: BuildingInstance[] = stoneFleet.map((b) => ({
-    ...b,
-    level: Math.min(b.level, 5),
-  }));
   const packedStoneFleet = packBuildingsIntoExpandedGrid([
-    makeInstance('cave_cap', 'stone_age_study_cave', 5),
-    ...stoneFleetLv5Valid,
+    makeInstance('cave_cap', 'line_dwelling', 5),
+    ...stoneFleetLv5,
   ]);
   const stoneCiv = {
     ...createInitialCivilizationState(),
@@ -440,7 +448,7 @@ test('5C-2c-1 Global Era CoinBonus Cap: enforces +150% in STONE_AGE and +250% in
     }
   );
 
-  // In STONE_AGE, +185% raw is capped to +150% -> 10m Countdown (15 * 2.5 = 37.5 Coins, 50 XP unaffected)
+  // In STONE_AGE, +192% raw is capped to +150% -> 10m Countdown (15 * 2.5 = 37.5 Coins, 50 XP unaffected)
   await sessionCoord.startSession('COUNTDOWN', 10, profile.id);
   const stoneSession = await sessionCoord.completeCountdown();
   assert.ok(stoneSession);
@@ -448,10 +456,10 @@ test('5C-2c-1 Global Era CoinBonus Cap: enforces +150% in STONE_AGE and +250% in
   assert.ok(Math.abs(stoneEco.focusCoins - 37.5) < EPSILON);
   assert.equal(stoneEco.totalXP, 1_000_050);
 
-  // Switch stored civ to BRONZE_AGE with Lv.10 Bronze fleet -> +220% uncapped under +250% cap -> 15 * 3.2 = 48 Coins, 50 XP unaffected
+  // Switch stored civ to BRONZE_AGE with Lv.10 Provisions fleet -> +348% capped at +250% -> 15 * 3.5 = 52.5 Coins, 50 XP unaffected
   const packedBronzeFleet = packBuildingsIntoExpandedGrid([
-    makeInstance('cave_cap', 'stone_age_study_cave', 5),
-    ...stoneFleet,
+    makeInstance('cave_cap', 'line_dwelling', 10),
+    ...bronzeFleetLv10,
   ]);
   const bronzeCiv = {
     ...stoneCiv,
@@ -468,17 +476,17 @@ test('5C-2c-1 Global Era CoinBonus Cap: enforces +150% in STONE_AGE and +250% in
   const bronzeSession = await sessionCoord.completeCountdown();
   assert.ok(bronzeSession);
   const bronzeEco = await storage.getEconomy();
-  assert.ok(Math.abs(bronzeEco.focusCoins - (37.5 + 48)) < EPSILON);
+  assert.ok(Math.abs(bronzeEco.focusCoins - (37.5 + 52.5)) < EPSILON);
   assert.equal(bronzeEco.totalXP, 1_000_100);
 });
 
-test('5C-2c-1 Coordinator & Simulator Parity: places Bronze buildings with prerequisite/role/villager checks, advances jobs & upgrades Bronze Longhouse', async () => {
+test('5C-2c-1 Coordinator & Simulator Parity: places Bronze unified lines, upgrades Stone Dwelling Lv.5->6 & simulates parity', async () => {
   const adapter = new MemoryStorageAdapter();
   const storage = new StorageManager(adapter);
   const civCoord = new CivilizationCoordinator(storage);
   const initialPacked = packBuildingsIntoExpandedGrid([
-    makeInstance('cave_1', 'stone_age_study_cave', 5, { x: 0, y: 0 }),
-    makeInstance('elder_1', 'stone_age_elder_hut', 1, { x: 4, y: 0 }),
+    makeInstance('dw_1', 'line_dwelling', 5, { x: 0, y: 0 }),
+    makeInstance('wis_1', 'line_wisdom', 1, { x: 4, y: 0 }),
   ]);
 
   await adapter.setMultiple({
@@ -508,60 +516,39 @@ test('5C-2c-1 Coordinator & Simulator Parity: places Bronze buildings with prere
     },
   });
 
-  // 1. Missing prerequisite (bronze_longhouse not built yet) -> CIV_REQUIRES_PREREQUISITE_BUILDING
-  await assert.rejects(
-    () => civCoord.placeBuilding({ buildingDefinitionId: 'bronze_market_stall', position: { x: 8, y: 0 } }),
-    (err: unknown) => err instanceof AppError && err.code === 'CIV_REQUIRES_PREREQUISITE_BUILDING'
-  );
-
-  // 2. Insufficient villagers (4 < 11) -> CIV_REQUIRES_VILLAGERS
-  await assert.rejects(
-    () => civCoord.placeBuilding({ buildingDefinitionId: 'bronze_watchtower', position: { x: 8, y: 0 } }),
-    (err: unknown) => err instanceof AppError && err.code === 'CIV_REQUIRES_VILLAGERS'
-  );
-
-  // 3. Missing Bronze role 'smith' -> CIV_REQUIRES_VILLAGER_ROLES
-  await assert.rejects(
-    () => civCoord.placeBuilding({ buildingDefinitionId: 'bronze_craft_workshop', position: { x: 8, y: 0 } }),
-    (err: unknown) => err instanceof AppError && err.code === 'CIV_REQUIRES_VILLAGER_ROLES'
-  );
-
-  // 4. Place Bronze Longhouse (4x2, 120C, 2 crew, 7200s) -> succeeds & creates construction job
-  const placedLonghouse = await civCoord.placeBuilding({
-    buildingDefinitionId: 'bronze_longhouse',
+  // 1. Place Bronze Scribe Hall (line_survey, 2x3, 25C, 2 crew, 5400s) -> succeeds & creates construction job
+  const placedSurvey = await civCoord.placeBuilding({
+    buildingDefinitionId: 'line_survey',
     position: { x: 8, y: 0 },
   });
-  assert.equal(placedLonghouse.building.definitionId, 'bronze_longhouse');
-  assert.equal(placedLonghouse.civilizationState.jobs?.length, 1);
-  assert.equal(placedLonghouse.civilizationState.jobs?.[0].crewRequired, 2);
-  assert.equal(placedLonghouse.civilizationState.jobs?.[0].totalSeconds, 7200);
+  assert.equal(placedSurvey.building.definitionId, 'line_survey');
+  assert.equal(placedSurvey.civilizationState.jobs?.length, 1);
+  assert.equal(placedSurvey.civilizationState.jobs?.[0].crewRequired, 2);
+  assert.equal(placedSurvey.civilizationState.jobs?.[0].totalSeconds, 5400);
 
-  // 5. While Longhouse is under construction, Market Stall STILL fails CIV_REQUIRES_PREREQUISITE_BUILDING
-  await assert.rejects(
-    () => civCoord.placeBuilding({ buildingDefinitionId: 'bronze_market_stall', position: { x: 8, y: 4 } }),
-    (err: unknown) => err instanceof AppError && err.code === 'CIV_REQUIRES_PREREQUISITE_BUILDING'
-  );
-
-  // 6. Finish Longhouse job directly in state, then upgrade Longhouse Lv.1->2 and place Scribe Hall & Market Stall
-  const completedLonghouseState = {
-    ...placedLonghouse.civilizationState,
-    jobs: [],
-  };
-  await adapter.setMultiple({ [STORAGE_KEYS.CIVILIZATION]: completedLonghouseState });
-
-  const longhouseUp = await civCoord.upgradeBuilding({
-    buildingId: placedLonghouse.building.id,
-    expectedLevel: 1,
+  // 2. Finish Scribe Hall job directly in state, then upgrade Dwelling Lv.5->6 (Bronze tier evolution, 30m)
+  await adapter.setMultiple({
+    [STORAGE_KEYS.CIVILIZATION]: {
+      ...placedSurvey.civilizationState,
+      jobs: [],
+    },
   });
-  assert.ok(longhouseUp.job);
-  assert.equal(longhouseUp.job.targetLevel, 2);
-  assert.equal(longhouseUp.job.totalSeconds, 300);
 
-  const placedMarket = await civCoord.placeBuilding({
-    buildingDefinitionId: 'bronze_market_stall',
+  const dwellingUp = await civCoord.upgradeBuilding({
+    buildingId: 'dw_1',
+    expectedLevel: 5,
+  });
+  assert.ok(dwellingUp.job);
+  assert.equal(dwellingUp.job.targetLevel, 6);
+  // 1800s base with line_wisdom Lv.1 (-0.2% UPGRADE_TIME_REDUCTION) -> Math.round(1800 * 0.998) = 1796s
+  assert.equal(dwellingUp.job.totalSeconds, 1796);
+
+  // 3. Place Bronze Craft Workshop (line_workshop, 3x2, 55C, 3 crew, 9000s)
+  const placedWorkshop = await civCoord.placeBuilding({
+    buildingDefinitionId: 'line_workshop',
     position: { x: 8, y: 4 },
   });
-  assert.equal(placedMarket.building.definitionId, 'bronze_market_stall');
+  assert.equal(placedWorkshop.building.definitionId, 'line_workshop');
 
   // Simulator parity check (seedMockCivilizationForTest -> place & upgrade in simulator)
   const prevStateRes = await sendExtensionMessage({ action: 'GET_CIVILIZATION_STATE' });
@@ -576,8 +563,7 @@ test('5C-2c-1 Coordinator & Simulator Parity: places Bronze buildings with prere
       : 0;
   try {
     const simPacked = packBuildingsIntoExpandedGrid([
-      makeInstance('sim_cave', 'stone_age_study_cave', 5, { x: 0, y: 0 }),
-      makeInstance('sim_lh', 'bronze_longhouse', 1, { x: 8, y: 0 }),
+      makeInstance('sim_dw', 'line_dwelling', 5, { x: 0, y: 0 }),
     ]);
     seedMockCivilizationForTest(
       {
@@ -596,24 +582,18 @@ test('5C-2c-1 Coordinator & Simulator Parity: places Bronze buildings with prere
       2500
     );
 
-    const simFailRole = await placeBuildingClient({
-      buildingDefinitionId: 'bronze_craft_workshop',
+    const simSurvey = await placeBuildingClient({
+      buildingDefinitionId: 'line_survey',
       position: { x: 8, y: 4 },
     });
-    assert.equal(simFailRole.success, false);
-    assert.equal(simFailRole.errorCode, 'CIV_REQUIRES_VILLAGER_ROLES');
+    assert.equal(simSurvey.success, true);
 
-    const simApiary = await placeBuildingClient({
-      buildingDefinitionId: 'bronze_apiary',
-      position: { x: 8, y: 4 },
+    const simDwellingUp = await upgradeBuildingClient({
+      buildingId: 'sim_dw',
+      expectedLevel: 5,
     });
-    assert.equal(simApiary.success, true);
-
-    const simLonghouseUp = await upgradeBuildingClient({
-      buildingId: 'sim_lh',
-      expectedLevel: 1,
-    });
-    assert.equal(simLonghouseUp.success, true);
+    assert.equal(simDwellingUp.success, true);
+    assert.equal(simDwellingUp.data?.newLevel, 6);
   } finally {
     if (prevStateRes.success && prevEcoRes.success) {
       seedMockCivilizationForTest(

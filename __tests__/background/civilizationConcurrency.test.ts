@@ -89,7 +89,7 @@ function createHarness(initialCoins = 500, initialLevel = 3, initialMinutes = 30
         buildings: [
           {
             id: 'cave_seed',
-            definitionId: 'stone_age_study_cave',
+            definitionId: 'line_dwelling',
             position: { x: 5, y: 0 },
             level: 1,
             placedAt: 1,
@@ -120,19 +120,19 @@ test('Test A: Concurrent placement at non-overlapping positions preserves both b
   await h.seedPrerequisites(200, 3, 300, false);
 
   // Send two placement requests concurrently
-  // Campfire costs 4 coins each.
+  // Hearth costs 2 coins each.
   const [res1, res2] = await Promise.all([
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire',
+        buildingDefinitionId: 'line_hearth',
         position: { x: 0, y: 0 },
       },
     }),
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire',
+        buildingDefinitionId: 'line_hearth',
         position: { x: 5, y: 5 },
       },
     }),
@@ -158,31 +158,31 @@ test('Test A: Concurrent placement at non-overlapping positions preserves both b
   assert.strictEqual(gridMap.getOccupyingBuilding(0, 0), b1?.id);
   assert.strictEqual(gridMap.getOccupyingBuilding(5, 5), b2?.id);
 
-  // Coins must be deducted accurately: 200 - 4 - 4 = 192
+  // Coins must be deducted accurately: 200 - 2 - 2 = 196
   const economy = await h.storage.getEconomy();
-  assert.strictEqual(economy.focusCoins, 192, 'Coins must be deducted for both transactions');
+  assert.strictEqual(economy.focusCoins, 196, 'Coins must be deducted for both transactions');
 });
 
 // -----------------------------------------------------------------------------
 // Test B — Concurrent purchase with insufficient combined balance
 // -----------------------------------------------------------------------------
 test('Test B: Concurrent purchase with insufficient combined balance serializes safely without negative balance', async () => {
-  const h = createHarness(20, 3, 300);
-  // Foraging post costs 15 Coins. Seed exactly 20 Coins.
-  await h.seedPrerequisites(20, 3, 300);
+  const h = createHarness(12, 3, 300);
+  // Provisions costs 8 Coins. Seed 12 Coins (enough for 1, not 2).
+  await h.seedPrerequisites(12, 3, 300);
 
   const [res1, res2] = await Promise.all([
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_foraging_post', // costs 15
+        buildingDefinitionId: 'line_provisions', // costs 8
         position: { x: 0, y: 0 },
       },
     }),
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_foraging_post', // costs 15
+        buildingDefinitionId: 'line_provisions', // costs 8
         position: { x: 4, y: 4 },
       },
     }),
@@ -195,11 +195,11 @@ test('Test B: Concurrent purchase with insufficient combined balance serializes 
   assert.strictEqual(failures.length, 1, 'Second purchase must fail');
   assert.ok(failures[0].error?.includes('Insufficient coins'), 'Error must specify insufficient coins');
 
-  // Ending balance must be exactly 20 - 15 = 5 (non-negative)
+  // Ending balance must be exactly 12 - 8 = 4 (non-negative)
   const economy = await h.storage.getEconomy();
-  assert.strictEqual(economy.focusCoins, 5);
+  assert.strictEqual(economy.focusCoins, 4);
 
-  // 1 Foraging Post added + seeded Cave = 2 buildings
+  // 1 Provisions added + seeded Cave = 2 buildings
   const civState = await h.storage.getCivilizationState();
   assert.strictEqual(civState.buildings.length, 2);
 });
@@ -215,7 +215,7 @@ test('Test C: Concurrent placement and removal preserves valid serial execution 
   const placeA = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 0, y: 0 },
     },
   });
@@ -231,7 +231,7 @@ test('Test C: Concurrent placement and removal preserves valid serial execution 
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire',
+        buildingDefinitionId: 'line_hearth',
         position: { x: 6, y: 6 },
       },
     }),
@@ -267,12 +267,12 @@ test('Test D: Concurrent building placement and land expansion preserves both mu
   }));
   const profile = await h.profileManager.createProfile('Concurrent D', []);
 
-  // Dispatch PLACE_BUILDING (4 Coins) and EXPAND_LAND (k=1 -> 30 Coins, 60m job) concurrently
+  // Dispatch PLACE_BUILDING (2 Coins) and EXPAND_LAND (k=1 -> 30 Coins, 60m job) concurrently
   const [resPlace, resExpand] = await Promise.all([
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire',
+        buildingDefinitionId: 'line_hearth',
         position: { x: 2, y: 2 },
       },
     }),
@@ -285,25 +285,25 @@ test('Test D: Concurrent building placement and land expansion preserves both mu
   assert.strictEqual(resPlace.success, true, `Place failed: ${resPlace.error}`);
   assert.strictEqual(resExpand.success, true, `Expand failed: ${resExpand.error}`);
 
-  // Coins deducted accurately for both: 300 - 4 - 30 = 266
+  // Coins deducted accurately for both: 300 - 2 - 30 = 268
   const finalEcon = await h.storage.getEconomy();
-  assert.strictEqual(finalEcon.focusCoins, 266);
+  assert.strictEqual(finalEcon.focusCoins, 268);
 
   const midCiv = await h.storage.getCivilizationState();
   assert.strictEqual(midCiv.grid.chunks.length, 4, 'Chunk remains locked while clearing');
   assert.strictEqual(midCiv.jobs?.length, 1);
 
-  // Finish 60m clearing session -> 5 chunks unlocked + Campfire & Cave preserved
+  // Finish 60m clearing session -> 5 chunks unlocked + Hearth & Cave preserved
   await h.sessionCoordinator.startSession('COUNTDOWN', 60, profile.id);
   await h.sessionCoordinator.completeCountdown();
 
   const civState = await h.storage.getCivilizationState();
   assert.strictEqual(civState.grid.chunks.length, 5, 'Expanded chunk must be unlocked after Focus');
-  assert.strictEqual(civState.buildings.length, 2, 'Placed Campfire + Cave must be preserved');
+  assert.strictEqual(civState.buildings.length, 2, 'Placed Hearth + Cave must be preserved');
 
   const gridMap = GridMap.fromSnapshot(civState.grid);
   assert.strictEqual(gridMap.getUnlockedCellCount(), 80);
-  const campfire = civState.buildings.find((b) => b.definitionId === 'stone_age_campfire');
+  const campfire = civState.buildings.find((b) => b.definitionId === 'line_hearth');
   assert.ok(campfire);
   assert.strictEqual(gridMap.getOccupyingBuilding(2, 2), campfire.id);
 });
@@ -378,11 +378,11 @@ test('Test F: Storage adapter failure rolls back state and does not poison CoinB
     return originalSetMultiple(items);
   };
 
-  // Attempt to place an economy building (costs 60 coins, gives +2% bonus)
+  // Attempt to place an economy building (costs 8 coins, gives +6.5% bonus)
   const placeResult = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_foraging_post',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 0, y: 0 },
     },
   });
@@ -419,14 +419,14 @@ test('Test G: Concurrent placement on the exact same coordinate rejects collisio
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire', // costs 4
+        buildingDefinitionId: 'line_hearth', // costs 2
         position: { x: 4, y: 4 },
       },
     }),
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_campfire', // costs 4
+        buildingDefinitionId: 'line_hearth', // costs 2
         position: { x: 4, y: 4 },
       },
     }),
@@ -439,9 +439,9 @@ test('Test G: Concurrent placement on the exact same coordinate rejects collisio
   assert.strictEqual(failures.length, 1, 'Colliding placement must fail');
   assert.ok(failures[0].error?.includes('Cannot place building'));
 
-  // Coins deducted once: 200 - 4 = 196
+  // Coins deducted once: 200 - 2 = 198
   const economy = await h.storage.getEconomy();
-  assert.strictEqual(economy.focusCoins, 196);
+  assert.strictEqual(economy.focusCoins, 198);
 
   const civState = await h.storage.getCivilizationState();
   assert.strictEqual(civState.buildings.length, 1);
@@ -455,32 +455,31 @@ test('Test H: CoinBonus cache updates immediately on construction job completion
   await h.seedPrerequisites(300, 3, 300);
   const profile = await h.profileManager.createProfile('Live Bonus Test', []);
 
-  // 1. Start a 35-minute Countdown session while 0 economy buildings exist
-  await h.sessionCoordinator.startSession('COUNTDOWN', 35, profile.id);
+  // 1. Start a 5-minute Countdown session while 0 economy buildings exist
+  await h.sessionCoordinator.startSession('COUNTDOWN', 5, profile.id);
 
-  // 2. Mid-session: player queues Foraging Post (costs 15, 60m build job)
+  // 2. Mid-session: player queues Provisions (costs 8, 10m = 600s build job)
   const placeResp = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_foraging_post', // costs 15
+      buildingDefinitionId: 'line_provisions', // costs 8
       position: { x: 0, y: 0 },
     },
   });
   assert.strictEqual(placeResp.success, true);
 
-  // Current balance after build: 300 - 15 = 285 Coins; still under construction -> 0% bonus
+  // Current balance after build: 300 - 8 = 292 Coins; still under construction -> 0% bonus
   const econMid = await h.storage.getEconomy();
-  assert.strictEqual(econMid.focusCoins, 285);
+  assert.strictEqual(econMid.focusCoins, 292);
   assert.strictEqual(h.civilizationCoordinator.getActiveCoinBonuses().length, 0);
 
-  // 3. Complete 35m session: 0% bonus applied to this session, job advances 60m -> 25m remaining
+  // 3. Complete 5m session: 0% bonus applied to this session, job advances 600s -> 300s remaining
   await h.sessionCoordinator.completeCountdown();
   await h.sessionCoordinator.resetSession();
-  const econAfter35 = await h.storage.getEconomy();
   assert.strictEqual(h.civilizationCoordinator.getActiveCoinBonuses().length, 0);
 
-  // 4. Complete a 25m session: finishes the remaining 25m construction -> activates +2% bonus immediately on hook
-  await h.sessionCoordinator.startSession('COUNTDOWN', 25, profile.id);
+  // 4. Complete another 5m session: finishes remaining 300s -> activates +6.5% bonus immediately on hook
+  await h.sessionCoordinator.startSession('COUNTDOWN', 5, profile.id);
   await h.sessionCoordinator.completeCountdown();
   await h.sessionCoordinator.resetSession();
   assert.strictEqual(h.civilizationCoordinator.getActiveCoinBonuses().length, 1);
@@ -488,14 +487,14 @@ test('Test H: CoinBonus cache updates immediately on construction job completion
   const coinsReady = (await h.storage.getEconomy()).focusCoins;
   const xpReady = (await h.storage.getEconomy()).totalXP;
 
-  // 5. Subsequent 25m session receives +2% bonus (25 * 1.5 * 1.02 = 38.25 Coins, XP = +125)
+  // 5. Subsequent 25m session receives +6.5% bonus (25 * 1.5 * 1.065 = 39.9375 Coins, XP = +125)
   await h.sessionCoordinator.startSession('COUNTDOWN', 25, profile.id);
   await h.sessionCoordinator.completeCountdown();
 
   const econFinal = await h.storage.getEconomy();
   assert.ok(
-    Math.abs(econFinal.focusCoins - (coinsReady + 38.25)) < EPSILON,
-    `expected ${coinsReady + 38.25}, got ${econFinal.focusCoins}`
+    Math.abs(econFinal.focusCoins - (coinsReady + 39.9375)) < EPSILON,
+    `expected ${coinsReady + 39.9375}, got ${econFinal.focusCoins}`
   );
   assert.strictEqual(econFinal.totalXP - xpReady, 125);
 });

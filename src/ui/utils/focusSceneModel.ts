@@ -17,9 +17,9 @@ import { isBuildingUnderConstruction } from '../../core/civilization/jobs.ts';
 import {
   AnyVillagerRole,
   VillagerAnimationName,
+  getBuildingSprite,
   isAnyVillagerRole,
 } from '../components/civilization/spriteRegistry.ts';
-import { STONE_AGE_SPRITE_DATA } from '../components/civilization/spriteData.ts';
 import type { ToolKind } from '../components/civilization/constructionTools.ts';
 
 export type SceneFocusState = 'working' | 'paused' | 'resting';
@@ -103,8 +103,17 @@ export const SCENE_BUILDING_SLOTS: Readonly<Record<string, SceneBuildingSlot>> =
   },
 });
 
+const UNIFIED_LINE_TO_SCENE_SLOT: Readonly<Record<string, string>> = Object.freeze({
+  line_dwelling: 'stone_age_study_cave',
+  line_wisdom: 'stone_age_elder_hut',
+  line_provisions: 'stone_age_foraging_post',
+  line_monument: 'stone_age_totem',
+  line_hearth: 'stone_age_campfire',
+});
+
 export interface SceneBuilding {
   readonly definitionId: string;
+  readonly level: number;
   readonly count: number;
   readonly leftPx: number;
   readonly bottomPx: number;
@@ -192,55 +201,55 @@ function resolveWorkingAnchorX(
   const fallbackSpread = clampWalkX(100 + index * 34);
 
   if (role === 'elder') {
-    if (builtIds.has('stone_age_elder_hut')) {
+    if (builtIds.has('stone_age_elder_hut') || builtIds.has('line_wisdom')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_elder_hut) + spreadOffset * 0.5);
     }
-    if (builtIds.has('stone_age_totem')) {
+    if (builtIds.has('stone_age_totem') || builtIds.has('line_monument')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_totem) + spreadOffset * 0.4);
     }
-    if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID)) {
+    if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID) || builtIds.has('stone_age_study_cave')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave) + 8 + spreadOffset * 0.4);
     }
-    if (builtIds.has('stone_age_campfire')) {
+    if (builtIds.has('stone_age_campfire') || builtIds.has('line_hearth')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire) - 26 + spreadOffset * 0.4);
     }
     return fallbackSpread;
   }
 
   if (role === 'crafter') {
-    if (builtIds.has('stone_age_campfire')) {
+    if (builtIds.has('stone_age_campfire') || builtIds.has('line_hearth')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire) - 20 + spreadOffset * 0.6);
     }
-    if (builtIds.has('stone_age_foraging_post')) {
+    if (builtIds.has('stone_age_foraging_post') || builtIds.has('line_provisions')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_foraging_post) + spreadOffset * 0.5);
     }
-    if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID)) {
+    if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID) || builtIds.has('stone_age_study_cave')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave) + 18 + spreadOffset * 0.5);
     }
     return fallbackSpread;
   }
 
   if (role === 'woodworker') {
-    if (builtIds.has('stone_age_foraging_post')) {
+    if (builtIds.has('stone_age_foraging_post') || builtIds.has('line_provisions')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_foraging_post) + spreadOffset * 0.6);
     }
     if (builtIds.has('stone_age_food_cache')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_food_cache) + spreadOffset * 0.5);
     }
-    if (builtIds.has('stone_age_campfire')) {
+    if (builtIds.has('stone_age_campfire') || builtIds.has('line_hearth')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire) + 26 + spreadOffset * 0.6);
     }
-    if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID)) {
+    if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID) || builtIds.has('stone_age_study_cave')) {
       return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave) + 26 + spreadOffset * 0.5);
     }
     return fallbackSpread;
   }
 
-  // Bronze roles (smith, merchant, mason)
-  if (builtIds.has('stone_age_campfire')) {
+  // Bronze & Iron roles
+  if (builtIds.has('stone_age_campfire') || builtIds.has('line_hearth')) {
     return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire) + spreadOffset * 0.7);
   }
-  if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID)) {
+  if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID) || builtIds.has('stone_age_study_cave')) {
     return clampWalkX(getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave) + 22 + spreadOffset * 0.6);
   }
   return fallbackSpread;
@@ -256,11 +265,11 @@ function resolveRestingAnchorX(
 ): number {
   const safeIdx = Math.max(0, Math.min(MAX_SCENE_VILLAGERS - 1, index));
 
-  if (builtIds.has('stone_age_campfire')) {
+  if (builtIds.has('stone_age_campfire') || builtIds.has('line_hearth')) {
     const center = getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_campfire);
     return clampWalkX(center + REST_CAMPFIRE_OFFSETS[safeIdx]);
   }
-  if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID)) {
+  if (builtIds.has(VILLAGE_CAVE_DEFINITION_ID) || builtIds.has('stone_age_study_cave')) {
     const center = getSlotCenterX(SCENE_BUILDING_SLOTS.stone_age_study_cave);
     return clampWalkX(center + REST_CAVE_OFFSETS[safeIdx]);
   }
@@ -314,26 +323,41 @@ export function buildFocusSceneModel(
 
   // Deduplicate active buildings: exclude buildings still UNDER_CONSTRUCTION ('place' job)
   const countsByDef = new Map<string, number>();
+  const maxLevelByDef = new Map<string, number>();
+  const slotKeyByDef = new Map<string, string>();
   for (const item of rawBuildings) {
     if (!isValidBuildingInstance(item)) continue;
     if (isBuildingUnderConstruction(item.id, rawJobs)) continue;
     const defId = item.definitionId;
-    if (!SCENE_BUILDING_SLOTS[defId] || !STONE_AGE_SPRITE_DATA[defId]) continue;
+    const slotKey = SCENE_BUILDING_SLOTS[defId]
+      ? defId
+      : UNIFIED_LINE_TO_SCENE_SLOT[defId];
+    if (!slotKey || !SCENE_BUILDING_SLOTS[slotKey]) continue;
+    const safeLevel =
+      typeof item.level === 'number' && Number.isInteger(item.level) && item.level >= 1
+        ? item.level
+        : 1;
+    if (!getBuildingSprite(defId, safeLevel)) continue;
     countsByDef.set(defId, (countsByDef.get(defId) ?? 0) + 1);
+    maxLevelByDef.set(defId, Math.max(maxLevelByDef.get(defId) ?? 0, safeLevel));
+    slotKeyByDef.set(defId, slotKey);
   }
 
-  const buildings: SceneBuilding[] = Object.values(SCENE_BUILDING_SLOTS)
-    .filter((slot) => countsByDef.has(slot.definitionId))
-    .map((slot) => ({
-      definitionId: slot.definitionId,
-      count: countsByDef.get(slot.definitionId) ?? 1,
-      leftPx: slot.leftPx,
-      bottomPx: slot.bottomPx,
-      width: slot.width,
-      height: slot.height,
-      zIndex: slot.zIndex,
-      centerXPx: Math.round(slot.leftPx + slot.width / 2),
-    }))
+  const buildings: SceneBuilding[] = Array.from(countsByDef.entries())
+    .map(([defId, count]) => {
+      const slot = SCENE_BUILDING_SLOTS[slotKeyByDef.get(defId)!];
+      return {
+        definitionId: defId,
+        level: maxLevelByDef.get(defId) ?? 1,
+        count,
+        leftPx: slot.leftPx,
+        bottomPx: slot.bottomPx,
+        width: slot.width,
+        height: slot.height,
+        zIndex: slot.zIndex,
+        centerXPx: Math.round(slot.leftPx + slot.width / 2),
+      };
+    })
     .sort((a, b) => a.zIndex - b.zIndex || a.leftPx - b.leftPx);
 
   const builtIds = new Set(buildings.map((b) => b.definitionId));
@@ -360,8 +384,8 @@ export function buildFocusSceneModel(
     bottomPx: idx % 2 === 0 ? 10 : 12,
   }));
 
-  const hasCampfire = builtIds.has('stone_age_campfire');
-  const hasCave = builtIds.has(VILLAGE_CAVE_DEFINITION_ID);
+  const hasCampfire = builtIds.has('stone_age_campfire') || builtIds.has('line_hearth');
+  const hasCave = builtIds.has(VILLAGE_CAVE_DEFINITION_ID) || builtIds.has('stone_age_study_cave');
   const hasElder = villagers.some((v) => v.role === 'elder');
 
   return {

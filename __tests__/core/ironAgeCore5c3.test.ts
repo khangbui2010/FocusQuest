@@ -115,152 +115,80 @@ function buildEligibleBronzeFixture(coins = BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.
   };
 }
 
-test('5C-3 Core: 10 Iron Age buildings, footprints, multipliers, placement limits, job specs, and prereqs match spec', () => {
-  assert.equal(IRON_AGE_BUILDING_DEFINITIONS.length, 10);
+test('5C-3 Core: Iron Age unified lines (Aqueduct, Guildhouse), footprints, limits, job specs & era caps match spec', () => {
+  assert.equal(IRON_AGE_BUILDING_DEFINITIONS.length, 2);
   assert.deepStrictEqual(
     getBuildingDefinitionsByEra('IRON_AGE').map((d) => d.id),
-    [
-      'iron_aqueduct',
-      'iron_milestone_arch',
-      'iron_hall',
-      'iron_chronicle_archive',
-      'iron_senate',
-      'iron_watermill',
-      'iron_quarry',
-      'iron_canal_wharf',
-      'iron_foundry',
-      'iron_guildhouse',
-    ]
+    ['line_aqueduct', 'line_guildhouse']
   );
 
-  // Decorative & Focus Support limits + footprints + maxLevels
-  const aqueduct = getBuildingDefinition('iron_aqueduct')!;
-  const arch = getBuildingDefinition('iron_milestone_arch')!;
-  const ironHall = getBuildingDefinition('iron_hall')!;
-  const archive = getBuildingDefinition('iron_chronicle_archive')!;
-  const senate = getBuildingDefinition('iron_senate')!;
+  const aqueduct = getBuildingDefinition('line_aqueduct')!;
+  const guildhouse = getBuildingDefinition('line_guildhouse')!;
+  const dwelling = getBuildingDefinition('line_dwelling')!;
+  const council = getBuildingDefinition('line_council')!;
 
   assert.equal(aqueduct.category, 'DECORATIVE');
   assert.deepStrictEqual(aqueduct.footprint, { width: 3, height: 2 });
-  assert.equal(aqueduct.maxLevel, 1);
-  assert.equal(getBuildingPlacementLimit(aqueduct), 2);
-  assert.deepStrictEqual(getPlaceJobSpec('iron_aqueduct'), { crew: 2, durationSeconds: 7200 });
+  assert.equal(aqueduct.baseCost, 160);
+  assert.equal(aqueduct.upgradeCostMultiplier, 1.32);
+  assert.equal(aqueduct.maxLevel, 5);
+  assert.equal(getEffectiveMaxLevel(aqueduct, 'IRON_AGE'), 5);
+  assert.equal(getBuildingPlacementLimit(aqueduct, 'IRON_AGE'), 2);
+  assert.deepStrictEqual(getPlaceJobSpec('line_aqueduct'), { crew: 2, durationSeconds: 7200 });
 
-  assert.equal(arch.category, 'DECORATIVE');
-  assert.deepStrictEqual(arch.footprint, { width: 2, height: 2 });
-  assert.equal(getBuildingPlacementLimit(arch), 2);
-  assert.deepStrictEqual(getPlaceJobSpec('iron_milestone_arch'), { crew: 2, durationSeconds: 9000 });
+  assert.equal(guildhouse.category, 'ECONOMY_EFFECT');
+  assert.deepStrictEqual(guildhouse.footprint, { width: 3, height: 3 });
+  assert.equal(guildhouse.baseCost, 130);
+  assert.equal(guildhouse.upgradeCostMultiplier, 1.2);
+  assert.equal(guildhouse.maxLevel, 5);
+  assert.equal(getEffectiveMaxLevel(guildhouse, 'IRON_AGE'), 5);
+  assert.equal(getBuildingPlacementLimit(guildhouse, 'IRON_AGE'), 1);
+  assert.deepStrictEqual(getPlaceJobSpec('line_guildhouse'), { crew: 4, durationSeconds: 14400 });
 
-  assert.equal(ironHall.category, 'FOCUS_SUPPORT');
-  assert.deepStrictEqual(ironHall.footprint, { width: 4, height: 2 });
-  assert.equal(ironHall.baseCost, 320);
-  assert.equal(ironHall.upgradeCostMultiplier, 1.5);
-  assert.equal(ironHall.maxLevel, 5);
-  assert.equal(isBuildingDefinitionUpgradeable(ironHall), true);
-  assert.equal(getBuildingPlacementLimit(ironHall), 1);
-  assert.deepStrictEqual(ironHall.unlockRequirements.prerequisiteBuildingIds, ['bronze_longhouse']);
-  assert.deepStrictEqual(getPlaceJobSpec('iron_hall'), { crew: 3, durationSeconds: 10800 });
+  assert.equal(dwelling.maxLevel, 15);
+  assert.equal(getEffectiveMaxLevel(dwelling, 'STONE_AGE'), 5);
+  assert.equal(getEffectiveMaxLevel(dwelling, 'BRONZE_AGE'), 10);
+  assert.equal(getEffectiveMaxLevel(dwelling, 'IRON_AGE'), 15);
+  assert.equal(getBuildingPlacementLimit(dwelling, 'IRON_AGE'), 1);
+  assert.equal(isBuildingDefinitionUpgradeable(dwelling), true);
 
-  assert.equal(archive.category, 'FOCUS_SUPPORT');
-  assert.deepStrictEqual(archive.footprint, { width: 3, height: 2 });
-  assert.equal(archive.baseCost, 450);
-  assert.equal(archive.maxLevel, 1);
-  assert.equal(getBuildingPlacementLimit(archive), 1);
-  assert.deepStrictEqual(archive.unlockRequirements.prerequisiteBuildingIds, ['bronze_scribe_hall']);
+  assert.equal(council.maxLevel, 2);
+  assert.equal(getEffectiveMaxLevel(council, 'BRONZE_AGE'), 1);
+  assert.equal(getEffectiveMaxLevel(council, 'IRON_AGE'), 2);
 
-  assert.equal(senate.category, 'FOCUS_SUPPORT');
-  assert.deepStrictEqual(senate.footprint, { width: 4, height: 3 });
-  assert.equal(senate.baseCost, 900);
-  assert.equal(senate.maxLevel, 1);
-  assert.equal(getBuildingPlacementLimit(senate), 1);
-  assert.equal(senate.unlockRequirements.requiredVillagers, 25);
-  assert.deepStrictEqual(senate.unlockRequirements.requiredRoles, ['metallurgist', 'broker', 'architect']);
-  assert.deepStrictEqual(senate.unlockRequirements.prerequisiteBuildingIds, ['iron_hall', 'iron_chronicle_archive']);
+  // Provisions Lv.15 cumulative CoinBonus = 1.16 (+116%)
+  const prov = getBuildingDefinition('line_provisions')!;
+  assert.equal(getEffectiveMaxLevel(prov, 'IRON_AGE'), 15);
+  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(prov, 15) - 1.16) < 1e-9);
+  assert.ok(calculateUpgradeCost(prov, 14) > calculateUpgradeCost(prov, 1));
+  assert.equal(calculateUpgradeCost(prov, 15), 0);
 
-  // All 5 Iron economy buildings upgrade up to Lv.15 with 1.19 multiplier and max 2 instances each
-  const econIds = ['iron_watermill', 'iron_quarry', 'iron_canal_wharf', 'iron_foundry', 'iron_guildhouse'];
-  for (const id of econIds) {
-    const def = getBuildingDefinition(id)!;
-    assert.equal(def.category, 'ECONOMY_EFFECT');
-    assert.equal(def.upgradeCostMultiplier, 1.19);
-    assert.equal(def.maxLevel, 15);
-    assert.equal(getEffectiveMaxLevel(def, 'IRON_AGE'), 15);
-    assert.equal(getBuildingPlacementLimit(def), 2);
-    assert.ok(calculateUpgradeCost(def, 14) > calculateUpgradeCost(def, 1));
-    assert.equal(calculateUpgradeCost(def, 15), 0);
-  }
+  // Placement limit check blocks 3rd aqueduct & 2nd dwelling/guildhouse
+  const twoAqueducts = [makeBuilding('a1', 'line_aqueduct'), makeBuilding('a2', 'line_aqueduct')];
+  assert.equal(canPlaceAnotherBuildingOfCategory(aqueduct, twoAqueducts, 'IRON_AGE').allowed, false);
+  const oneDwelling = [makeBuilding('dw1', 'line_dwelling', 11)];
+  assert.equal(canPlaceAnotherBuildingOfCategory(dwelling, oneDwelling, 'IRON_AGE').allowed, false);
 
-  // Iron Watermill Lv.15 bonus = 15 * 0.4% = 6%
-  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(getBuildingDefinition('iron_watermill')!, 15) - 0.06) < 1e-12);
-  // Iron Guildhouse Lv.15 bonus = 15 * 0.6% = 9%
-  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(getBuildingDefinition('iron_guildhouse')!, 15) - 0.09) < 1e-12);
-
-  // Placement limit check blocks 3rd economy building of same type and 2nd Iron Hall
-  const twoWatermills = [makeBuilding('w1', 'iron_watermill'), makeBuilding('w2', 'iron_watermill')];
-  assert.equal(canPlaceAnotherBuildingOfCategory(getBuildingDefinition('iron_watermill')!, twoWatermills).allowed, false);
-  const oneHall = [makeBuilding('ih1', 'iron_hall')];
-  assert.equal(canPlaceAnotherBuildingOfCategory(ironHall, oneHall).allowed, false);
-
-  // Iron Senate unlock evaluation checks 25 total villagers (Stone+Founder+Bronze+Iron) + 3 Iron roles + prereq buildings
-  const stoneV = Array.from({ length: 10 }, (_, i) => ({ id: `sv_${i}`, role: 'crafter' as const, recruitedAt: i }));
-  const bronzeV = Array.from({ length: 10 }, (_, i) => ({ id: `bv_${i}`, role: 'smith' as const, recruitedAt: i }));
-  const ironVAll = [
-    { id: 'iv_1', role: 'metallurgist' as const, recruitedAt: 1 },
-    { id: 'iv_2', role: 'broker' as const, recruitedAt: 2 },
-    { id: 'iv_3', role: 'architect' as const, recruitedAt: 3 },
-    { id: 'iv_4', role: 'architect' as const, recruitedAt: 4 },
-  ]; // 10 + 1 founder + 10 + 4 = 25 total villagers
-  const prereqs = [makeBuilding('ih1', 'iron_hall'), makeBuilding('ica1', 'iron_chronicle_archive')];
-
-  const senateFailCount = evaluateBuildingUnlockRequirements({
-    definition: senate,
-    playerLevel: 36,
-    lifetimeFocusMinutes: 6000,
-    currentEra: 'IRON_AGE',
-    placedBuildings: prereqs,
-    villagers: stoneV,
-    bronzeVillagers: bronzeV,
-    ironVillagers: ironVAll.slice(0, 3), // 24 villagers total
-    founderRole: 'elder',
-  });
-  assert.equal(senateFailCount.unlocked, false);
-  assert.equal(senateFailCount.villagersLocked, true);
-  assert.equal(senateFailCount.totalVillagers, 24);
-  assert.equal(senateFailCount.requiredVillagers, 25);
-
-  const senatePass = evaluateBuildingUnlockRequirements({
-    definition: senate,
-    playerLevel: 36,
-    lifetimeFocusMinutes: 6000,
-    currentEra: 'IRON_AGE',
-    placedBuildings: prereqs,
-    villagers: stoneV,
-    bronzeVillagers: bronzeV,
-    ironVillagers: ironVAll,
-    founderRole: 'elder',
-  });
-  assert.equal(senatePass.unlocked, true);
-
-  // Stone and Bronze ceilings remain locked at 5 and 10 even after entering IRON_AGE
-  const foraging = getBuildingDefinition('stone_age_foraging_post')!;
-  const market = getBuildingDefinition('bronze_market_stall')!;
-  assert.equal(getEffectiveMaxLevel(foraging, 'IRON_AGE'), 5);
-  assert.equal(getEffectiveMaxLevel(market, 'IRON_AGE'), 10);
-  const maxedBronzeInIron = evaluateBuildingUpgrade({
-    instance: makeBuilding('bm1', 'bronze_market_stall', 10),
-    definition: market,
+  // Bronze lines stop at Lv.10 (survey/workshop) and Lv.2 (council) in IRON_AGE
+  const workshop = getBuildingDefinition('line_workshop')!;
+  assert.equal(getEffectiveMaxLevel(workshop, 'BRONZE_AGE'), 5);
+  assert.equal(getEffectiveMaxLevel(workshop, 'IRON_AGE'), 10);
+  const maxedWorkshop = evaluateBuildingUpgrade({
+    instance: makeBuilding('ws1', 'line_workshop', 10),
+    definition: workshop,
     currentEra: 'IRON_AGE',
     playerLevel: 50,
     playerCoins: 10_000,
   });
-  assert.equal(maxedBronzeInIron.canUpgrade, false);
-  assert.equal(maxedBronzeInIron.reason, 'BUILDING_MAX_LEVEL');
+  assert.equal(maxedWorkshop.canUpgrade, false);
+  assert.equal(maxedWorkshop.reason, 'BUILDING_MAX_LEVEL');
 });
 
 test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 eras, Architect/Broker buffs & 350% CoinBonus cap', () => {
-  const ironHallLv1 = makeBuilding('ih_1', 'iron_hall', 1);
-  const ironHallLv5 = makeBuilding('ih_1', 'iron_hall', 5);
+  const ironHallLv1 = makeBuilding('ih_1', 'line_dwelling', 11);
+  const ironHallLv5 = makeBuilding('ih_1', 'line_dwelling', 15);
   assert.equal(getIronVillagerCapacity(undefined), 0);
+  assert.equal(getIronVillagerCapacity(makeBuilding('ih_0', 'line_dwelling', 10)), 0);
   assert.equal(getIronVillagerCapacity(ironHallLv1), 2);
   assert.equal(getIronVillagerCapacity(ironHallLv5), 10);
   assert.equal(IRON_HALL_SLOTS_PER_LEVEL, 2);
@@ -353,9 +281,9 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(buffSummary.ironGuildCoinBonus, IRON_VILLAGER_GUILD_COIN_BONUS);
   assert.equal(hasIronGuildSynergy(maxIronVillagers), true);
 
-  // Stone Cave recruit gets 20% off (25 -> 20)
+  // Stone Dwelling recruit gets 20% off (25 -> 20)
   const stoneDisc = evaluateRecruitment({
-    caveBuilding: makeBuilding('c1', 'stone_age_study_cave', 5),
+    caveBuilding: makeBuilding('c1', 'line_dwelling', 5),
     villagers: [],
     founderRole: null,
     playerCoins: 100,
@@ -365,9 +293,9 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(stoneDisc.baseCost, getVillagerRecruitCost(0));
   assert.equal(stoneDisc.cost, 20);
 
-  // Bronze Longhouse recruit gets 20% off (120 -> 96)
+  // Bronze-tier Dwelling recruit gets 20% off (120 -> 96)
   const bronzeDisc = evaluateBronzeRecruitment({
-    longhouseBuilding: makeBuilding('lh1', 'bronze_longhouse', 5),
+    longhouseBuilding: makeBuilding('lh1', 'line_dwelling', 10),
     bronzeVillagers: [],
     playerCoins: 200,
     role: 'smith',
@@ -376,7 +304,7 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   });
   assert.equal(bronzeDisc.cost, 96);
 
-  // Iron Hall recruit gets 20% off and never drops below 1 Coin
+  // Iron-tier Dwelling recruit gets 20% off and never drops below 1 Coin
   const ironDisc = evaluateIronRecruitment({
     ironHallBuilding: ironHallLv5,
     ironVillagers: fourMetallurgists.slice(0, 1), // n=1 -> 240 base
@@ -407,9 +335,7 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(getEraCoinBonusCap('IRON_AGE'), IRON_AGE_COIN_BONUS_CAP);
   assert.equal(IRON_AGE_COIN_BONUS_CAP, 3.5);
   const massiveBuildings: BuildingInstance[] = [
-    ...Array.from({ length: 2 }, (_, i) => makeBuilding(`ig_${i}`, 'iron_guildhouse', 15)), // 2 * 9% = 18%
-    ...Array.from({ length: 2 }, (_, i) => makeBuilding(`bm_${i}`, 'bronze_forge', 10)),
-    ...Array.from({ length: 4 }, (_, i) => makeBuilding(`sg_${i}`, 'stone_age_food_cache', 5)),
+    ...Array.from({ length: 4 }, (_, i) => makeBuilding(`pv_${i}`, 'line_provisions', 15)), // 4 * 116% = 464%
   ];
   const capped = getCappedCivilizationCoinBonusRate({
     era: 'IRON_AGE',
@@ -418,7 +344,7 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
     bronzeVillagers: Array.from({ length: 4 }, (_, i) => ({ id: `bm_${i}`, role: 'merchant' as const, recruitedAt: i })),
     ironVillagers: maxIronVillagers,
   });
-  assert.ok(capped <= 3.5 && capped > 1.0);
+  assert.equal(capped, 3.5);
 
   // applyIronRecruitment immutability & display/crew counters
   const appended = applyIronRecruitment([], { id: 'iv_new', role: 'broker', recruitedAt: 100 });
@@ -519,11 +445,11 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
       civilization: {
         ...ironState,
         buildings: [
-          makeBuilding('ih', 'iron_hall', 5),
-          makeBuilding('is', 'iron_senate', 1),
-          ...['iron_watermill', 'iron_quarry', 'iron_canal_wharf', 'iron_foundry', 'iron_guildhouse'].flatMap(
-            (id, i) => [makeBuilding(`${id}_1`, id, 15, i, 0), makeBuilding(`${id}_2`, id, 15, i, 1)]
-          ),
+          makeBuilding('dw', 'line_dwelling', 15, 0, 0),
+          makeBuilding('cn', 'line_council', 2, 4, 0),
+          makeBuilding('aq1', 'line_aqueduct', 5, 0, 4),
+          makeBuilding('aq2', 'line_aqueduct', 5, 3, 4),
+          makeBuilding('gh', 'line_guildhouse', 5, 4, 4),
         ],
         ironVillagers: [
           { id: 'i1', role: 'metallurgist', recruitedAt: 1 },
@@ -544,13 +470,13 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
 
   // CivilizationState validation & migration preserve ironVillagers and IRON_AGE era
   const validGrid = new GridMap();
-  assert.equal(validGrid.placeBuilding('ih', { x: 0, y: 0 }, { width: 4, height: 2 }).success, true);
+  assert.equal(validGrid.placeBuilding('ih', { x: 0, y: 0 }, { width: 3, height: 3 }).success, true);
   const validIron = {
     ...createInitialCivilizationState(),
     era: 'IRON_AGE' as const,
     grid: validGrid.toSnapshot(),
     ironVillagers: [{ id: 'iv_1', role: 'architect' as const, recruitedAt: 500 }],
-    buildings: [makeBuilding('ih', 'iron_hall', 1, 0, 0)],
+    buildings: [makeBuilding('ih', 'line_dwelling', 11, 0, 0)],
   };
   assert.equal(validateCivilizationState(validIron).isValid, true);
 

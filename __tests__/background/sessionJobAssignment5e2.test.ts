@@ -99,10 +99,10 @@ test('5E-2 Integration: START_SESSION rejects invalid assignedJobIds atomically 
   await h.profileManager.setActiveProfile(defaultProfile.id);
   const otherProfile = await h.profileManager.createProfile('Other Profile', []);
 
-  // Build Cave (1 crew -> 60m) + finish it, then queue Foraging Post 1 (1 crew) + Cave L1->L2 & L2->L3
+  // Build Dwelling (1 crew -> 60m) + finish it, then queue Granary Platform (1 crew) + Dwelling L1->L2 & L2->L3
   const caveRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   assert.equal(caveRes.success, true);
   const caveId = (caveRes.data as PlaceBuildingResponseData).building.id;
@@ -112,7 +112,7 @@ test('5E-2 Integration: START_SESSION rejects invalid assignedJobIds atomically 
 
   const f1Res = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 3, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 3, y: 0 } },
   });
   const f1JobId = (f1Res.data as PlaceBuildingResponseData).job!.id;
   const up2Res = await h.handler.handleMessage({
@@ -186,10 +186,10 @@ test('5E-2 Integration: assignedJobIds & autoContinueJobs settle prioritized job
   await h.seed();
   const profile = await h.profileManager.createProfile('Priority Work', []);
 
-  // Build Cave (1 crew, 60m) + finish -> then place 2 Foraging Posts (1 crew each)
+  // Build Dwelling (1 crew, 60m) + finish -> then place Standing Stone (line_monument: 1 crew, 900s)
   const caveRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   const caveId = (caveRes.data as PlaceBuildingResponseData).building.id;
   await h.sessionCoordinator.startSession('COUNTDOWN', 60, profile.id);
@@ -197,9 +197,9 @@ test('5E-2 Integration: assignedJobIds & autoContinueJobs settle prioritized job
 
   const f1Res = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_foraging_post', position: { x: 3, y: 0 } },
+    payload: { buildingDefinitionId: 'line_monument', position: { x: 3, y: 0 } },
   });
-  const f1JobId = (f1Res.data as PlaceBuildingResponseData).job!.id;
+  const f1JobId = (f1Res.data as PlaceBuildingResponseData).job!.id; // 900s (15m)
 
   const up2Res = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
@@ -235,7 +235,7 @@ test('5E-2 Integration: assignedJobIds & autoContinueJobs settle prioritized job
   assert.equal(civ.buildings.find((b) => b.id === caveId)?.level, 2, 'Prioritized upgrade Lv.2 must finish');
   assert.equal(civ.jobs?.length, 1);
   assert.equal(civ.jobs?.[0].id, f1JobId);
-  assert.equal(civ.jobs?.[0].remainingSeconds, 3600, 'autoContinue=false must NOT advance f1Job during remaining 5m');
+  assert.equal(civ.jobs?.[0].remainingSeconds, 900, 'autoContinue=false must NOT advance f1Job during remaining 5m');
 
   // Queue Cave L2->L3 (10m) and assign it, then Give Up -> 0s advance
   const up3Res = await h.handler.handleMessage({
@@ -264,11 +264,11 @@ test('5E-2 Integration: assignedJobIds & autoContinueJobs settle prioritized job
     action: 'START_SESSION',
     payload: {
       mode: 'POMODORO_COUNTDOWN',
-      targetMinutes: 20,
+      targetMinutes: 10,
       profileId: profile.id,
       pomodoroConfig: {
-        focusDurationMinutes: 20,
-        focusIntervalDurationMinutes: 10,
+        focusDurationMinutes: 10,
+        focusIntervalDurationMinutes: 5,
         shortBreakDurationMinutes: 5,
         longBreakDurationMinutes: 15,
         focusIntervalsPerCycle: 2,
@@ -292,9 +292,9 @@ test('5E-2 Integration: assignedJobIds & autoContinueJobs settle prioritized job
   await h.sessionCoordinator.advancePomodoroStage(
     buildPomodoroStageAlarmName(pomo.id, 1, 'FOCUS', pomo.pomodoroState!.phaseStartedAt)
   );
-  assert.equal((await h.storage.getCivilizationState()).jobs?.find((j) => j.id === f1JobId)?.remainingSeconds, 3600);
+  assert.equal((await h.storage.getCivilizationState()).jobs?.find((j) => j.id === f1JobId)?.remainingSeconds, 900);
 
-  // Finish Break -> Focus 2 (completes 20m = 1200s): up3Job skipped gracefully, f1Job advances 1200s -> 2400s!
+  // Finish Break -> Focus 2 (completes 10m = 600s): up3Job skipped gracefully, f1Job advances 600s -> 300s!
   pomo = (await h.storage.getCurrentSession())!;
   await h.sessionCoordinator.advancePomodoroStage(
     buildPomodoroStageAlarmName(pomo.id, 1, 'SHORT_BREAK', pomo.pomodoroState!.phaseStartedAt)
@@ -307,7 +307,7 @@ test('5E-2 Integration: assignedJobIds & autoContinueJobs settle prioritized job
   civ = await h.storage.getCivilizationState();
   assert.equal(civ.jobs?.length, 1);
   assert.equal(civ.jobs?.[0].id, f1JobId);
-  assert.equal(civ.jobs?.[0].remainingSeconds, 2400);
+  assert.equal(civ.jobs?.[0].remainingSeconds, 300);
 });
 
 test('5E-2 Simulator Parity: extensionClient.ts validates and settles manual assignedJobIds on Stopwatch completion', async () => {
@@ -326,17 +326,17 @@ test('5E-2 Simulator Parity: extensionClient.ts validates and settles manual ass
     assert.equal(founderRes.success, true);
   }
 
-  // Queue two non-conflicting jobs in simulator: Standing Stone (1 crew, 3600s) and Rock Shelter (1 crew, 3600s)
+  // Queue two non-conflicting jobs in simulator: Standing Stone (1 crew, 900s) and Rock Shelter (1 crew, 3600s)
   const p1 = await sendExtensionMessage<PlaceBuildingResponseData>({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_totem', position: { x: 0, y: 6 } },
+    payload: { buildingDefinitionId: 'line_monument', position: { x: 0, y: 6 } },
   });
   assert.equal(p1.success, true);
   const job1 = p1.data!.job!;
 
   const p2 = await sendExtensionMessage<PlaceBuildingResponseData>({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 3, y: 4 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 3, y: 4 } },
   });
   assert.equal(p2.success, true);
   const job2 = p2.data!.job!;

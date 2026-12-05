@@ -19,10 +19,10 @@ export interface LegacyBuildingSpec {
 
 export const LEGACY_BUILDING_SPECS: Readonly<Record<string, LegacyBuildingSpec>> = Object.freeze({
   // Stone Age (6)
-  stone_age_campfire: { baseCost: 4, upgradeCostMultiplier: 1.5, maxLevel: 1, footprint: { width: 1, height: 1 } },
-  stone_age_totem: { baseCost: 8, upgradeCostMultiplier: 1.6, maxLevel: 1, footprint: { width: 1, height: 1 } },
+  stone_age_campfire: { baseCost: 4, upgradeCostMultiplier: 1.5, maxLevel: 3, footprint: { width: 1, height: 1 } },
+  stone_age_totem: { baseCost: 8, upgradeCostMultiplier: 1.6, maxLevel: 3, footprint: { width: 1, height: 1 } },
   stone_age_study_cave: { baseCost: 12, upgradeCostMultiplier: 1.75, maxLevel: 5, footprint: { width: 3, height: 3 } },
-  stone_age_elder_hut: { baseCost: 20, upgradeCostMultiplier: 1.8, maxLevel: 5, footprint: { width: 2, height: 2 } },
+  stone_age_elder_hut: { baseCost: 20, upgradeCostMultiplier: 1.8, maxLevel: 1, footprint: { width: 2, height: 2 } },
   stone_age_foraging_post: { baseCost: 15, upgradeCostMultiplier: 1.6, maxLevel: 5, footprint: { width: 2, height: 2 } },
   stone_age_food_cache: { baseCost: 30, upgradeCostMultiplier: 1.8, maxLevel: 5, footprint: { width: 2, height: 3 } },
 

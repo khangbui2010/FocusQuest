@@ -36,33 +36,34 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
   assert.ok(focusSupport.length >= 2, 'Should have at least 2 focus support buildings');
   assert.ok(economyEffect.length >= 2, 'Should have at least 2 economy effect buildings');
 
-  // Verify era filtering (Stage 5C-3: 6 Stone Age + 10 Bronze Age + 10 Iron Age = 26 total)
+  // Verify era filtering (ERA-3a: 5 Stone Age + 3 Bronze Age + 2 Iron Age = 10 unified lines)
   const stoneAge = getBuildingDefinitionsByEra('STONE_AGE');
-  assert.strictEqual(stoneAge.length, 6);
+  assert.strictEqual(stoneAge.length, 5);
 
   const bronzeAge = getBuildingDefinitionsByEra('BRONZE_AGE');
-  assert.strictEqual(bronzeAge.length, 10);
+  assert.strictEqual(bronzeAge.length, 3);
 
   const ironAge = getBuildingDefinitionsByEra('IRON_AGE');
-  assert.strictEqual(ironAge.length, 10);
+  assert.strictEqual(ironAge.length, 2);
   assert.strictEqual(
     stoneAge.length + bronzeAge.length + ironAge.length,
     getAllBuildingDefinitions().length
   );
+  assert.strictEqual(getAllBuildingDefinitions().length, 10);
 });
 
 test('BuildingCatalog: lookups return definitions correctly and handle unknown IDs safely', () => {
-  assert.strictEqual(hasBuildingDefinition('stone_age_campfire'), true);
-  assert.strictEqual(hasBuildingDefinition('stone_age_foraging_post'), true);
+  assert.strictEqual(hasBuildingDefinition('line_hearth'), true);
+  assert.strictEqual(hasBuildingDefinition('line_provisions'), true);
   assert.strictEqual(hasBuildingDefinition('non_existent_building'), false);
   assert.strictEqual(hasBuildingDefinition(''), false);
 
-  const campfire = getBuildingDefinition('stone_age_campfire');
-  assert.ok(campfire);
-  assert.strictEqual(campfire!.name, 'Campfire');
-  assert.strictEqual(campfire!.category, 'DECORATIVE');
-  assert.strictEqual(campfire!.footprint.width, 1);
-  assert.strictEqual(campfire!.footprint.height, 1);
+  const hearth = getBuildingDefinition('line_hearth');
+  assert.ok(hearth);
+  assert.strictEqual(hearth!.name, 'Campfire');
+  assert.strictEqual(hearth!.category, 'DECORATIVE');
+  assert.strictEqual(hearth!.footprint.width, 1);
+  assert.strictEqual(hearth!.footprint.height, 1);
 
   assert.strictEqual(getBuildingDefinition('non_existent_building'), undefined);
   assert.strictEqual(getBuildingDefinition(''), undefined);
@@ -92,27 +93,29 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
   }
 });
 
-test('BuildingCatalog: category rules strictly restrict CoinBonus to ECONOMY_EFFECT', () => {
-  // DECORATIVE buildings must NEVER declare CoinBonus
-  for (const def of getBuildingDefinitionsByCategory('DECORATIVE')) {
-    assert.strictEqual(def.effects.length, 0, 'Decorative buildings should have no gameplay effects');
-  }
-
-  // FOCUS_SUPPORT buildings must NEVER declare CoinBonus
-  for (const def of getBuildingDefinitionsByCategory('FOCUS_SUPPORT')) {
+test('BuildingCatalog: category & unified lineEffect rules strictly isolate CoinBonus to line_provisions', () => {
+  // DECORATIVE & FOCUS_SUPPORT lines must NEVER declare CoinBonus in effects or lineEffects
+  for (const def of [
+    ...getBuildingDefinitionsByCategory('DECORATIVE'),
+    ...getBuildingDefinitionsByCategory('FOCUS_SUPPORT'),
+  ]) {
+    assert.ok((def.lineEffects?.length ?? 0) >= 1, `${def.id} must declare unified lineEffects`);
+    for (const le of def.lineEffects ?? []) {
+      assert.notStrictEqual(le.lane, 'COIN_BONUS', `${def.id} must not grant COIN_BONUS`);
+    }
     for (const effect of def.effects) {
-      assert.notStrictEqual(effect.type, 'COIN_BONUS', 'Focus support buildings must not award CoinBonus');
-      assert.ok(effect.type === 'FOCUS_FEATURE_UNLOCK' || effect.type === 'FOCUS_STAT_UNLOCK');
+      assert.notStrictEqual(effect.type, 'COIN_BONUS', `${def.id} legacy effects must not award CoinBonus`);
     }
   }
 
-  // ECONOMY_EFFECT buildings must declare valid, positive finite CoinBonus rates
+  // ECONOMY_EFFECT lines must declare positive finite lineEffects
   for (const def of getBuildingDefinitionsByCategory('ECONOMY_EFFECT')) {
-    assert.ok(def.effects.length > 0);
-    for (const effect of def.effects) {
-      assert.strictEqual(effect.type, 'COIN_BONUS');
-      assert.ok(Number.isFinite(effect.rate));
-      assert.ok(effect.rate > 0 && effect.rate <= 0.1, `Provisional bonus rate should be reasonable: ${effect.rate}`);
+    assert.ok((def.lineEffects?.length ?? 0) > 0);
+    for (const le of def.lineEffects ?? []) {
+      assert.ok(le.ratesByLevel.length >= def.maxLevel);
+      for (const r of le.ratesByLevel) {
+        assert.ok(Number.isFinite(r) && r > 0 && r <= 0.1, `Invalid rate ${r} on ${def.id}`);
+      }
     }
   }
 });
@@ -123,64 +126,64 @@ test('BuildingCatalog: master list is frozen and cannot be mutated externally', 
   assert.ok(Object.isFrozen(ALL_BUILDING_DEFINITIONS));
 });
 
-test('calculateUpgradeCost: computes progressive integer costs and returns 0 at max level', () => {
-  const granary = getBuildingDefinition('stone_age_food_cache')!;
-  assert.ok(granary);
-  assert.strictEqual(granary.baseCost, 30);
-  assert.strictEqual(granary.upgradeCostMultiplier, 1.8);
-  assert.strictEqual(granary.maxLevel, 5);
+test('calculateUpgradeCost: computes progressive integer costs for line_provisions and returns 0 at max level', () => {
+  const provisions = getBuildingDefinition('line_provisions')!;
+  assert.ok(provisions);
+  assert.strictEqual(provisions.baseCost, 8);
+  assert.strictEqual(provisions.upgradeCostMultiplier, 1.24);
+  assert.strictEqual(provisions.maxLevel, 15);
 
-  // Level 1 -> 2: 30 * (1.8^1) = 54
-  const costL1 = calculateUpgradeCost(granary, 1);
-  assert.strictEqual(costL1, 54);
+  // Level 1 -> 2: Math.round(8 * 1.24^1) = 10
+  const costL1 = calculateUpgradeCost(provisions, 1);
+  assert.strictEqual(costL1, 10);
 
-  // Level 2 -> 3: 30 * (1.8^2) = 97.2 -> 97
-  const costL2 = calculateUpgradeCost(granary, 2);
-  assert.strictEqual(costL2, 97);
+  // Level 2 -> 3: Math.round(8 * 1.24^2) = 12
+  const costL2 = calculateUpgradeCost(provisions, 2);
+  assert.strictEqual(costL2, 12);
   assert.ok(costL2 > costL1, 'Cost must scale monotonically');
 
-  // Level 4 -> 5: 30 * (1.8^4) = 314.928 -> 315
-  const costL4 = calculateUpgradeCost(granary, 4);
-  assert.strictEqual(costL4, 315);
+  // Level 14 -> 15: Math.round(8 * 1.24^14) = 163
+  const costL14 = calculateUpgradeCost(provisions, 14);
+  assert.strictEqual(costL14, Math.round(8 * Math.pow(1.24, 14)));
 
   // At or above maxLevel: returns 0 (cannot upgrade)
-  assert.strictEqual(calculateUpgradeCost(granary, 5), 0);
-  assert.strictEqual(calculateUpgradeCost(granary, 6), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, 15), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, 16), 0);
 
   // Invalid levels
-  assert.strictEqual(calculateUpgradeCost(granary, 0), 0);
-  assert.strictEqual(calculateUpgradeCost(granary, -1), 0);
-  assert.strictEqual(calculateUpgradeCost(granary, 1.5), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, 0), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, -1), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, 1.5), 0);
 });
 
-test('extractBuildingCoinBonuses: extracts additive CoinBonus per level from active instances', () => {
+test('extractBuildingCoinBonuses: extracts cumulative CoinBonus per level from active unified line_provisions', () => {
   const instances: BuildingInstance[] = [
     {
-      id: 'inst-campfire-1',
-      definitionId: 'stone_age_campfire', // DECORATIVE: 0 bonus
+      id: 'inst-hearth-1',
+      definitionId: 'line_hearth', // non-coin discount line: 0 coin bonus
       position: { x: 0, y: 0 },
       level: 2,
       placedAt: 1000,
     },
     {
-      id: 'inst-cave-1',
-      definitionId: 'stone_age_study_cave', // FOCUS_SUPPORT: 0 bonus
+      id: 'inst-dwelling-1',
+      definitionId: 'line_dwelling', // housing: 0 coin bonus
       position: { x: 5, y: 5 },
       level: 1,
       placedAt: 1000,
     },
     {
-      id: 'inst-foraging-1',
-      definitionId: 'stone_age_foraging_post', // rate: 0.02, level: 3 -> 0.06
+      id: 'inst-provisions-1',
+      definitionId: 'line_provisions', // Lv.3 = 0.065 + 0.07 + 0.07 = 0.205
       position: { x: 10, y: 10 },
       level: 3,
       placedAt: 1000,
     },
     {
-      id: 'inst-granary-1',
-      definitionId: 'stone_age_food_cache', // rate: 0.03, level: 2 -> 0.06
+      id: 'inst-provisions-2',
+      definitionId: 'line_provisions', // Lv.1 = 0.065
       position: { x: 15, y: 15 },
-      level: 2,
+      level: 1,
       placedAt: 1000,
     },
   ];
@@ -190,15 +193,15 @@ test('extractBuildingCoinBonuses: extracts additive CoinBonus per level from act
   assert.strictEqual(bonuses.length, 2);
 
   assert.deepStrictEqual(bonuses[0], {
-    id: 'building:inst-foraging-1',
+    id: 'building:inst-provisions-1',
     source: 'BUILDING',
-    rate: 0.06, // 0.02 * 3
+    rate: 0.205,
   });
 
   assert.deepStrictEqual(bonuses[1], {
-    id: 'building:inst-granary-1',
+    id: 'building:inst-provisions-2',
     source: 'BUILDING',
-    rate: 0.06, // 0.03 * 2
+    rate: 0.065,
   });
 
   // Empty, null, or malformed instances return empty array

@@ -19,6 +19,7 @@ import {
   getVillagerIdleSpots,
   getBuildingPlacementLimit,
   isBuildingDefinitionUpgradeable,
+  getEffectiveMaxLevel,
   Villager,
 } from '../../src/core/civilization/index.ts';
 import { extractBuildingCoinBonuses } from '../../src/core/civilization/civilizationBonusHelper.ts';
@@ -35,18 +36,23 @@ function makeCave(level = 1, x = 2, y = 2): BuildingInstance {
   };
 }
 
-test('Cave Catalog & Upgrade Metadata (V2): 3x3 footprint, 1-Cave cap, upgradeable Lv1..5', () => {
+test('Cave Catalog & Upgrade Metadata (V2/ERA-3): 3x3 footprint, 1-Dwelling cap, effective Lv1..5 in STONE_AGE (line max 15)', () => {
   const caveDef = getBuildingDefinition(VILLAGE_CAVE_DEFINITION_ID)!;
   assert.ok(caveDef);
   assert.deepEqual(caveDef.footprint, { width: 3, height: 3 });
-  assert.equal(caveDef.maxLevel, 5);
+  assert.equal(caveDef.maxLevel, 15);
+  assert.equal(getEffectiveMaxLevel(caveDef, 'STONE_AGE'), 5);
   assert.equal(MAX_VILLAGE_CAVES, 1);
   assert.equal(getBuildingPlacementLimit(caveDef), 1);
   assert.equal(isBuildingDefinitionUpgradeable(caveDef), true);
 
-  // Elder Hut remains fixed-effect and non-upgradeable
-  const elderDef = getBuildingDefinition('stone_age_elder_hut')!;
-  assert.equal(isBuildingDefinitionUpgradeable(elderDef), false);
+  // Unified Elder's Hut (`line_wisdom`) is now upgradeable; synthetic maxLevel:1 remains non-upgradeable
+  const elderDef = getBuildingDefinition('line_wisdom')!;
+  assert.equal(isBuildingDefinitionUpgradeable(elderDef), true);
+  assert.equal(
+    isBuildingDefinitionUpgradeable({ id: 'synthetic_deco', category: 'DECORATIVE', lineEffects: undefined }),
+    false
+  );
 });
 
 test('Villager Capacity & Recruit Cost Curves (V5.2): exact Lv1..5 capacities and exponential rounded costs 0..9', () => {

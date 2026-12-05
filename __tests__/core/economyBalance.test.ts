@@ -68,35 +68,39 @@ import {
 
 const REFERENCE_BASE_COINS_PER_DAY = 378; // 3 x 60m Countdown (x1.4) = 180 * 1.5 * 1.4 = 378 Coins/day
 
-test('EconomyBalance Suite 1: V5.2 Stone Age costs (3,907 max total) & 5E-1 arithmetic land expansion monotonicity', () => {
+test('EconomyBalance Suite 1: Unified Stone Age costs (403 floor / 966 max cap) & arithmetic land expansion monotonicity', () => {
   const expectedCosts: Record<string, number> = {
-    stone_age_campfire: 4,
-    stone_age_totem: 8,
-    stone_age_study_cave: 12,
-    stone_age_elder_hut: 20,
-    stone_age_foraging_post: 15,
-    stone_age_food_cache: 30,
+    line_provisions: 8,
+    line_dwelling: 12,
+    line_wisdom: 22,
+    line_hearth: 2,
+    line_monument: 10,
   };
 
   let eraChecklistBuildAndUpgradeTotal = 0;
   let maxStoneAgeCapBuildAndUpgradeTotal = 0;
   for (const def of STONE_AGE_BUILDING_DEFINITIONS) {
     assert.strictEqual(def.baseCost, expectedCosts[def.id], `baseCost mismatch for ${def.id}`);
-    const limit = getBuildingPlacementLimit(def) ?? 1;
-    const eraChecklistCount =
-      def.category === 'ECONOMY_EFFECT' || def.id === 'stone_age_study_cave' ? limit : 1;
+    const limit = getBuildingPlacementLimit(def, 'STONE_AGE') ?? 1;
     const effectiveMax = isBuildingDefinitionUpgradeable(def)
       ? getEffectiveMaxLevel(def, 'STONE_AGE')
       : 1;
-    const perInstanceCost = calculateTotalBuildingCoinsSpent(def, effectiveMax);
-    eraChecklistBuildAndUpgradeTotal += eraChecklistCount * perInstanceCost;
-    maxStoneAgeCapBuildAndUpgradeTotal += limit * perInstanceCost;
+    const perInstanceMaxCost = calculateTotalBuildingCoinsSpent(def, effectiveMax);
+    maxStoneAgeCapBuildAndUpgradeTotal += limit * perInstanceMaxCost;
+
+    const reqMatch = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
+      (r) => r.definitionId === def.id
+    );
+    if (reqMatch) {
+      eraChecklistBuildAndUpgradeTotal +=
+        reqMatch.minCount * calculateTotalBuildingCoinsSpent(def, reqMatch.minLevel);
+    }
   }
 
-  // Exact V5.2 Stone Age Era floor total (1 Campfire + 1 Totem + 1 Cave L1..5 + 1 Elder's Hut + 4 Foraging + 4 Granary = 3,907)
-  // Full map placement cap total adds 2 extra Campfires (8) + 2 extra Totems (16) + 1 extra Elder's Hut (20) = 3,951
-  assert.strictEqual(eraChecklistBuildAndUpgradeTotal, 3907);
-  assert.strictEqual(maxStoneAgeCapBuildAndUpgradeTotal, 3951);
+  // Exact unified Stone Age Era floor total (1 Hearth + 1 Monument + 1 Wisdom + 1 Dwelling L1..5 + 4 Provisions L1..5 = 403)
+  // Full Stone Age map placement + upgrade cap total = 966
+  assert.strictEqual(eraChecklistBuildAndUpgradeTotal, 403);
+  assert.strictEqual(maxStoneAgeCapBuildAndUpgradeTotal, 966);
 
   assert.strictEqual(LAND_EXPANSION_BASE_COST, 30);
   let prev = 0;
@@ -111,22 +115,24 @@ test('EconomyBalance Suite 1: V5.2 Stone Age costs (3,907 max total) & 5E-1 arit
 });
 
 test('EconomyBalance Suite 2: Every economy upgrade step and Crafter villager pays back within 60 days at 378 base Coins/day', () => {
-  const economyIds = ['stone_age_foraging_post', 'stone_age_food_cache'] as const;
+  const economyIds = ['line_provisions'] as const;
 
   for (const id of economyIds) {
     const def = getBuildingDefinition(id)!;
-    const stepDeltaRate = getBuildingCoinBonusRateAtLevel(def, 1);
+    const step1Rate = getBuildingCoinBonusRateAtLevel(def, 1);
 
     // L1 placement payback
-    const buildPaybackDays = def.baseCost / (stepDeltaRate * REFERENCE_BASE_COINS_PER_DAY);
+    const buildPaybackDays = def.baseCost / (step1Rate * REFERENCE_BASE_COINS_PER_DAY);
     assert.ok(
       buildPaybackDays <= 60,
       `${id} build payback ${buildPaybackDays.toFixed(2)}d exceeds 60d`
     );
 
-    // L1->L2..L4->L5 upgrade payback
+    // L1->L2..L4->L5 upgrade payback using marginal COIN_BONUS delta at target level
     for (let lv = 1; lv < 5; lv += 1) {
       const upgradeCost = calculateUpgradeCost(def, lv);
+      const stepDeltaRate =
+        getBuildingCoinBonusRateAtLevel(def, lv + 1) - getBuildingCoinBonusRateAtLevel(def, lv);
       const upgradePaybackDays = upgradeCost / (stepDeltaRate * REFERENCE_BASE_COINS_PER_DAY);
       assert.ok(
         upgradePaybackDays <= 60,
@@ -222,18 +228,16 @@ export function simulateStoneToBronzeProgression5E1(
   const startUtcMs = Date.UTC(2026, 0, 5, 12, 0, 0);
   let questState = createInitialQuestState(startUtcMs);
 
-  const foragingDef = getBuildingDefinition('stone_age_foraging_post')!;
-  const granaryDef = getBuildingDefinition('stone_age_food_cache')!;
-  const caveDef = getBuildingDefinition('stone_age_study_cave')!;
-  const campfireDef = getBuildingDefinition('stone_age_campfire')!;
-  const totemDef = getBuildingDefinition('stone_age_totem')!;
-  const elderHutDef = getBuildingDefinition('stone_age_elder_hut')!;
+  const provisionsDef = getBuildingDefinition('line_provisions')!;
+  const caveDef = getBuildingDefinition('line_dwelling')!;
+  const campfireDef = getBuildingDefinition('line_hearth')!;
+  const totemDef = getBuildingDefinition('line_monument')!;
+  const elderHutDef = getBuildingDefinition('line_wisdom')!;
 
   const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
   const caveTargetLevel =
     req.buildingRequirements.find((r) => r.definitionId === caveDef.id)?.minLevel ?? 5;
-  const forageReq = req.buildingRequirements.find((r) => r.definitionId === foragingDef.id)!;
-  const granaryReq = req.buildingRequirements.find((r) => r.definitionId === granaryDef.id)!;
+  const provReq = req.buildingRequirements.find((r) => r.definitionId === provisionsDef.id)!;
 
   const getCurrentCoinBonus = (): number => {
     const bonuses = extractCivilizationCoinBonuses(
@@ -300,8 +304,7 @@ export function simulateStoneToBronzeProgression5E1(
 
       const caveAny = civState.buildings.find((b) => b.definitionId === caveDef.id);
       const caveReady = findVillageCave(civState.buildings, activeJobs);
-      const forageInstances = civState.buildings.filter((b) => b.definitionId === foragingDef.id);
-      const granaryInstances = civState.buildings.filter((b) => b.definitionId === granaryDef.id);
+      const provInstances = civState.buildings.filter((b) => b.definitionId === provisionsDef.id);
       const clearingCount = getClearingOrigins(activeJobs).length;
 
       const rawCounts = {
@@ -312,7 +315,7 @@ export function simulateStoneToBronzeProgression5E1(
       const targetVillagers = maxElders + maxCrafters + maxWoodworkers;
 
       const enqueuePlace = (
-        def: typeof foragingDef,
+        def: typeof provisionsDef,
         pos: GridCoordinate,
         paidCoins: number
       ): void => {
@@ -526,76 +529,39 @@ export function simulateStoneToBronzeProgression5E1(
         }
       }
 
-      // 4. Economy buildings: Foraging Post x4 up to Lv.5
+      // 4. Economy buildings: Granary Platform (`line_provisions`) x4 up to Lv.5
       if (
-        forageInstances.length < forageReq.minCount &&
-        totalCrew >= getPlaceJobSpec(foragingDef.id).crew &&
-        playerLevel >= foragingDef.unlockRequirements.minPlayerLevel &&
-        totalFocusMinutes >= foragingDef.unlockRequirements.minTotalFocusMinutes
+        provInstances.length < provReq.minCount &&
+        totalCrew >= getPlaceJobSpec(provisionsDef.id).crew &&
+        playerLevel >= provisionsDef.unlockRequirements.minPlayerLevel &&
+        totalFocusMinutes >= provisionsDef.unlockRequirements.minTotalFocusMinutes
       ) {
-        const pos = findFirstValidPlacement(gridMap, foragingDef.footprint);
+        const pos = findFirstValidPlacement(gridMap, provisionsDef.footprint);
         if (pos) {
-          const rate = getBuildingCoinBonusRateAtLevel(foragingDef, 1);
+          const rate = getBuildingCoinBonusRateAtLevel(provisionsDef, 1);
           candidates.push({
-            roiScore: rate / foragingDef.baseCost,
-            cost: foragingDef.baseCost,
-            apply: () => enqueuePlace(foragingDef, pos, foragingDef.baseCost),
+            roiScore: rate / provisionsDef.baseCost,
+            cost: provisionsDef.baseCost,
+            apply: () => enqueuePlace(provisionsDef, pos, provisionsDef.baseCost),
           });
         }
       }
-      for (const inst of forageInstances) {
+      for (const inst of provInstances) {
         if (isBuildingUnderConstruction(inst.id, activeJobs)) continue;
         const effLevel = getEffectiveTargetLevel(inst, activeJobs);
         const upSpec = getUpgradeJobSpec(effLevel);
         if (
-          effLevel < forageReq.minLevel &&
+          effLevel < provReq.minLevel &&
           totalCrew >= upSpec.crew &&
-          playerLevel >= foragingDef.unlockRequirements.minPlayerLevel + effLevel
+          playerLevel >= provisionsDef.unlockRequirements.minPlayerLevel + effLevel
         ) {
           const upCost = applyCostDiscount(
-            calculateUpgradeCost(foragingDef, effLevel),
+            calculateUpgradeCost(provisionsDef, effLevel),
             buffSummary.upgradeDiscountRate
           );
-          const stepRate = getBuildingCoinBonusRateAtLevel(foragingDef, 1);
-          candidates.push({
-            roiScore: stepRate / upCost,
-            cost: upCost,
-            apply: () => enqueueUpgrade(inst, effLevel + 1, upCost),
-          });
-        }
-      }
-
-      // 5. Economy buildings: Primitive Granary x4 up to Lv.5 (requires 2 crew to place)
-      if (
-        granaryInstances.length < granaryReq.minCount &&
-        totalCrew >= getPlaceJobSpec(granaryDef.id).crew &&
-        playerLevel >= granaryDef.unlockRequirements.minPlayerLevel &&
-        totalFocusMinutes >= granaryDef.unlockRequirements.minTotalFocusMinutes
-      ) {
-        const pos = findFirstValidPlacement(gridMap, granaryDef.footprint);
-        if (pos) {
-          const rate = getBuildingCoinBonusRateAtLevel(granaryDef, 1);
-          candidates.push({
-            roiScore: rate / granaryDef.baseCost,
-            cost: granaryDef.baseCost,
-            apply: () => enqueuePlace(granaryDef, pos, granaryDef.baseCost),
-          });
-        }
-      }
-      for (const inst of granaryInstances) {
-        if (isBuildingUnderConstruction(inst.id, activeJobs)) continue;
-        const effLevel = getEffectiveTargetLevel(inst, activeJobs);
-        const upSpec = getUpgradeJobSpec(effLevel);
-        if (
-          effLevel < granaryReq.minLevel &&
-          totalCrew >= upSpec.crew &&
-          playerLevel >= granaryDef.unlockRequirements.minPlayerLevel + effLevel
-        ) {
-          const upCost = applyCostDiscount(
-            calculateUpgradeCost(granaryDef, effLevel),
-            buffSummary.upgradeDiscountRate
-          );
-          const stepRate = getBuildingCoinBonusRateAtLevel(granaryDef, 1);
+          const stepRate =
+            getBuildingCoinBonusRateAtLevel(provisionsDef, effLevel + 1) -
+            getBuildingCoinBonusRateAtLevel(provisionsDef, effLevel);
           candidates.push({
             roiScore: stepRate / upCost,
             cost: upCost,
@@ -741,8 +707,8 @@ export function simulateStoneToBronzeProgression5E1(
         crafterCount: countRoleTotal('crafter'),
         elderCount: countRoleTotal('elder'),
         woodworkerCount: countRoleTotal('woodworker'),
-        forageCount: activeBuildingsOnly.filter((b) => b.definitionId === foragingDef.id).length,
-        granaryCount: activeBuildingsOnly.filter((b) => b.definitionId === granaryDef.id).length,
+        forageCount: activeBuildingsOnly.filter((b) => b.definitionId === provisionsDef.id).length,
+        granaryCount: activeBuildingsOnly.filter((b) => b.definitionId === provisionsDef.id).length,
         landExpansions: completedExpansions,
         completedJobsMinutes,
       };
@@ -762,8 +728,8 @@ export function simulateStoneToBronzeProgression5E1(
     crafterCount: countRoleTotal('crafter'),
     elderCount: countRoleTotal('elder'),
     woodworkerCount: countRoleTotal('woodworker'),
-    forageCount: activeBuildingsOnly.filter((b) => b.definitionId === foragingDef.id).length,
-    granaryCount: activeBuildingsOnly.filter((b) => b.definitionId === granaryDef.id).length,
+    forageCount: activeBuildingsOnly.filter((b) => b.definitionId === provisionsDef.id).length,
+    granaryCount: activeBuildingsOnly.filter((b) => b.definitionId === provisionsDef.id).length,
     landExpansions: Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
     completedJobsMinutes,
   };
@@ -795,34 +761,34 @@ test('EconomyBalance Suite 3: 5E-1 progression with Founder, FIFO construction c
     assert.ok(res.completedJobsMinutes > 0, `${label} must advance real construction jobs`);
   }
 
-  // Range assertions per 5E-1 progression (including construction Focus time + FIFO crew constraints)
+  // Range assertions per unified Stone Age progression (including construction Focus time + FIFO crew constraints)
   assert.ok(
-    res180.daysToEligible >= 6 && res180.daysToEligible <= 11,
-    `3h [180] got ${res180.daysToEligible}d (expected [6, 11])`
+    res180.daysToEligible >= 3 && res180.daysToEligible <= 7,
+    `3h [180] got ${res180.daysToEligible}d (expected [3, 7])`
   );
   assert.ok(
-    res60x3.daysToEligible >= 6 && res60x3.daysToEligible <= 11,
-    `Reference 3h [60,60,60] got ${res60x3.daysToEligible}d (expected [6, 11])`
+    res60x3.daysToEligible >= 2 && res60x3.daysToEligible <= 5,
+    `Reference 3h [60,60,60] got ${res60x3.daysToEligible}d (expected [2, 5])`
   );
   assert.ok(
-    res45x4.daysToEligible >= 6 && res45x4.daysToEligible <= 12,
-    `3h [45,45,45,45] got ${res45x4.daysToEligible}d (expected [6, 12])`
+    res45x4.daysToEligible >= 2 && res45x4.daysToEligible <= 5,
+    `3h [45,45,45,45] got ${res45x4.daysToEligible}d (expected [2, 5])`
   );
   assert.ok(
-    res120.daysToEligible >= 9 && res120.daysToEligible <= 14,
-    `2h [120] got ${res120.daysToEligible}d (expected [9, 14])`
+    res120.daysToEligible >= 4 && res120.daysToEligible <= 7,
+    `2h [120] got ${res120.daysToEligible}d (expected [4, 7])`
   );
   assert.ok(
-    res60x2.daysToEligible >= 9 && res60x2.daysToEligible <= 15,
-    `2h [60,60] got ${res60x2.daysToEligible}d (expected [9, 15])`
+    res60x2.daysToEligible >= 4 && res60x2.daysToEligible <= 7,
+    `2h [60,60] got ${res60x2.daysToEligible}d (expected [4, 7])`
   );
   assert.ok(
-    res45x2.daysToEligible >= 13 && res45x2.daysToEligible <= 20,
-    `1.5h [45,45] got ${res45x2.daysToEligible}d (expected [13, 20])`
+    res45x2.daysToEligible >= 5 && res45x2.daysToEligible <= 8,
+    `1.5h [45,45] got ${res45x2.daysToEligible}d (expected [5, 8])`
   );
   assert.ok(
-    res60.daysToEligible >= 18 && res60.daysToEligible <= 25,
-    `1h [60] got ${res60.daysToEligible}d (expected [18, 25])`
+    res60.daysToEligible >= 7 && res60.daysToEligible <= 12,
+    `1h [60] got ${res60.daysToEligible}d (expected [7, 12])`
   );
 
   // "Buffs help" verification: villager buffs strictly accelerate Bronze Age eligibility under 5E-1
@@ -849,7 +815,7 @@ test('EconomyBalance Suite 3: 5E-1 progression with Founder, FIFO construction c
   );
 });
 
-test('EconomyBalance Suite 4: Floor build+upgrade sum (3,907) + feeCoins (500) = 4,407 matching STONE_TO_BRONZE_ADVANCE_REQUIREMENTS', () => {
+test('EconomyBalance Suite 4: Floor build+upgrade sum (403) + feeCoins (500) = 903 matching STONE_TO_BRONZE_ADVANCE_REQUIREMENTS', () => {
   let floorBuildUpgradeSum = 0;
   for (const req of STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements) {
     const def = getBuildingDefinition(req.definitionId);
@@ -858,9 +824,9 @@ test('EconomyBalance Suite 4: Floor build+upgrade sum (3,907) + feeCoins (500) =
     floorBuildUpgradeSum += req.minCount * perBuildingCost;
   }
 
-  assert.strictEqual(floorBuildUpgradeSum, 3907);
+  assert.strictEqual(floorBuildUpgradeSum, 403);
   assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 500);
-  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 4407);
+  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 903);
 });
 
 test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants', () => {
@@ -893,7 +859,7 @@ test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants
       id: 'j_cave',
       kind: 'place',
       status: 'ACTIVE',
-      definitionId: 'stone_age_study_cave',
+      definitionId: 'line_dwelling',
       buildingId: 'b_cave',
       crewRequired: 1,
       totalSeconds: 3600,
@@ -905,18 +871,18 @@ test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants
       id: 'j_forage',
       kind: 'place',
       status: 'PENDING',
-      definitionId: 'stone_age_foraging_post',
+      definitionId: 'line_provisions',
       buildingId: 'b_forage',
       crewRequired: 1,
-      totalSeconds: 3600,
-      remainingSeconds: 3600,
-      paidCoins: 15,
+      totalSeconds: 600,
+      remainingSeconds: 600,
+      paidCoins: 8,
       createdAt: 2,
     },
   ];
   const buildings: BuildingInstance[] = [
-    { id: 'b_cave', definitionId: 'stone_age_study_cave', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
-    { id: 'b_forage', definitionId: 'stone_age_foraging_post', position: { x: 4, y: 0 }, level: 1, placedAt: 2 },
+    { id: 'b_cave', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
+    { id: 'b_forage', definitionId: 'line_provisions', position: { x: 4, y: 0 }, level: 1, placedAt: 2 },
   ];
   assert.strictEqual(findVillageCave(buildings, jobs), undefined);
   const bonuses = extractCivilizationCoinBonuses(buildings, [], jobs, 'crafter');
@@ -935,9 +901,9 @@ test('EconomyBalance Suite 6 (5E-2): Prioritizing economy & cave jobs via assign
 
   const prioritizeEconomyAndCave = (jobs: readonly ConstructionJob[]) => {
     const rank = (j: ConstructionJob) =>
-      j.definitionId === 'stone_age_study_cave'
+      j.definitionId === 'line_dwelling'
         ? 0
-        : j.definitionId === 'stone_age_foraging_post' || j.definitionId === 'stone_age_food_cache'
+        : j.definitionId === 'line_provisions'
         ? 1
         : 2;
     const priorityJobIds = [...jobs]
@@ -973,12 +939,12 @@ test('EconomyBalance Suite 6 (5E-2): Prioritizing economy & cave jobs via assign
       id: 'j_bal',
       kind: 'place' as const,
       status: 'PENDING' as const,
-      definitionId: 'stone_age_foraging_post',
+      definitionId: 'line_provisions',
       buildingId: 'b_bal',
       crewRequired: 1,
-      totalSeconds: 3600,
-      remainingSeconds: 3600,
-      paidCoins: 15,
+      totalSeconds: 600,
+      remainingSeconds: 600,
+      paidCoins: 8,
       createdAt: 1,
     },
   ];

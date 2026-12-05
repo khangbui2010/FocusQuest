@@ -43,20 +43,26 @@ function makeJob(overrides: Partial<ConstructionJob> & { id: string; kind: Const
   };
 }
 
-test('Stage A Design Table: getPlaceJobSpec, getUpgradeJobSpec, EXPAND_JOB_SPEC match exact Milestone 5E-1 values', () => {
-  assert.deepEqual(getPlaceJobSpec('stone_age_campfire'), { crew: 0, durationSeconds: 0 });
-  assert.deepEqual(getPlaceJobSpec('stone_age_totem'), { crew: 1, durationSeconds: 3600 });
-  assert.deepEqual(getPlaceJobSpec('stone_age_study_cave'), { crew: 1, durationSeconds: 3600 });
-  assert.deepEqual(getPlaceJobSpec('stone_age_foraging_post'), { crew: 1, durationSeconds: 3600 });
-  assert.deepEqual(getPlaceJobSpec('stone_age_elder_hut'), { crew: 2, durationSeconds: 7200 });
-  assert.deepEqual(getPlaceJobSpec('stone_age_food_cache'), { crew: 2, durationSeconds: 7200 });
-  assert.equal(Object.keys(CONSTRUCTION_PLACE_SPEC).length, 26);
+test('Stage A Design Table: getPlaceJobSpec, getUpgradeJobSpec, EXPAND_JOB_SPEC match unified ERA-3a values', () => {
+  assert.deepEqual(getPlaceJobSpec('line_hearth'), { crew: 0, durationSeconds: 0 });
+  assert.deepEqual(getPlaceJobSpec('line_monument'), { crew: 1, durationSeconds: 900 });
+  assert.deepEqual(getPlaceJobSpec('line_dwelling'), { crew: 1, durationSeconds: 3600 });
+  assert.deepEqual(getPlaceJobSpec('line_provisions'), { crew: 1, durationSeconds: 600 });
+  assert.deepEqual(getPlaceJobSpec('line_wisdom'), { crew: 2, durationSeconds: 7200 });
+  assert.deepEqual(getPlaceJobSpec('line_survey'), { crew: 2, durationSeconds: 5400 });
+  assert.deepEqual(getPlaceJobSpec('line_workshop'), { crew: 3, durationSeconds: 9000 });
+  assert.deepEqual(getPlaceJobSpec('line_council'), { crew: 4, durationSeconds: 14400 });
+  assert.deepEqual(getPlaceJobSpec('line_aqueduct'), { crew: 2, durationSeconds: 7200 });
+  assert.deepEqual(getPlaceJobSpec('line_guildhouse'), { crew: 4, durationSeconds: 14400 });
+  assert.equal(Object.keys(CONSTRUCTION_PLACE_SPEC).length, 10);
 
-  // Upgrade spec: crew = 1 if L <= 2 else 2; duration = 5 * L minutes (seconds)
+  // Upgrade spec: crew = 1 if L <= 2 else 2; Stone 5*L, Bronze 15*(L-3), Iron 20*(L-5)
   assert.deepEqual(getUpgradeJobSpec(1), { crew: 1, durationSeconds: 300 });
   assert.deepEqual(getUpgradeJobSpec(2), { crew: 1, durationSeconds: 600 });
   assert.deepEqual(getUpgradeJobSpec(3), { crew: 2, durationSeconds: 900 });
   assert.deepEqual(getUpgradeJobSpec(4), { crew: 2, durationSeconds: 1200 });
+  assert.deepEqual(getUpgradeJobSpec(5), { crew: 2, durationSeconds: 1800 });
+  assert.deepEqual(getUpgradeJobSpec(10), { crew: 2, durationSeconds: 6000 });
 
   assert.deepEqual(EXPAND_JOB_SPEC, { crew: 2, durationSeconds: 3600 });
 });
@@ -130,8 +136,8 @@ test('Stage A Continuous Event-Step Simulation: carries leftover seconds into ne
     grid: gm.toSnapshot(),
     founderRole: 'woodworker' as const, // 1 crew total
     buildings: [
-      { id: 'b1', definitionId: 'stone_age_foraging_post', position: { x: 0, y: 0 }, level: 1, placedAt: 10 },
-      { id: 'b2', definitionId: 'stone_age_foraging_post', position: { x: 2, y: 0 }, level: 1, placedAt: 20 },
+      { id: 'b1', definitionId: 'line_provisions', position: { x: 0, y: 0 }, level: 1, placedAt: 10 },
+      { id: 'b2', definitionId: 'line_provisions', position: { x: 2, y: 0 }, level: 1, placedAt: 20 },
     ],
     jobs: [
       makeJob({
@@ -139,9 +145,9 @@ test('Stage A Continuous Event-Step Simulation: carries leftover seconds into ne
         kind: 'place',
         status: 'ACTIVE',
         buildingId: 'b1',
-        definitionId: 'stone_age_foraging_post',
+        definitionId: 'line_provisions',
         crewRequired: 1,
-        totalSeconds: 3600,
+        totalSeconds: 600,
         remainingSeconds: 600,
       }),
       makeJob({
@@ -149,7 +155,7 @@ test('Stage A Continuous Event-Step Simulation: carries leftover seconds into ne
         kind: 'upgrade',
         status: 'PENDING',
         buildingId: 'b1',
-        definitionId: 'stone_age_foraging_post',
+        definitionId: 'line_provisions',
         targetLevel: 2,
         crewRequired: 1,
         totalSeconds: 300,
@@ -160,10 +166,10 @@ test('Stage A Continuous Event-Step Simulation: carries leftover seconds into ne
         kind: 'place',
         status: 'PENDING',
         buildingId: 'b2',
-        definitionId: 'stone_age_foraging_post',
+        definitionId: 'line_provisions',
         crewRequired: 1,
-        totalSeconds: 3600,
-        remainingSeconds: 3600,
+        totalSeconds: 600,
+        remainingSeconds: 600,
       }),
     ],
   };
@@ -184,7 +190,7 @@ test('Stage A Continuous Event-Step Simulation: carries leftover seconds into ne
   );
 
   // projectJobs(1000s): 600s finishes b1 place -> promotes b1 L1->L2 (300s) -> 400s left finishes b1 L1->L2 (300s)
-  // -> promotes b2 place (3600s) -> remaining 100s applies to b2 (leaving 3500s)!
+  // -> promotes b2 place (600s) -> remaining 100s applies to b2 (leaving 500s)!
   const snapshotBefore = JSON.stringify(stateWithJobs);
   const projected = projectJobs(stateWithJobs, 1000);
   assert.equal(JSON.stringify(stateWithJobs), snapshotBefore, 'projectJobs must not mutate input');
@@ -194,9 +200,9 @@ test('Stage A Continuous Event-Step Simulation: carries leftover seconds into ne
   assert.equal(projected.jobs?.length, 1);
   assert.equal(projected.jobs?.[0].id, 'j_place_b2');
   assert.equal(projected.jobs?.[0].status, 'ACTIVE');
-  assert.equal(projected.jobs?.[0].remainingSeconds, 3500);
+  assert.equal(projected.jobs?.[0].remainingSeconds, 500);
 
-  // Now b1 is active at Lv.2 (+4% coin bonus), while b2 is still under construction (0%)
+  // Now b1 is active at Lv.2 (+13.5% coin bonus), while b2 is still under construction (0%)
   assert.ok(
     Math.abs(
       aggregateCoinBonus(
@@ -206,7 +212,7 @@ test('Stage A Continuous Event-Step Simulation: carries leftover seconds into ne
           projected.jobs,
           projected.founderRole
         )
-      ) - 0.04
+      ) - 0.135
     ) < 1e-9
   );
 });
@@ -227,8 +233,8 @@ test('Stage A Effects & Validation: expand chunk unlocks on completion, focusSta
       { id: 'v2', role: 'crafter' as const, recruitedAt: 11 },
     ], // 3 crew total
     buildings: [
-      { id: 'elder_hut_1', definitionId: 'stone_age_elder_hut', position: { x: 0, y: 0 }, level: 1, placedAt: 10 },
-      { id: 'cave_active', definitionId: 'stone_age_study_cave', position: { x: 4, y: 0 }, level: 1, placedAt: 10 },
+      { id: 'elder_hut_1', definitionId: 'line_wisdom', position: { x: 0, y: 0 }, level: 1, placedAt: 10 },
+      { id: 'cave_active', definitionId: 'line_dwelling', position: { x: 4, y: 0 }, level: 1, placedAt: 10 },
     ],
     jobs: [
       makeJob({
@@ -236,7 +242,7 @@ test('Stage A Effects & Validation: expand chunk unlocks on completion, focusSta
         kind: 'place',
         status: 'ACTIVE',
         buildingId: 'elder_hut_1',
-        definitionId: 'stone_age_elder_hut',
+        definitionId: 'line_wisdom',
         crewRequired: 2,
         totalSeconds: 7200,
         remainingSeconds: 1800,
@@ -258,11 +264,11 @@ test('Stage A Effects & Validation: expand chunk unlocks on completion, focusSta
   const validation = validateCivilizationState(civ);
   assert.equal(validation.isValid, true, validation.errors.join('; '));
 
-  // Under construction Elder's Hut must NOT unlock Streak Analysis; only active Cave is in FocusSceneModel
+  // Under construction Elder's Hut must NOT unlock Streak Analysis; only active Dwelling is in FocusSceneModel
   assert.equal(hasFocusStatUnlock(civ.buildings, STREAK_ANALYSIS_STAT_ID, civ.jobs), false);
   const sceneWhileBuilding = buildFocusSceneModel(civ);
   assert.equal(sceneWhileBuilding.buildings.length, 1);
-  assert.equal(sceneWhileBuilding.buildings[0].definitionId, 'stone_age_study_cave');
+  assert.equal(sceneWhileBuilding.buildings[0].definitionId, 'line_dwelling');
 
   // Clearing chunk is still locked in GridMap
   assert.equal(isChunkClearing(clearingOrigin, civ.jobs), true);

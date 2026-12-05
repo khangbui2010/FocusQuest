@@ -98,12 +98,12 @@ function makeBronzeVillagers(
   return result;
 }
 
-function makeLonghouse(level = 1, id = 'lh_1'): BuildingInstance {
+function makeLonghouse(bronzeTierLevel = 1, id = 'lh_1'): BuildingInstance {
   return {
     id,
-    definitionId: 'bronze_longhouse',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
-    level,
+    level: bronzeTierLevel >= 6 ? bronzeTierLevel : bronzeTierLevel + 5,
     placedAt: 1000,
   };
 }
@@ -136,7 +136,7 @@ test('5C-2c-2 Core Invariants: ERA_ADVANCE_ENABLED stays false, Stone VILLAGER_R
   // Stone Age Cave cost curve untouched (including Founder exponent +1, 0 Cave slots consumed)
   assert.strictEqual(VILLAGER_BASE_RECRUIT_COST, 25);
   assert.strictEqual(VILLAGER_RECRUIT_COST_RATIO, 1.35);
-  const cave = { id: 'cave_1', definitionId: 'stone_age_study_cave', position: { x: 0, y: 0 }, level: 1, placedAt: 10 };
+  const cave = { id: 'cave_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 1, placedAt: 10 };
   const stoneEvalWithFounder = evaluateRecruitment({
     caveBuilding: cave,
     villagers: [],
@@ -176,16 +176,16 @@ test('5C-2c-2 Bronze Recruitment: Longhouse capacity (2*Lv), cost curve [120..11
     id: 'job_lh',
     kind: 'place',
     status: 'ACTIVE',
-    definitionId: 'bronze_longhouse',
+    definitionId: 'line_dwelling',
     buildingId: 'lh_wip',
-    crewRequired: 2,
-    totalSeconds: 7200,
+    crewRequired: 1,
+    totalSeconds: 3600,
     remainingSeconds: 100,
-    paidCoins: 120,
+    paidCoins: 12,
     createdAt: 10,
   };
   assert.strictEqual(findBronzeLonghouse([lh], [placeJob]), undefined);
-  assert.strictEqual(findBronzeLonghouse([lh], [])?.id, 'lh_1' === lh.id ? 'lh_1' : 'lh_wip');
+  assert.strictEqual(findBronzeLonghouse([lh], [])?.id, lh.id);
 
   // Strict failure precedence: invalid role -> no Longhouse -> capacity reached -> insufficient coins
   assert.strictEqual(
@@ -331,10 +331,9 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
   assert.strictEqual(applyDurationDiscount(70, 0.2), 60); // 56s clamped to floor 60s
   assert.strictEqual(applyDurationDiscount(45, 0.2), 45); // already < 60s stays >= 45s floor
 
-  // Unlock requirements recognize recruited smith / merchant / mason in bronzeVillagers
-  const workshopDef = getBuildingDefinition('bronze_craft_workshop')!;
-  const forgeDef = getBuildingDefinition('bronze_forge')!;
-  const townHallDef = getBuildingDefinition('bronze_town_hall')!;
+  // Unlock requirements recognize Bronze specialists (`smith`/`merchant`/`mason`) and unified Bronze lines
+  const workshopDef = getBuildingDefinition('line_workshop')!;
+  const councilDef = getBuildingDefinition('line_council')!;
   const longhouse = makeLonghouse(1, 'lh_done');
   const tenStone = makeStoneVillagers(10);
 
@@ -348,42 +347,38 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
       villagers: tenStone,
       founderRole: 'elder',
       bronzeVillagers: [],
+    }).unlocked,
+    true
+  );
+
+  const syntheticRoleGated = {
+    ...councilDef,
+    unlockRequirements: {
+      ...councilDef.unlockRequirements,
+      requiredRoles: ['smith', 'merchant', 'mason'] as const,
+      prerequisiteBuildingIds: ['line_dwelling', 'line_survey'] as const,
+    },
+  };
+  assert.strictEqual(
+    evaluateBuildingUnlockRequirements({
+      definition: syntheticRoleGated,
+      playerLevel: 20,
+      lifetimeFocusMinutes: 3000,
+      currentEra: 'BRONZE_AGE',
+      placedBuildings: [longhouse, makeBuildingDefInstance('line_survey')],
+      villagers: tenStone,
+      founderRole: 'elder',
+      bronzeVillagers: [],
     }).reason,
     'CIV_REQUIRES_VILLAGER_ROLES'
   );
   assert.strictEqual(
     evaluateBuildingUnlockRequirements({
-      definition: workshopDef,
+      definition: syntheticRoleGated,
       playerLevel: 20,
       lifetimeFocusMinutes: 3000,
       currentEra: 'BRONZE_AGE',
-      placedBuildings: [longhouse],
-      villagers: tenStone,
-      founderRole: 'elder',
-      bronzeVillagers: makeBronzeVillagers({ smith: 1 }),
-    }).unlocked,
-    true
-  );
-  assert.strictEqual(
-    evaluateBuildingUnlockRequirements({
-      definition: forgeDef,
-      playerLevel: 20,
-      lifetimeFocusMinutes: 3000,
-      currentEra: 'BRONZE_AGE',
-      placedBuildings: [longhouse],
-      villagers: tenStone,
-      founderRole: 'elder',
-      bronzeVillagers: makeBronzeVillagers({ smith: 1, mason: 1 }),
-    }).unlocked,
-    true
-  );
-  assert.strictEqual(
-    evaluateBuildingUnlockRequirements({
-      definition: townHallDef,
-      playerLevel: 20,
-      lifetimeFocusMinutes: 3000,
-      currentEra: 'BRONZE_AGE',
-      placedBuildings: [longhouse, makeBuildingDefInstance('bronze_scribe_hall')],
+      placedBuildings: [longhouse, makeBuildingDefInstance('line_survey')],
       villagers: tenStone,
       founderRole: 'elder',
       bronzeVillagers: makeBronzeVillagers({ merchant: 1 }),
@@ -392,11 +387,11 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
   );
   assert.strictEqual(
     evaluateBuildingUnlockRequirements({
-      definition: townHallDef,
+      definition: syntheticRoleGated,
       playerLevel: 20,
       lifetimeFocusMinutes: 3000,
       currentEra: 'BRONZE_AGE',
-      placedBuildings: [longhouse, makeBuildingDefInstance('bronze_scribe_hall')],
+      placedBuildings: [longhouse, makeBuildingDefInstance('line_survey')],
       villagers: tenStone,
       founderRole: 'elder',
       bronzeVillagers: makeBronzeVillagers({ smith: 1, merchant: 1, mason: 1 }),
@@ -452,33 +447,13 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
 
   // CoinBonus cap: +150% in STONE_AGE vs +250% in BRONZE_AGE (even with max Crafter+Merchant+Buildings)
   const grid = new GridMap();
-  const maxBuildings: BuildingInstance[] = [
-    ...[0, 2, 4, 6].map((x, i) => ({
-      id: `fp_${i}`,
-      definitionId: 'stone_age_foraging_post',
-      position: { x, y: 0 },
-      level: 5,
-      placedAt: 10 + i,
-    })),
-    ...[0, 2, 4, 6].map((x, i) => ({
-      id: `gr_${i}`,
-      definitionId: 'stone_age_food_cache',
-      position: { x, y: 4 },
-      level: 5,
-      placedAt: 20 + i,
-    })),
-    { id: 'ms_1', definitionId: 'bronze_market_stall', position: { x: 0, y: 2 }, level: 10, placedAt: 30 },
-    { id: 'ms_2', definitionId: 'bronze_market_stall', position: { x: 2, y: 2 }, level: 10, placedAt: 31 },
-    { id: 'ms_3', definitionId: 'bronze_market_stall', position: { x: 4, y: 2 }, level: 10, placedAt: 32 },
-    { id: 'if_1', definitionId: 'bronze_irrigated_field', position: { x: 0, y: 8 }, level: 10, placedAt: 33 },
-    { id: 'if_2', definitionId: 'bronze_irrigated_field', position: { x: 3, y: 8 }, level: 10, placedAt: 34 },
-    { id: 'gs_1', definitionId: 'bronze_grain_silo', position: { x: 6, y: 8 }, level: 10, placedAt: 35 },
-    { id: 'gs_2', definitionId: 'bronze_grain_silo', position: { x: 8, y: 8 }, level: 10, placedAt: 36 },
-    { id: 'cw_1', definitionId: 'bronze_craft_workshop', position: { x: 8, y: 0 }, level: 10, placedAt: 37 },
-    { id: 'cw_2', definitionId: 'bronze_craft_workshop', position: { x: 8, y: 2 }, level: 10, placedAt: 38 },
-    { id: 'bf_1', definitionId: 'bronze_forge', position: { x: 8, y: 4 }, level: 10, placedAt: 39 },
-    { id: 'bf_2', definitionId: 'bronze_forge', position: { x: 8, y: 6 }, level: 10, placedAt: 40 },
-  ];
+  const maxBuildings: BuildingInstance[] = [0, 2, 4, 6].map((x, i) => ({
+    id: `pv_${i}`,
+    definitionId: 'line_provisions',
+    position: { x, y: 0 },
+    level: 10,
+    placedAt: 10 + i,
+  }));
   const fullCrafters = Array.from({ length: 8 }, (_, i) => ({
     id: `c_${i}`,
     role: 'crafter' as const,
@@ -505,21 +480,21 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
   assert.strictEqual(validateCivilizationState(legacyStateWithoutBronze).isValid, true);
   assert.ok(sanitizeCivilizationState(legacyStateWithoutBronze) !== null);
 
-  // Invalid bronzeVillagers without Longhouse rejected
+  // Invalid bronzeVillagers without Bronze-tier Dwelling (Lv.6+) rejected
   grid.placeBuilding('c_1', { x: 0, y: 0 }, { width: 3, height: 3 });
   assert.strictEqual(
     validateCivilizationState({
       ...baseInit,
       grid: grid.toSnapshot(),
-      buildings: [{ id: 'c_1', definitionId: 'stone_age_study_cave', position: { x: 0, y: 0 }, level: 1, placedAt: 1 }],
+      buildings: [{ id: 'c_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 1, placedAt: 1 }],
       bronzeVillagers: [{ id: 'bv1', role: 'smith', recruitedAt: 5 }],
     }).isValid,
     false
   );
 
-  // Valid Longhouse Lv.1 with 2 Bronze villagers accepted; 3 Bronze villagers rejected
+  // Valid Dwelling Lv.6 with 2 Bronze villagers accepted; 3 Bronze villagers rejected
   const gridLh = new GridMap();
-  gridLh.placeBuilding('lh_1', { x: 0, y: 0 }, { width: 4, height: 2 });
+  gridLh.placeBuilding('lh_1', { x: 0, y: 0 }, { width: 3, height: 3 });
   const validLhState = {
     ...baseInit,
     era: 'BRONZE_AGE' as const,
@@ -546,18 +521,14 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
     false
   );
 
-  // Rejects duplicate id across villagers & bronzeVillagers
-  const gridBoth = new GridMap();
-  gridBoth.placeBuilding('c_1', { x: 0, y: 0 }, { width: 3, height: 3 });
-  gridBoth.placeBuilding('lh_1', { x: 4, y: 0 }, { width: 4, height: 2 });
+  // Rejects duplicate id across villagers & bronzeVillagers (using single-dwelling Lv.6 state)
   assert.strictEqual(
     validateCivilizationState({
       ...baseInit,
       era: 'BRONZE_AGE',
-      grid: gridBoth.toSnapshot(),
+      grid: gridLh.toSnapshot(),
       buildings: [
-        { id: 'c_1', definitionId: 'stone_age_study_cave', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
-        { id: 'lh_1', definitionId: 'bronze_longhouse', position: { x: 4, y: 0 }, level: 1, placedAt: 2 },
+        { id: 'lh_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 6, placedAt: 1 },
       ],
       villagers: [{ id: 'dup_1', role: 'elder', recruitedAt: 10 }],
       bronzeVillagers: [{ id: 'dup_1', role: 'smith', recruitedAt: 20 }],

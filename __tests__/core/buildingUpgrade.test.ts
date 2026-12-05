@@ -27,6 +27,7 @@ import {
   getPlacedBuildingCountByDefinition,
   getPlacedEconomyBuildingsCount,
   isBuildingCategoryUpgradeable,
+  isBuildingDefinitionUpgradeable,
 } from '../../src/core/civilization/buildingUpgrade.ts';
 import { BuildingInstance } from '../../src/core/civilization/buildingTypes.ts';
 import { extractBuildingCoinBonuses } from '../../src/core/civilization/civilizationBonusHelper.ts';
@@ -56,79 +57,70 @@ test('Core 5C-1 (Policy & Constants): category upgradeability, refund rate, and 
   assert.equal(isBuildingCategoryUpgradeable('ECONOMY_EFFECT'), true);
   assert.equal(isBuildingCategoryUpgradeable('DECORATIVE'), false);
   assert.equal(isBuildingCategoryUpgradeable('FOCUS_SUPPORT'), false);
+  assert.equal(isBuildingDefinitionUpgradeable(getBuildingDefinition('line_hearth')!), true);
+  assert.equal(isBuildingDefinitionUpgradeable(getBuildingDefinition('line_wisdom')!), true);
 
-  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('stone_age_foraging_post')!), 4);
-  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('stone_age_food_cache')!), 4);
-  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('stone_age_campfire')!), 3);
-  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('stone_age_totem')!), 3);
-  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('stone_age_elder_hut')!), 2);
-  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('stone_age_study_cave')!), 1);
+  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_provisions')!), 4);
+  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_hearth')!), 3);
+  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_monument')!), 3);
+  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_wisdom')!), 2);
+  assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_dwelling')!), 1);
 });
 
-test('Core 5C-1 (Catalog & Refunds): exact cumulative Coins spent & IEEE-754 50% demolish refund across all 6 Stone Age buildings', () => {
-  const campfire = getBuildingDefinition('stone_age_campfire')!;
-  assert.equal(calculateTotalBuildingCoinsSpent(campfire, 1), 4);
-  assert.equal(calculateBuildingDemolishRefund(campfire, 1), 2);
-  assert.equal(calculateTotalBuildingCoinsSpent(campfire, 3), 4 + 6 + 9);
-  assert.equal(calculateBuildingDemolishRefund(campfire, 3), 9.5);
+test('Core 5C-1 (Catalog & Refunds): exact cumulative Coins spent & 50% demolish refund across unified Stone Age lines', () => {
+  const hearth = getBuildingDefinition('line_hearth')!;
+  assert.equal(calculateTotalBuildingCoinsSpent(hearth, 1), 2);
+  assert.equal(calculateBuildingDemolishRefund(hearth, 1), 1);
+  assert.equal(calculateTotalBuildingCoinsSpent(hearth, 3), 2 + 2 + 2);
+  assert.equal(calculateBuildingDemolishRefund(hearth, 3), 3);
 
-  const totem = getBuildingDefinition('stone_age_totem')!;
-  assert.equal(calculateBuildingDemolishRefund(totem, 1), 4);
-  assert.equal(calculateTotalBuildingCoinsSpent(totem, 3), 8 + 13 + 20);
-  assert.equal(calculateBuildingDemolishRefund(totem, 3), 20.5);
+  const monument = getBuildingDefinition('line_monument')!;
+  assert.equal(calculateBuildingDemolishRefund(monument, 1), 5);
+  assert.equal(calculateTotalBuildingCoinsSpent(monument, 3), 10 + 12 + 14);
+  assert.equal(calculateBuildingDemolishRefund(monument, 3), 18);
 
-  const foraging = getBuildingDefinition('stone_age_foraging_post')!;
-  const foragingCosts = [15, 24, 38, 61, 98]; // base + L1->2, L2->3, L3->4, L4->5
-  assert.equal(calculateUpgradeCost(foraging, 1), 24);
-  assert.equal(calculateUpgradeCost(foraging, 2), 38);
-  assert.equal(calculateUpgradeCost(foraging, 3), 61);
-  assert.equal(calculateUpgradeCost(foraging, 4), 98);
-  assert.equal(calculateTotalBuildingCoinsSpent(foraging, 1), 15);
-  assert.equal(calculateBuildingDemolishRefund(foraging, 1), 7.5);
-  assert.equal(calculateTotalBuildingCoinsSpent(foraging, 3), 15 + 24 + 38);
-  assert.equal(calculateBuildingDemolishRefund(foraging, 3), 38.5);
+  const provisions = getBuildingDefinition('line_provisions')!;
+  const provCosts = [8, 10, 12, 15, 19]; // base 8 + L1->2..L4->5 (mult 1.24)
+  assert.equal(calculateUpgradeCost(provisions, 1), 10);
+  assert.equal(calculateUpgradeCost(provisions, 2), 12);
+  assert.equal(calculateUpgradeCost(provisions, 3), 15);
+  assert.equal(calculateUpgradeCost(provisions, 4), 19);
+  assert.equal(calculateTotalBuildingCoinsSpent(provisions, 1), 8);
+  assert.equal(calculateBuildingDemolishRefund(provisions, 1), 4);
+  assert.equal(calculateTotalBuildingCoinsSpent(provisions, 3), 8 + 10 + 12);
+  assert.equal(calculateBuildingDemolishRefund(provisions, 3), 15);
   assert.equal(
-    calculateTotalBuildingCoinsSpent(foraging, 5),
-    foragingCosts.reduce((sum, n) => sum + n, 0)
+    calculateTotalBuildingCoinsSpent(provisions, 5),
+    provCosts.reduce((sum, n) => sum + n, 0)
   );
-  assert.equal(calculateBuildingDemolishRefund(foraging, 5), 118);
-
-  const granary = getBuildingDefinition('stone_age_food_cache')!;
-  assert.equal(calculateUpgradeCost(granary, 1), 54);
-  assert.equal(calculateUpgradeCost(granary, 2), 97);
-  assert.equal(calculateUpgradeCost(granary, 3), 175);
-  assert.equal(calculateUpgradeCost(granary, 4), 315);
-  assert.equal(calculateTotalBuildingCoinsSpent(granary, 5), 30 + 54 + 97 + 175 + 315);
-  assert.equal(calculateBuildingDemolishRefund(granary, 5), 335.5);
+  assert.equal(calculateBuildingDemolishRefund(provisions, 5), 32);
 
   // Unknown definition or invalid level must degrade safely to 0
   assert.equal(calculateBuildingDemolishRefund(undefined, 2), 0);
-  assert.equal(calculateTotalBuildingCoinsSpent(foraging, 0), 0);
-  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 6);
+  assert.equal(calculateTotalBuildingCoinsSpent(provisions, 0), 0);
+  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 5);
 });
 
 test('Core 5C-1 (Evaluator & Level Gates): verifies every gate precedence, CoinBonus preview, and applyBuildingUpgrade immutability', () => {
-  const foraging = getBuildingDefinition('stone_age_foraging_post')!;
-  const granary = getBuildingDefinition('stone_age_food_cache')!;
-  const campfire = getBuildingDefinition('stone_age_campfire')!;
-  const elderHut = getBuildingDefinition('stone_age_elder_hut')!;
+  const provisions = getBuildingDefinition('line_provisions')!;
+  const wisdom = getBuildingDefinition('line_wisdom')!;
 
   // Required player levels: minPlayerLevel + currentLevel
-  assert.equal(getBuildingUpgradeRequiredPlayerLevel(foraging, 1), 2);
-  assert.equal(getBuildingUpgradeRequiredPlayerLevel(foraging, 4), 5);
-  assert.equal(getBuildingUpgradeRequiredPlayerLevel(granary, 1), 3);
-  assert.equal(getBuildingUpgradeRequiredPlayerLevel(granary, 4), 6);
+  assert.equal(getBuildingUpgradeRequiredPlayerLevel(provisions, 1), 2);
+  assert.equal(getBuildingUpgradeRequiredPlayerLevel(provisions, 4), 5);
+  assert.equal(getBuildingUpgradeRequiredPlayerLevel(wisdom, 1), 3);
+  assert.equal(getBuildingUpgradeRequiredPlayerLevel(wisdom, 4), 6);
 
   // CoinBonus progression
-  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(foraging, 1) - 0.02) < EPSILON);
-  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(foraging, 5) - 0.1) < EPSILON);
-  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(granary, 5) - 0.15) < EPSILON);
+  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(provisions, 1) - 0.065) < EPSILON);
+  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(provisions, 5) - 0.355) < EPSILON);
+  assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(wisdom, 5) - 0) < EPSILON);
 
   // Missing building / invalid state
   assert.equal(
     evaluateBuildingUpgrade({
       instance: undefined,
-      definition: foraging,
+      definition: provisions,
       currentEra: 'STONE_AGE',
       playerLevel: 10,
       playerCoins: 1000,
@@ -137,8 +129,8 @@ test('Core 5C-1 (Evaluator & Level Gates): verifies every gate precedence, CoinB
   );
   assert.equal(
     evaluateBuildingUpgrade({
-      instance: makeInstance('stone_age_foraging_post', 0),
-      definition: foraging,
+      instance: makeInstance('line_provisions', 0),
+      definition: provisions,
       currentEra: 'STONE_AGE',
       playerLevel: 10,
       playerCoins: 1000,
@@ -149,8 +141,8 @@ test('Core 5C-1 (Evaluator & Level Gates): verifies every gate precedence, CoinB
   // Expected level concurrency mismatch
   assert.equal(
     evaluateBuildingUpgrade({
-      instance: makeInstance('stone_age_foraging_post', 2),
-      definition: foraging,
+      instance: makeInstance('line_provisions', 2),
+      definition: provisions,
       currentEra: 'STONE_AGE',
       playerLevel: 10,
       playerCoins: 1000,
@@ -159,27 +151,29 @@ test('Core 5C-1 (Evaluator & Level Gates): verifies every gate precedence, CoinB
     'LEVEL_MISMATCH'
   );
 
-  // Non-upgradeable categories (DECORATIVE & FOCUS_SUPPORT)
-  for (const [id, def] of [
-    ['stone_age_campfire', campfire],
-    ['stone_age_elder_hut', elderHut],
-  ] as const) {
-    const res = evaluateBuildingUpgrade({
-      instance: makeInstance(id, 1),
-      definition: def,
-      currentEra: 'STONE_AGE',
-      playerLevel: 99,
-      playerCoins: 99999,
-    });
-    assert.equal(res.canUpgrade, false);
-    assert.equal(res.reason, 'NON_UPGRADEABLE_CATEGORY');
-    assert.equal(res.isCategoryUpgradeable, false);
-  }
+  // Non-upgradeable category check (synthetic definition with no lineEffects)
+  const syntheticDecorative = {
+    ...provisions,
+    id: 'synthetic_dec',
+    category: 'DECORATIVE' as const,
+    lineEffects: undefined,
+    effects: [],
+  };
+  const nonUpRes = evaluateBuildingUpgrade({
+    instance: makeInstance('synthetic_dec', 1),
+    definition: syntheticDecorative,
+    currentEra: 'STONE_AGE',
+    playerLevel: 99,
+    playerCoins: 99999,
+  });
+  assert.equal(nonUpRes.canUpgrade, false);
+  assert.equal(nonUpRes.reason, 'NON_UPGRADEABLE_CATEGORY');
+  assert.equal(nonUpRes.isCategoryUpgradeable, false);
 
-  // Max level check
+  // Max level check in STONE_AGE (cap Lv.5)
   const maxRes = evaluateBuildingUpgrade({
-    instance: makeInstance('stone_age_foraging_post', 5),
-    definition: foraging,
+    instance: makeInstance('line_provisions', 5),
+    definition: provisions,
     currentEra: 'STONE_AGE',
     playerLevel: 99,
     playerCoins: 99999,
@@ -190,8 +184,8 @@ test('Core 5C-1 (Evaluator & Level Gates): verifies every gate precedence, CoinB
 
   // Player Level gate check
   const lvGate = evaluateBuildingUpgrade({
-    instance: makeInstance('stone_age_food_cache', 1),
-    definition: granary,
+    instance: makeInstance('line_wisdom', 1),
+    definition: wisdom,
     currentEra: 'STONE_AGE',
     playerLevel: 2, // needs Lv. 3
     playerCoins: 500,
@@ -199,53 +193,53 @@ test('Core 5C-1 (Evaluator & Level Gates): verifies every gate precedence, CoinB
   assert.equal(lvGate.canUpgrade, false);
   assert.equal(lvGate.reason, 'PLAYER_LEVEL_REQUIRED');
   assert.equal(lvGate.requiredPlayerLevel, 3);
-  assert.equal(lvGate.cost, 54);
+  assert.equal(lvGate.cost, 27); // Math.round(22 * 1.24)
 
   // Coins gate check
   const coinGate = evaluateBuildingUpgrade({
-    instance: makeInstance('stone_age_foraging_post', 1),
-    definition: foraging,
+    instance: makeInstance('line_provisions', 1),
+    definition: provisions,
     currentEra: 'STONE_AGE',
     playerLevel: 2,
-    playerCoins: 15,
+    playerCoins: 5,
   });
   assert.equal(coinGate.canUpgrade, false);
   assert.equal(coinGate.reason, 'INSUFFICIENT_COINS');
-  assert.equal(coinGate.cost, 24);
-  assert.equal(coinGate.shortfallCoins, 9);
+  assert.equal(coinGate.cost, 10);
+  assert.equal(coinGate.shortfallCoins, 5);
 
   // Happy path + pure immutability of applyBuildingUpgrade
-  const orig = makeInstance('stone_age_foraging_post', 1);
+  const orig = makeInstance('line_provisions', 1);
   const okEval = evaluateBuildingUpgrade({
     instance: orig,
-    definition: foraging,
+    definition: provisions,
     currentEra: 'STONE_AGE',
     playerLevel: 2,
-    playerCoins: 24,
+    playerCoins: 10,
     expectedLevel: 1,
   });
   assert.equal(okEval.canUpgrade, true);
   assert.equal(okEval.reason, null);
   assert.equal(okEval.nextLevel, 2);
-  assert.equal(okEval.cost, 24);
-  assert.equal(okEval.baseCost, 24);
+  assert.equal(okEval.cost, 10);
+  assert.equal(okEval.baseCost, 10);
   assert.equal(okEval.discountRate, 0);
-  assert.ok(Math.abs(okEval.currentCoinBonusRate - 0.02) < EPSILON);
-  assert.ok(Math.abs(okEval.nextCoinBonusRate - 0.04) < EPSILON);
+  assert.ok(Math.abs(okEval.currentCoinBonusRate - 0.065) < EPSILON);
+  assert.ok(Math.abs(okEval.nextCoinBonusRate - 0.135) < EPSILON);
 
-  // Elder discount reduces upgrade cost while preserving baseCost
+  // Upgrade discount reduces upgrade cost while preserving baseCost
   const discountedEval = evaluateBuildingUpgrade({
     instance: orig,
-    definition: foraging,
+    definition: provisions,
     currentEra: 'STONE_AGE',
     playerLevel: 2,
-    playerCoins: 24,
+    playerCoins: 10,
     upgradeDiscountRate: 0.2,
   });
   assert.equal(discountedEval.canUpgrade, true);
-  assert.equal(discountedEval.baseCost, 24);
+  assert.equal(discountedEval.baseCost, 10);
   assert.equal(discountedEval.discountRate, 0.2);
-  assert.equal(discountedEval.cost, 19); // Math.round(24 * 0.8) = 19
+  assert.equal(discountedEval.cost, 8);
 
   const upgraded = applyBuildingUpgrade(orig);
   assert.equal(orig.level, 1, 'original instance must remain immutable');
@@ -253,83 +247,67 @@ test('Core 5C-1 (Evaluator & Level Gates): verifies every gate precedence, CoinB
   assert.equal(upgraded.id, orig.id);
 });
 
-test('Core 5C-1 (Per-Building Build Limit & Max Stone Age CoinBonus): caps Foraging Post and Granary independently at 4 each (+100% max theoretical CoinBonus)', () => {
-  const foraging = getBuildingDefinition('stone_age_foraging_post')!;
-  const granary = getBuildingDefinition('stone_age_food_cache')!;
-  const campfire = getBuildingDefinition('stone_age_campfire')!;
+test('Core 5C-1 (Per-Building Build Limit & Stone Age Provisions CoinBonus): caps Provisions at 4 (Hướng A 4/4/4)', () => {
+  const provisions = getBuildingDefinition('line_provisions')!;
+  const hearth = getBuildingDefinition('line_hearth')!;
+  const monument = getBuildingDefinition('line_monument')!;
+  const wisdom = getBuildingDefinition('line_wisdom')!;
 
-  const fourMaxGranaries: BuildingInstance[] = [
-    makeInstance('stone_age_food_cache', 5, 'g1'),
-    makeInstance('stone_age_food_cache', 5, 'g2'),
-    makeInstance('stone_age_food_cache', 5, 'g3'),
-    makeInstance('stone_age_food_cache', 5, 'g4'),
-    makeInstance('stone_age_campfire', 1, 'c1'),
-    makeInstance('stone_age_elder_hut', 1, 'h1'),
+  const fourProvisions: BuildingInstance[] = [
+    makeInstance('line_provisions', 5, 'p1'),
+    makeInstance('line_provisions', 5, 'p2'),
+    makeInstance('line_provisions', 5, 'p3'),
+    makeInstance('line_provisions', 5, 'p4'),
+    makeInstance('line_hearth', 1, 'c1'),
+    makeInstance('line_wisdom', 1, 'h1'),
   ];
 
-  assert.equal(getPlacedEconomyBuildingsCount(fourMaxGranaries), 4);
-  assert.equal(getPlacedBuildingCountByDefinition('stone_age_food_cache', fourMaxGranaries), 4);
-  assert.equal(getPlacedBuildingCountByDefinition('stone_age_foraging_post', fourMaxGranaries), 0);
+  assert.equal(getPlacedEconomyBuildingsCount(fourProvisions), 4);
+  assert.equal(getPlacedBuildingCountByDefinition('line_provisions', fourProvisions), 4);
 
-  // Foraging Post has its own independent 0/4 Build Limit even when Granary is 4/4
-  const foragingCheck = canPlaceAnotherBuildingOfCategory(foraging, fourMaxGranaries);
-  assert.equal(foragingCheck.allowed, true);
-  assert.equal(foragingCheck.limit, 4);
-  assert.equal(foragingCheck.currentCount, 0);
+  // 5th Provisions is blocked at 4/4
+  const anotherProvCheck = canPlaceAnotherBuildingOfCategory(provisions, fourProvisions);
+  assert.equal(anotherProvCheck.allowed, false);
+  assert.equal(anotherProvCheck.limit, 4);
+  assert.equal(anotherProvCheck.currentCount, 4);
 
-  // 5th Granary is blocked at 4/4
-  const anotherGranaryCheck = canPlaceAnotherBuildingOfCategory(granary, fourMaxGranaries);
-  assert.equal(anotherGranaryCheck.allowed, false);
-  assert.equal(anotherGranaryCheck.limit, 4);
-  assert.equal(anotherGranaryCheck.currentCount, 4);
+  const hearthCheck = canPlaceAnotherBuildingOfCategory(hearth, fourProvisions);
+  assert.equal(hearthCheck.allowed, true);
+  assert.equal(hearthCheck.limit, 3);
+  assert.equal(hearthCheck.currentCount, 1);
 
-  // Campfire (1/3), Totem (0/3), Elder's Hut (1/2) are capped independently at 3, 3, and 2
-  const totem = getBuildingDefinition('stone_age_totem')!;
-  const elderHut = getBuildingDefinition('stone_age_elder_hut')!;
-  const campfireCheck = canPlaceAnotherBuildingOfCategory(campfire, fourMaxGranaries);
-  assert.equal(campfireCheck.allowed, true);
-  assert.equal(campfireCheck.limit, 3);
-  assert.equal(campfireCheck.currentCount, 1);
-
-  const threeCampfires: BuildingInstance[] = [
-    makeInstance('stone_age_campfire', 1, 'c1'),
-    makeInstance('stone_age_campfire', 1, 'c2'),
-    makeInstance('stone_age_campfire', 1, 'c3'),
-    makeInstance('stone_age_totem', 1, 't1'),
-    makeInstance('stone_age_totem', 1, 't2'),
-    makeInstance('stone_age_totem', 1, 't3'),
-    makeInstance('stone_age_elder_hut', 1, 'h1'),
-    makeInstance('stone_age_elder_hut', 1, 'h2'),
+  const cappedOthers: BuildingInstance[] = [
+    makeInstance('line_hearth', 1, 'c1'),
+    makeInstance('line_hearth', 1, 'c2'),
+    makeInstance('line_hearth', 1, 'c3'),
+    makeInstance('line_monument', 1, 't1'),
+    makeInstance('line_monument', 1, 't2'),
+    makeInstance('line_monument', 1, 't3'),
+    makeInstance('line_wisdom', 1, 'h1'),
+    makeInstance('line_wisdom', 1, 'h2'),
   ];
-  assert.deepEqual(canPlaceAnotherBuildingOfCategory(campfire, threeCampfires), {
+  assert.deepEqual(canPlaceAnotherBuildingOfCategory(hearth, cappedOthers), {
     allowed: false,
     limit: 3,
     currentCount: 3,
   });
-  assert.deepEqual(canPlaceAnotherBuildingOfCategory(totem, threeCampfires), {
+  assert.deepEqual(canPlaceAnotherBuildingOfCategory(monument, cappedOthers), {
     allowed: false,
     limit: 3,
     currentCount: 3,
   });
-  assert.deepEqual(canPlaceAnotherBuildingOfCategory(elderHut, threeCampfires), {
+  assert.deepEqual(canPlaceAnotherBuildingOfCategory(wisdom, cappedOthers), {
     allowed: false,
     limit: 2,
     currentCount: 2,
   });
 
-  // After removing 1 Granary, Granary slot opens again
-  const threeGranaries = fourMaxGranaries.slice(1);
-  assert.equal(canPlaceAnotherBuildingOfCategory(granary, threeGranaries).allowed, true);
+  // After removing 1 Provisions, slot opens again
+  const threeProv = fourProvisions.slice(1);
+  assert.equal(canPlaceAnotherBuildingOfCategory(provisions, threeProv).allowed, true);
 
-  // Max theoretical Stone Age CoinBonus = 4 * (2% * 5) + 4 * (3% * 5) = +40% + +60% = +100% (1.00)
-  const fullEconomyFleet: BuildingInstance[] = [
-    ...fourMaxGranaries,
-    makeInstance('stone_age_foraging_post', 5, 'f1'),
-    makeInstance('stone_age_foraging_post', 5, 'f2'),
-    makeInstance('stone_age_foraging_post', 5, 'f3'),
-    makeInstance('stone_age_foraging_post', 5, 'f4'),
-  ];
-  const bonuses = extractBuildingCoinBonuses(fullEconomyFleet);
-  assert.equal(bonuses.length, 8);
-  assert.ok(Math.abs(aggregateCoinBonus(bonuses) - 1.0) < EPSILON);
+  // 4x line_provisions Lv.5 = 4 * 0.355 = +142% raw CoinBonus
+  const bonuses = extractBuildingCoinBonuses(fourProvisions);
+  assert.equal(bonuses.length, 4);
+  assert.ok(Math.abs(aggregateCoinBonus(bonuses) - 1.42) < EPSILON);
 });

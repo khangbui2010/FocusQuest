@@ -21,38 +21,28 @@ import { Villager } from '../../src/core/civilization/villager.ts';
 
 function buildFullStoneAgeFloorSet(): BuildingInstance[] {
   const caveReq = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
-    (b) => b.definitionId === 'stone_age_study_cave'
+    (b) => b.definitionId === 'line_dwelling'
   )!;
-  const forageReq = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
-    (b) => b.definitionId === 'stone_age_foraging_post'
-  )!;
-  const granaryReq = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
-    (b) => b.definitionId === 'stone_age_food_cache'
+  const provReq = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
+    (b) => b.definitionId === 'line_provisions'
   )!;
 
   return [
-    { id: 'c1', definitionId: 'stone_age_campfire', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
-    { id: 't1', definitionId: 'stone_age_totem', position: { x: 1, y: 0 }, level: 1, placedAt: 1 },
-    { id: 'e1', definitionId: 'stone_age_elder_hut', position: { x: 2, y: 0 }, level: 1, placedAt: 1 },
+    { id: 'c1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
+    { id: 't1', definitionId: 'line_monument', position: { x: 1, y: 0 }, level: 1, placedAt: 1 },
+    { id: 'e1', definitionId: 'line_wisdom', position: { x: 2, y: 0 }, level: 1, placedAt: 1 },
     {
       id: 'cave',
-      definitionId: 'stone_age_study_cave',
+      definitionId: 'line_dwelling',
       position: { x: 4, y: 0 },
       level: caveReq.minLevel,
       placedAt: 1,
     },
     ...[0, 2, 4, 6].map((x, idx) => ({
       id: `fp_${idx}`,
-      definitionId: 'stone_age_foraging_post',
+      definitionId: 'line_provisions',
       position: { x, y: 4 },
-      level: forageReq.minLevel,
-      placedAt: 1,
-    })),
-    ...[0, 2, 4, 6].map((x, idx) => ({
-      id: `gr_${idx}`,
-      definitionId: 'stone_age_food_cache',
-      position: { x, y: 8 },
-      level: granaryReq.minLevel,
+      level: provReq.minLevel,
       placedAt: 1,
     })),
   ];
@@ -93,12 +83,17 @@ test('EraRules: ERA_LEVEL_RULES caps, provisional flags, getEraUpgradeCap & getE
   assert.strictEqual(getEraUpgradeCap('UNKNOWN_ERA'), 5);
   assert.strictEqual(getEraUpgradeCap(null), 5);
 
-  // Stone Age effective max levels match building catalog
-  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_campfire'), 'STONE_AGE'), 3);
-  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_totem'), 'STONE_AGE'), 3);
-  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_study_cave'), 'STONE_AGE'), 5);
-  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_foraging_post'), 'STONE_AGE'), 5);
-  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('stone_age_food_cache'), 'STONE_AGE'), 5);
+  // Unified lines match era-banded caps across STONE_AGE / BRONZE_AGE / IRON_AGE
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_hearth'), 'STONE_AGE'), 5);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_monument'), 'BRONZE_AGE'), 10);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_dwelling'), 'STONE_AGE'), 5);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_provisions'), 'STONE_AGE'), 5);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_provisions'), 'BRONZE_AGE'), 10);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_provisions'), 'IRON_AGE'), 15);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_survey'), 'BRONZE_AGE'), 5);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_survey'), 'IRON_AGE'), 10);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_council'), 'BRONZE_AGE'), 1);
+  assert.strictEqual(getEffectiveMaxLevel(getBuildingDefinition('line_council'), 'IRON_AGE'), 2);
   // Higher catalog maxLevel is capped by STONE_AGE (5), allowed up to 10 in BRONZE_AGE, and up to 15 in IRON_AGE
   assert.strictEqual(getEffectiveMaxLevel({ maxLevel: 10 }, 'STONE_AGE'), 5);
   assert.strictEqual(getEffectiveMaxLevel({ maxLevel: 10 }, 'BRONZE_AGE'), 10);
@@ -154,7 +149,7 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
   assert.ok(happy.checks.every((c) => c.met));
   // Never mutates coins, buildings, or villagers array
   assert.strictEqual(baseCoins, req.feeCoins);
-  assert.strictEqual(fullBuildings.length, 12);
+  assert.strictEqual(fullBuildings.length, 8);
   assert.strictEqual(fullVillagers.length, 3);
 
   // Missing any single villager role breaks eligibility
@@ -223,9 +218,9 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
     assert.strictEqual(check?.met, false);
   }
 
-  // Cave at Lv.4 (<5), Foraging Post at Lv.4 (<5), Granary at Lv.4 (<5) all fail
+  // Dwelling at Lv.4 (<5) and Provisions at Lv.4 (<5) fail
   const caveLv4 = fullBuildings.map((b) =>
-    b.definitionId === 'stone_age_study_cave' ? { ...b, level: 4 } : b
+    b.definitionId === 'line_dwelling' ? { ...b, level: 4 } : b
   );
   assert.strictEqual(
     evaluateEraAdvance({
@@ -240,10 +235,10 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
     false
   );
 
-  const oneForageLv4 = fullBuildings.map((b) => (b.id === 'fp_3' ? { ...b, level: 4 } : b));
+  const oneProvLv4 = fullBuildings.map((b) => (b.id === 'fp_3' ? { ...b, level: 4 } : b));
   const forageRes = evaluateEraAdvance({
     era: 'STONE_AGE',
-    buildings: oneForageLv4,
+    buildings: oneProvLv4,
     villagers: fullVillagers,
     landExpansions: req.minLandExpansions,
     playerLevel: req.minPlayerLevel,
@@ -251,20 +246,7 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
     coins: req.feeCoins,
   });
   assert.strictEqual(forageRes.eligible, false);
-  assert.strictEqual(forageRes.checks.find((c) => c.id === 'building:stone_age_foraging_post')?.current, 3);
-
-  const oneGranaryLv4 = fullBuildings.map((b) => (b.id === 'gr_2' ? { ...b, level: 4 } : b));
-  const granaryRes = evaluateEraAdvance({
-    era: 'STONE_AGE',
-    buildings: oneGranaryLv4,
-    villagers: fullVillagers,
-    landExpansions: req.minLandExpansions,
-    playerLevel: req.minPlayerLevel,
-    totalFocusMinutes: req.minTotalFocusMinutes,
-    coins: req.feeCoins,
-  });
-  assert.strictEqual(granaryRes.eligible, false);
-  assert.strictEqual(granaryRes.checks.find((c) => c.id === 'building:stone_age_food_cache')?.current, 3);
+  assert.strictEqual(forageRes.checks.find((c) => c.id === 'building:line_provisions')?.current, 3);
 
   // Level 8 fails (9 passes above)
   assert.strictEqual(

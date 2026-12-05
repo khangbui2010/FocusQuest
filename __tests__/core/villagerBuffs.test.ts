@@ -17,7 +17,10 @@ import {
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE,
 } from '../../src/core/civilization/constants.ts';
-import { extractCivilizationCoinBonuses } from '../../src/core/civilization/civilizationBonusHelper.ts';
+import {
+  extractCivilizationCoinBonuses,
+  getCappedCivilizationCoinBonusRate,
+} from '../../src/core/civilization/civilizationBonusHelper.ts';
 import { aggregateCoinBonus } from '../../src/core/economy/coinBonus.ts';
 import { Villager } from '../../src/core/civilization/villager.ts';
 import { VillagerRole } from '../../src/ui/components/civilization/spriteRegistry.ts';
@@ -140,30 +143,30 @@ test('VillagerBuffs: Complete Tribe synergy grants +10% CoinBonus strictly when 
   assert.ok(Math.abs(aggregateCoinBonus(bonuses) - 0.25) < EPSILON);
 });
 
-test('VillagerBuffs: Theoretical CoinBonus ceiling is +150% (+100% buildings + +40% crafters + +10% tribe)', () => {
-  const buildings: BuildingInstance[] = [
-    ...([0, 2, 4, 6].map((x, i) => ({
-      id: `fp_${i}`,
-      definitionId: 'stone_age_foraging_post',
-      position: { x, y: 0 },
-      level: 5,
-      placedAt: 1000 + i,
-    }))),
-    ...([0, 2, 4, 6].map((x, i) => ({
-      id: `gr_${i}`,
-      definitionId: 'stone_age_food_cache',
-      position: { x, y: 4 },
-      level: 5,
-      placedAt: 2000 + i,
-    }))),
-  ];
+test('VillagerBuffs: Stone Age raw CoinBonus (+192% from 4 line_provisions + crafters + tribe) clamps cleanly to +150% STONE_AGE cap', () => {
+  const buildings: BuildingInstance[] = [0, 2, 4, 6].map((x, i) => ({
+    id: `prov_${i}`,
+    definitionId: 'line_provisions',
+    position: { x, y: 0 },
+    level: 5,
+    placedAt: 1000 + i,
+  }));
 
   const maxRoster = makeVillagers({ crafter: 8, elder: 1, woodworker: 1 });
   const combined = extractCivilizationCoinBonuses(buildings, maxRoster);
-  const totalBonus = aggregateCoinBonus(combined);
+  const rawTotalBonus = aggregateCoinBonus(combined);
   assert.ok(
-    Math.abs(totalBonus - 1.5) < EPSILON,
-    `Expected theoretical ceiling 1.5 (+150%), got ${totalBonus}`
+    Math.abs(rawTotalBonus - 1.92) < EPSILON,
+    `Expected raw CoinBonus 1.92 (+142% buildings + +40% crafters + +10% tribe), got ${rawTotalBonus}`
+  );
+  const cappedBonus = getCappedCivilizationCoinBonusRate({
+    era: 'STONE_AGE',
+    buildings,
+    villagers: maxRoster,
+  });
+  assert.ok(
+    Math.abs(cappedBonus - 1.5) < EPSILON,
+    `Expected Stone Age cap 1.5 (+150%), got ${cappedBonus}`
   );
 });
 

@@ -15,6 +15,7 @@ import { MessageHandler } from '../../src/background/messageHandler.ts';
 import { CivilizationCoordinator } from '../../src/background/civilizationCoordinator.ts';
 import {
   CivilizationState,
+  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   createInitialCivilizationState,
 } from '../../src/core/civilization/civilizationState.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
@@ -99,7 +100,7 @@ function createCivilizationTestHarness(initialCoins = 200, initialLevel = 2) {
         buildings: [
           {
             id: 'cave_msg_seed',
-            definitionId: 'stone_age_study_cave',
+            definitionId: 'line_dwelling',
             position: { x: 5, y: 0 },
             level: 1,
             placedAt: 1,
@@ -119,7 +120,7 @@ test('Civilization Messages: GET_CIVILIZATION_STATE returns pristine initial sta
   assert.strictEqual(response.success, true);
 
   const state = response.data as CivilizationState;
-  assert.strictEqual(state.schemaVersion, 2);
+  assert.strictEqual(state.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
   assert.strictEqual(state.era, 'STONE_AGE');
   assert.strictEqual(state.buildings.length, 0);
   assert.strictEqual(state.grid.chunks.length, 4);
@@ -145,11 +146,11 @@ test('Civilization Messages: PLACE_BUILDING rejects invalid or out-of-bounds coo
   const { handler, seedEconomy } = createCivilizationTestHarness(200, 5);
   await seedEconomy();
 
-  // Locked / out of bounds cell (initial grid is 0..19, cell 25 is locked)
+  // Locked / out of bounds cell (initial grid is 0..7, cell 25 is locked)
   const response = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 25, y: 25 },
     },
   });
@@ -161,14 +162,14 @@ test('Civilization Messages: PLACE_BUILDING rejects invalid or out-of-bounds coo
 test('Civilization Messages: PLACE_BUILDING enforces unlock requirements (level & focus minutes)', async () => {
   const { handler, seedEconomy, seedFocusMinutes } = createCivilizationTestHarness();
 
-  // stone_age_elder_hut requires Player Level 2 and 100 lifetime focus minutes
+  // line_wisdom requires Player Level 2 and 100 lifetime focus minutes
   // Case A: Level 1 -> fails level requirement
   await seedEconomy(500, 1);
   await seedFocusMinutes(150);
   const respLevelFail = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_elder_hut',
+      buildingDefinitionId: 'line_wisdom',
       position: { x: 2, y: 2 },
     },
   });
@@ -181,7 +182,7 @@ test('Civilization Messages: PLACE_BUILDING enforces unlock requirements (level 
   const respMinutesFail = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_elder_hut',
+      buildingDefinitionId: 'line_wisdom',
       position: { x: 2, y: 2 },
     },
   });
@@ -191,14 +192,14 @@ test('Civilization Messages: PLACE_BUILDING enforces unlock requirements (level 
 
 test('Civilization Messages: PLACE_BUILDING rejects when player has insufficient coins', async () => {
   const { handler, seedEconomy, seedFocusMinutes } = createCivilizationTestHarness();
-  // stone_age_campfire costs 4 Coins. Seed 3 Coins.
-  await seedEconomy(3, 2);
+  // line_hearth costs 2 Coins. Seed 1 Coin.
+  await seedEconomy(1, 2);
   await seedFocusMinutes(100);
 
   const response = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 2, y: 2 },
     },
   });
@@ -209,14 +210,14 @@ test('Civilization Messages: PLACE_BUILDING rejects when player has insufficient
 
 test('Civilization Messages: PLACE_BUILDING atomic transaction deducts coins and commits state', async () => {
   const { handler, storage, seedEconomy, seedFocusMinutes } = createCivilizationTestHarness();
-  // Campfire costs 4 coins. Seed 100 coins.
+  // Hearth costs 2 coins. Seed 100 coins.
   await seedEconomy(100, 2);
   await seedFocusMinutes(100);
 
   const response = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 3, y: 3 },
     },
   });
@@ -228,14 +229,14 @@ test('Civilization Messages: PLACE_BUILDING atomic transaction deducts coins and
     economy: PlayerEconomy;
   };
 
-  assert.strictEqual(data.building.definitionId, 'stone_age_campfire');
+  assert.strictEqual(data.building.definitionId, 'line_hearth');
   assert.deepStrictEqual(data.building.position, { x: 3, y: 3 });
-  assert.strictEqual(data.economy.focusCoins, 96); // 100 - 4 = 96
+  assert.strictEqual(data.economy.focusCoins, 98); // 100 - 2 = 98
   assert.strictEqual(data.civilizationState.buildings.length, 1);
 
   // Verify persistence in storage
   const storedEconomy = await storage.getEconomy();
-  assert.strictEqual(storedEconomy.focusCoins, 96);
+  assert.strictEqual(storedEconomy.focusCoins, 98);
 
   const storedCiv = await storage.getCivilizationState();
   assert.strictEqual(storedCiv.buildings.length, 1);
@@ -251,28 +252,28 @@ test('Civilization Messages: PLACE_BUILDING rejects collision and preserves play
   const first = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 4, y: 4 },
     },
   });
   assert.strictEqual(first.success, true);
   const econAfterFirst = await storage.getEconomy();
-  assert.strictEqual(econAfterFirst.focusCoins, 96);
+  assert.strictEqual(econAfterFirst.focusCoins, 98);
 
   // 2. Attempt to place another building overlapping (4, 4)
   const collision = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 4, y: 4 },
     },
   });
   assert.strictEqual(collision.success, false);
   assert.ok(collision.error?.includes('Cannot place building'));
 
-  // 3. Balance must remain exactly 96 (no coins deducted for failed placement)
+  // 3. Balance must remain exactly 98 (no coins deducted for failed placement)
   const econAfterFailed = await storage.getEconomy();
-  assert.strictEqual(econAfterFailed.focusCoins, 96);
+  assert.strictEqual(econAfterFailed.focusCoins, 98);
 
   const civAfterFailed = await storage.getCivilizationState();
   assert.strictEqual(civAfterFailed.buildings.length, 1);
@@ -280,8 +281,8 @@ test('Civilization Messages: PLACE_BUILDING rejects collision and preserves play
 
 test('Civilization Messages: Concurrent purchases serialize safely without negative balance', async () => {
   const { handler, storage, seedEconomy, seedFocusMinutes, seedCrew } = createCivilizationTestHarness();
-  // Foraging post costs 15 Coins (1 crew). Seed 20 Coins & 1 founder crew.
-  await seedEconomy(20, 2);
+  // Granary Platform (line_provisions) costs 8 Coins (1 crew). Seed 12 Coins & 1 founder crew.
+  await seedEconomy(12, 2);
   await seedFocusMinutes(100);
   await seedCrew(1);
 
@@ -289,14 +290,14 @@ test('Civilization Messages: Concurrent purchases serialize safely without negat
     handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_foraging_post', // costs 15
+        buildingDefinitionId: 'line_provisions', // costs 8
         position: { x: 0, y: 0 },
       },
     }),
     handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'stone_age_foraging_post', // costs 15
+        buildingDefinitionId: 'line_provisions', // costs 8
         position: { x: 6, y: 6 },
       },
     }),
@@ -310,9 +311,9 @@ test('Civilization Messages: Concurrent purchases serialize safely without negat
   assert.strictEqual(failures.length, 1);
   assert.ok(failures[0].error?.includes('Insufficient coins'));
 
-  // Ending balance must be exactly 20 - 15 = 5 Coins
+  // Ending balance must be exactly 12 - 8 = 4 Coins
   const finalEcon = await storage.getEconomy();
-  assert.strictEqual(finalEcon.focusCoins, 5);
+  assert.strictEqual(finalEcon.focusCoins, 4);
 
   const finalCiv = await storage.getCivilizationState();
   assert.strictEqual(finalCiv.buildings.length, 1);
@@ -327,7 +328,7 @@ test('Civilization Messages: REMOVE_BUILDING frees occupancy and updates storage
   const placeResp = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 5, y: 5 },
     },
   });
@@ -349,7 +350,7 @@ test('Civilization Messages: REMOVE_BUILDING frees occupancy and updates storage
   const secondPlaceResp = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 5, y: 5 },
     },
   });
@@ -442,7 +443,7 @@ test('Civilization Messages: EXPAND_LAND rejects deprecated direction/slotIndex 
   const placeResp = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: -4, y: 0 },
     },
   });
@@ -557,7 +558,7 @@ test('Civilization Messages: GET_CIVILIZATION_STATE rejects legacy 10x10 state a
   const resp = await handler.handleMessage({ action: 'GET_CIVILIZATION_STATE' });
   assert.strictEqual(resp.success, true);
   const civ = resp.data as CivilizationState;
-  assert.strictEqual(civ.schemaVersion, 2);
+  assert.strictEqual(civ.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
   assert.strictEqual(civ.grid.chunks.length, 4);
   for (const ch of civ.grid.chunks) {
     assert.strictEqual(ch.dimensions.width, 4);

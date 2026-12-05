@@ -1,18 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   createInitialCivilizationState,
   validateCivilizationState,
   sanitizeCivilizationState,
   GridMap,
   CivilizationState,
-  BuildingInstance,
 } from '../../src/core/civilization/index.ts';
 
 test('CivilizationState: createInitialCivilizationState seeds pristine 8x8 Stone Age state', () => {
   const state = createInitialCivilizationState();
 
-  assert.strictEqual(state.schemaVersion, 2);
+  assert.strictEqual(state.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
+  assert.strictEqual(state.schemaVersion, 3);
   assert.strictEqual(state.era, 'STONE_AGE');
   assert.strictEqual(state.buildings.length, 0);
   assert.ok(state.lastUpdated > 0);
@@ -40,20 +41,20 @@ test('CivilizationState: validates populated state with multiple valid building 
   map.placeBuilding('inst-2', { x: 5, y: 5 }, { width: 3, height: 3 });
 
   const state: CivilizationState = {
-    schemaVersion: 2,
+    schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
     era: 'STONE_AGE',
     grid: map.toSnapshot(),
     buildings: [
       {
         id: 'inst-1',
-        definitionId: 'stone_age_campfire', // 1x1
+        definitionId: 'line_hearth', // 1x1
         position: { x: 2, y: 2 },
         level: 1,
         placedAt: 1000,
       },
       {
         id: 'inst-2',
-        definitionId: 'stone_age_study_cave', // 3x3
+        definitionId: 'line_dwelling', // 3x3
         position: { x: 5, y: 5 },
         level: 2,
         placedAt: 1000,
@@ -85,20 +86,20 @@ test('CivilizationState: rejects duplicate building instance IDs', () => {
   map.placeBuilding('dup-id-2', { x: 5, y: 5 }, { width: 1, height: 1 });
 
   const state: CivilizationState = {
-    schemaVersion: 2,
+    schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
     era: 'STONE_AGE',
     grid: map.toSnapshot(),
     buildings: [
       {
         id: 'dup-id',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 0, y: 0 },
         level: 1,
         placedAt: 1000,
       },
       {
         id: 'dup-id', // Duplicate!
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 5, y: 5 },
         level: 1,
         placedAt: 1000,
@@ -141,17 +142,17 @@ test('CivilizationState: rejects level out of allowed bounds', () => {
   const map = new GridMap();
   map.placeBuilding('inst-1', { x: 0, y: 0 }, { width: 1, height: 1 });
 
-  // stone_age_campfire maxLevel is 3
+  // line_hearth effective maxLevel in STONE_AGE is 5
   const state: CivilizationState = {
-    schemaVersion: 2,
+    schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
     era: 'STONE_AGE',
     grid: map.toSnapshot(),
     buildings: [
       {
         id: 'inst-1',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 0, y: 0 },
-        level: 10, // Exceeds maxLevel 3!
+        level: 10, // Exceeds STONE_AGE maxLevel 5!
         placedAt: 1000,
       },
     ],
@@ -169,13 +170,13 @@ test('CivilizationState: rejects spatial occupancy mismatch between instances an
   map.placeBuilding('inst-mismatch', { x: 5, y: 5 }, { width: 1, height: 1 });
 
   const state: CivilizationState = {
-    schemaVersion: 2,
+    schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
     era: 'STONE_AGE',
     grid: map.toSnapshot(),
     buildings: [
       {
         id: 'inst-mismatch',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 0, y: 0 }, // Mismatch!
         level: 1,
         placedAt: 1000,
@@ -195,13 +196,13 @@ test('CivilizationState: validates negative coordinates when map is expanded Nor
   map.placeBuilding('inst-west', { x: -4, y: 0 }, { width: 1, height: 1 });
 
   const state: CivilizationState = {
-    schemaVersion: 2,
+    schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
     era: 'STONE_AGE',
     grid: map.toSnapshot(),
     buildings: [
       {
         id: 'inst-west',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: -4, y: 0 },
         level: 1,
         placedAt: 1000,
