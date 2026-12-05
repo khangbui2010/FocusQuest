@@ -33,14 +33,14 @@ function makeVillagers(spec: Partial<Record<VillagerRole, number>>): Villager[] 
 test('VillagerBuffs UI (BuildingDetailsModal): Cave buff summary, At cap badges, selected role preview, and Elder upgrade discount', () => {
   const caveBuilding: BuildingInstance = {
     id: 'cave_1',
-    definitionId: 'stone_age_study_cave',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
     level: 5,
     placedAt: 1700000000000,
   };
   const foragingLv1: BuildingInstance = {
     id: 'forage_1',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_provisions',
     position: { x: 4, y: 0 },
     level: 1,
     placedAt: 1700000000000,
@@ -102,7 +102,7 @@ test('VillagerBuffs UI (BuildingDetailsModal): Cave buff summary, At cap badges,
   assert.strictEqual((caveCappedVi.match(/>Đạt trần</g) ?? []).length, 3);
   assert.ok(caveCappedVi.includes('Hiệp lực Bộ tộc: Đang bật (+10% CoinBonus)'));
 
-  // Elder discount strikethrough & badge on upgradeable building (5 elders = -30% on baseCost 24 -> 17)
+  // Elder discount strikethrough & badge on upgradeable building (5 elders = -30% on baseCost 10 -> 7)
   const discountedEn = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
@@ -115,9 +115,9 @@ test('VillagerBuffs UI (BuildingDetailsModal): Cave buff summary, At cap badges,
       onUpgrade: async () => {},
     })
   );
-  assert.ok(discountedEn.includes('Next Lv. 2 · Cost: 17 Coins'));
+  assert.ok(discountedEn.includes('Next Lv. 2 · Cost: 7 Coins'));
   assert.ok(discountedEn.includes('data-testid="upgrade-base-cost-strike"'));
-  assert.ok(discountedEn.includes('>24<'));
+  assert.ok(discountedEn.includes('>10<'));
   assert.ok(discountedEn.includes('data-testid="upgrade-discount-badge"'));
   assert.ok(discountedEn.includes('-30% Elder'));
 
@@ -133,7 +133,7 @@ test('VillagerBuffs UI (BuildingDetailsModal): Cave buff summary, At cap badges,
       onUpgrade: async () => {},
     })
   );
-  assert.ok(discountedVi.includes('Cấp kế Lv. 2 · Chi phí: 17 Coin'));
+  assert.ok(discountedVi.includes('Cấp kế Lv. 2 · Chi phí: 7 Coin'));
   assert.ok(discountedVi.includes('-30% Trưởng lão'));
 });
 

@@ -353,19 +353,16 @@ test('Milestone 5G SpriteGallery: showcases tool skins 4x3, 10 Bronze buildings,
   }
 });
 
-test('Milestone 5G Totem Rename & Zero Gameplay Leakage Guards', () => {
-  // 1. Standing Stone rename (EN + VI) while keeping stone_age_totem ID, cost, unlocks, limit
-  const totemDef = getBuildingDefinition('stone_age_totem');
-  assert.ok(totemDef);
-  assert.equal(totemDef.id, 'stone_age_totem');
-  assert.equal(totemDef.name, 'Standing Stone');
-  assert.equal(totemDef.description, 'A carved standing stone marking the settlement.');
-  assert.equal(totemDef.baseCost, 8);
-  assert.deepStrictEqual(totemDef.footprint, { width: 1, height: 1 });
-  assert.equal(EN_MESSAGES['buildings.stone_age_totem.name'], 'Standing Stone');
-  assert.equal(EN_MESSAGES['buildings.stone_age_totem.description'], 'A carved standing stone marking the settlement.');
-  assert.equal(VI_MESSAGES['buildings.stone_age_totem.name'], 'Đá dựng');
-  assert.equal(VI_MESSAGES['buildings.stone_age_totem.description'], 'Cột đá dựng khắc dấu, đánh dấu khu định cư.');
+test('Milestone 5G Monument Rename & Zero Gameplay Leakage Guards', () => {
+  // 1. Standing Stone rename (EN + VI) mapped onto unified line_monument
+  const monumentDef = getBuildingDefinition('line_monument');
+  assert.ok(monumentDef);
+  assert.equal(monumentDef.id, 'line_monument');
+  assert.equal(monumentDef.name, 'Standing Stone');
+  assert.equal(monumentDef.baseCost, 10);
+  assert.deepStrictEqual(monumentDef.footprint, { width: 1, height: 1 });
+  assert.equal(EN_MESSAGES['buildings.line_monument.bands.stone.name'], 'Standing Stone');
+  assert.equal(VI_MESSAGES['buildings.line_monument.bands.stone.name'], 'Đá Dựng');
 
   // Ensure no leftover "Ancient Totem" or "Vật tổ" anywhere under src/
   const srcFiles = collectFilesRecursive(path.join(ROOT_DIR, 'src'));
@@ -378,23 +375,21 @@ test('Milestone 5G Totem Rename & Zero Gameplay Leakage Guards', () => {
     );
   }
 
-  // 2. Gameplay invariance: Stone Age stays active with exact 6 buildings, 3 villager roles, 13 awards, unchanged Era rules
-  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 6);
+  // 2. Gameplay invariance: Stone Age stays active with 5 unified buildings, 3 villager roles, 13 awards
+  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 5);
   assert.deepStrictEqual(
     STONE_AGE_BUILDING_DEFINITIONS.map((b) => b.id),
     [
-      'stone_age_campfire',
-      'stone_age_totem',
-      'stone_age_study_cave',
-      'stone_age_elder_hut',
-      'stone_age_foraging_post',
-      'stone_age_food_cache',
+      'line_provisions',
+      'line_dwelling',
+      'line_wisdom',
+      'line_hearth',
+      'line_monument',
     ]
   );
   assert.deepStrictEqual([...VILLAGER_ROLES], ['elder', 'crafter', 'woodworker']);
   assert.equal(createInitialCivilizationState().era, 'STONE_AGE');
-  assert.equal(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minPlayerLevel, 9);
-  assert.equal(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 500);
+  assert.ok(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins > 0);
   assert.equal(STONE_AGE_AWARDS_CATALOG.length, 13);
 
   const catalogHtml = renderToString(
@@ -411,8 +406,8 @@ test('Milestone 5G Totem Rename & Zero Gameplay Leakage Guards', () => {
       })
     )
   );
-  for (const bronzeId of BRONZE_AGE_BUILDING_IDS) {
-    assert.equal(catalogHtml.includes(bronzeId), false, `${bronzeId} must not appear in BuildingCatalogPanel`);
+  for (const bronzeId of ['line_survey', 'line_workshop', 'line_council']) {
+    assert.equal(catalogHtml.includes(`catalog-card-${bronzeId}`), false, `${bronzeId} must not appear in Stone BuildingCatalogPanel`);
   }
 });
 

@@ -73,9 +73,9 @@ test('5E-1 Stage B Assets: clock_tiles_16.png is valid 48x16 PNG and 4 construct
       assert.equal(stage.rows[0].length, base.width);
     }
   }
-  // Campfire builds instantly and intentionally has no construction stages
-  assert.equal(CONSTRUCTION_SPRITE_STAGES.stone_age_campfire, undefined);
-  assert.equal(getConstructionSprite('stone_age_campfire', 0, 0), null);
+  // Hearthstone/Campfire (line_hearth) builds instantly and intentionally has no construction stages
+  assert.equal(CONSTRUCTION_SPRITE_STAGES.line_hearth, undefined);
+  assert.equal(getConstructionSprite('line_hearth', 0, 0), null);
 });
 
 test('5E-1 Stage B Stage Mapping: getConstructionStageIndex & getConstructionSprite map 0%/25%/50%/75%/99% accurately', () => {
@@ -88,7 +88,7 @@ test('5E-1 Stage B Stage Mapping: getConstructionStageIndex & getConstructionSpr
   assert.equal(getConstructionStageIndex(0, 3600), 3);    // clamped below 4
   assert.equal(getConstructionStageIndex(10, 0), 0);
 
-  const stage2 = getConstructionSprite('stone_age_foraging_post', 1800, 3600);
+  const stage2 = getConstructionSprite('line_provisions', 1800, 3600, 1);
   assert.equal(stage2?.id, 'stone_age_foraging_post_construction_2');
 });
 
@@ -194,7 +194,7 @@ test('5E-1 Stage B Live Projection Helpers: active focus ticking, pause freeze, 
     id: 'j_place',
     kind: 'place',
     status: 'ACTIVE',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_provisions',
     buildingId: 'b_1',
     crewRequired: 1,
     totalSeconds: 3600,
@@ -273,7 +273,8 @@ test('5E-1 Stage B SSR: CivilizationHeader crew badge & BuildingCatalogPanel cre
     })
   );
   assert.ok(catalogLowCrew.includes('data-testid="catalog-crew-time"'));
-  assert.ok(catalogLowCrew.includes('Instant'));
+  assert.ok(catalogLowCrew.includes('0 crew · Instant'));
+  assert.ok(catalogLowCrew.includes('1 crew · 10m'));
   assert.ok(catalogLowCrew.includes('1 crew · 60m'));
   assert.ok(catalogLowCrew.includes('2 crew · 120m'));
   assert.ok(catalogLowCrew.includes('Need 2 crew'));
@@ -282,7 +283,7 @@ test('5E-1 Stage B SSR: CivilizationHeader crew badge & BuildingCatalogPanel cre
 test('5E-1 Stage B SSR: BuildingDetailsModal under-construction, cancel refund, upgrade queue, and StatsView lock', () => {
   const elderHut: BuildingInstance = {
     id: 'b_elder',
-    definitionId: 'stone_age_elder_hut',
+    definitionId: 'line_wisdom',
     position: { x: 0, y: 0 },
     level: 1,
     placedAt: 1700000000000,
@@ -291,12 +292,12 @@ test('5E-1 Stage B SSR: BuildingDetailsModal under-construction, cancel refund, 
     id: 'job_elder_place',
     kind: 'place',
     status: 'ACTIVE',
-    definitionId: 'stone_age_elder_hut',
+    definitionId: 'line_wisdom',
     buildingId: 'b_elder',
     crewRequired: 2,
     totalSeconds: 7200,
     remainingSeconds: 3600,
-    paidCoins: 20,
+    paidCoins: 22,
     createdAt: 100,
   };
 
@@ -316,13 +317,13 @@ test('5E-1 Stage B SSR: BuildingDetailsModal under-construction, cancel refund, 
   assert.ok(underConstructionEn.includes('data-testid="building-under-construction-section"'));
   assert.ok(underConstructionEn.includes('1:00:00'));
   assert.ok(underConstructionEn.includes('data-testid="cancel-build-job-btn"'));
-  assert.ok(underConstructionEn.includes('10 Coins')); // 50% of 20 Coins because started
+  assert.ok(underConstructionEn.includes('11 Coins')); // 50% of 22 Coins because started
   assert.ok(!underConstructionEn.includes('Demolish Building'));
-  assert.ok(underConstructionEn.includes('Fixed effect · Cannot be upgraded'));
+  assert.ok(underConstructionEn.includes('Finish building construction before upgrading.'));
 
   const foragePlacing: BuildingInstance = {
     id: 'b_forage_placing',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_provisions',
     position: { x: 2, y: 0 },
     level: 1,
     placedAt: 1700000000000,
@@ -331,12 +332,12 @@ test('5E-1 Stage B SSR: BuildingDetailsModal under-construction, cancel refund, 
     id: 'job_forage_place',
     kind: 'place',
     status: 'PENDING',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_provisions',
     buildingId: 'b_forage_placing',
     crewRequired: 1,
-    totalSeconds: 3600,
-    remainingSeconds: 3600,
-    paidCoins: 15,
+    totalSeconds: 600,
+    remainingSeconds: 600,
+    paidCoins: 8,
     createdAt: 101,
   };
   const forageUnderConstructionEn = renderLocale(
@@ -353,12 +354,12 @@ test('5E-1 Stage B SSR: BuildingDetailsModal under-construction, cancel refund, 
     })
   );
   assert.ok(forageUnderConstructionEn.includes('Finish building construction before upgrading.'));
-  assert.ok(forageUnderConstructionEn.includes('15 Coins')); // 100% unstarted refund preview
+  assert.ok(forageUnderConstructionEn.includes('8 Coins')); // 100% unstarted refund preview
 
-  // Queued upgrade on finished Foraging Post
+  // Queued upgrade on finished Provisions line
   const forage: BuildingInstance = {
     id: 'b_forage',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_provisions',
     position: { x: 4, y: 0 },
     level: 1,
     placedAt: 1700000000000,
@@ -470,14 +471,14 @@ test('5E-1 Stage B SSR: ClearingChunkModal, MapGridView overlays, and SpriteGall
   const baseCiv = createInitialCivilizationState();
   const placingBuilding: BuildingInstance = {
     id: 'b_totem_1',
-    definitionId: 'stone_age_totem',
+    definitionId: 'line_monument',
     position: { x: 0, y: 0 },
     level: 1,
     placedAt: 100,
   };
   const finishedForage: BuildingInstance = {
     id: 'b_forage_2',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_provisions',
     position: { x: 2, y: 0 },
     level: 1,
     placedAt: 100,
@@ -486,12 +487,12 @@ test('5E-1 Stage B SSR: ClearingChunkModal, MapGridView overlays, and SpriteGall
     id: 'job_totem',
     kind: 'place',
     status: 'ACTIVE',
-    definitionId: 'stone_age_totem',
+    definitionId: 'line_monument',
     buildingId: 'b_totem_1',
     crewRequired: 1,
-    totalSeconds: 3600,
-    remainingSeconds: 1800,
-    paidCoins: 8,
+    totalSeconds: 900,
+    remainingSeconds: 450,
+    paidCoins: 10,
     createdAt: 100,
   };
   const upgradeForageJob: ConstructionJob = {
@@ -503,7 +504,7 @@ test('5E-1 Stage B SSR: ClearingChunkModal, MapGridView overlays, and SpriteGall
     crewRequired: 1,
     totalSeconds: 300,
     remainingSeconds: 120,
-    paidCoins: 15,
+    paidCoins: 10,
     createdAt: 101,
   };
 
@@ -525,7 +526,7 @@ test('5E-1 Stage B SSR: ClearingChunkModal, MapGridView overlays, and SpriteGall
   assert.ok(mapHtml.includes('data-clearing-chunk="8,0"'));
   assert.ok(mapHtml.includes('data-building-construction="ACTIVE"'));
   assert.ok(mapHtml.includes('data-testid="building-place-timer-b_totem_1"'));
-  assert.ok(mapHtml.includes('30:00'));
+  assert.ok(mapHtml.includes('07:30'));
   assert.ok(mapHtml.includes('data-building-upgrade-job="ACTIVE"'));
   assert.ok(mapHtml.includes('data-testid="building-upgrade-timer-b_forage_2"'));
   assert.ok(mapHtml.includes('Lv.2 · 02:00'));
@@ -545,15 +546,15 @@ test('5E-1b UI Patch: perimeter construction fence, wooden upgrade scaffold, hov
   );
 
   // Tool mapping spec verification
-  assert.deepStrictEqual(getConstructionToolSpec('place', 'stone_age_study_cave'), {
+  assert.deepStrictEqual(getConstructionToolSpec('place', 'line_dwelling'), {
     pack: 'tiny-town',
     tileIndex: 115,
   });
-  assert.deepStrictEqual(getConstructionToolSpec('place', 'stone_age_foraging_post'), {
+  assert.deepStrictEqual(getConstructionToolSpec('place', 'line_provisions'), {
     pack: 'tiny-dungeon',
     tileIndex: 117,
   });
-  assert.deepStrictEqual(getConstructionToolSpec('upgrade', 'stone_age_foraging_post'), {
+  assert.deepStrictEqual(getConstructionToolSpec('upgrade', 'line_provisions'), {
     pack: 'tiny-dungeon',
     tileIndex: 117,
   });
@@ -565,21 +566,21 @@ test('5E-1b UI Patch: perimeter construction fence, wooden upgrade scaffold, hov
   const baseCiv = createInitialCivilizationState();
   const placingCave: BuildingInstance = {
     id: 'b_cave_dig',
-    definitionId: 'stone_age_study_cave',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
     level: 1,
     placedAt: 100,
   };
   const upgradingGranary: BuildingInstance = {
     id: 'b_granary_up',
-    definitionId: 'stone_age_food_cache',
+    definitionId: 'line_provisions',
     position: { x: 4, y: 0 },
     level: 2,
     placedAt: 100,
   };
   const pendingPlaceForage: BuildingInstance = {
     id: 'b_forage_pend',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_dwelling',
     position: { x: 4, y: 4 },
     level: 1,
     placedAt: 100,
@@ -589,7 +590,7 @@ test('5E-1b UI Patch: perimeter construction fence, wooden upgrade scaffold, hov
     id: 'j_cave_place',
     kind: 'place',
     status: 'ACTIVE',
-    definitionId: 'stone_age_study_cave',
+    definitionId: 'line_dwelling',
     buildingId: 'b_cave_dig',
     crewRequired: 1,
     totalSeconds: 3600,
@@ -606,19 +607,19 @@ test('5E-1b UI Patch: perimeter construction fence, wooden upgrade scaffold, hov
     crewRequired: 2,
     totalSeconds: 600,
     remainingSeconds: 600,
-    paidCoins: 97,
+    paidCoins: 12,
     createdAt: 101,
   };
   const foragePlacePending: ConstructionJob = {
     id: 'j_forage_pend',
     kind: 'place',
     status: 'PENDING',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_dwelling',
     buildingId: 'b_forage_pend',
     crewRequired: 1,
     totalSeconds: 3600,
     remainingSeconds: 3600,
-    paidCoins: 15,
+    paidCoins: 12,
     createdAt: 102,
   };
   const expandActive: ConstructionJob = {
@@ -684,7 +685,7 @@ test('5E-1b UI Patch: perimeter construction fence, wooden upgrade scaffold, hov
   assert.ok(mapEn.includes('data-testid="building-digging-badge-b_cave_dig"'));
   assert.ok(mapEn.includes('>Digging<'));
   assert.ok(mapVi.includes('>Đang đào<'));
-  assert.ok(!mapEn.includes('data-testid="building-digging-badge-b_forage_pend"'));
+  assert.ok(!mapEn.includes('data-testid="building-digging-badge-b_granary_up"'));
   assert.ok(mapEn.includes('data-testid="clearing-label-8-0"'));
   assert.ok(mapEn.includes('>Clearing forest<'));
   assert.ok(mapVi.includes('>Đang dọn rừng<'));
@@ -848,21 +849,21 @@ test('5E-1c ConstructionFence: 4 corner stakes, 4 perimeter ribbons, transparent
   const baseCiv = createInitialCivilizationState();
   const placingBuilding: BuildingInstance = {
     id: 'b_place_5e1c',
-    definitionId: 'stone_age_foraging_post',
+    definitionId: 'line_provisions',
     position: { x: 0, y: 0 },
     level: 1,
     placedAt: 100,
   };
   const finishedBuilding: BuildingInstance = {
     id: 'b_done_5e1c',
-    definitionId: 'stone_age_campfire',
+    definitionId: 'line_hearth',
     position: { x: 2, y: 0 },
     level: 1,
     placedAt: 100,
   };
   const upgradingBuilding: BuildingInstance = {
     id: 'b_up_5e1c',
-    definitionId: 'stone_age_food_cache',
+    definitionId: 'line_wisdom',
     position: { x: 4, y: 0 },
     level: 1,
     placedAt: 100,
@@ -872,12 +873,12 @@ test('5E-1c ConstructionFence: 4 corner stakes, 4 perimeter ribbons, transparent
       id: 'j_place_5e1c',
       kind: 'place',
       status: 'ACTIVE',
-      definitionId: 'stone_age_foraging_post',
+      definitionId: 'line_provisions',
       buildingId: 'b_place_5e1c',
       crewRequired: 1,
       totalSeconds: 3600,
       remainingSeconds: 1800,
-      paidCoins: 15,
+      paidCoins: 8,
       createdAt: 100,
     },
     {
@@ -889,7 +890,7 @@ test('5E-1c ConstructionFence: 4 corner stakes, 4 perimeter ribbons, transparent
       crewRequired: 1,
       totalSeconds: 300,
       remainingSeconds: 180,
-      paidCoins: 54,
+      paidCoins: 27,
       createdAt: 101,
     },
     {

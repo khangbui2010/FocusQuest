@@ -88,14 +88,11 @@ function makeBuilding(id: string, definitionId: string, level = 1, x = 0, y = 0)
 
 function buildEligibleBronzeFixture(coins = BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins) {
   const req = BRONZE_TO_IRON_ADVANCE_REQUIREMENTS;
-  const buildings: BuildingInstance[] = [];
-  let idx = 0;
-  for (const bReq of req.buildingRequirements) {
-    for (let c = 0; c < bReq.minCount; c += 1) {
-      idx += 1;
-      buildings.push(makeBuilding(`b_${idx}`, bReq.definitionId, bReq.minLevel, (idx % 4) * 2, Math.floor(idx / 4) * 2));
-    }
-  }
+  const buildings: BuildingInstance[] = [
+    makeBuilding('b_dw', 'line_dwelling', 10, 0, 0),
+    makeBuilding('b_pv1', 'line_provisions', 10, 4, 0),
+    makeBuilding('b_ws1', 'line_workshop', 5, 6, 0),
+  ];
   return {
     buildings,
     villagers: [
@@ -373,22 +370,39 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   });
   assert.equal(evalOk.eligible, true);
   assert.equal(evalOk.nextEra, 'IRON_AGE');
-  assert.equal(evalOk.feeCoins, 2000);
+  assert.equal(evalOk.feeCoins, 12000);
+  assert.deepStrictEqual(
+    evalOk.checks.map((c) => c.id),
+    ['total_focus_minutes', 'fee_coins']
+  );
   assert.ok(evalOk.checks.every((c) => c.met));
 
-  // Missing 1 Bronze Mason or 1 Lv.10 Forge breaks eligibility
-  const missingMason = evaluateEraAdvance({
+  // Missing Coins or Focus Minutes breaks Bronze -> Iron eligibility
+  const missingMins = evaluateEraAdvance({
     era: 'BRONZE_AGE',
     buildings: happy.buildings,
     villagers: happy.villagers,
-    bronzeVillagers: happy.bronzeVillagers.filter((v) => v.role !== 'mason'),
+    bronzeVillagers: happy.bronzeVillagers,
+    landExpansions: happy.landExpansions,
+    playerLevel: happy.playerLevel,
+    totalFocusMinutes: req.minTotalFocusMinutes - 1,
+    coins: happy.coins,
+  });
+  assert.equal(missingMins.eligible, false);
+  assert.equal(missingMins.checks.find((c) => c.id === 'total_focus_minutes')?.met, false);
+
+  const missingCoins = evaluateEraAdvance({
+    era: 'BRONZE_AGE',
+    buildings: happy.buildings,
+    villagers: happy.villagers,
+    bronzeVillagers: happy.bronzeVillagers,
     landExpansions: happy.landExpansions,
     playerLevel: happy.playerLevel,
     totalFocusMinutes: happy.totalFocusMinutes,
-    coins: happy.coins,
+    coins: happy.coins - 1,
   });
-  assert.equal(missingMason.eligible, false);
-  assert.equal(missingMason.checks.find((c) => c.id === 'villager:mason')?.met, false);
+  assert.equal(missingCoins.eligible, false);
+  assert.equal(missingCoins.checks.find((c) => c.id === 'fee_coins')?.met, false);
 
   // applyEraAdvance Bronze -> Iron preserves buildings/villagers, updates only era
   const bronzeState = {

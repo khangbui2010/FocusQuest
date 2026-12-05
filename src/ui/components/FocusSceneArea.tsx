@@ -270,7 +270,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
             const shouldAnimateTool = isWorking && !reducedMotion;
 
             const localizedDefName = sub.definitionId
-              ? getLocalizedBuildingName(locale, sub.definitionId)
+              ? getLocalizedBuildingName(locale, sub.definitionId, undefined, sub.buildingLevel)
               : '';
             const workLabel =
               sub.job.kind === 'expand'
@@ -287,12 +287,13 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                 ? getConstructionSprite(
                     sub.definitionId,
                     sub.remainingSeconds,
-                    sub.totalSeconds
+                    sub.totalSeconds,
+                    sub.buildingLevel
                   )
                 : null;
             const upgradeSprite =
               sub.job.kind === 'upgrade' && sub.definitionId
-                ? getBuildingSprite(sub.definitionId)
+                ? getBuildingSprite(sub.definitionId, sub.buildingLevel)
                 : null;
 
             const leftMember = sub.members.find((m) => m.side === 'left');

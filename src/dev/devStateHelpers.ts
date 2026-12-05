@@ -331,7 +331,7 @@ export function applyDevPlaceFreeBuilding(
     throw new Error(`Unknown building definition "${definitionId}".`);
   }
 
-  const limitCheck = canPlaceAnotherBuildingOfCategory(def, civState.buildings);
+  const limitCheck = canPlaceAnotherBuildingOfCategory(def, civState.buildings, civState.era);
   if (!limitCheck.allowed) {
     throw new Error(
       `Build limit reached for ${def.name} (${limitCheck.currentCount}/${limitCheck.limit ?? '∞'}).`
@@ -416,11 +416,15 @@ function ensureHousingBuildingWithCapacity(
   definitionId: string,
   slotsPerLevel: number,
   minCapacity: number,
-  nowMs: number
+  nowMs: number,
+  levelOffset: number = 0
 ): CivilizationState {
   const def = getBuildingDefinition(definitionId)!;
   const maxBuildingLevel = getEffectiveMaxLevel(def, civState.era);
-  const neededLevel = Math.min(maxBuildingLevel, Math.max(1, Math.ceil(minCapacity / slotsPerLevel)));
+  const neededLevel = Math.min(
+    maxBuildingLevel,
+    levelOffset + Math.max(1, Math.ceil(minCapacity / slotsPerLevel))
+  );
 
   let working = civState;
   let existing = working.buildings.find((b) => b.definitionId === definitionId);
@@ -430,7 +434,7 @@ function ensureHousingBuildingWithCapacity(
   }
 
   const gridMap = GridMap.fromSnapshot(working.grid);
-  const targetLevel = Math.max(existing.level, neededLevel);
+  const targetLevel = Math.min(maxBuildingLevel, Math.max(existing.level, neededLevel));
   const nextBuildings = working.buildings.map((b) =>
     b.id === existing!.id ? { ...b, level: targetLevel } : { ...b }
   );
@@ -461,7 +465,7 @@ function ensureCaveWithCapacity(
   minCapacity: number,
   nowMs: number
 ): CivilizationState {
-  return ensureHousingBuildingWithCapacity(civState, VILLAGE_CAVE_DEFINITION_ID, 2, minCapacity, nowMs);
+  return ensureHousingBuildingWithCapacity(civState, VILLAGE_CAVE_DEFINITION_ID, 2, minCapacity, nowMs, 0);
 }
 
 function ensureBronzeLonghouseWithCapacity(
@@ -474,7 +478,8 @@ function ensureBronzeLonghouseWithCapacity(
     BRONZE_LONGHOUSE_DEFINITION_ID,
     BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
     minCapacity,
-    nowMs
+    nowMs,
+    5
   );
 }
 
@@ -488,7 +493,8 @@ function ensureIronHallWithCapacity(
     IRON_HALL_DEFINITION_ID,
     IRON_HALL_SLOTS_PER_LEVEL,
     minCapacity,
-    nowMs
+    nowMs,
+    10
   );
 }
 
@@ -712,18 +718,24 @@ export function applyDevMeetEraRequirements(params: {
     nowMs
   );
 
-  // 1. Ensure required land expansions
-  const requiredChunks = INITIAL_CHUNK_COUNT + reqs.minLandExpansions;
-  if (working.grid.chunks.length < requiredChunks) {
-    working = applyDevUnlockLand(
-      working,
-      requiredChunks - working.grid.chunks.length,
-      nowMs
-    );
+  // 1. Ensure required land expansions (when applicable)
+  if (reqs.minLandExpansions > 0) {
+    const requiredChunks = INITIAL_CHUNK_COUNT + reqs.minLandExpansions;
+    if (working.grid.chunks.length < requiredChunks) {
+      working = applyDevUnlockLand(
+        working,
+        requiredChunks - working.grid.chunks.length,
+        nowMs
+      );
+    }
   }
 
-  // Ensure Stone Rock Shelter exists when meeting Bronze -> Iron requirements so Stone roles fit cleanly
-  if (targetEra === 'IRON_AGE' && !working.buildings.some((b) => b.definitionId === VILLAGE_CAVE_DEFINITION_ID)) {
+  // Ensure Stone Rock Shelter exists when meeting villager requirements in Bronze -> Iron
+  if (
+    targetEra === 'IRON_AGE' &&
+    reqs.villagerRequirements.length > 0 &&
+    !working.buildings.some((b) => b.definitionId === VILLAGE_CAVE_DEFINITION_ID)
+  ) {
     working = applyDevPlaceFreeBuilding(working, VILLAGE_CAVE_DEFINITION_ID, nowMs);
   }
 
@@ -759,12 +771,16 @@ export function applyDevMeetEraRequirements(params: {
     );
   }
 
-  // 3. Ensure all required villager roles exist
-  working = applyDevFillAllRoles(working, nowMs);
+  // 3. Ensure all required villager roles exist (when required by Era rules)
+  if (reqs.villagerRequirements.length > 0) {
+    working = applyDevFillAllRoles(working, nowMs);
+  }
 
   // 4. Ensure Player Level & Coins requirements
-  const minXp = getMinimumXpForLevel(reqs.minPlayerLevel);
-  const nextTotalXp = Math.max(params.economy.totalXP, minXp);
+  const nextTotalXp =
+    reqs.minPlayerLevel > 1
+      ? Math.max(params.economy.totalXP, getMinimumXpForLevel(reqs.minPlayerLevel))
+      : params.economy.totalXP;
   const nextEconomy: PlayerEconomy = {
     ...params.economy,
     focusCoins: Math.max(params.economy.focusCoins, reqs.feeCoins),
@@ -996,30 +1012,35 @@ export function buildDevSeedDemoState(nowMs: number = Date.now()): {
   let civ = createInitialCivilizationState();
   civ = applyDevUnlockLand(civ, 2, nowMs);
   civ = { ...civ, founderRole: 'crafter' };
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', nowMs);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', nowMs);
   civ = applyDevRecruitFree(civ, 'elder', nowMs);
   civ = applyDevRecruitFree(civ, 'woodworker', nowMs);
   civ = applyDevRecruitFree(civ, 'crafter', nowMs);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', nowMs);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', nowMs);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', nowMs);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', nowMs);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', nowMs);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', nowMs);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', nowMs);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', nowMs);
 
   // Add 1 active construction job so FocusSceneArea & Map both showcase live crew work
   const gridMap = GridMap.fromSnapshot(civ.grid);
-  const totemDef = getBuildingDefinition('stone_age_totem')!;
-  const totemSlot = findFirstFreeFootprintSlot(gridMap, totemDef.footprint);
-  const demoBuildings = civ.buildings.map((b) =>
-    b.definitionId === 'stone_age_foraging_post' ? { ...b, level: 2 } : { ...b }
-  );
+  const monumentDef = getBuildingDefinition('line_monument')!;
+  const monumentSlot = findFirstFreeFootprintSlot(gridMap, monumentDef.footprint);
+  let upgradedFirstProvision = false;
+  const demoBuildings = civ.buildings.map((b) => {
+    if (b.definitionId === 'line_provisions' && !upgradedFirstProvision) {
+      upgradedFirstProvision = true;
+      return { ...b, level: 2 };
+    }
+    return { ...b };
+  });
   const demoJobs: ConstructionJob[] = [];
-  if (totemSlot) {
-    const totemId = `bld_demo_totem_${nowMs}`;
-    if (gridMap.placeBuilding(totemId, totemSlot, totemDef.footprint).success) {
+  if (monumentSlot) {
+    const monumentId = `bld_demo_monument_${nowMs}`;
+    if (gridMap.placeBuilding(monumentId, monumentSlot, monumentDef.footprint).success) {
       demoBuildings.push({
-        id: totemId,
-        definitionId: totemDef.id,
-        position: totemSlot,
+        id: monumentId,
+        definitionId: monumentDef.id,
+        position: monumentSlot,
         level: 1,
         placedAt: nowMs,
       });
@@ -1027,24 +1048,24 @@ export function buildDevSeedDemoState(nowMs: number = Date.now()): {
         id: `job_demo_place_${nowMs}`,
         kind: 'place',
         status: 'ACTIVE',
-        definitionId: totemDef.id,
-        buildingId: totemId,
+        definitionId: monumentDef.id,
+        buildingId: monumentId,
         crewRequired: 1,
         totalSeconds: 1800,
         remainingSeconds: 1200,
-        paidCoins: totemDef.baseCost,
+        paidCoins: monumentDef.baseCost,
         createdAt: nowMs,
       });
     }
   }
-  const hut = demoBuildings.find((b) => b.definitionId === 'stone_age_elder_hut');
-  if (hut) {
+  const wisdom = demoBuildings.find((b) => b.definitionId === 'line_wisdom');
+  if (wisdom) {
     demoJobs.push({
       id: `job_demo_upgrade_${nowMs}`,
       kind: 'upgrade',
       status: 'ACTIVE',
-      definitionId: hut.definitionId,
-      buildingId: hut.id,
+      definitionId: wisdom.definitionId,
+      buildingId: wisdom.id,
       targetLevel: 2,
       crewRequired: 1,
       totalSeconds: 600,
@@ -1347,27 +1368,27 @@ export function buildDevPresetState(
     let civ = createInitialCivilizationState();
     civ = applyDevUnlockLand(civ, 1, safeNow);
     civ = { ...civ, founderRole: 'crafter' };
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
     civ = applyDevRecruitFree(civ, 'elder', safeNow);
     civ = applyDevRecruitFree(civ, 'woodworker', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow);
 
     const gridMap = GridMap.fromSnapshot(civ.grid);
     const buildings = civ.buildings.map((b) =>
-      b.definitionId === 'stone_age_study_cave' ? { ...b, level: 2 } : { ...b }
+      b.definitionId === 'line_dwelling' ? { ...b, level: 2 } : { ...b }
     );
-    const foragers = buildings.filter((b) => b.definitionId === 'stone_age_foraging_post');
+    const provisions = buildings.filter((b) => b.definitionId === 'line_provisions');
     const jobs: ConstructionJob[] = [];
-    if (foragers[0]) {
+    if (provisions[0]) {
       jobs.push({
         id: `job_preset_mid_up1_${safeNow}`,
         kind: 'upgrade',
         status: 'ACTIVE',
-        definitionId: foragers[0].definitionId,
-        buildingId: foragers[0].id,
+        definitionId: provisions[0].definitionId,
+        buildingId: provisions[0].id,
         targetLevel: 2,
         crewRequired: 1,
         totalSeconds: 300,
@@ -1417,11 +1438,18 @@ export function buildDevPresetState(
     const dailyStats = buildDailyStatsSeries(safeNow, 14, (offset) =>
       offset === 0 ? 90 : 40 + (Math.abs(offset) % 3) * 15
     );
-    const baseCiv = createInitialCivilizationState();
+    let baseCiv = createInitialCivilizationState();
+    baseCiv = applyDevUnlockLand(baseCiv, 1, safeNow);
+    baseCiv = { ...baseCiv, founderRole: 'crafter' };
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_dwelling', safeNow);
+    baseCiv = applyDevRecruitFree(baseCiv, 'elder', safeNow + 1);
+    baseCiv = applyDevRecruitFree(baseCiv, 'woodworker', safeNow + 2);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_hearth', safeNow + 3);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_provisions', safeNow + 4);
     const eraResult = applyDevMeetEraRequirements({
       civ: baseCiv,
       economy: {
-        focusCoins: 750,
+        focusCoins: 2500,
         totalXP: getMinimumXpForLevel(10),
         level: 10,
       },
@@ -1444,33 +1472,27 @@ export function buildDevPresetState(
     };
     civ = applyDevUnlockLand(civ, 4, safeNow);
     civ = { ...civ, founderRole: 'crafter' };
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
     const stoneRoles: VillagerRole[] = ['elder', 'woodworker', 'crafter', 'elder'];
     for (let i = 0; i < stoneRoles.length; i += 1) {
       civ = applyDevRecruitFree(civ, stoneRoles[i], safeNow + i);
     }
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', safeNow + 10);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', safeNow + 11);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow + 12);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow + 13);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', safeNow + 14);
-    civ = applyDevPlaceFreeBuilding(civ, 'bronze_longhouse', safeNow + 15);
-    civ = applyDevPlaceFreeBuilding(civ, 'bronze_apiary', safeNow + 16);
-    civ = applyDevPlaceFreeBuilding(civ, 'bronze_market_stall', safeNow + 17);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow + 10);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow + 11);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 12);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 13);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_survey', safeNow + 14);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_workshop', safeNow + 15);
 
     const gridMap = GridMap.fromSnapshot(civ.grid);
     const upgradedBuildings = civ.buildings.map((b) => {
-      if (b.definitionId === 'stone_age_study_cave') {
-        return { ...b, level: 3 };
+      if (b.definitionId === 'line_dwelling') {
+        return { ...b, level: 7 };
       }
-      if (
-        b.definitionId === 'bronze_longhouse' ||
-        b.definitionId === 'bronze_market_stall' ||
-        b.definitionId === 'stone_age_campfire' ||
-        b.definitionId === 'stone_age_elder_hut' ||
-        b.definitionId === 'stone_age_foraging_post' ||
-        b.definitionId === 'stone_age_food_cache'
-      ) {
+      if (b.definitionId === 'line_provisions' || b.definitionId === 'line_wisdom') {
+        return { ...b, level: 6 };
+      }
+      if (b.definitionId === 'line_hearth' || b.definitionId === 'line_workshop') {
         return { ...b, level: 2 };
       }
       return { ...b };
@@ -1514,15 +1536,19 @@ export function buildDevPresetState(
     const dailyStats = buildDailyStatsSeries(safeNow, 30, (offset) =>
       offset === 0 ? 150 : 120 + (Math.abs(offset) % 3) * 15
     );
-    const baseCiv: CivilizationState = {
+    let baseCiv: CivilizationState = {
       ...createInitialCivilizationState(),
       era: 'BRONZE_AGE',
       founderRole: 'crafter',
     };
+    baseCiv = applyDevUnlockLand(baseCiv, 3, safeNow);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_dwelling', safeNow);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_provisions', safeNow + 1);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_workshop', safeNow + 2);
     const eraResult = applyDevMeetEraRequirements({
       civ: baseCiv,
       economy: {
-        focusCoins: 4000,
+        focusCoins: 12500,
         totalXP: getMinimumXpForLevel(28),
         level: 28,
       },
@@ -1546,39 +1572,47 @@ export function buildDevPresetState(
       founderRole: 'crafter',
     };
     civ = applyDevUnlockLand(civ, 10, safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
     const stoneRoles: VillagerRole[] = ['elder', 'woodworker', 'crafter'];
     for (let i = 0; i < stoneRoles.length; i += 1) {
       civ = applyDevRecruitFree(civ, stoneRoles[i], safeNow + i);
     }
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', safeNow + 10);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', safeNow + 11);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow + 12);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', safeNow + 13);
-    civ = applyDevPlaceFreeBuilding(civ, 'bronze_longhouse', safeNow + 14);
-    civ = applyDevPlaceFreeBuilding(civ, 'bronze_scribe_hall', safeNow + 15);
-    civ = applyDevPlaceFreeBuilding(civ, 'bronze_town_hall', safeNow + 16);
-    civ = applyDevPlaceFreeBuilding(civ, 'bronze_market_stall', safeNow + 17);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow + 10);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow + 11);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 12);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 13);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_survey', safeNow + 15);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_council', safeNow + 16);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_workshop', safeNow + 17);
+
+    // Elevate line_dwelling to Lv.12 before recruiting Bronze/Iron villagers so both tiers fit cleanly
+    civ = {
+      ...civ,
+      buildings: civ.buildings.map((b) =>
+        b.definitionId === 'line_dwelling' ? { ...b, level: 12 } : b
+      ),
+    };
 
     const bronzeRoles = BRONZE_VILLAGER_ROLES;
     for (let i = 0; i < bronzeRoles.length; i += 1) {
       civ = applyDevRecruitFree(civ, bronzeRoles[i], safeNow + 20 + i);
     }
 
-    civ = applyDevPlaceFreeBuilding(civ, 'iron_hall', safeNow + 30);
-    civ = applyDevPlaceFreeBuilding(civ, 'iron_chronicle_archive', safeNow + 31);
-    civ = applyDevPlaceFreeBuilding(civ, 'iron_aqueduct', safeNow + 32);
-    civ = applyDevPlaceFreeBuilding(civ, 'iron_watermill', safeNow + 33);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_aqueduct', safeNow + 32);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_guildhouse', safeNow + 33);
 
     const gridMap = GridMap.fromSnapshot(civ.grid);
     const upgradedBuildings = civ.buildings.map((b) => {
-      if (b.definitionId === 'stone_age_study_cave' || b.definitionId === 'bronze_longhouse') {
-        return { ...b, level: 5 };
+      if (b.definitionId === 'line_dwelling') {
+        return { ...b, level: 12 };
       }
-      if (b.definitionId === 'iron_hall') {
-        return { ...b, level: 3 };
+      if (b.definitionId === 'line_provisions') {
+        return { ...b, level: 11 };
       }
-      if (b.definitionId === 'iron_watermill' || b.definitionId === 'bronze_market_stall') {
+      if (b.definitionId === 'line_council') {
+        return { ...b, level: 2 };
+      }
+      if (b.definitionId === 'line_workshop' || b.definitionId === 'line_aqueduct') {
         return { ...b, level: 2 };
       }
       return { ...b };
@@ -1613,7 +1647,7 @@ export function buildDevPresetState(
       offset === 0 ? 150 : 120 + (Math.abs(offset) % 3) * 15
     );
     return {
-      economy: { focusCoins: 5000, totalXP, level: calculatePlayerLevel(totalXP) },
+      economy: { focusCoins: 14000, totalXP, level: calculatePlayerLevel(totalXP) },
       civ: finalized,
       questState: createInitialQuestState(safeNow),
       dailyStats,
@@ -1624,7 +1658,7 @@ export function buildDevPresetState(
     let civ = createInitialCivilizationState();
     civ = applyDevUnlockLand(civ, 3, safeNow);
     civ = { ...civ, founderRole: 'crafter' };
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
     const roles: VillagerRole[] = [
       'elder',
       'woodworker',
@@ -1639,27 +1673,27 @@ export function buildDevPresetState(
     for (let i = 0; i < roles.length; i += 1) {
       civ = applyDevRecruitFree(civ, roles[i], safeNow + i);
     }
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', safeNow);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow);
 
     const gridMap = GridMap.fromSnapshot(civ.grid);
     const buildings = civ.buildings.map((b) => ({ ...b }));
     const jobs: ConstructionJob[] = [];
 
-    // 1) ACTIVE place: Standing Stone
-    const totemDef = getBuildingDefinition('stone_age_totem')!;
-    const totemSlot = findFirstFreeFootprintSlot(gridMap, totemDef.footprint);
-    if (totemSlot) {
-      const totemId = `bld_preset_totem_${safeNow}`;
-      if (gridMap.placeBuilding(totemId, totemSlot, totemDef.footprint).success) {
+    // 1) ACTIVE place: Standing Stone (line_monument)
+    const monumentDef = getBuildingDefinition('line_monument')!;
+    const monumentSlot = findFirstFreeFootprintSlot(gridMap, monumentDef.footprint);
+    if (monumentSlot) {
+      const monumentId = `bld_preset_monument_${safeNow}`;
+      if (gridMap.placeBuilding(monumentId, monumentSlot, monumentDef.footprint).success) {
         buildings.push({
-          id: totemId,
-          definitionId: totemDef.id,
-          position: totemSlot,
+          id: monumentId,
+          definitionId: monumentDef.id,
+          position: monumentSlot,
           level: 1,
           placedAt: safeNow,
         });
@@ -1667,26 +1701,26 @@ export function buildDevPresetState(
           id: `job_preset_full_1_place_${safeNow}`,
           kind: 'place',
           status: 'ACTIVE',
-          definitionId: totemDef.id,
-          buildingId: totemId,
+          definitionId: monumentDef.id,
+          buildingId: monumentId,
           crewRequired: 1,
           totalSeconds: 3600,
           remainingSeconds: 2400,
-          paidCoins: totemDef.baseCost,
+          paidCoins: monumentDef.baseCost,
           createdAt: safeNow + 1,
         });
       }
     }
 
-    // 2) ACTIVE upgrade: Foraging Post #1
-    const foragers = buildings.filter((b) => b.definitionId === 'stone_age_foraging_post');
-    if (foragers[0]) {
+    // 2) ACTIVE upgrade: Granary Platform #1
+    const provisions = buildings.filter((b) => b.definitionId === 'line_provisions');
+    if (provisions[0]) {
       jobs.push({
         id: `job_preset_full_2_up_${safeNow}`,
         kind: 'upgrade',
         status: 'ACTIVE',
-        definitionId: foragers[0].definitionId,
-        buildingId: foragers[0].id,
+        definitionId: provisions[0].definitionId,
+        buildingId: provisions[0].id,
         targetLevel: 2,
         crewRequired: 1,
         totalSeconds: 300,
@@ -1696,15 +1730,14 @@ export function buildDevPresetState(
       });
     }
 
-    // 3) ACTIVE upgrade: Primitive Granary #1
-    const caches = buildings.filter((b) => b.definitionId === 'stone_age_food_cache');
-    if (caches[0]) {
+    // 3) ACTIVE upgrade: Granary Platform #2
+    if (provisions[1]) {
       jobs.push({
         id: `job_preset_full_3_up_${safeNow}`,
         kind: 'upgrade',
         status: 'ACTIVE',
-        definitionId: caches[0].definitionId,
-        buildingId: caches[0].id,
+        definitionId: provisions[1].definitionId,
+        buildingId: provisions[1].id,
         targetLevel: 2,
         crewRequired: 1,
         totalSeconds: 300,
@@ -1730,14 +1763,14 @@ export function buildDevPresetState(
       });
     }
 
-    // 5) PENDING upgrade: Foraging Post #2
-    if (foragers[1]) {
+    // 5) PENDING upgrade: Granary Platform #3
+    if (provisions[2]) {
       jobs.push({
         id: `job_preset_full_5_up_${safeNow}`,
         kind: 'upgrade',
         status: 'PENDING',
-        definitionId: foragers[1].definitionId,
-        buildingId: foragers[1].id,
+        definitionId: provisions[2].definitionId,
+        buildingId: provisions[2].id,
         targetLevel: 2,
         crewRequired: 1,
         totalSeconds: 300,
@@ -1788,7 +1821,7 @@ export function buildDevPresetState(
   let civ = createInitialCivilizationState();
   civ = applyDevUnlockLand(civ, 4, safeNow);
   civ = { ...civ, founderRole: 'crafter' };
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_study_cave', safeNow);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
   const lateRoles: VillagerRole[] = [
     'crafter',
     'crafter',
@@ -1804,12 +1837,11 @@ export function buildDevPresetState(
   for (let i = 0; i < lateRoles.length; i += 1) {
     civ = applyDevRecruitFree(civ, lateRoles[i], safeNow + i);
   }
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_campfire', safeNow);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_totem', safeNow);
-  civ = applyDevPlaceFreeBuilding(civ, 'stone_age_elder_hut', safeNow);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_monument', safeNow);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow);
   for (let i = 0; i < 4; i += 1) {
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_foraging_post', safeNow + 20 + i);
-    civ = applyDevPlaceFreeBuilding(civ, 'stone_age_food_cache', safeNow + 40 + i);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 20 + i);
   }
   civ = applyDevMaxBuildings(civ, safeNow);
 

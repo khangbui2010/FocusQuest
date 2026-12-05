@@ -15,7 +15,7 @@
 
 ## 3. Đường lui an toàn (Rollback Plan)
 Nếu phát hiện sự cố sau khi bật switch và cần tắt khẩn cấp:
-1. Đưa `ERA_ADVANCE_ENABLED` về `false` (hoặc build không có `VITE_ERA_ADVANCE=true`), giữ nguyên toàn bộ schema/catalog/state của `BRONZE_AGE` và `IRON_AGE`.
+1. Đưa `ERA_ADVANCE_ENABLED` về `false` (hoặc build không có `VITE_ERA_ADVANCE=true`), giữ nguyên toàn bộ schema (`v8` / `civ schema 2`), 10 dòng công trình thống nhất và state của `BRONZE_AGE` / `IRON_AGE`.
 2. Đảm bảo hành vi sau rollback:
    - Người chơi đã ở `BRONZE_AGE` hoặc `IRON_AGE` **không** bị tụt Era, **không** mất công trình/dân làng/awards/CoinBonus, vẫn xây/nâng cấp/tuyển dân làng thuộc Era đã mở bình thường.
    - Hệ thống chỉ chặn thao tác **lên Era mới** (`ERA_ADVANCE_DISABLED`), không gây crash popup hay service worker.

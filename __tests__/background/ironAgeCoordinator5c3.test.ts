@@ -50,53 +50,27 @@ function xpForLevel(level: number): number {
   return lo;
 }
 
-function buildBronzeReadyState(coins = 10_000) {
+function buildBronzeReadyState(coins = 20_000) {
   const grid = new GridMap();
-  const req = BRONZE_TO_IRON_ADVANCE_REQUIREMENTS;
-  for (let i = 0; i < req.minLandExpansions; i += 1) {
+  for (let i = 0; i < 6; i += 1) {
     const slot = grid.getAvailableExpansionSlots()[0];
     assert.ok(slot);
     assert.equal(grid.expandChunk(slot).success, true);
   }
 
-  const buildings: BuildingInstance[] = [];
-  const caveDef = getBuildingDefinition('stone_age_study_cave')!;
-  const cavePos = findEmptyRect(grid.toSnapshot(), caveDef.footprint.width, caveDef.footprint.height);
-  assert.equal(grid.placeBuilding('b_ready_cave', cavePos, caveDef.footprint).success, true);
-  buildings.push({
-    id: 'b_ready_cave',
-    definitionId: caveDef.id,
-    position: cavePos,
-    level: 5,
-    placedAt: 1_760_000_000_000,
-  });
-  let idx = 0;
-  for (const bReq of req.buildingRequirements) {
-    const def = getBuildingDefinition(bReq.definitionId)!;
-    for (let c = 0; c < bReq.minCount; c += 1) {
-      idx += 1;
-      const bb = grid.getBoundingBox();
-      let placed: { x: number; y: number } | null = null;
-      outer: for (let y = bb.minY; y <= bb.maxY; y += 1) {
-        for (let x = bb.minX; x <= bb.maxX; x += 1) {
-          if (grid.canPlaceBuilding({ x, y }, def.footprint).isValid) {
-            placed = { x, y };
-            break outer;
-          }
-        }
-      }
-      assert.ok(placed, `Could not place ${def.id}`);
-      const id = `b_ready_${idx}`;
-      assert.equal(grid.placeBuilding(id, placed, def.footprint).success, true);
-      buildings.push({
-        id,
-        definitionId: def.id,
-        position: placed,
-        level: bReq.minLevel,
-        placedAt: 1_760_000_000_000,
-      });
-    }
-  }
+  const dwellingDef = getBuildingDefinition('line_dwelling')!;
+  const dwellingPos = findEmptyRect(grid.toSnapshot(), dwellingDef.footprint.width, dwellingDef.footprint.height);
+  assert.equal(grid.placeBuilding('b_ready_dwelling', dwellingPos, dwellingDef.footprint).success, true);
+
+  const buildings: BuildingInstance[] = [
+    {
+      id: 'b_ready_dwelling',
+      definitionId: dwellingDef.id,
+      position: dwellingPos,
+      level: 10,
+      placedAt: 1_760_000_000_000,
+    },
+  ];
 
   const civ = {
     ...createInitialCivilizationState(),
@@ -125,10 +99,10 @@ function buildBronzeReadyState(coins = 10_000) {
     dailyStats: {
       '2026-10-01': {
         date: '2026-10-01',
-        totalFocusMinutes: 4000,
+        totalFocusMinutes: Math.max(2500, BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minTotalFocusMinutes),
         completedSessions: 80,
         abandonedSessions: 0,
-        coinsEarned: 10000,
+        coinsEarned: 20000,
         xpEarned: 10000,
       },
     },
@@ -183,39 +157,24 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
     [STORAGE_KEYS.DAILY_STATS]: seed.dailyStats,
   });
 
-  // 1. Advance BRONZE_AGE -> IRON_AGE deducts 2000 Coins
+  // 1. Advance BRONZE_AGE -> IRON_AGE deducts 12000 Coins
   const advRes = await handler.handleMessage({
     action: 'ADVANCE_ERA',
     payload: { fromEra: 'BRONZE_AGE', targetEra: 'IRON_AGE' },
   });
   assert.equal(advRes.success, true, advRes.error);
   const afterAdvEcon = await storage.getEconomy();
-  assert.equal(afterAdvEcon.focusCoins, 18_000);
+  assert.equal(afterAdvEcon.focusCoins, 8_000);
   const afterAdvCiv = await storage.getCivilizationState();
   assert.equal(afterAdvCiv?.era, 'IRON_AGE');
 
-  // 2. Place completed-later Iron Hall + Iron Watermill -> manually complete jobs to test Iron Hall Lv.5 & Watermill Lv.15
-  const hallPos = findEmptyRect(afterAdvCiv!.grid, 4, 2);
-  const placeHall = await handler.handleMessage({
-    action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'iron_hall', position: hallPos },
-  });
-  assert.equal(placeHall.success, true, placeHall.error);
-
-  // Set Iron Hall completed Lv.5 and place Rock Shelter so we can test Stone/Bronze/Iron discounts cleanly
-  const curCiv = (await storage.getCivilizationState())!;
-  const hallInst = curCiv.buildings.find((b) => b.definitionId === 'iron_hall')!;
-  const gridWithCave = GridMap.fromSnapshot(curCiv.grid);
-  const cavePos = findEmptyRect(curCiv.grid, 3, 3);
-  gridWithCave.placeBuilding('cave_iron_test', cavePos, { width: 3, height: 3 });
-
+  // 2. Elevate unified Dwelling to Lv.15 (Iron Hall tier) so Stone/Bronze/Iron discounts & demolish guard test cleanly
+  const dwellingInst = afterAdvCiv!.buildings.find((b) => b.definitionId === 'line_dwelling')!;
   const updatedCiv = {
-    ...curCiv,
-    grid: gridWithCave.toSnapshot(),
-    buildings: [
-      ...curCiv.buildings.map((b) => (b.id === hallInst.id ? { ...b, level: 5 } : b)),
-      { id: 'cave_iron_test', definitionId: 'stone_age_study_cave', position: cavePos, level: 5, placedAt: 10 },
-    ],
+    ...afterAdvCiv!,
+    buildings: afterAdvCiv!.buildings.map((b) =>
+      b.id === dwellingInst.id ? { ...b, level: 15 } : b
+    ),
     jobs: [],
   };
   await adapter.set(STORAGE_KEYS.CIVILIZATION, updatedCiv);
@@ -263,13 +222,13 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
   const expJob = (expRes.data as { job: { totalSeconds: number } }).job;
   assert.equal(expJob.totalSeconds, 3420);
 
-  // 5. Demolishing Iron Hall while Iron villagers live in it fails with CIV_IRON_HALL_HAS_VILLAGERS
-  const demolishHall = await handler.handleMessage({
+  // 5. Demolishing Dwelling while Iron villagers live in it fails with CIV_IRON_HALL_HAS_VILLAGERS
+  const demolishDwelling = await handler.handleMessage({
     action: 'REMOVE_BUILDING',
-    payload: { buildingInstanceId: hallInst.id },
+    payload: { buildingInstanceId: dwellingInst.id },
   });
-  assert.equal(demolishHall.success, false);
-  assert.equal(demolishHall.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
+  assert.equal(demolishDwelling.success, false);
+  assert.equal(demolishDwelling.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
 
   // 6. Export/Import via DevBackgroundController preserves ironVillagers and IRON_AGE era
   const exported = await devService.handleMessage({ action: 'DEV_EXPORT_STATE' });
@@ -287,25 +246,25 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
   assert.equal(restored?.era, 'IRON_AGE');
   assert.equal(restored?.ironVillagers?.length, 2);
 
-  // 7. Upgrade Iron Watermill up to Lv.15 succeeds cleanly
-  const wmPos = findEmptyRect(restored!.grid, 2, 3);
-  const gridWm = GridMap.fromSnapshot(restored!.grid);
-  gridWm.placeBuilding('wm_lv14', wmPos, { width: 2, height: 3 });
+  // 7. Upgrade unified Provisions up to Lv.15 succeeds cleanly
+  const pvPos = findEmptyRect(restored!.grid, 2, 2);
+  const gridPv = GridMap.fromSnapshot(restored!.grid);
+  gridPv.placeBuilding('pv_lv14', pvPos, { width: 2, height: 2 });
   await adapter.set(STORAGE_KEYS.CIVILIZATION, {
     ...restored!,
-    grid: gridWm.toSnapshot(),
+    grid: gridPv.toSnapshot(),
     buildings: [
       ...restored!.buildings,
-      { id: 'wm_lv14', definitionId: 'iron_watermill', position: wmPos, level: 14, placedAt: 20 },
+      { id: 'pv_lv14', definitionId: 'line_provisions', position: pvPos, level: 14, placedAt: 20 },
     ],
     jobs: [],
   });
-  const upWm = await handler.handleMessage({
+  const upPv = await handler.handleMessage({
     action: 'UPGRADE_BUILDING',
-    payload: { buildingId: 'wm_lv14', expectedLevel: 14 },
+    payload: { buildingId: 'pv_lv14', expectedLevel: 14 },
   });
-  assert.equal(upWm.success, true, upWm.error);
-  assert.equal((upWm.data as { newLevel: number }).newLevel, 15);
+  assert.equal(upPv.success, true, upPv.error);
+  assert.equal((upPv.data as { newLevel: number }).newLevel, 15);
 });
 
 test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Iron recruitment, Architect expand discount & Iron Hall guard', async () => {
@@ -321,21 +280,21 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     assert.equal(preRecruit.success, false);
     assert.equal(preRecruit.errorCode, 'CIV_IRON_VILLAGER_ERA_LOCKED');
 
-    // Earn 3600 lifetime focus minutes via 3x1200m simulated sessions, then exercise real Bronze -> Iron advance
+    // Earn >= 2100 lifetime focus minutes via 2x1100m simulated sessions, then exercise real Bronze -> Iron advance
     const realDateNow = Date.now;
     let fakeNow = 1_760_000_100_000;
     Date.now = () => fakeNow;
     try {
-      for (let s = 0; s < 3; s += 1) {
+      for (let s = 0; s < 2; s += 1) {
         await sendExtensionMessage({
           action: 'START_SESSION',
           payload: {
             mode: 'COUNTDOWN',
-            targetMinutes: 1200,
+            targetMinutes: 1100,
             profileId: 'profile-study-research',
           },
         });
-        fakeNow += 1201 * 60 * 1000;
+        fakeNow += 1101 * 60 * 1000;
         await sendExtensionMessage({ action: 'GET_SESSION_STATE' });
         await sendExtensionMessage({ action: 'RESET_SESSION' });
       }
@@ -348,27 +307,27 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     assert.equal(advSim.success, true, advSim.error);
     assert.equal(advSim.data?.previousEra, 'BRONZE_AGE');
     assert.equal(advSim.data?.newEra, 'IRON_AGE');
-    assert.equal(advSim.data?.cost, 2000);
+    assert.equal(advSim.data?.cost, 12000);
 
     const status = await getEraAdvanceStatusClient();
     assert.equal(status.data?.currentEra, 'IRON_AGE');
     assert.equal(status.data?.nextEra, null);
 
-    // Place Iron Hall -> complete immediately by seeding level 3 & 0 jobs
-    const hallPos = findEmptyRect(advSim.data!.civilizationState.grid, 4, 2);
-    const placed = await placeBuildingClient({ buildingDefinitionId: 'iron_hall', position: hallPos });
-    assert.equal(placed.success, true, placed.error);
+    // Elevate Dwelling to Lv.13 (Iron Hall tier) & place Iron Aqueduct via client
+    const aqPos = findEmptyRect(advSim.data!.civilizationState.grid, 3, 2);
+    const placedAq = await placeBuildingClient({ buildingDefinitionId: 'line_aqueduct', position: aqPos });
+    assert.equal(placedAq.success, true, placedAq.error);
 
-    const hallInst = placed.data!.civilizationState.buildings.find((b) => b.definitionId === 'iron_hall')!;
+    const dwellingInst = placedAq.data!.civilizationState.buildings.find((b) => b.definitionId === 'line_dwelling')!;
     seedMockCivilizationForTest(
       {
-        ...placed.data!.civilizationState,
-        buildings: placed.data!.civilizationState.buildings.map((b) =>
-          b.id === hallInst.id ? { ...b, level: 3 } : b
+        ...placedAq.data!.civilizationState,
+        buildings: placedAq.data!.civilizationState.buildings.map((b) =>
+          b.id === dwellingInst.id ? { ...b, level: 13 } : b
         ),
         jobs: [],
       },
-      placed.data!.economy
+      placedAq.data!.economy
     );
 
     const recMet = await recruitVillagerClient({ role: 'metallurgist' });
@@ -384,9 +343,9 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     assert.equal(simExp.success, true, simExp.error);
     assert.equal(simExp.data?.job?.totalSeconds, 3420);
 
-    const remHall = await removeBuildingClient({ buildingInstanceId: hallInst.id });
-    assert.equal(remHall.success, false);
-    assert.equal(remHall.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
+    const remDwelling = await removeBuildingClient({ buildingInstanceId: dwellingInst.id });
+    assert.equal(remDwelling.success, false);
+    assert.equal(remDwelling.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
 
     // Also verify invalid advanceEraClient target rejected cleanly
     const simAdv = await advanceEraClient({ fromEra: 'IRON_AGE', targetEra: 'MEDIEVAL' });

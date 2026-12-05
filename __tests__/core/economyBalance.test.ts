@@ -235,9 +235,16 @@ export function simulateStoneToBronzeProgression5E1(
   const elderHutDef = getBuildingDefinition('line_wisdom')!;
 
   const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
-  const caveTargetLevel =
-    req.buildingRequirements.find((r) => r.definitionId === caveDef.id)?.minLevel ?? 5;
-  const provReq = req.buildingRequirements.find((r) => r.definitionId === provisionsDef.id)!;
+  const targetLandExpansions = 3;
+  const caveTargetLevel = 5;
+  const provReq = { definitionId: provisionsDef.id, minCount: 4, minLevel: 5 };
+  const villageFloorReqs = [
+    { definitionId: campfireDef.id, minCount: 1, minLevel: 1 },
+    { definitionId: totemDef.id, minCount: 1, minLevel: 1 },
+    { definitionId: elderHutDef.id, minCount: 1, minLevel: 1 },
+    { definitionId: caveDef.id, minCount: 1, minLevel: caveTargetLevel },
+    provReq,
+  ] as const;
 
   const getCurrentCoinBonus = (): number => {
     const bonuses = extractCivilizationCoinBonuses(
@@ -252,6 +259,21 @@ export function simulateStoneToBronzeProgression5E1(
   const countRoleTotal = (role: VillagerRole): number =>
     (civState.founderRole === role ? 1 : 0) +
     (civState.villagers ?? []).filter((v) => v.role === role).length;
+
+  const areVillageFloorGoalsMet = (
+    activeBuildings: readonly BuildingInstance[],
+    completedExps: number
+  ): boolean => {
+    if (completedExps < targetLandExpansions) return false;
+    if (countRoleTotal('crafter') < 1 || countRoleTotal('elder') < 1 || countRoleTotal('woodworker') < 1) {
+      return false;
+    }
+    return villageFloorReqs.every(
+      (vr) =>
+        activeBuildings.filter((b) => b.definitionId === vr.definitionId && b.level >= vr.minLevel).length >=
+        vr.minCount
+    );
+  };
 
   const spendAndEnqueueOptimal = (dayMs: number): void => {
     let boughtSomething = true;
@@ -270,26 +292,8 @@ export function simulateStoneToBronzeProgression5E1(
       const activeBuildingsOnly = civState.buildings.filter(
         (b) => !isBuildingUnderConstruction(b.id, activeJobs)
       );
-      const preEval = evaluateEraAdvance({
-        era: 'STONE_AGE',
-        buildings: activeBuildingsOnly,
-        villagers: civState.villagers ?? [],
-        founderRole: civState.founderRole,
-        landExpansions: completedExpansions,
-        playerLevel,
-        totalFocusMinutes,
-        coins: Number.MAX_SAFE_INTEGER,
-      });
       const nonCoinPrereqsReady =
-        activeJobs.length === 0 &&
-        preEval.checks
-          .filter(
-            (chk) =>
-              chk.id !== 'fee_coins' &&
-              chk.id !== 'player_level' &&
-              chk.id !== 'total_focus_minutes'
-          )
-          .every((chk) => chk.met);
+        activeJobs.length === 0 && areVillageFloorGoalsMet(activeBuildingsOnly, completedExpansions);
 
       if (nonCoinPrereqsReady) {
         break;
@@ -484,9 +488,9 @@ export function simulateStoneToBronzeProgression5E1(
         }
       }
 
-      // 3. Required land expansions (minLandExpansions = 3, requires 2 crew + 60m each)
+      // 3. Required land expansions (target = 3, requires 2 crew + 60m each)
       if (
-        completedExpansions + clearingCount < req.minLandExpansions &&
+        completedExpansions + clearingCount < targetLandExpansions &&
         totalCrew >= EXPAND_JOB_SPEC.crew
       ) {
         const expIndex = completedExpansions + clearingCount + 1;
@@ -697,7 +701,7 @@ export function simulateStoneToBronzeProgression5E1(
       totalFocusMinutes,
       coins,
     });
-    if (evalResult.eligible) {
+    if (evalResult.eligible && areVillageFloorGoalsMet(activeBuildingsOnly, completedExpansions)) {
       return {
         daysToEligible: day,
         finalCoins: coins,
@@ -815,23 +819,38 @@ test('EconomyBalance Suite 3: 5E-1 progression with Founder, FIFO construction c
   );
 });
 
-test('EconomyBalance Suite 4: Floor build+upgrade sum (403) + feeCoins (500) = 903 matching STONE_TO_BRONZE_ADVANCE_REQUIREMENTS', () => {
+test('EconomyBalance Suite 4: Unified Stone floor build+upgrade sum (403) + ERA-3c feeCoins (2200) & minTotalFocusMinutes (480)', () => {
+  const stoneFloorSet = [
+    { definitionId: 'line_hearth', minCount: 1, minLevel: 1 },
+    { definitionId: 'line_monument', minCount: 1, minLevel: 1 },
+    { definitionId: 'line_wisdom', minCount: 1, minLevel: 1 },
+    { definitionId: 'line_dwelling', minCount: 1, minLevel: 5 },
+    { definitionId: 'line_provisions', minCount: 4, minLevel: 5 },
+  ] as const;
+
   let floorBuildUpgradeSum = 0;
-  for (const req of STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements) {
-    const def = getBuildingDefinition(req.definitionId);
-    assert.ok(def, `Missing def ${req.definitionId}`);
-    const perBuildingCost = calculateTotalBuildingCoinsSpent(def, req.minLevel);
-    floorBuildUpgradeSum += req.minCount * perBuildingCost;
+  for (const item of stoneFloorSet) {
+    const def = getBuildingDefinition(item.definitionId);
+    assert.ok(def, `Missing def ${item.definitionId}`);
+    const perBuildingCost = calculateTotalBuildingCoinsSpent(def, item.minLevel);
+    floorBuildUpgradeSum += item.minCount * perBuildingCost;
   }
 
   assert.strictEqual(floorBuildUpgradeSum, 403);
-  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 500);
-  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 903);
+  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 2200);
+  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, 480);
+  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.length, 0);
+  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.villagerRequirements.length, 0);
+  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 2603);
 });
 
 test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants', () => {
-  // 1. Founder Villager counts toward evaluateEraAdvance role fulfillment & CoinBonus, yet takes 0 Cave slots
-  const founderOnlyEval = evaluateEraAdvance({
+  // 1. Founder Villager counts toward crew count & CoinBonus, yet takes 0 Dwelling slots
+  assert.strictEqual(
+    getTotalVillagerCount([{ role: 'elder' }, { role: 'woodworker' }], 'crafter'),
+    3
+  );
+  const eraEval = evaluateEraAdvance({
     era: 'STONE_AGE',
     buildings: [],
     villagers: [
@@ -839,13 +858,13 @@ test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants
       { id: 'v2', role: 'woodworker', recruitedAt: 2 },
     ],
     founderRole: 'crafter',
-    landExpansions: 3,
-    playerLevel: 9,
-    totalFocusMinutes: 500,
-    coins: 500,
+    landExpansions: 0,
+    playerLevel: 1,
+    totalFocusMinutes: 480,
+    coins: 2200,
   });
-  const roleCheck = founderOnlyEval.checks.find((c) => c.id === 'villager:crafter');
-  assert.strictEqual(roleCheck?.met, true);
+  assert.strictEqual(eraEval.eligible, true);
+  assert.strictEqual(eraEval.checks.length, 2);
 
   // 2. Arithmetic land expansion sequence [30, 40, 50, 60, 70, 80, 95, 110]
   assert.deepStrictEqual(

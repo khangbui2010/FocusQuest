@@ -136,7 +136,7 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   // 2nd Cave must be rejected with CIV_VILLAGE_CAVE_LIMIT_REACHED
   const secondCaveRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 4, y: 4 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 4, y: 4 } },
   });
   assert.equal(secondCaveRes.success, false);
   assert.equal(secondCaveRes.errorCode, 'CIV_VILLAGE_CAVE_LIMIT_REACHED');
@@ -232,7 +232,7 @@ test('Villager V2 Demolish Empty Cave & Concurrency Mutex + Storage Rollback', a
   // Empty Cave can be demolished for 50% refund (12 -> 6 Coins)
   const cavePlace = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   const caveId = (cavePlace.data as PlaceBuildingResponseData).building.id;
   // Coins now 188
@@ -247,7 +247,7 @@ test('Villager V2 Demolish Empty Cave & Concurrency Mutex + Storage Rollback', a
   // Re-place Cave (12 Coins -> 182 Coins left; finish 60m build; seed 60 Coins so ONLY 1 of 2 concurrent recruitments [34, 46] can succeed)
   const cave2Place = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'stone_age_study_cave', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
   });
   assert.equal(cave2Place.success, true);
   await h.runFocusMinutes(profile.id, 60);

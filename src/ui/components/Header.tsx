@@ -4,7 +4,7 @@ import { PlayerEconomy } from '../../types/economy.ts';
 import { FocusProfile } from '../../types/profiles.ts';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { LevelSystem } from '../../core/economy/levelSystem.ts';
-import { formatRewardAmount } from '../utils/formatters.ts';
+import { formatCompactCoins } from '../utils/formatters.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { SupportedLocale, TranslationKey } from '../../i18n/types.ts';
 import { ActiveTab } from './Navbar.tsx';
@@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Coins */}
           <div className="flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded text-[11px] font-semibold text-amber-900 dark:text-amber-200 tabular-nums whitespace-nowrap">
             <Coins className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>{formatRewardAmount(economy.focusCoins)}</span>
+            <span>{formatCompactCoins(economy.focusCoins)}</span>
           </div>
 
           {/* Level Badge */}

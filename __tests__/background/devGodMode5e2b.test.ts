@@ -142,7 +142,7 @@ test('5E-2b Part B Economy, Buildings, Land, Villagers & Era Readiness preserve 
   await devController.handleMessage({ action: 'DEV_UNLOCK_LAND', payload: { chunks: 1 } });
   await devController.handleMessage({
     action: 'DEV_PLACE_FREE_BUILDING',
-    payload: { definitionId: 'stone_age_foraging_post' },
+    payload: { definitionId: 'line_provisions' },
   });
   const maxRes = await devController.handleMessage({ action: 'DEV_MAX_BUILDINGS' });
   snap = maxRes?.data as DevSnapshotData;
@@ -312,13 +312,21 @@ test('5C-2c-3 Dev Tools: bronze_started preset & Web Preview Era switch override
     await import('../../src/ui/services/devRuntimeBridge.ts');
   const { sendExtensionMessage } = await import('../../src/ui/services/extensionClient.ts');
 
+  const { DEV_PRESET_IDS } = await import('../../src/dev/devTypes.ts');
   assert.strictEqual(ERA_ADVANCE_ENABLED, false);
+
+  for (const presetId of DEV_PRESET_IDS) {
+    const p = buildDevPresetState(presetId, 1_750_000_000_000);
+    const v = validateCivilizationState(p.civ);
+    assert.strictEqual(v.isValid, true, `Preset ${presetId} invalid: ${v.errors.join('; ')}`);
+  }
+
   const preset = buildDevPresetState('bronze_started', 1_750_000_000_000);
   assert.strictEqual(preset.civ.era, 'BRONZE_AGE');
   assert.strictEqual(validateCivilizationState(preset.civ).isValid, true);
   assert.strictEqual(preset.civ.bronzeVillagers?.length, 3);
-  assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'bronze_longhouse' && b.level >= 2));
-  assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'bronze_market_stall'));
+  assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'line_dwelling' && b.level >= 7));
+  assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'line_workshop'));
   assert.ok(preset.economy.focusCoins >= 3000);
 
   const roundtrip = sanitizeImportedBundle({

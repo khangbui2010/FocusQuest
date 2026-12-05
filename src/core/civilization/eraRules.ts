@@ -1,7 +1,7 @@
 /**
  * Pure Era Rules & Advance Evaluator for Focus Quest Civilization.
- * Milestone ERA-3a: Supports `maxLevelByEra` on unified building lines.
- * (Chặng 3 / ERA-3c will simplify Era advance requirements & set Bronze entryFloor = 1).
+ * Milestone ERA-3c: Unified building lines, simplified Coins + Focus minutes advance
+ * requirements (2,200C + 480m for Bronze; 12,000C + 2,100m for Iron), and entryFloor = 1.
  */
 
 import {
@@ -47,7 +47,7 @@ export interface EraLevelRule {
 
 export const ERA_LEVEL_RULES: Readonly<Record<CivilizationEra, EraLevelRule>> = Object.freeze({
   STONE_AGE: Object.freeze({ era: 'STONE_AGE', upgradeCap: 5, entryFloor: 1, provisional: false }),
-  BRONZE_AGE: Object.freeze({ era: 'BRONZE_AGE', upgradeCap: 10, entryFloor: 5, provisional: false }),
+  BRONZE_AGE: Object.freeze({ era: 'BRONZE_AGE', upgradeCap: 10, entryFloor: 1, provisional: false }),
   IRON_AGE: Object.freeze({ era: 'IRON_AGE', upgradeCap: 15, entryFloor: 1, provisional: false }),
   // Provisional caps for unimplemented future eras:
   MEDIEVAL: Object.freeze({ era: 'MEDIEVAL', upgradeCap: 20, entryFloor: 1, provisional: true }),
@@ -82,47 +82,23 @@ export interface EraAdvanceRequirements {
 export const STONE_TO_BRONZE_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Object.freeze({
   fromEra: 'STONE_AGE',
   nextEra: 'BRONZE_AGE',
-  minPlayerLevel: 9,
-  minTotalFocusMinutes: 500,
-  minLandExpansions: 3,
-  feeCoins: 500,
-  buildingRequirements: Object.freeze([
-    Object.freeze({ definitionId: 'line_hearth', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'line_monument', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'line_wisdom', minCount: 1, minLevel: 1 }),
-    Object.freeze({ definitionId: 'line_dwelling', minCount: 1, minLevel: 5 }),
-    Object.freeze({ definitionId: 'line_provisions', minCount: 4, minLevel: 5 }),
-  ]),
-  villagerRequirements: Object.freeze([
-    Object.freeze({ role: 'crafter', minCount: 1 }),
-    Object.freeze({ role: 'elder', minCount: 1 }),
-    Object.freeze({ role: 'woodworker', minCount: 1 }),
-  ]),
+  minPlayerLevel: 1,
+  minTotalFocusMinutes: 480,
+  minLandExpansions: 0,
+  feeCoins: 2200,
+  buildingRequirements: Object.freeze([]),
+  villagerRequirements: Object.freeze([]),
 });
 
 export const BRONZE_TO_IRON_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Object.freeze({
   fromEra: 'BRONZE_AGE',
   nextEra: 'IRON_AGE',
-  minPlayerLevel: 27,
-  minTotalFocusMinutes: 3600,
-  minLandExpansions: 8,
-  feeCoins: 2000,
-  buildingRequirements: Object.freeze([
-    Object.freeze({ definitionId: 'line_dwelling', minCount: 1, minLevel: 10 }),
-    Object.freeze({ definitionId: 'line_wisdom', minCount: 2, minLevel: 10 }),
-    Object.freeze({ definitionId: 'line_provisions', minCount: 4, minLevel: 10 }),
-    Object.freeze({ definitionId: 'line_survey', minCount: 2, minLevel: 5 }),
-    Object.freeze({ definitionId: 'line_workshop', minCount: 2, minLevel: 5 }),
-    Object.freeze({ definitionId: 'line_council', minCount: 1, minLevel: 1 }),
-  ]),
-  villagerRequirements: Object.freeze([
-    Object.freeze({ role: 'crafter', minCount: 1 }),
-    Object.freeze({ role: 'elder', minCount: 1 }),
-    Object.freeze({ role: 'woodworker', minCount: 1 }),
-    Object.freeze({ role: 'smith', minCount: 1 }),
-    Object.freeze({ role: 'merchant', minCount: 1 }),
-    Object.freeze({ role: 'mason', minCount: 1 }),
-  ]),
+  minPlayerLevel: 1,
+  minTotalFocusMinutes: 2100,
+  minLandExpansions: 0,
+  feeCoins: 12000,
+  buildingRequirements: Object.freeze([]),
+  villagerRequirements: Object.freeze([]),
 });
 
 const ERA_ADVANCE_REQUIREMENTS_MAP: Readonly<Partial<Record<CivilizationEra, EraAdvanceRequirements>>> = {
@@ -376,19 +352,23 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
     });
   }
 
-  checks.push({
-    id: 'land_expansions',
-    current: safeLandExpansions,
-    required: req.minLandExpansions,
-    met: safeLandExpansions >= req.minLandExpansions,
-  });
+  if (req.minLandExpansions > 0) {
+    checks.push({
+      id: 'land_expansions',
+      current: safeLandExpansions,
+      required: req.minLandExpansions,
+      met: safeLandExpansions >= req.minLandExpansions,
+    });
+  }
 
-  checks.push({
-    id: 'player_level',
-    current: safeLevel,
-    required: req.minPlayerLevel,
-    met: safeLevel >= req.minPlayerLevel,
-  });
+  if (req.minPlayerLevel > 1) {
+    checks.push({
+      id: 'player_level',
+      current: safeLevel,
+      required: req.minPlayerLevel,
+      met: safeLevel >= req.minPlayerLevel,
+    });
+  }
 
   checks.push({
     id: 'total_focus_minutes',

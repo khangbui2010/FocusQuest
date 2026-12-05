@@ -38,7 +38,7 @@ import {
   seedMockCivilizationForTest,
 } from '../../src/ui/services/extensionClient.ts';
 
-function buildEligibleStoneFixture(coins = 500) {
+function buildEligibleStoneFixture(coins = 2200) {
   const baseCiv = {
     ...createInitialCivilizationState(),
     founderRole: 'crafter' as const,
@@ -113,7 +113,7 @@ test('5C-3 B1: ERA_ADVANCE_ENABLED defaults to false and production vite config 
 test('5C-3 B2: Flag matrix verifies coordinator & simulator behavior under both false and true', async () => {
   await withEraFlagMatrix(async ({ flag, createCoordinator }) => {
     const adapter = new MemoryStorageAdapter();
-    const fixture = buildEligibleStoneFixture(650);
+    const fixture = buildEligibleStoneFixture(2350);
     await adapter.setMultiple({
       [STORAGE_KEYS.CIVILIZATION]: fixture.civ,
       [STORAGE_KEYS.ECONOMY]: fixture.economy,
@@ -156,9 +156,9 @@ test('5C-3 B2: Flag matrix verifies coordinator & simulator behavior under both 
 test('5C-3 B3: Concurrent advanceEra + placeBuilding are serialized via StorageMutex without double-spending Coins', async () => {
   const adapter = new MemoryStorageAdapter();
   const { storage, civCoordinator } = createHarness(adapter, { allowEraAdvance: true });
-  // Give 503.5 Coins: advancing costs 500 -> leaves 3.5 Coins, which is < 4 (stone_age_campfire).
-  // Or if campfire places first (costs 4) -> leaves 499.5 < 500 -> advanceEra must reject!
-  const fixture = buildEligibleStoneFixture(503.5);
+  // Give 2203.5 Coins: advancing costs 2200 -> leaves 3.5 Coins, which is < 4 (line_hearth).
+  // Or if line_hearth places first (costs 4) -> leaves 2199.5 < 2200 -> advanceEra must reject!
+  const fixture = buildEligibleStoneFixture(2203.5);
   await adapter.setMultiple({
     [STORAGE_KEYS.CIVILIZATION]: fixture.civ,
     [STORAGE_KEYS.ECONOMY]: fixture.economy,
@@ -187,7 +187,7 @@ test('5C-3 B3: Concurrent advanceEra + placeBuilding are serialized via StorageM
       .catch((err: unknown) => ({ ok: false as const, err })),
     civCoordinator
       .placeBuilding({
-        buildingDefinitionId: 'stone_age_campfire',
+        buildingDefinitionId: 'line_hearth',
         position: targetPos,
       })
       .then((data) => ({ ok: true as const, data }))
@@ -204,7 +204,7 @@ test('5C-3 B3: Concurrent advanceEra + placeBuilding are serialized via StorageM
     assert.equal(finalEconomy.focusCoins, 3.5);
   } else {
     assert.equal(finalCiv?.era, 'STONE_AGE');
-    assert.equal(finalEconomy.focusCoins, 499.5);
+    assert.equal(finalEconomy.focusCoins, 2199.5);
   }
 });
 
@@ -214,7 +214,7 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
     allowEraAdvance: false,
   });
 
-  const stoneFixture = buildEligibleStoneFixture(2000);
+  const stoneFixture = buildEligibleStoneFixture(2500);
   const bronzeCiv = applyEraAdvance(stoneFixture.civ, 'STONE_AGE', 'BRONZE_AGE');
   const firstStatKey = Object.keys(stoneFixture.dailyStats)[0];
   const bronzeDailyStats = {
@@ -228,34 +228,34 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
   const { GridMap } = await import('../../src/core/civilization/gridMap.ts');
   const tempGrid = GridMap.fromSnapshot(bronzeCiv.grid);
   const bBounds = tempGrid.getBoundingBox();
-  let marketPos = { x: 0, y: 0 };
+  let provPos = { x: 0, y: 0 };
   outerMarket: for (let y = bBounds.minY; y <= bBounds.maxY - 1; y += 1) {
     for (let x = bBounds.minX; x <= bBounds.maxX - 1; x += 1) {
       if (tempGrid.canPlaceBuilding({ x, y }, { width: 2, height: 2 }).isValid) {
-        marketPos = { x, y };
+        provPos = { x, y };
         break outerMarket;
       }
     }
   }
-  const marketId = 'bld_bronze_market_rollback';
-  tempGrid.placeBuilding(marketId, marketPos, { width: 2, height: 2 });
-  const bronzeCivWithMarket = {
+  const provId = 'bld_bronze_prov_rollback';
+  tempGrid.placeBuilding(provId, provPos, { width: 2, height: 2 });
+  const bronzeCivWithProv = {
     ...bronzeCiv,
     grid: tempGrid.toSnapshot(),
     buildings: [
       ...bronzeCiv.buildings,
       {
-        id: marketId,
-        definitionId: 'bronze_market_stall',
-        position: marketPos,
-        level: 1,
+        id: provId,
+        definitionId: 'line_provisions',
+        position: provPos,
+        level: 6,
         placedAt: 1_760_000_000_000,
       },
     ],
   };
 
   await adapter.setMultiple({
-    [STORAGE_KEYS.CIVILIZATION]: bronzeCivWithMarket,
+    [STORAGE_KEYS.CIVILIZATION]: bronzeCivWithProv,
     [STORAGE_KEYS.ECONOMY]: {
       ...stoneFixture.economy,
       totalXP: Math.max(stoneFixture.economy.totalXP, 10_000),
@@ -272,11 +272,11 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
   // 2. Can place Bronze buildings while flag is OFF (find valid unlocked 2x2 slot via GridMap)
   const gridMap = GridMap.fromSnapshot(loaded.grid);
   const bounds = gridMap.getBoundingBox();
-  let apiaryPos = { x: 0, y: 0 };
+  let workshopPos = { x: 0, y: 0 };
   outerApiary: for (let y = bounds.minY; y <= bounds.maxY - 1; y += 1) {
     for (let x = bounds.minX; x <= bounds.maxX - 1; x += 1) {
       if (gridMap.canPlaceBuilding({ x, y }, { width: 2, height: 2 }).isValid) {
-        apiaryPos = { x, y };
+        workshopPos = { x, y };
         break outerApiary;
       }
     }
@@ -284,18 +284,18 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
   const bronzePlace = await handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'bronze_apiary',
-      position: apiaryPos,
+      buildingDefinitionId: 'line_workshop',
+      position: workshopPos,
     },
   });
   assert.equal(bronzePlace.success, true, bronzePlace.error);
 
-  // 3. Can upgrade Bronze building Lv.1 -> Lv.2 while flag is OFF
+  // 3. Can upgrade Bronze Provisions Lv.6 -> Lv.7 while flag is OFF
   const upgradeRes = await handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: {
-      buildingId: marketId,
-      expectedLevel: 1,
+      buildingId: provId,
+      expectedLevel: 6,
     },
   });
   assert.equal(upgradeRes.success, true, upgradeRes.error);

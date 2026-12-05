@@ -20,7 +20,11 @@ import {
 } from '../../src/ui/utils/focusSceneModel.ts';
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
-import { BronzeVillager, Villager } from '../../src/core/civilization/villager.ts';
+import {
+  BronzeVillager,
+  Villager,
+  evaluateBronzeRecruitment,
+} from '../../src/core/civilization/villager.ts';
 import { BuildingInstance } from '../../src/core/civilization/buildingTypes.ts';
 import { BRONZE_VILLAGER_ROLES } from '../../src/ui/components/civilization/spriteRegistry.ts';
 
@@ -58,12 +62,12 @@ test('5C-2c-2 Assets & Sprites: smith.png, merchant.png, mason.png exist as vali
   }
 });
 
-test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buff summary, demolish guard, Mason upgrade badge, and Cave Stone-Era isolation', () => {
-  const longhouse: BuildingInstance = {
-    id: 'lh_1',
-    definitionId: 'bronze_longhouse',
+test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff summary, demolish guard, Mason upgrade badge, and Cave Stone-Era isolation', () => {
+  const dwellingBronze: BuildingInstance = {
+    id: 'dw_bronze',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
-    level: 1,
+    level: 6,
     placedAt: 1700000000000,
   };
   const bronzeCrew: BronzeVillager[] = [
@@ -71,14 +75,15 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
     { id: 'bv_2', role: 'mason', recruitedAt: 20 },
   ];
 
-  // Longhouse at Lv.1 full (2/2), EN & VI
-  const lhFullEn = renderLocale(
+  // Unified Dwelling Lv.6 with Bronze crew in BRONZE_AGE (EN & VI)
+  const dwBronzeEn = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
-      building: longhouse,
+      building: dwellingBronze,
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 1000,
+      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
       bronzeVillagers: bronzeCrew,
       onClose: () => {},
       onRemove: async () => {},
@@ -86,27 +91,26 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
-  assert.ok(lhFullEn.includes('data-testid="longhouse-village-section"'));
-  assert.ok(lhFullEn.includes('data-testid="longhouse-capacity-counter"'));
-  assert.ok(lhFullEn.includes('2/2 Bronze Villagers'));
-  assert.ok(lhFullEn.includes('data-testid="recruit-role-smith"'));
-  assert.ok(lhFullEn.includes('data-testid="recruit-role-merchant"'));
-  assert.ok(lhFullEn.includes('data-testid="recruit-role-mason"'));
-  assert.ok(lhFullEn.includes('data-testid="selected-bronze-role-buff-preview"'));
-  assert.ok(lhFullEn.includes('data-testid="recruit-capacity-full-hint"'));
-  assert.ok(lhFullEn.includes('data-testid="longhouse-buff-summary"'));
-  assert.ok(lhFullEn.includes('data-testid="demolish-blocked-bronze-villagers-hint"'));
-  assert.ok(lhFullEn.includes('data-testid="upgrade-base-duration-strike"'));
-  assert.ok(lhFullEn.includes('data-testid="upgrade-mason-discount-badge"'));
-  assert.ok(lhFullEn.includes('-5% Mason'));
+  assert.ok(dwBronzeEn.includes('data-testid="dwelling-tier-tabs"'));
+  assert.ok(dwBronzeEn.includes('data-testid="dwelling-tier-tab-BRONZE"'));
+  assert.ok(dwBronzeEn.includes('Bronze Lv.6–10 (2/2)'));
+  assert.ok(dwBronzeEn.includes('data-testid="longhouse-upgrade-slots-preview"'));
+  assert.ok(dwBronzeEn.includes('2 → 4 Bronze slots'));
+  assert.ok(dwBronzeEn.includes('data-testid="villager-buff-summary"'));
+  assert.ok(dwBronzeEn.includes('data-testid="demolish-blocked-bronze-villagers-hint"'));
+  assert.ok(dwBronzeEn.includes('data-testid="demolish-blocked-dwelling-hint"'));
+  assert.ok(dwBronzeEn.includes('data-testid="upgrade-base-duration-strike"'));
+  assert.ok(dwBronzeEn.includes('data-testid="upgrade-mason-discount-badge"'));
+  assert.ok(dwBronzeEn.includes('-5% Mason'));
 
-  const lhFullVi = renderLocale(
+  const dwBronzeVi = renderLocale(
     'vi',
     React.createElement(BuildingDetailsModal, {
-      building: longhouse,
+      building: dwellingBronze,
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 1000,
+      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
       bronzeVillagers: bronzeCrew,
       onClose: () => {},
       onRemove: async () => {},
@@ -114,23 +118,23 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
-  assert.ok(lhFullVi.includes('2/2 Dân Đồ Đồng'));
-  assert.ok(lhFullVi.includes('-5% Thợ đá'));
-  assert.ok(lhFullVi.includes('Nhà Dài Đồng'));
+  assert.ok(dwBronzeVi.includes('Đồng Lv.6–10 (2/2)'));
+  assert.ok(dwBronzeVi.includes('-5% Thợ đá'));
+  assert.ok(dwBronzeVi.includes('Nhà Dài Gạch'));
 
-  // Under-construction Longhouse hides recruitment section
-  const lhWipHtml = renderLocale(
+  // Under-construction Dwelling hides tier tabs & recruitment section
+  const dwWipHtml = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
-      building: longhouse,
+      building: dwellingBronze,
       currentEra: 'BRONZE_AGE',
       jobs: [
         {
           id: 'job_wip',
           kind: 'place',
           status: 'ACTIVE',
-          definitionId: 'bronze_longhouse',
-          buildingId: 'lh_1',
+          definitionId: 'line_dwelling',
+          buildingId: 'dw_bronze',
           crewRequired: 2,
           totalSeconds: 7200,
           remainingSeconds: 5000,
@@ -143,12 +147,13 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
-  assert.strictEqual(lhWipHtml.includes('data-testid="longhouse-village-section"'), false);
+  assert.strictEqual(dwWipHtml.includes('data-testid="dwelling-tier-tabs"'), false);
+  assert.strictEqual(dwWipHtml.includes('data-testid="cave-village-section"'), false);
 
-  // Cave in STONE_AGE with 0 Bronze villagers omits Bronze buff rows cleanly
-  const cave: BuildingInstance = {
-    id: 'cave_1',
-    definitionId: 'stone_age_study_cave',
+  // Unified line_dwelling in STONE_AGE with 0 Bronze villagers omits Bronze buff rows cleanly
+  const dwelling: BuildingInstance = {
+    id: 'dw_1',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
     level: 2,
     placedAt: 1700000000000,
@@ -156,7 +161,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
   const stoneCaveEn = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
-      building: cave,
+      building: dwelling,
       currentEra: 'STONE_AGE',
       villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
       bronzeVillagers: [],
@@ -167,7 +172,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
   );
   assert.strictEqual(stoneCaveEn.includes('Bronze Guild'), false);
 
-  // Cave in BRONZE_AGE includes Bronze buff summary rows with cap badges when 4 each
+  // Unified line_dwelling in BRONZE_AGE (Lv.6+) includes Bronze tier tab & Bronze buff summary rows
   const maxedBronze: BronzeVillager[] = [
     ...Array.from({ length: 4 }, (_, i) => ({ id: `bs_${i}`, role: 'smith' as const, recruitedAt: i })),
     ...Array.from({ length: 4 }, (_, i) => ({ id: `bm_${i}`, role: 'merchant' as const, recruitedAt: 10 + i })),
@@ -176,7 +181,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
   const bronzeCaveEn = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
-      building: cave,
+      building: { ...dwelling, level: 6 },
       currentEra: 'BRONZE_AGE',
       villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
       bronzeVillagers: maxedBronze,
@@ -185,15 +190,16 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
+  assert.ok(bronzeCaveEn.includes('data-testid="dwelling-tier-tab-BRONZE"'));
   assert.ok(bronzeCaveEn.includes('Bronze Guild Synergy: Active (+10% CoinBonus)'));
   assert.ok(bronzeCaveEn.includes('Merchants (4): +20% CoinBonus'));
   assert.ok(bronzeCaveEn.includes('Smiths (4): -20% Build Cost'));
 
-  // Longhouse Lv.5 with 4/4 Smiths (4/10 total) shows per-role cap hint & role counts
-  const lhRoleCapEn = renderLocale(
+  // Unified Dwelling Lv.10 with 4/4 Smiths shows 4/10 Bronze tier tab and -20% Smith cap
+  const dwRoleCapEn = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
-      building: { ...longhouse, level: 5 },
+      building: { ...dwellingBronze, level: 10 },
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
@@ -208,16 +214,28 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
-  assert.ok(lhRoleCapEn.includes('data-testid="bronze-role-count-smith"'));
-  assert.ok(lhRoleCapEn.includes('4/4'));
-  assert.ok(lhRoleCapEn.includes('0/4'));
-  assert.ok(lhRoleCapEn.includes('data-testid="recruit-role-cap-hint"'));
-  assert.ok(lhRoleCapEn.includes('Role Full'));
+  assert.ok(dwRoleCapEn.includes('Bronze Lv.6–10 (4/10)'));
+  assert.ok(dwRoleCapEn.includes('Smiths (4): -20% Build Cost'));
 
-  const lhRoleCapVi = renderLocale(
+  const bronzeRoleCapEval = evaluateBronzeRecruitment({
+    longhouseBuilding: { ...dwellingBronze, level: 10 },
+    bronzeVillagers: [
+      { id: 'bs_1', role: 'smith', recruitedAt: 1 },
+      { id: 'bs_2', role: 'smith', recruitedAt: 2 },
+      { id: 'bs_3', role: 'smith', recruitedAt: 3 },
+      { id: 'bs_4', role: 'smith', recruitedAt: 4 },
+    ],
+    playerCoins: 5000,
+    role: 'smith',
+    era: 'BRONZE_AGE',
+  });
+  assert.strictEqual(bronzeRoleCapEval.canRecruit, false);
+  assert.strictEqual(bronzeRoleCapEval.reason, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
+
+  const dwRoleCapVi = renderLocale(
     'vi',
     React.createElement(BuildingDetailsModal, {
-      building: { ...longhouse, level: 5 },
+      building: { ...dwellingBronze, level: 10 },
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
@@ -232,14 +250,14 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
-  assert.ok(lhRoleCapVi.includes('data-testid="recruit-role-cap-hint"'));
-  assert.ok(lhRoleCapVi.includes('Đủ vai trò'));
+  assert.ok(dwRoleCapVi.includes('Đồng Lv.6–10 (4/10)'));
+  assert.ok(dwRoleCapVi.includes('Thợ rèn (4): -20% Phí xây mới'));
 
-  // Longhouse rendered while currentEra = STONE_AGE shows era-lock hint
-  const lhEraLockedEn = renderLocale(
+  // Dwelling rendered while currentEra = STONE_AGE gates Bronze recruitment and Lv.6 upgrade
+  const dwEraLockedEn = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
-      building: longhouse,
+      building: dwellingBronze,
       currentEra: 'STONE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
@@ -249,13 +267,22 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
-  assert.ok(lhEraLockedEn.includes('data-testid="recruit-era-locked-hint"'));
-  assert.ok(lhEraLockedEn.includes('Bronze Era Only'));
+  assert.ok(dwEraLockedEn.includes('data-testid="dwelling-tier-tab-BRONZE"'));
 
-  const lhEraLockedVi = renderLocale(
+  const eraLockedEval = evaluateBronzeRecruitment({
+    longhouseBuilding: dwellingBronze,
+    bronzeVillagers: [],
+    playerCoins: 5000,
+    role: 'smith',
+    era: 'STONE_AGE',
+  });
+  assert.strictEqual(eraLockedEval.canRecruit, false);
+  assert.strictEqual(eraLockedEval.reason, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+
+  const dwEraLockedVi = renderLocale(
     'vi',
     React.createElement(BuildingDetailsModal, {
-      building: longhouse,
+      building: dwellingBronze,
       currentEra: 'STONE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
@@ -265,23 +292,22 @@ test('5C-2c-2 UI BuildingDetailsModal: Longhouse recruitment section, Bronze buf
       onRecruitVillager: async () => {},
     })
   );
-  assert.ok(lhEraLockedVi.includes('data-testid="recruit-era-locked-hint"'));
-  assert.ok(lhEraLockedVi.includes('Cần Thời Đồng'));
+  assert.ok(dwEraLockedVi.includes('Đồng Lv.6–10 (0/2)'));
 });
 
 test('5C-2c-2 UI BuildingCatalogPanel & RewardHelpModal: Smith cost badge, Mason time badge, role unlocks, and EN/VI Help rules', () => {
-  const longhouse: BuildingInstance = {
-    id: 'lh_1',
-    definitionId: 'bronze_longhouse',
+  const dwelling: BuildingInstance = {
+    id: 'dw_1',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
-    level: 2,
+    level: 7,
     placedAt: 10,
   };
-  const scribeHall: BuildingInstance = {
-    id: 'sh_1',
-    definitionId: 'bronze_scribe_hall',
+  const wisdom: BuildingInstance = {
+    id: 'wis_1',
+    definitionId: 'line_wisdom',
     position: { x: 4, y: 0 },
-    level: 1,
+    level: 6,
     placedAt: 20,
   };
   const stoneVillagers: Villager[] = Array.from({ length: 10 }, (_, i) => ({
@@ -304,7 +330,7 @@ test('5C-2c-2 UI BuildingCatalogPanel & RewardHelpModal: Smith cost badge, Mason
       playerCoins: 5000,
       lifetimeFocusMinutes: 5000,
       currentEra: 'BRONZE_AGE',
-      placedBuildings: [longhouse, scribeHall],
+      placedBuildings: [dwelling, wisdom],
       villagers: stoneVillagers,
       bronzeVillagers,
       founderRole: 'elder',
@@ -312,11 +338,11 @@ test('5C-2c-2 UI BuildingCatalogPanel & RewardHelpModal: Smith cost badge, Mason
       onSelectBuilding: () => {},
     })
   );
-  assert.ok(catalogEn.includes('data-testid="catalog-base-cost-strike-bronze_apiary"'));
-  assert.ok(catalogEn.includes('data-testid="catalog-smith-badge-bronze_apiary"'));
-  assert.ok(catalogEn.includes('data-testid="catalog-mason-badge-bronze_apiary"'));
-  // Campfire stays instant without Mason badge
-  assert.strictEqual(catalogEn.includes('data-testid="catalog-mason-badge-stone_age_campfire"'), false);
+  assert.ok(catalogEn.includes('data-testid="catalog-base-cost-strike-line_workshop"'));
+  assert.ok(catalogEn.includes('data-testid="catalog-smith-badge-line_workshop"'));
+  assert.ok(catalogEn.includes('data-testid="catalog-mason-badge-line_workshop"'));
+  // Communal Hearth stays instant without Mason badge
+  assert.strictEqual(catalogEn.includes('data-testid="catalog-mason-badge-line_hearth"'), false);
 
   // RewardHelpModal lists Bronze roles in both EN and VI
   const helpEn = renderLocale(
@@ -341,15 +367,13 @@ test('5C-2c-2 UI BuildingCatalogPanel & RewardHelpModal: Smith cost badge, Mason
 test('5C-2c-2 UI MapGridView, FocusJobAssignmentCard & FocusSceneArea: Bronze villagers render, hold tools in idle, and staff jobs', () => {
   const init = createInitialCivilizationState();
   const grid = GridMap.fromSnapshot(init.grid);
-  grid.placeBuilding('cave_1', { x: 0, y: 0 }, { width: 3, height: 3 });
-  grid.placeBuilding('lh_1', { x: 4, y: 0 }, { width: 4, height: 2 });
+  grid.placeBuilding('dw_1', { x: 0, y: 0 }, { width: 3, height: 3 });
   const civState = {
     ...init,
     era: 'BRONZE_AGE' as const,
     grid: grid.toSnapshot(),
     buildings: [
-      { id: 'cave_1', definitionId: 'stone_age_study_cave', position: { x: 0, y: 0 }, level: 2, placedAt: 10 },
-      { id: 'lh_1', definitionId: 'bronze_longhouse', position: { x: 4, y: 0 }, level: 2, placedAt: 20 },
+      { id: 'dw_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 7, placedAt: 10 },
     ],
     villagers: [{ id: 'sv_1', role: 'elder' as const, recruitedAt: 10 }],
     bronzeVillagers: [
@@ -423,12 +447,12 @@ test('5C-2c-2 UI MapGridView, FocusJobAssignmentCard & FocusSceneArea: Bronze vi
         id: 'j_work',
         kind: 'place' as const,
         status: 'ACTIVE' as const,
-        definitionId: 'bronze_forge',
-        buildingId: 'lh_1',
+        definitionId: 'line_workshop',
+        buildingId: 'dw_1',
         crewRequired: 4,
         totalSeconds: 10800,
         remainingSeconds: 10800,
-        paidCoins: 190,
+        paidCoins: 55,
         createdAt: 50,
       },
     ],

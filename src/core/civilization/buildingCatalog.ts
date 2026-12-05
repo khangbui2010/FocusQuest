@@ -10,7 +10,9 @@ import {
   BuildingDefinition,
   BuildingCategory,
   CivilizationEra,
+  EffectLane,
   LineEffectDefinition,
+  SkinBandId,
   SkinBandSpec,
 } from './buildingTypes.ts';
 import type { BuildingInstance } from './buildingTypes.ts';
@@ -40,6 +42,52 @@ function makeTwoBandRates(bronzeRate: number, ironRate: number): readonly number
 
 function makeSingleBandRates(rate: number, maxLevel: number): readonly number[] {
   return Object.freeze(Array.from({ length: maxLevel }, () => rate));
+}
+
+interface EraBandInput {
+  readonly bandId: SkinBandId;
+  readonly era: CivilizationEra;
+  readonly minLevel: number;
+  readonly maxLevel: number;
+  readonly costMultiplier: number;
+  readonly nameKey: string;
+  readonly descKey: string;
+  readonly spriteId: string;
+}
+
+function buildEraBands(
+  baseCost: number,
+  lineEffects: readonly LineEffectDefinition[],
+  inputs: readonly EraBandInput[]
+): readonly SkinBandSpec[] {
+  let runningBandBaseCost = baseCost;
+  return Object.freeze(
+    inputs.map((entry) => {
+      const levelCount = Math.max(1, entry.maxLevel - entry.minLevel + 1);
+      const effectsByLane: Partial<Record<EffectLane, readonly number[]>> = {};
+      for (const eff of lineEffects) {
+        const sliced = eff.ratesByLevel.slice(entry.minLevel - 1, entry.maxLevel);
+        if (sliced.length > 0) {
+          effectsByLane[eff.lane] = Object.freeze(sliced);
+        }
+      }
+      const spec: SkinBandSpec = Object.freeze({
+        bandId: entry.bandId,
+        era: entry.era,
+        minLevel: entry.minLevel,
+        maxLevel: entry.maxLevel,
+        levelCount,
+        costMultiplier: entry.costMultiplier,
+        bandBaseCost: runningBandBaseCost,
+        effectsByLane: Object.freeze(effectsByLane),
+        nameKey: entry.nameKey,
+        descKey: entry.descKey,
+        spriteId: entry.spriteId,
+      });
+      runningBandBaseCost = runningBandBaseCost * Math.pow(entry.costMultiplier, levelCount);
+      return spec;
+    })
+  );
 }
 
 /**
@@ -75,32 +123,49 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.coinBonus',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'STONE',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_provisions.bands.stone.name',
-        descKey: 'buildings.line_provisions.bands.stone.desc',
-        spriteId: 'line_provisions_stone',
-      }),
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 6,
-        maxLevel: 10,
-        nameKey: 'buildings.line_provisions.bands.bronze.name',
-        descKey: 'buildings.line_provisions.bands.bronze.desc',
-        spriteId: 'line_provisions_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 11,
-        maxLevel: 15,
-        nameKey: 'buildings.line_provisions.bands.iron.name',
-        descKey: 'buildings.line_provisions.bands.iron.desc',
-        spriteId: 'line_provisions_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      8,
+      [
+        {
+          lane: 'COIN_BONUS',
+          isPrimary: true,
+          ratesByLevel: PROVISIONS_RATES_BY_LEVEL,
+          labelKey: 'buildings.effects.coinBonus',
+        },
+      ],
+      [
+        {
+          bandId: 'STONE',
+          era: 'STONE_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_provisions.bands.stone.name',
+          descKey: 'buildings.line_provisions.bands.stone.desc',
+          spriteId: 'line_provisions_stone',
+        },
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 6,
+          maxLevel: 10,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_provisions.bands.bronze.name',
+          descKey: 'buildings.line_provisions.bands.bronze.desc',
+          spriteId: 'line_provisions_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 11,
+          maxLevel: 15,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_provisions.bands.iron.name',
+          descKey: 'buildings.line_provisions.bands.iron.desc',
+          spriteId: 'line_provisions_iron',
+        },
+      ]
+    ),
     effects: Object.freeze([Object.freeze({ type: 'COIN_BONUS', rate: 0.065 })]),
     iconIdentifier: 'archive',
   },
@@ -134,32 +199,49 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.villagerCapacity',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'STONE',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_dwelling.bands.stone.name',
-        descKey: 'buildings.line_dwelling.bands.stone.desc',
-        spriteId: 'line_dwelling_stone',
-      }),
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 6,
-        maxLevel: 10,
-        nameKey: 'buildings.line_dwelling.bands.bronze.name',
-        descKey: 'buildings.line_dwelling.bands.bronze.desc',
-        spriteId: 'line_dwelling_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 11,
-        maxLevel: 15,
-        nameKey: 'buildings.line_dwelling.bands.iron.name',
-        descKey: 'buildings.line_dwelling.bands.iron.desc',
-        spriteId: 'line_dwelling_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      12,
+      [
+        {
+          lane: 'VILLAGER_CAPACITY',
+          isPrimary: true,
+          ratesByLevel: makeSingleBandRates(2, 15),
+          labelKey: 'buildings.effects.villagerCapacity',
+        },
+      ],
+      [
+        {
+          bandId: 'STONE',
+          era: 'STONE_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.32,
+          nameKey: 'buildings.line_dwelling.bands.stone.name',
+          descKey: 'buildings.line_dwelling.bands.stone.desc',
+          spriteId: 'line_dwelling_stone',
+        },
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 6,
+          maxLevel: 10,
+          costMultiplier: 1.32,
+          nameKey: 'buildings.line_dwelling.bands.bronze.name',
+          descKey: 'buildings.line_dwelling.bands.bronze.desc',
+          spriteId: 'line_dwelling_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 11,
+          maxLevel: 15,
+          costMultiplier: 1.32,
+          nameKey: 'buildings.line_dwelling.bands.iron.name',
+          descKey: 'buildings.line_dwelling.bands.iron.desc',
+          spriteId: 'line_dwelling_iron',
+        },
+      ]
+    ),
     functionalUnlocks: Object.freeze([
       Object.freeze({ level: 1, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_cave_retreat' }),
     ]),
@@ -204,32 +286,55 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.upgradeTimeReduction',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'STONE',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_wisdom.bands.stone.name',
-        descKey: 'buildings.line_wisdom.bands.stone.desc',
-        spriteId: 'line_wisdom_stone',
-      }),
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 6,
-        maxLevel: 10,
-        nameKey: 'buildings.line_wisdom.bands.bronze.name',
-        descKey: 'buildings.line_wisdom.bands.bronze.desc',
-        spriteId: 'line_wisdom_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 11,
-        maxLevel: 15,
-        nameKey: 'buildings.line_wisdom.bands.iron.name',
-        descKey: 'buildings.line_wisdom.bands.iron.desc',
-        spriteId: 'line_wisdom_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      22,
+      [
+        {
+          lane: 'UPGRADE_COST_DISCOUNT',
+          isPrimary: true,
+          ratesByLevel: makeThreeBandRates(0.007, 0.008, 0.009),
+          labelKey: 'buildings.effects.upgradeCostDiscount',
+        },
+        {
+          lane: 'UPGRADE_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeThreeBandRates(0.0025, 0.003, 0.0035),
+          labelKey: 'buildings.effects.upgradeTimeReduction',
+        },
+      ],
+      [
+        {
+          bandId: 'STONE',
+          era: 'STONE_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_wisdom.bands.stone.name',
+          descKey: 'buildings.line_wisdom.bands.stone.desc',
+          spriteId: 'line_wisdom_stone',
+        },
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 6,
+          maxLevel: 10,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_wisdom.bands.bronze.name',
+          descKey: 'buildings.line_wisdom.bands.bronze.desc',
+          spriteId: 'line_wisdom_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 11,
+          maxLevel: 15,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_wisdom.bands.iron.name',
+          descKey: 'buildings.line_wisdom.bands.iron.desc',
+          spriteId: 'line_wisdom_iron',
+        },
+      ]
+    ),
     functionalUnlocks: Object.freeze([
       Object.freeze({ level: 1, kind: 'FOCUS_STAT_UNLOCK', unlockId: 'focus_metric_streak_analysis' }),
       Object.freeze({ level: 6, kind: 'FOCUS_STAT_UNLOCK', unlockId: 'focus_metric_era_productivity' }),
@@ -276,32 +381,55 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.buildTimeReduction',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'STONE',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_hearth.bands.stone.name',
-        descKey: 'buildings.line_hearth.bands.stone.desc',
-        spriteId: 'line_hearth_stone',
-      }),
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 6,
-        maxLevel: 10,
-        nameKey: 'buildings.line_hearth.bands.bronze.name',
-        descKey: 'buildings.line_hearth.bands.bronze.desc',
-        spriteId: 'line_hearth_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 11,
-        maxLevel: 15,
-        nameKey: 'buildings.line_hearth.bands.iron.name',
-        descKey: 'buildings.line_hearth.bands.iron.desc',
-        spriteId: 'line_hearth_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      2,
+      [
+        {
+          lane: 'BUILD_COST_DISCOUNT',
+          isPrimary: true,
+          ratesByLevel: makeThreeBandRates(0.004, 0.0045, 0.005),
+          labelKey: 'buildings.effects.buildCostDiscount',
+        },
+        {
+          lane: 'BUILD_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeThreeBandRates(0.0015, 0.0018, 0.0021),
+          labelKey: 'buildings.effects.buildTimeReduction',
+        },
+      ],
+      [
+        {
+          bandId: 'STONE',
+          era: 'STONE_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.04,
+          nameKey: 'buildings.line_hearth.bands.stone.name',
+          descKey: 'buildings.line_hearth.bands.stone.desc',
+          spriteId: 'line_hearth_stone',
+        },
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 6,
+          maxLevel: 10,
+          costMultiplier: 1.04,
+          nameKey: 'buildings.line_hearth.bands.bronze.name',
+          descKey: 'buildings.line_hearth.bands.bronze.desc',
+          spriteId: 'line_hearth_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 11,
+          maxLevel: 15,
+          costMultiplier: 1.04,
+          nameKey: 'buildings.line_hearth.bands.iron.name',
+          descKey: 'buildings.line_hearth.bands.iron.desc',
+          spriteId: 'line_hearth_iron',
+        },
+      ]
+    ),
     effects: Object.freeze([]),
     iconIdentifier: 'flame',
   },
@@ -341,32 +469,55 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.expandTimeReduction',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'STONE',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_monument.bands.stone.name',
-        descKey: 'buildings.line_monument.bands.stone.desc',
-        spriteId: 'line_monument_stone',
-      }),
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 6,
-        maxLevel: 10,
-        nameKey: 'buildings.line_monument.bands.bronze.name',
-        descKey: 'buildings.line_monument.bands.bronze.desc',
-        spriteId: 'line_monument_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 11,
-        maxLevel: 15,
-        nameKey: 'buildings.line_monument.bands.iron.name',
-        descKey: 'buildings.line_monument.bands.iron.desc',
-        spriteId: 'line_monument_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      10,
+      [
+        {
+          lane: 'BUILD_TIME_REDUCTION',
+          isPrimary: true,
+          ratesByLevel: makeThreeBandRates(0.0045, 0.005, 0.0055),
+          labelKey: 'buildings.effects.buildTimeReduction',
+        },
+        {
+          lane: 'EXPAND_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeThreeBandRates(0.003, 0.0035, 0.004),
+          labelKey: 'buildings.effects.expandTimeReduction',
+        },
+      ],
+      [
+        {
+          bandId: 'STONE',
+          era: 'STONE_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.18,
+          nameKey: 'buildings.line_monument.bands.stone.name',
+          descKey: 'buildings.line_monument.bands.stone.desc',
+          spriteId: 'line_monument_stone',
+        },
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 6,
+          maxLevel: 10,
+          costMultiplier: 1.18,
+          nameKey: 'buildings.line_monument.bands.bronze.name',
+          descKey: 'buildings.line_monument.bands.bronze.desc',
+          spriteId: 'line_monument_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 11,
+          maxLevel: 15,
+          costMultiplier: 1.18,
+          nameKey: 'buildings.line_monument.bands.iron.name',
+          descKey: 'buildings.line_monument.bands.iron.desc',
+          spriteId: 'line_monument_iron',
+        },
+      ]
+    ),
     effects: Object.freeze([]),
     iconIdentifier: 'sparkles',
   },
@@ -412,24 +563,51 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.expandTimeReduction',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_survey.bands.bronze.name',
-        descKey: 'buildings.line_survey.bands.bronze.desc',
-        spriteId: 'line_survey_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 6,
-        maxLevel: 10,
-        nameKey: 'buildings.line_survey.bands.iron.name',
-        descKey: 'buildings.line_survey.bands.iron.desc',
-        spriteId: 'line_survey_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      25,
+      [
+        {
+          lane: 'RECRUIT_COST_DISCOUNT',
+          isPrimary: true,
+          ratesByLevel: makeTwoBandRates(0.008, 0.01),
+          labelKey: 'buildings.effects.recruitCostDiscount',
+        },
+        {
+          lane: 'LAND_COST_DISCOUNT',
+          isPrimary: false,
+          ratesByLevel: makeTwoBandRates(0.008, 0.009),
+          labelKey: 'buildings.effects.landCostDiscount',
+        },
+        {
+          lane: 'EXPAND_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeTwoBandRates(0.005, 0.006),
+          labelKey: 'buildings.effects.expandTimeReduction',
+        },
+      ],
+      [
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.12,
+          nameKey: 'buildings.line_survey.bands.bronze.name',
+          descKey: 'buildings.line_survey.bands.bronze.desc',
+          spriteId: 'line_survey_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 6,
+          maxLevel: 10,
+          costMultiplier: 1.12,
+          nameKey: 'buildings.line_survey.bands.iron.name',
+          descKey: 'buildings.line_survey.bands.iron.desc',
+          spriteId: 'line_survey_iron',
+        },
+      ]
+    ),
     effects: Object.freeze([]),
     iconIdentifier: 'scroll',
   },
@@ -475,24 +653,51 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.buildTimeReduction',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_workshop.bands.bronze.name',
-        descKey: 'buildings.line_workshop.bands.bronze.desc',
-        spriteId: 'line_workshop_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 6,
-        maxLevel: 10,
-        nameKey: 'buildings.line_workshop.bands.iron.name',
-        descKey: 'buildings.line_workshop.bands.iron.desc',
-        spriteId: 'line_workshop_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      55,
+      [
+        {
+          lane: 'UPGRADE_TIME_REDUCTION',
+          isPrimary: true,
+          ratesByLevel: makeTwoBandRates(0.01, 0.012),
+          labelKey: 'buildings.effects.upgradeTimeReduction',
+        },
+        {
+          lane: 'UPGRADE_COST_DISCOUNT',
+          isPrimary: false,
+          ratesByLevel: makeTwoBandRates(0.0025, 0.003),
+          labelKey: 'buildings.effects.upgradeCostDiscount',
+        },
+        {
+          lane: 'BUILD_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeTwoBandRates(0.0025, 0.003),
+          labelKey: 'buildings.effects.buildTimeReduction',
+        },
+      ],
+      [
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.22,
+          nameKey: 'buildings.line_workshop.bands.bronze.name',
+          descKey: 'buildings.line_workshop.bands.bronze.desc',
+          spriteId: 'line_workshop_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 6,
+          maxLevel: 10,
+          costMultiplier: 1.22,
+          nameKey: 'buildings.line_workshop.bands.iron.name',
+          descKey: 'buildings.line_workshop.bands.iron.desc',
+          spriteId: 'line_workshop_iron',
+        },
+      ]
+    ),
     effects: Object.freeze([]),
     iconIdentifier: 'hammer',
   },
@@ -526,24 +731,39 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.activeJobSlots',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'BRONZE',
-        minLevel: 1,
-        maxLevel: 1,
-        nameKey: 'buildings.line_council.bands.bronze.name',
-        descKey: 'buildings.line_council.bands.bronze.desc',
-        spriteId: 'line_council_bronze',
-      }),
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 2,
-        maxLevel: 2,
-        nameKey: 'buildings.line_council.bands.iron.name',
-        descKey: 'buildings.line_council.bands.iron.desc',
-        spriteId: 'line_council_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      180,
+      [
+        {
+          lane: 'ACTIVE_JOB_SLOTS',
+          isPrimary: true,
+          ratesByLevel: Object.freeze([1, 1]),
+          labelKey: 'buildings.effects.activeJobSlots',
+        },
+      ],
+      [
+        {
+          bandId: 'BRONZE',
+          era: 'BRONZE_AGE',
+          minLevel: 1,
+          maxLevel: 1,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_council.bands.bronze.name',
+          descKey: 'buildings.line_council.bands.bronze.desc',
+          spriteId: 'line_council_bronze',
+        },
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 2,
+          maxLevel: 2,
+          costMultiplier: 1.24,
+          nameKey: 'buildings.line_council.bands.iron.name',
+          descKey: 'buildings.line_council.bands.iron.desc',
+          spriteId: 'line_council_iron',
+        },
+      ]
+    ),
     functionalUnlocks: Object.freeze([
       Object.freeze({ level: 1, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_bronze_council' }),
       Object.freeze({ level: 2, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_iron_deep' }),
@@ -589,16 +809,35 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.landCostDiscount',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_aqueduct.bands.iron.name',
-        descKey: 'buildings.line_aqueduct.bands.iron.desc',
-        spriteId: 'line_aqueduct_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      160,
+      [
+        {
+          lane: 'ALL_JOB_TIME_REDUCTION',
+          isPrimary: true,
+          ratesByLevel: makeSingleBandRates(0.015, 5),
+          labelKey: 'buildings.effects.allJobTimeReduction',
+        },
+        {
+          lane: 'LAND_COST_DISCOUNT',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.01, 5),
+          labelKey: 'buildings.effects.landCostDiscount',
+        },
+      ],
+      [
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.32,
+          nameKey: 'buildings.line_aqueduct.bands.iron.name',
+          descKey: 'buildings.line_aqueduct.bands.iron.desc',
+          spriteId: 'line_aqueduct_iron',
+        },
+      ]
+    ),
     effects: Object.freeze([]),
     iconIdentifier: 'droplets',
   },
@@ -638,16 +877,35 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         labelKey: 'buildings.effects.recruitCostDiscount',
       }),
     ]),
-    skinBands: Object.freeze([
-      Object.freeze({
-        bandId: 'IRON',
-        minLevel: 1,
-        maxLevel: 5,
-        nameKey: 'buildings.line_guildhouse.bands.iron.name',
-        descKey: 'buildings.line_guildhouse.bands.iron.desc',
-        spriteId: 'line_guildhouse_iron',
-      }),
-    ]),
+    skinBands: buildEraBands(
+      130,
+      [
+        {
+          lane: 'IRON_HEAVY_UPGRADE_DISCOUNT',
+          isPrimary: true,
+          ratesByLevel: makeSingleBandRates(0.02, 5),
+          labelKey: 'buildings.effects.ironHeavyUpgradeDiscount',
+        },
+        {
+          lane: 'RECRUIT_COST_DISCOUNT',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.016, 5),
+          labelKey: 'buildings.effects.recruitCostDiscount',
+        },
+      ],
+      [
+        {
+          bandId: 'IRON',
+          era: 'IRON_AGE',
+          minLevel: 1,
+          maxLevel: 5,
+          costMultiplier: 1.2,
+          nameKey: 'buildings.line_guildhouse.bands.iron.name',
+          descKey: 'buildings.line_guildhouse.bands.iron.desc',
+          spriteId: 'line_guildhouse_iron',
+        },
+      ]
+    ),
     effects: Object.freeze([]),
     iconIdentifier: 'shield',
   },
@@ -748,6 +1006,72 @@ export function getLineTotalEffectAtLevel(
 }
 
 /**
+ * Resolves the active SkinBandSpec plus `(bandEra, levelInBand)` for `(definition, level)`.
+ */
+export function resolveBuildingBandAtLevel(
+  definition: Pick<BuildingDefinition, 'skinBands'>,
+  level: number
+): {
+  readonly band: SkinBandSpec;
+  readonly bandIndex: number;
+  readonly bandEra: CivilizationEra;
+  readonly levelInBand: number;
+} | undefined {
+  const bands = definition.skinBands;
+  if (!Array.isArray(bands) || bands.length === 0) {
+    return undefined;
+  }
+  const safeLevel = typeof level === 'number' && Number.isFinite(level) ? Math.floor(level) : 1;
+  for (let i = 0; i < bands.length; i += 1) {
+    const band = bands[i];
+    if (safeLevel >= band.minLevel && safeLevel <= band.maxLevel) {
+      return {
+        band,
+        bandIndex: i,
+        bandEra: band.era,
+        levelInBand: Math.max(1, safeLevel - band.minLevel + 1),
+      };
+    }
+  }
+  if (safeLevel < bands[0].minLevel) {
+    const first = bands[0];
+    return {
+      band: first,
+      bandIndex: 0,
+      bandEra: first.era,
+      levelInBand: 1,
+    };
+  }
+  const lastIdx = bands.length - 1;
+  const last = bands[lastIdx];
+  return {
+    band: last,
+    bandIndex: lastIdx,
+    bandEra: last.era,
+    levelInBand: Math.max(1, last.maxLevel - last.minLevel + 1),
+  };
+}
+
+/**
+ * Looks up a building's Era band spec by `bandEra`.
+ */
+export function getBuildingBandByEra(
+  definition: Pick<BuildingDefinition, 'skinBands'>,
+  bandEra: CivilizationEra
+): { readonly band: SkinBandSpec; readonly bandIndex: number } | undefined {
+  const bands = definition.skinBands;
+  if (!Array.isArray(bands) || bands.length === 0) {
+    return undefined;
+  }
+  for (let i = 0; i < bands.length; i += 1) {
+    if (bands[i].era === bandEra) {
+      return { band: bands[i], bandIndex: i };
+    }
+  }
+  return undefined;
+}
+
+/**
  * Resolves the active SkinBandSpec for `(definition, level)`.
  * Falls back safely to the closest valid band when level is out of range.
  */
@@ -755,20 +1079,72 @@ export function getBuildingSkinBand(
   definition: Pick<BuildingDefinition, 'skinBands'>,
   level: number
 ): SkinBandSpec | undefined {
-  const bands = definition.skinBands;
-  if (!Array.isArray(bands) || bands.length === 0) {
-    return undefined;
+  return resolveBuildingBandAtLevel(definition, level)?.band;
+}
+
+/**
+ * Returns the marginal effect rate added at `(bandEra, levelInBand)` (1-indexed within that band).
+ */
+export function getBandEffectRate(
+  definition: Pick<BuildingDefinition, 'skinBands' | 'lineEffects'>,
+  bandEra: CivilizationEra,
+  lane: EffectLane,
+  levelInBand: number
+): number {
+  if (!Number.isInteger(levelInBand) || levelInBand < 1) {
+    return 0;
   }
-  const safeLevel = typeof level === 'number' && Number.isFinite(level) ? Math.floor(level) : 1;
-  for (const band of bands) {
-    if (safeLevel >= band.minLevel && safeLevel <= band.maxLevel) {
-      return band;
+  const found = getBuildingBandByEra(definition, bandEra);
+  if (found) {
+    const bandRates = found.band.effectsByLane?.[lane];
+    if (Array.isArray(bandRates) && levelInBand <= bandRates.length) {
+      const val = bandRates[levelInBand - 1];
+      return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : 0;
+    }
+    const globalLv = found.band.minLevel - 1 + levelInBand;
+    const eff = definition.lineEffects?.find((e) => e.lane === lane);
+    return eff ? getLineEffectRateAtLevel(eff, globalLv) : 0;
+  }
+  return 0;
+}
+
+/**
+ * Returns the cumulative effect contribution of a building on `lane` through `(bandEra, levelInBand)`.
+ */
+export function getBandTotalEffect(
+  definition: Pick<BuildingDefinition, 'skinBands' | 'lineEffects'>,
+  bandEra: CivilizationEra,
+  lane: EffectLane,
+  levelInBand: number
+): number {
+  if (!Number.isInteger(levelInBand) || levelInBand < 1) {
+    return 0;
+  }
+  const found = getBuildingBandByEra(definition, bandEra);
+  if (!found || !Array.isArray(definition.skinBands)) {
+    return 0;
+  }
+  const clampedInBand = Math.min(levelInBand, found.band.levelCount);
+  let sum = 0;
+  for (let i = 0; i <= found.bandIndex; i += 1) {
+    const b = definition.skinBands[i];
+    const bandRates = b.effectsByLane?.[lane];
+    const limit = i === found.bandIndex ? clampedInBand : b.levelCount;
+    if (Array.isArray(bandRates)) {
+      for (let k = 0; k < Math.min(limit, bandRates.length); k += 1) {
+        const val = bandRates[k];
+        if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+          sum += val;
+        }
+      }
+    } else {
+      const eff = definition.lineEffects?.find((e) => e.lane === lane);
+      if (eff) {
+        return getLineTotalEffectAtLevel(eff, found.band.minLevel - 1 + clampedInBand);
+      }
     }
   }
-  if (safeLevel < bands[0].minLevel) {
-    return bands[0];
-  }
-  return bands[bands.length - 1];
+  return roundEffectRate(sum);
 }
 
 /**
@@ -827,9 +1203,65 @@ export function getUnlockedFocusFeaturesAndStats(
   return { features, stats, maxLineLevelByDefId };
 }
 
+function resolveBandAnchorCost(
+  definition: Pick<BuildingDefinition, 'baseCost' | 'skinBands'>,
+  bandIndex: number
+): number {
+  const bands = definition.skinBands;
+  if (!Array.isArray(bands) || bandIndex < 0 || bandIndex >= bands.length) {
+    return definition.baseCost;
+  }
+  const explicit = bands[bandIndex].bandBaseCost;
+  if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit > 0) {
+    return explicit;
+  }
+  let anchor = definition.baseCost;
+  for (let i = 0; i < bandIndex; i += 1) {
+    anchor *= Math.pow(bands[i].costMultiplier, Math.max(1, bands[i].levelCount));
+  }
+  return anchor;
+}
+
+/**
+ * Pure calculation of Coins required to upgrade from `(bandEra, levelInBand)` to the next level.
+ * Each Era band uses its own `costMultiplier` and chained `bandBaseCost`, scaling cleanly across many Eras.
+ */
+export function calculateUpgradeCostForBand(
+  definition: Pick<BuildingDefinition, 'baseCost' | 'upgradeCostMultiplier' | 'maxLevel' | 'skinBands'>,
+  bandEra: CivilizationEra,
+  levelInBand: number
+): number {
+  if (
+    !definition ||
+    typeof levelInBand !== 'number' ||
+    !Number.isInteger(levelInBand) ||
+    levelInBand < 1
+  ) {
+    return 0;
+  }
+  const found = getBuildingBandByEra(definition, bandEra);
+  if (!found) {
+    return 0;
+  }
+  const { band, bandIndex } = found;
+  if (levelInBand > band.levelCount) {
+    return 0;
+  }
+  const globalLevel = band.minLevel - 1 + levelInBand;
+  if (globalLevel >= definition.maxLevel) {
+    return 0;
+  }
+  const anchorCost = resolveBandAnchorCost(definition, bandIndex);
+  const rawCost = anchorCost * Math.pow(band.costMultiplier, levelInBand);
+  if (!Number.isFinite(rawCost) || rawCost <= 0) {
+    return 0;
+  }
+  return Math.round(rawCost);
+}
+
 /**
  * Pure calculation of the Coins required to upgrade a building from currentLevel to (currentLevel + 1).
- * Returns 0 if already at or above maxLevel or if parameters are invalid.
+ * Resolves `(bandEra, levelInBand)` from `definition.skinBands` when present, with safe fallback.
  */
 export function calculateUpgradeCost(
   definition: BuildingDefinition,
@@ -845,7 +1277,12 @@ export function calculateUpgradeCost(
     return 0;
   }
 
-  // Cost formula: Math.round(baseCost * (upgradeCostMultiplier ^ currentLevel))
+  const resolved = resolveBuildingBandAtLevel(definition, currentLevel);
+  if (resolved) {
+    return calculateUpgradeCostForBand(definition, resolved.bandEra, resolved.levelInBand);
+  }
+
+  // Fallback for minimal mock definitions without skinBands
   const rawCost = definition.baseCost * Math.pow(definition.upgradeCostMultiplier, currentLevel);
   if (!Number.isFinite(rawCost) || rawCost <= 0) {
     return 0;

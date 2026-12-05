@@ -5,6 +5,8 @@ import { renderToString } from 'react-dom/server';
 import { StatsView } from '../../src/ui/components/StatsView.tsx';
 import { PopupShell } from '../../src/App.tsx';
 import {
+  ERA_PRODUCTIVITY_STAT_ID,
+  IRON_MASTERY_STAT_ID,
   STREAK_ANALYSIS_STAT_ID,
   getUnlockingBuildingDefinition,
   hasFocusStatUnlock,
@@ -35,12 +37,12 @@ const enT = (key: Parameters<typeof translate>[1], params?: Parameters<typeof tr
 const viT = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
   translate('vi', key, params);
 
-function makeBuilding(definitionId: string, id = 'b-1'): BuildingInstance {
+function makeBuilding(definitionId: string, id = 'b-1', level = 1): BuildingInstance {
   return {
     id,
     definitionId,
     position: { x: 0, y: 0 },
-    level: 1,
+    level,
     placedAt: 1700000000000,
   };
 }
@@ -109,34 +111,50 @@ test('Stage 5c Stats Period Navigation: steps across year boundaries, clamps str
   assert.equal(yearMonthsToBars(yearSum, '2026-11', viT).length, 12);
 });
 
-test('Stage 5c Focus Stat Unlock: checks FOCUS_STAT_UNLOCK catalog effect for Elder Hut', () => {
+test('Stage 5c Focus Stat Unlock: checks FOCUS_STAT_UNLOCK catalog effect for Wisdom Archive levels (Lv.1 / Lv.6 / Lv.11)', () => {
   const unlockDef = getUnlockingBuildingDefinition(STREAK_ANALYSIS_STAT_ID);
   assert.ok(unlockDef);
-  assert.equal(unlockDef.id, 'stone_age_elder_hut');
+  assert.equal(unlockDef.id, 'line_wisdom');
 
   assert.equal(hasFocusStatUnlock([], STREAK_ANALYSIS_STAT_ID), false);
   assert.equal(
-    hasFocusStatUnlock([makeBuilding('stone_age_campfire')], STREAK_ANALYSIS_STAT_ID),
+    hasFocusStatUnlock([makeBuilding('line_hearth')], STREAK_ANALYSIS_STAT_ID),
     false
   );
   assert.equal(
-    hasFocusStatUnlock([makeBuilding('stone_age_elder_hut')], STREAK_ANALYSIS_STAT_ID),
+    hasFocusStatUnlock([makeBuilding('line_wisdom', 'b-w1', 1)], STREAK_ANALYSIS_STAT_ID),
+    true
+  );
+  assert.equal(
+    hasFocusStatUnlock([makeBuilding('line_wisdom', 'b-w1', 5)], ERA_PRODUCTIVITY_STAT_ID),
+    false
+  );
+  assert.equal(
+    hasFocusStatUnlock([makeBuilding('line_wisdom', 'b-w1', 6)], ERA_PRODUCTIVITY_STAT_ID),
+    true
+  );
+  assert.equal(
+    hasFocusStatUnlock([makeBuilding('line_wisdom', 'b-w1', 10)], IRON_MASTERY_STAT_ID),
+    false
+  );
+  assert.equal(
+    hasFocusStatUnlock([makeBuilding('line_wisdom', 'b-w1', 11)], IRON_MASTERY_STAT_ID),
     true
   );
 });
 
-test('Stage 5c StatsView SSR: renders Day, Month, Year panels cleanly without NaN and gates Focus Streak by Elder Hut in EN & VI', () => {
+test('Stage 5c StatsView SSR: renders Day, Month, Year panels cleanly without NaN and gates Focus Streak by Wisdom Line in EN & VI', () => {
   const today = '2026-11-18';
   const records: Record<string, DailyStatRecord> = buildSimulatedDailyStats(today);
 
-  // 1. Day tab with Elder's Hut NOT built (locked streak)
+  // 1. Day tab with Wisdom NOT built (locked streak)
   const dayLockedEn = renderToString(
     React.createElement(
       I18nProvider,
       { locale: 'en' },
       React.createElement(StatsView, {
         todayStats: records[today],
-        buildings: [makeBuilding('stone_age_campfire')],
+        buildings: [makeBuilding('line_hearth')],
         initialAllDailyStats: records,
         initialPeriod: 'day',
         todayOverride: today,
@@ -160,7 +178,7 @@ test('Stage 5c StatsView SSR: renders Day, Month, Year panels cleanly without Na
       { locale: 'vi' },
       React.createElement(StatsView, {
         todayStats: records[today],
-        buildings: [makeBuilding('stone_age_elder_hut')],
+        buildings: [makeBuilding('line_wisdom', 'b-w1', 1)],
         initialAllDailyStats: records,
         initialPeriod: 'day',
         todayOverride: today,
@@ -199,7 +217,7 @@ test('Stage 5c StatsView SSR: renders Day, Month, Year panels cleanly without Na
       { locale: 'en' },
       React.createElement(StatsView, {
         todayStats: records[today],
-        buildings: [makeBuilding('stone_age_elder_hut')],
+        buildings: [makeBuilding('line_wisdom', 'b-w1', 1)],
         initialAllDailyStats: records,
         initialPeriod: 'year',
         initialPeriodKey: '2026',
@@ -212,7 +230,7 @@ test('Stage 5c StatsView SSR: renders Day, Month, Year panels cleanly without Na
   assert.ok(yearEn.includes('data-testid="stats-year-best-month"'));
   assert.equal((yearEn.match(/data-bar-key="/g) ?? []).length, 12);
 
-  // 5. Locked VI hint shows localized Lều Trưởng lão
+  // 5. Locked VI hint shows localized Lều Trưởng Lão
   const lockedVi = renderToString(
     React.createElement(
       I18nProvider,
@@ -225,7 +243,7 @@ test('Stage 5c StatsView SSR: renders Day, Month, Year panels cleanly without Na
       })
     )
   );
-  assert.ok(lockedVi.includes('Lều Trưởng lão'));
+  assert.ok(lockedVi.includes('Lều Trưởng Lão'));
   assert.ok(lockedVi.includes('data-unlocked="false"'));
 });
 
@@ -255,7 +273,7 @@ test('Stage 5c PopupShell & Simulator: passes civBuildings to StatsView and GET_
       isBlockingActive: false,
       isSessionActive: false,
       civEra: 'STONE_AGE',
-      civBuildings: [makeBuilding('stone_age_elder_hut')],
+      civBuildings: [makeBuilding('line_wisdom')],
       settings: { soundEnabled: false, notificationsEnabled: true, language: 'en' },
       isLoading: false,
       activeTab: 'stats',

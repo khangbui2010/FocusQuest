@@ -27,7 +27,7 @@ import { applyDurationDiscount } from '../../../core/civilization/villagerBuffs.
 import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon, VillagerRole } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
-import { formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 
 export interface LandExpansionModalProps {
@@ -113,8 +113,8 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
           current: playerLevel,
         })
       : t('civ.expand.reasonInsufficientCoins', {
-          cost: evaluation.cost,
-          balance: formatRewardAmount(playerCoins),
+          cost: formatCompactCoins(evaluation.cost),
+          balance: formatCompactCoins(playerCoins),
         })
     : !hasEnoughCrew
     ? t('civ.expand.reasonNotEnoughVillagers', {
@@ -197,7 +197,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                         className="line-through text-slate-400 dark:text-slate-500 font-normal"
                       >
                         {t('civ.expand.costValue', {
-                          cost: formatRewardAmount(evaluation.baseCost),
+                          cost: formatCompactCoins(evaluation.baseCost),
                         })}
                       </span>
                       <span
@@ -211,7 +211,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                     </>
                   )}
                   <span>
-                    {t('civ.expand.costValue', { cost: formatRewardAmount(evaluation.cost) })}
+                    {t('civ.expand.costValue', { cost: formatCompactCoins(evaluation.cost) })}
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
@@ -302,7 +302,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
-                {t('civ.expand.costValue', { cost: formatRewardAmount(playerCoins) })}
+                {t('civ.expand.costValue', { cost: formatCompactCoins(playerCoins) })}
               </span>
             </div>
           </div>

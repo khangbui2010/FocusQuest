@@ -25,7 +25,7 @@ import { SpriteGallery } from '../../src/ui/components/civilization/SpriteGaller
 import { MapGridView } from '../../src/ui/components/civilization/MapGridView.tsx';
 import { FocusSceneArea } from '../../src/ui/components/FocusSceneArea.tsx';
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
-import { BRONZE_AGE_BUILDING_DEFINITIONS } from '../../src/core/civilization/buildingCatalog.ts';
+import { UNIFIED_BUILDING_LINES } from '../../src/core/civilization/buildingCatalog.ts';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -239,15 +239,32 @@ test('Milestone 5G-2 UI & Preview: #sprites, MapGridView, FocusSceneArea, and Ir
   assert.equal(galleryHtml.includes('Tile #88'), false);
   assert.equal(galleryHtml.includes('Tile #86'), false);
 
-  // Verify MapGridView renders all 10 Bronze buildings + Stone/Bronze/Iron villagers cleanly
+  // Verify MapGridView renders unified Bronze-band buildings + all 10 Bronze sprite matrices + Stone/Bronze/Iron villagers cleanly
   const baseCiv = createInitialCivilizationState();
-  const placedBuildings = BRONZE_AGE_BUILDING_DEFINITIONS.map((def, idx) => ({
-    id: `b_${def.id}`,
-    definitionId: def.id,
-    position: { x: (idx % 4) * 5, y: Math.floor(idx / 4) * 4 },
-    level: 1,
-    placedAt: 100 + idx,
-  }));
+  const unifiedShowcase = [
+    { id: 'u_prov', definitionId: 'line_provisions', level: 6, position: { x: 0, y: 0 }, placedAt: 100 }, // bronze_market_stall
+    { id: 'u_dwel', definitionId: 'line_dwelling', level: 6, position: { x: 3, y: 0 }, placedAt: 101 }, // bronze_irrigated_field
+    { id: 'u_wis', definitionId: 'line_wisdom', level: 6, position: { x: 7, y: 0 }, placedAt: 102 }, // bronze_apiary
+    { id: 'u_surv', definitionId: 'line_survey', level: 1, position: { x: 10, y: 0 }, placedAt: 103 }, // bronze_scribe_hall
+    { id: 'u_work', definitionId: 'line_workshop', level: 1, position: { x: 0, y: 4 }, placedAt: 104 }, // bronze_craft_workshop
+    { id: 'u_coun', definitionId: 'line_council', level: 1, position: { x: 4, y: 4 }, placedAt: 105 }, // bronze_town_hall
+  ];
+  const remainingSpriteIds = [
+    'bronze_forge',
+    'bronze_grain_silo',
+    'bronze_watchtower',
+    'bronze_longhouse',
+  ];
+  const placedBuildings = [
+    ...unifiedShowcase,
+    ...remainingSpriteIds.map((spriteId, idx) => ({
+      id: `b_${spriteId}`,
+      definitionId: spriteId,
+      position: { x: idx * 4, y: 8 },
+      level: 1,
+      placedAt: 200 + idx,
+    })),
+  ];
 
   const mapHtml = renderToString(
     React.createElement(
@@ -278,6 +295,7 @@ test('Milestone 5G-2 UI & Preview: #sprites, MapGridView, FocusSceneArea, and Ir
       })
     )
   );
+  assert.equal(UNIFIED_BUILDING_LINES.length, 10);
   for (const id of BRONZE_AGE_BUILDING_IDS) {
     assert.ok(mapHtml.includes(`data-sprite-id="${id}"`), `Map missing Bronze sprite ${id}`);
   }

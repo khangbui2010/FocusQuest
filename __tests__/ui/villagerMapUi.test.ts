@@ -205,7 +205,7 @@ test('BuildingCatalogPanel & FocusSceneArea SSR (Villager V2): Cave shows 1/1 li
 
   assert.ok(catHtml.includes('Max Lv. 5'));
   assert.ok(catHtml.includes('Build Limit: 1/1'));
-  assert.ok(catHtml.includes('Houses +2 villagers / Lv (Max 1 Cave)'));
+  assert.ok(catHtml.includes('Housing Capacity +2'));
 
   const sceneHtml = renderToString(
     React.createElement(
@@ -228,7 +228,7 @@ test('BuildingCatalogPanel & FocusSceneArea SSR (Villager V2): Cave shows 1/1 li
     )
   );
 
-  assert.ok(sceneHtml.includes('data-testid="scene-building-stone_age_study_cave"'));
+  assert.ok(sceneHtml.includes('data-testid="scene-building-line_dwelling"'));
   assert.ok(sceneHtml.includes('width="48"') && sceneHtml.includes('height="48"'));
 });
 

@@ -20,7 +20,7 @@ import {
   getEraAdvanceRequirements,
 } from '../../../core/civilization/eraRules.ts';
 import { EraAdvanceStatusResponseData } from '../../../types/messages.ts';
-import { formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import {
   getLocalizedBuildingName,
   getLocalizedEraName,
@@ -152,8 +152,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
     }
     if (check.id === 'fee_coins') {
       return t('civ.era.coinsPair', {
-        current: formatRewardAmount(check.current),
-        required: formatRewardAmount(check.required),
+        current: formatCompactCoins(check.current),
+        required: formatCompactCoins(check.required),
       });
     }
     return t('civ.era.countPair', {
@@ -269,7 +269,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 {t('civ.era.successSubtext', {
                   era: getLocalizedEraName(locale, successEra),
-                  cost: formatRewardAmount(paidFeeCoins ?? feeCoins),
+                  cost: formatCompactCoins(paidFeeCoins ?? feeCoins),
                 })}
               </p>
             </div>
@@ -464,7 +464,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                         {t('civ.era.confirmWarning', {
                           fromEra: currentEraLabel,
                           targetEra: nextEraLabel,
-                          cost: formatRewardAmount(feeCoins),
+                          cost: formatCompactCoins(feeCoins),
                         })}
                       </p>
                     </div>
@@ -489,7 +489,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                     >
                       {isSubmitting
                         ? t('civ.era.confirmingBtn')
-                        : t('civ.era.confirmBtn', { cost: formatRewardAmount(feeCoins) })}
+                        : t('civ.era.confirmBtn', { cost: formatCompactCoins(feeCoins) })}
                     </button>
                   </div>
                 </div>

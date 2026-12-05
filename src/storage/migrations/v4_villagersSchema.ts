@@ -58,6 +58,7 @@ function getV4LegacyCaveDefinition(): BuildingDefinition | undefined {
     baseCost: legacySpec?.baseCost ?? 12,
     upgradeCostMultiplier: legacySpec?.upgradeCostMultiplier ?? 1.75,
     maxLevel: legacySpec?.maxLevel ?? 5,
+    skinBands: undefined,
   };
 }
 

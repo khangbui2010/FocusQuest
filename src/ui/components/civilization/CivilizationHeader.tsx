@@ -1,7 +1,7 @@
 import React from 'react';
 import { Coins, Clock, TrendingUp, Hammer, Compass, X, Users, ChevronRight } from 'lucide-react';
 import { BuildingDefinition } from '../../../core/civilization/buildingTypes.ts';
-import { formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import { getLocalizedBuildingName, getLocalizedEraName } from '../../utils/buildingI18n.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 
@@ -60,7 +60,7 @@ export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
   const hasBonus = activeBonusRate > 0;
   const isEraReady = eraAdvanceEligible && eraAdvanceEnabled;
   const placingBuildingName = selectedBuildingDef
-    ? getLocalizedBuildingName(locale, selectedBuildingDef, selectedBuildingDef.name)
+    ? getLocalizedBuildingName(locale, selectedBuildingDef, selectedBuildingDef.name, 1)
     : '';
 
   return (
@@ -123,7 +123,7 @@ export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
           <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums flex-wrap">
             <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-medium">
               <Coins className="w-3 h-3 text-amber-500 shrink-0" />
-              <span>{formatRewardAmount(focusCoins)}</span>
+              <span>{formatCompactCoins(focusCoins)}</span>
             </span>
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
             <span

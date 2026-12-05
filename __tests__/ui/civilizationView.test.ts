@@ -36,15 +36,15 @@ test('Civilization Client: getCivilizationState returns initial Stone Age state'
 });
 
 test('Civilization Client: placeBuildingClient validates placement, deducts coins and updates grid', async () => {
-  // 1. Place campfire (4 coins, 1x1 footprint) at (2, 2)
+  // 1. Place line_hearth / Campfire (2 coins, 1x1 footprint) at (2, 2)
   const placeRes = await placeBuildingClient({
-    buildingDefinitionId: 'stone_age_campfire',
+    buildingDefinitionId: 'line_hearth',
     position: { x: 2, y: 2 },
   });
 
   assert.equal(placeRes.success, true);
   assert.ok(placeRes.data);
-  assert.equal(placeRes.data.building.definitionId, 'stone_age_campfire');
+  assert.equal(placeRes.data.building.definitionId, 'line_hearth');
   assert.equal(placeRes.data.building.position.x, 2);
   assert.equal(placeRes.data.building.position.y, 2);
   assert.equal(placeRes.data.building.level, 1);
@@ -53,7 +53,7 @@ test('Civilization Client: placeBuildingClient validates placement, deducts coin
 
   // 2. Placing another building at (2, 2) must fail due to collision
   const collisionRes = await placeBuildingClient({
-    buildingDefinitionId: 'stone_age_campfire',
+    buildingDefinitionId: 'line_hearth',
     position: { x: 2, y: 2 },
   });
   assert.equal(collisionRes.success, false);
@@ -61,22 +61,22 @@ test('Civilization Client: placeBuildingClient validates placement, deducts coin
 
   // 3. Placing out of bounds or outside territory must fail
   const oobRes = await placeBuildingClient({
-    buildingDefinitionId: 'stone_age_campfire',
+    buildingDefinitionId: 'line_hearth',
     position: { x: 50, y: 50 },
   });
   assert.equal(oobRes.success, false);
 
-  // 4. Removing the building frees the cell and refunds 50% (2 Coins)
+  // 4. Removing the building frees the cell and refunds 50% (1 Coin)
   const removeRes = await removeBuildingClient({
     buildingInstanceId: placedId,
   });
   assert.equal(removeRes.success, true);
   assert.equal(removeRes.data?.removedBuildingId, placedId);
-  assert.equal(removeRes.data?.refundedCoins, 2);
+  assert.equal(removeRes.data?.refundedCoins, 1);
 
   // 5. Placing at (2, 2) succeeds again now that cell is freed
   const replaceRes = await placeBuildingClient({
-    buildingDefinitionId: 'stone_age_campfire',
+    buildingDefinitionId: 'line_hearth',
     position: { x: 2, y: 2 },
   });
   assert.equal(replaceRes.success, true);
@@ -102,7 +102,7 @@ test('Civilization Client: expandLandClient requires origin, deducts Coins, enfo
         ...baseState.buildings,
         {
           id: 'cave_cv_seed',
-          definitionId: 'stone_age_study_cave',
+          definitionId: 'line_dwelling',
           position: { x: 4, y: 4 },
           level: 1,
           placedAt: 1,
@@ -129,7 +129,7 @@ test('Civilization Client: expandLandClient requires origin, deducts Coins, enfo
         ...baseState.buildings,
         {
           id: 'cave_cv_seed',
-          definitionId: 'stone_age_study_cave',
+          definitionId: 'line_dwelling',
           position: { x: 4, y: 4 },
           level: 1,
           placedAt: 1,
@@ -143,7 +143,7 @@ test('Civilization Client: expandLandClient requires origin, deducts Coins, enfo
     assert.equal(expandEast.success, true, `Expected expandEast success, got ${expandEast.error}`);
     assert.ok(expandEast.data);
     assert.equal(expandEast.data.cost, 30);
-    assert.equal(expandEast.data.economy.focusCoins, 86);
+    assert.equal(expandEast.data.economy.focusCoins, 88);
     assert.equal(expandEast.data.job?.kind, 'expand');
     assert.equal(expandEast.data.job?.status, 'ACTIVE');
     assert.equal(expandEast.data.civilizationState.grid.chunks.length, initialChunks);
@@ -192,7 +192,7 @@ test('Civilization UI: CivilizationHeader renders Stone Age era, coins, focus, a
 });
 
 test('Civilization UI: CivilizationHeader in placement mode displays active banner and cancel button', () => {
-  const campfireDef = getBuildingDefinition('stone_age_campfire')!;
+  const campfireDef = getBuildingDefinition('line_hearth')!;
   const html = renderToString(
     React.createElement(CivilizationHeader, {
       era: 'STONE_AGE',
@@ -247,15 +247,16 @@ test('Civilization UI: BuildingCatalogPanel renders definitions, costs, and unlo
   );
 
   assert.ok(html.includes('Building Catalog'), 'must render title');
-  assert.ok(html.includes('Campfire'), 'must render campfire');
-  assert.ok(html.includes('Standing Stone'), 'must render standing stone');
-  assert.ok(html.includes('Rock Shelter'), 'must render rock shelter');
-  assert.ok(html.includes('Foraging Post'), 'must render foraging post');
-  assert.ok(html.includes('Primitive Granary'), 'must render primitive granary');
-  // Granary requires Lv. 2, so at playerLevel 1 it should show Lv. 2 requirement
+  assert.ok(html.includes('Campfire'), 'must render Campfire (line_hearth)');
+  assert.ok(html.includes('Standing Stone'), 'must render Standing Stone (line_monument)');
+  assert.ok(html.includes('Rock Shelter'), 'must render Rock Shelter (line_dwelling)');
+  assert.ok(html.includes("Elder&#x27;s Hut") || html.includes("Elder's Hut"), 'must render Elder Hut (line_wisdom)');
+  assert.ok(html.includes('Stilt Granary'), 'must render Stilt Granary (line_provisions)');
+  // Elder's Hut requires Lv. 2, so at playerLevel 1 it should show Lv. 2 requirement
   assert.ok(html.includes('Lv. 2'), 'must show level unlock requirement');
-  assert.ok(html.includes('Build Limit: 0/3'), 'must show 0/3 limit badge for Campfire/Totem');
+  assert.ok(html.includes('Build Limit: 0/3'), 'must show 0/3 limit badge for Hearth/Monument');
   assert.ok(html.includes('Build Limit: 0/2'), 'must show 0/2 limit badge for Elder Hut');
+  assert.ok(html.includes('Build Limit: 0/4'), 'must show 0/4 limit badge for Granary Platform');
 
   const cappedHtml = renderToString(
     React.createElement(BuildingCatalogPanel, {
@@ -265,14 +266,14 @@ test('Civilization UI: BuildingCatalogPanel renders definitions, costs, and unlo
       playerCoins: 500,
       lifetimeFocusMinutes: 500,
       placedBuildings: [
-        { id: 'c1', definitionId: 'stone_age_campfire', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
-        { id: 'c2', definitionId: 'stone_age_campfire', position: { x: 1, y: 0 }, level: 1, placedAt: 2 },
-        { id: 'c3', definitionId: 'stone_age_campfire', position: { x: 2, y: 0 }, level: 1, placedAt: 3 },
-        { id: 't1', definitionId: 'stone_age_totem', position: { x: 3, y: 0 }, level: 1, placedAt: 4 },
-        { id: 't2', definitionId: 'stone_age_totem', position: { x: 4, y: 0 }, level: 1, placedAt: 5 },
-        { id: 't3', definitionId: 'stone_age_totem', position: { x: 5, y: 0 }, level: 1, placedAt: 6 },
-        { id: 'e1', definitionId: 'stone_age_elder_hut', position: { x: 0, y: 2 }, level: 1, placedAt: 7 },
-        { id: 'e2', definitionId: 'stone_age_elder_hut', position: { x: 2, y: 2 }, level: 1, placedAt: 8 },
+        { id: 'c1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
+        { id: 'c2', definitionId: 'line_hearth', position: { x: 1, y: 0 }, level: 1, placedAt: 2 },
+        { id: 'c3', definitionId: 'line_hearth', position: { x: 2, y: 0 }, level: 1, placedAt: 3 },
+        { id: 't1', definitionId: 'line_monument', position: { x: 3, y: 0 }, level: 1, placedAt: 4 },
+        { id: 't2', definitionId: 'line_monument', position: { x: 4, y: 0 }, level: 1, placedAt: 5 },
+        { id: 't3', definitionId: 'line_monument', position: { x: 5, y: 0 }, level: 1, placedAt: 6 },
+        { id: 'e1', definitionId: 'line_wisdom', position: { x: 0, y: 2 }, level: 1, placedAt: 7 },
+        { id: 'e2', definitionId: 'line_wisdom', position: { x: 2, y: 2 }, level: 1, placedAt: 8 },
       ],
       onSelectBuilding: () => {},
     })
@@ -299,11 +300,11 @@ test('Civilization UI: BuildingCatalogPanel returns null when isOpen is false', 
 });
 
 test('Civilization UI: BuildingDetailsModal renders building information, Stage 5C-1 upgrade section and demolish action', () => {
-  const htmlDecor = renderToString(
+  const htmlHearth = renderToString(
     React.createElement(BuildingDetailsModal, {
       building: {
         id: 'test_bld_1',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 3, y: 4 },
         level: 1,
         placedAt: 1700000000000,
@@ -317,20 +318,18 @@ test('Civilization UI: BuildingDetailsModal renders building information, Stage 
     })
   );
 
-  assert.ok(htmlDecor.includes('Campfire'), 'must display building name');
-  assert.ok(htmlDecor.includes('(3, 4)'), 'must display position');
-  assert.ok(htmlDecor.includes('Demolish Building'), 'must display demolish action');
-  assert.ok(htmlDecor.includes('Fixed effect · Cannot be upgraded'), 'decorative building must remain non-upgradeable');
-  assert.ok(
-    htmlDecor.includes('Can&#x27;t Upgrade') || htmlDecor.includes("Can't Upgrade"),
-    'decorative upgrade button must show Can\'t Upgrade'
-  );
+  assert.ok(htmlHearth.includes('Campfire'), 'must display building name');
+  assert.ok(htmlHearth.includes('(3, 4)'), 'must display position');
+  assert.ok(htmlHearth.includes('Demolish Building'), 'must display demolish action');
+  assert.ok(htmlHearth.includes('data-testid="building-multi-lane-effects"'), 'must display multi-lane effects');
+  assert.ok(htmlHearth.includes('data-testid="building-skin-bands-preview"'), 'must display 3-band visual preview');
+  assert.ok(htmlHearth.includes('Next Lv. 2 · Cost: 2 Coins'), 'hearth Lv.1->2 must display next level and cost');
 
   const htmlEcon = renderToString(
     React.createElement(BuildingDetailsModal, {
       building: {
         id: 'test_bld_econ',
-        definitionId: 'stone_age_foraging_post',
+        definitionId: 'line_provisions',
         position: { x: 0, y: 0 },
         level: 1,
         placedAt: 1700000000000,
@@ -345,8 +344,8 @@ test('Civilization UI: BuildingDetailsModal renders building information, Stage 
     })
   );
 
-  assert.ok(htmlEcon.includes('Next Lv. 2 · Cost: 24 Coins'), 'must display next level and cost');
-  assert.ok(htmlEcon.includes('+2% → +4% CoinBonus'), 'must preview CoinBonus delta');
+  assert.ok(htmlEcon.includes('Next Lv. 2 · Cost: 10 Coins'), 'must display next level and cost');
+  assert.ok(htmlEcon.includes('+6.5% → +13.5% CoinBonus'), 'must preview CoinBonus delta');
   assert.ok(htmlEcon.includes('>Upgrade<'), 'must display enabled Upgrade button');
 });
 

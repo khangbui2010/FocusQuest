@@ -64,16 +64,18 @@ test('5C-3 UI: BuildingCatalogPanel gates IRON_AGE tab strictly behind IRON_AGE 
     );
     assert.ok(ironHtml.includes('data-testid="catalog-era-tab-IRON_AGE"'));
     assert.ok(ironHtml.includes('grid-cols-3'));
+    assert.ok(ironHtml.includes('data-testid="catalog-card-line_aqueduct"'));
+    assert.ok(ironHtml.includes('data-testid="catalog-card-line_guildhouse"'));
     assertNoRawI18nKeys(ironHtml, `BuildingCatalogPanel(IRON_AGE:${locale})`);
   }
 });
 
-test('5C-3 UI: BuildingDetailsModal renders Iron Hall recruitment, Metallurgist discount, demolish guard, Senate/Archive effects & Cave Iron buffs', () => {
-  const ironHall: BuildingInstance = {
-    id: 'ih_1',
-    definitionId: 'iron_hall',
+test('5C-3 UI: BuildingDetailsModal renders Dwelling Iron tier tab, buff summary, demolish guard, Senate/Archive effects & Cave Iron buffs', () => {
+  const ironDwelling: BuildingInstance = {
+    id: 'dw_11',
+    definitionId: 'line_dwelling',
     position: { x: 0, y: 0 },
-    level: 2,
+    level: 11,
     placedAt: 1_760_000_000_000,
   };
   const ironVillagers = [
@@ -86,7 +88,7 @@ test('5C-3 UI: BuildingDetailsModal renders Iron Hall recruitment, Metallurgist 
     const hallHtml = renderWithLocale(
       locale,
       React.createElement(BuildingDetailsModal, {
-        building: ironHall,
+        building: ironDwelling,
         onClose: () => {},
         onRemove: async () => {},
         onUpgrade: async () => {},
@@ -97,23 +99,22 @@ test('5C-3 UI: BuildingDetailsModal renders Iron Hall recruitment, Metallurgist 
         ironVillagers,
       })
     );
-    assert.ok(hallHtml.includes('data-testid="iron-hall-village-section"'));
-    assert.ok(hallHtml.includes('data-testid="iron-hall-capacity-counter"'));
-    assert.ok(hallHtml.includes('data-testid="iron-hall-buff-summary"'));
+    assert.ok(hallHtml.includes('data-testid="dwelling-tier-tabs"'));
+    assert.ok(hallHtml.includes('data-testid="dwelling-tier-tab-IRON"'));
     assert.ok(hallHtml.includes('data-testid="iron-hall-upgrade-slots-preview"'));
-    assert.ok(hallHtml.includes('data-testid="recruit-base-cost-strike"'));
-    assert.ok(hallHtml.includes('data-testid="recruit-discount-badge"'));
+    assert.ok(hallHtml.includes('data-testid="villager-buff-summary"'));
     assert.ok(hallHtml.includes('data-testid="demolish-blocked-iron-villagers-hint"'));
-    assertNoRawI18nKeys(hallHtml, `BuildingDetailsModal(iron_hall:${locale})`);
+    assert.ok(hallHtml.includes('data-testid="demolish-blocked-dwelling-hint"'));
+    assertNoRawI18nKeys(hallHtml, `BuildingDetailsModal(line_dwelling_iron:${locale})`);
 
     const senateHtml = renderWithLocale(
       locale,
       React.createElement(BuildingDetailsModal, {
         building: {
           id: 'sen_1',
-          definitionId: 'iron_senate',
+          definitionId: 'line_council',
           position: { x: 0, y: 0 },
-          level: 1,
+          level: 2,
           placedAt: 1_760_000_000_000,
         },
         onClose: () => {},
@@ -123,28 +124,32 @@ test('5C-3 UI: BuildingDetailsModal renders Iron Hall recruitment, Metallurgist 
       })
     );
     assert.ok(senateHtml.includes(locale === 'en' ? '60m, 90m' : '60p, 90p'));
-    assertNoRawI18nKeys(senateHtml, `BuildingDetailsModal(iron_senate:${locale})`);
+    assertNoRawI18nKeys(senateHtml, `BuildingDetailsModal(line_council_lv2:${locale})`);
 
-    const caveHtml = renderWithLocale(
+    const dwellingHtml = renderWithLocale(
       locale,
       React.createElement(BuildingDetailsModal, {
         building: {
-          id: 'cave_1',
-          definitionId: 'stone_age_study_cave',
+          id: 'dw_10',
+          definitionId: 'line_dwelling',
           position: { x: 0, y: 0 },
-          level: 5,
+          level: 10,
           placedAt: 1_760_000_000_000,
         },
         onClose: () => {},
         onRemove: async () => {},
         onUpgrade: async () => {},
         onRecruitVillager: async () => {},
+        playerLevel: 35,
+        playerCoins: 5000,
         currentEra: 'IRON_AGE',
         ironVillagers,
       })
     );
-    assert.ok(caveHtml.includes('data-testid="villager-buff-summary"'));
-    assertNoRawI18nKeys(caveHtml, `BuildingDetailsModal(cave:${locale})`);
+    assert.ok(dwellingHtml.includes('data-testid="dwelling-tier-tabs"'));
+    assert.ok(dwellingHtml.includes('data-testid="iron-hall-upgrade-slots-preview"'));
+    assert.ok(dwellingHtml.includes('data-testid="villager-buff-summary"'));
+    assertNoRawI18nKeys(dwellingHtml, `BuildingDetailsModal(dwelling_lv10:${locale})`);
   }
 });
 
@@ -209,10 +214,10 @@ test('5C-3 UI: LandExpansionModal, DurationPresetChips, StatsView, RewardHelpMod
         },
         buildings: [
           {
-            id: 'ica_1',
-            definitionId: 'iron_chronicle_archive',
+            id: 'wis_11',
+            definitionId: 'line_wisdom',
             position: { x: 0, y: 0 },
-            level: 1,
+            level: 11,
             placedAt: 10,
           },
         ],
@@ -262,8 +267,8 @@ test('5C-3 UI: LandExpansionModal, DurationPresetChips, StatsView, RewardHelpMod
           eligible: false,
           feeCoins: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins,
           checks: [
-            { id: 'player_level', current: 20, required: 27, met: false },
-            { id: 'fee_coins', current: 2000, required: 2000, met: true },
+            { id: 'total_focus_minutes', current: 1500, required: 2100, met: false },
+            { id: 'fee_coins', current: 12000, required: 12000, met: true },
           ],
         },
         onClose: () => {},
@@ -282,7 +287,7 @@ test('5C-3 UI: LandExpansionModal, DurationPresetChips, StatsView, RewardHelpMod
         onClose: () => {},
         onAdvanceEra: async () => {},
         successEra: 'IRON_AGE',
-        paidFeeCoins: 2000,
+        paidFeeCoins: 12000,
       })
     );
     assert.ok(

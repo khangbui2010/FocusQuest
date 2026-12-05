@@ -187,9 +187,14 @@ export const StatsView: React.FC<StatsViewProps> = ({
     effectiveJobs
   );
   const unlockingBuildingDef = getUnlockingBuildingDefinition(STREAK_ANALYSIS_STAT_ID);
+  const streakUnlockLevel =
+    unlockingBuildingDef?.functionalUnlocks?.find((u) => u.unlockId === STREAK_ANALYSIS_STAT_ID)
+      ?.level ?? 1;
   const unlockingBuildingName = getLocalizedBuildingName(
     locale,
-    unlockingBuildingDef ?? 'line_wisdom'
+    unlockingBuildingDef ?? 'line_wisdom',
+    undefined,
+    streakUnlockLevel
   );
   const isProductivityUnlocked = hasFocusStatUnlock(
     effectiveBuildings,
@@ -197,9 +202,14 @@ export const StatsView: React.FC<StatsViewProps> = ({
     effectiveJobs
   );
   const productivityBuildingDef = getUnlockingBuildingDefinition(ERA_PRODUCTIVITY_STAT_ID);
+  const productivityUnlockLevel =
+    productivityBuildingDef?.functionalUnlocks?.find((u) => u.unlockId === ERA_PRODUCTIVITY_STAT_ID)
+      ?.level ?? 6;
   const productivityBuildingName = getLocalizedBuildingName(
     locale,
-    productivityBuildingDef ?? 'line_wisdom'
+    productivityBuildingDef ?? 'line_wisdom',
+    undefined,
+    productivityUnlockLevel
   );
   const isIronMasteryUnlocked = hasFocusStatUnlock(
     effectiveBuildings,
@@ -207,9 +217,14 @@ export const StatsView: React.FC<StatsViewProps> = ({
     effectiveJobs
   );
   const ironMasteryBuildingDef = getUnlockingBuildingDefinition(IRON_MASTERY_STAT_ID);
+  const ironMasteryUnlockLevel =
+    ironMasteryBuildingDef?.functionalUnlocks?.find((u) => u.unlockId === IRON_MASTERY_STAT_ID)
+      ?.level ?? 11;
   const ironMasteryBuildingName = getLocalizedBuildingName(
     locale,
-    ironMasteryBuildingDef ?? 'line_wisdom'
+    ironMasteryBuildingDef ?? 'line_wisdom',
+    undefined,
+    ironMasteryUnlockLevel
   );
   const eraProductivity = useMemo(() => {
     let totalFocusMinutes = 0;

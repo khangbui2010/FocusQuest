@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 import {
   ALL_BUILDING_DEFINITIONS,
   calculateUpgradeCost,
+  calculateUpgradeCostForBand,
+  getBandEffectRate,
+  getBandTotalEffect,
   getBuildingDefinition,
   getBuildingSkinBand,
+  getLineEffectRateAtLevel,
   getLineTotalEffectAtLevel,
   getUnlockedFocusFeaturesAndStats,
+  resolveBuildingBandAtLevel,
 } from '../../src/core/civilization/buildingCatalog.ts';
 import {
   BuildingInstance,
@@ -44,6 +49,9 @@ import {
   advanceJobs,
   assignJobsFifo,
   getEffectiveMaxActiveJobs,
+  getUpgradeJobSpec,
+  getUpgradeJobSpecForBand,
+  resolveUpgradeJobBand,
 } from '../../src/core/civilization/jobs.ts';
 import {
   createInitialCivilizationState,
@@ -60,6 +68,7 @@ import {
   getBuildingPlacementLimit,
 } from '../../src/core/civilization/buildingUpgrade.ts';
 import { applyDurationDiscount } from '../../src/core/civilization/villagerBuffs.ts';
+import { formatCompactCoins, formatCompactNumber } from '../../src/ui/utils/formatters.ts';
 
 function makeBld(id: string, definitionId: UnifiedLineId, level: number): BuildingInstance {
   return {
@@ -371,4 +380,57 @@ test('ERA-3a 3-Pool Villager Capacities (max 30 Paid + 1 Founder = 31) & Zero Pa
   });
   assert.equal(rIron.xpEarned, rBase.xpEarned);
   assert.ok(Math.abs(rIron.coinsEarned - rBase.coinsEarned * 4.5) < 1e-9);
+});
+
+test('ERA-3a Era-Band (bandEra, levelInBand) Helpers & K/M/B Compact Number Formatter', () => {
+  for (const def of ALL_BUILDING_DEFINITIONS) {
+    assert.ok(def.skinBands && def.skinBands.length >= 1);
+    for (let lv = 1; lv <= def.maxLevel; lv += 1) {
+      const resolved = resolveBuildingBandAtLevel(def, lv);
+      assert.ok(resolved, `Missing band resolution for ${def.id} Lv.${lv}`);
+      if (lv < def.maxLevel) {
+        const bandCost = calculateUpgradeCostForBand(def, resolved.bandEra, resolved.levelInBand);
+        const flatCost = calculateUpgradeCost(def, lv);
+        assert.equal(bandCost, flatCost, `Cost mismatch for ${def.id} Lv.${lv}`);
+      } else {
+        assert.equal(calculateUpgradeCostForBand(def, resolved.bandEra, resolved.levelInBand), 0);
+      }
+
+      for (const eff of def.lineEffects ?? []) {
+        assert.equal(
+          getBandEffectRate(def, resolved.bandEra, eff.lane, resolved.levelInBand),
+          getLineEffectRateAtLevel(eff, lv)
+        );
+        assert.equal(
+          getBandTotalEffect(def, resolved.bandEra, eff.lane, resolved.levelInBand),
+          getLineTotalEffectAtLevel(eff, lv)
+        );
+      }
+    }
+  }
+
+  // Upgrade job duration (bandEra, levelInBand) matches legacy Lv.1..14 durations bit-for-bit
+  const expectedMinutes = [5, 10, 15, 20, 30, 45, 60, 75, 90, 100, 120, 140, 160, 180];
+  for (let lv = 1; lv <= 14; lv += 1) {
+    const resolvedJob = resolveUpgradeJobBand(lv);
+    const byBand = getUpgradeJobSpecForBand(resolvedJob.bandEra, resolvedJob.levelInBand);
+    const flat = getUpgradeJobSpec(lv);
+    assert.deepStrictEqual(byBand, flat);
+    assert.equal(byBand.durationSeconds, expectedMinutes[lv - 1] * 60);
+  }
+  // Future Era extensibility check (e.g. MEDIEVAL band levelInBand=1..5)
+  assert.ok(getUpgradeJobSpecForBand('MEDIEVAL', 1).durationSeconds > 180 * 60);
+
+  // K/M/B compact formatter preserves < threshold and compacts >= threshold cleanly
+  assert.equal(formatCompactCoins(0), '0');
+  assert.equal(formatCompactCoins(2200), '2200');
+  assert.equal(formatCompactCoins(9999.5), '9999.5');
+  assert.equal(formatCompactCoins(10000), '10K');
+  assert.equal(formatCompactCoins(12500), '12.5K');
+  assert.equal(formatCompactCoins(1_500_000), '1.5M');
+  assert.equal(formatCompactCoins(2_350_000_000), '2.35B');
+  assert.equal(formatCompactNumber(999_999, { maxDecimals: 1 }), '1M');
+  assert.equal(formatCompactNumber(1500, { threshold: 1000 }), '1.5K');
+  assert.equal(formatCompactNumber(-25000), '-25K');
+  assert.equal(formatCompactNumber(Number.NaN), '0');
 });

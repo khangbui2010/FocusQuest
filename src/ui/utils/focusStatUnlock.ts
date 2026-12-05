@@ -39,6 +39,18 @@ export function hasFocusStatUnlock(
     if (!def) {
       return false;
     }
+    const level = typeof instance.level === 'number' && Number.isFinite(instance.level) ? instance.level : 1;
+    if (
+      Array.isArray(def.functionalUnlocks) &&
+      def.functionalUnlocks.some(
+        (unlock) =>
+          unlock.kind === 'FOCUS_STAT_UNLOCK' &&
+          unlock.unlockId === statId &&
+          level >= unlock.level
+      )
+    ) {
+      return true;
+    }
     return def.effects.some(
       (effect) => effect.type === 'FOCUS_STAT_UNLOCK' && effect.statId === statId
     );
@@ -65,6 +77,18 @@ export function hasFocusFeatureUnlock(
     if (!def) {
       return false;
     }
+    const level = typeof instance.level === 'number' && Number.isFinite(instance.level) ? instance.level : 1;
+    if (
+      Array.isArray(def.functionalUnlocks) &&
+      def.functionalUnlocks.some(
+        (unlock) =>
+          unlock.kind === 'FOCUS_FEATURE_UNLOCK' &&
+          unlock.unlockId === featureId &&
+          level >= unlock.level
+      )
+    ) {
+      return true;
+    }
     return def.effects.some(
       (effect) => effect.type === 'FOCUS_FEATURE_UNLOCK' && effect.featureId === featureId
     );
@@ -77,10 +101,15 @@ export function getUnlockingBuildingDefinition(
   if (typeof statId !== 'string' || statId.length === 0) {
     return undefined;
   }
-  return getAllBuildingDefinitions().find((def) =>
-    def.effects.some(
-      (effect) => effect.type === 'FOCUS_STAT_UNLOCK' && effect.statId === statId
-    )
+  return getAllBuildingDefinitions().find(
+    (def) =>
+      (Array.isArray(def.functionalUnlocks) &&
+        def.functionalUnlocks.some(
+          (unlock) => unlock.kind === 'FOCUS_STAT_UNLOCK' && unlock.unlockId === statId
+        )) ||
+      def.effects.some(
+        (effect) => effect.type === 'FOCUS_STAT_UNLOCK' && effect.statId === statId
+      )
   );
 }
 
@@ -90,9 +119,14 @@ export function getFeatureUnlockingBuildingDefinition(
   if (typeof featureId !== 'string' || featureId.length === 0) {
     return undefined;
   }
-  return getAllBuildingDefinitions().find((def) =>
-    def.effects.some(
-      (effect) => effect.type === 'FOCUS_FEATURE_UNLOCK' && effect.featureId === featureId
-    )
+  return getAllBuildingDefinitions().find(
+    (def) =>
+      (Array.isArray(def.functionalUnlocks) &&
+        def.functionalUnlocks.some(
+          (unlock) => unlock.kind === 'FOCUS_FEATURE_UNLOCK' && unlock.unlockId === featureId
+        )) ||
+      def.effects.some(
+        (effect) => effect.type === 'FOCUS_FEATURE_UNLOCK' && effect.featureId === featureId
+      )
   );
 }

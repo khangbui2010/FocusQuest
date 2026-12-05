@@ -100,7 +100,7 @@ import {
   formatJobDurationMinutes,
   getCancelJobRefundPreview,
 } from './jobProjection.ts';
-import { formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import {
   getLocalizedBuildingDescription,
   getLocalizedBuildingName,
@@ -176,6 +176,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const [selectedBronzeRole, setSelectedBronzeRole] = useState<BronzeVillagerRole>('smith');
   const [selectedIronRole, setSelectedIronRole] = useState<IronVillagerRole>('metallurgist');
   const [isRecruitInFlight, setIsRecruitInFlight] = useState(false);
+  const [previewBandId, setPreviewBandId] = useState<'STONE' | 'BRONZE' | 'IRON' | null>(null);
   const recruitLockRef = useRef<boolean>(false);
 
   useEffect(() => {
@@ -186,6 +187,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     setInFlightBuildingId(null);
     inFlightLockRef.current = null;
     setDwellingTab('STONE');
+    setPreviewBandId(null);
     setIsRecruitInFlight(false);
     recruitLockRef.current = false;
   }, [building?.id]);
@@ -415,7 +417,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     }
   };
 
-  const formattedUpgradeCost = formatRewardAmount(upgradeEval.cost);
+  const formattedUpgradeCost = formatCompactCoins(upgradeEval.cost);
   let upgradeBtnLabel = t('civ.details.upgradeBtn');
   if (!upgradeEval.isCategoryUpgradeable) {
     upgradeBtnLabel = t('civ.details.upgradeFixedBadge');
@@ -453,7 +455,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       )
     : 0;
   const formattedPlaceRefund = placeRefundPreview
-    ? formatRewardAmount(placeRefundPreview.refundCoins)
+    ? formatCompactCoins(placeRefundPreview.refundCoins)
     : '0';
 
   return (
@@ -549,6 +551,110 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
               </span>
             </div>
           </div>
+
+          {/* Skin Bands Visual Evolution Preview (Lv.1-15) */}
+          {def?.skinBands && def.skinBands.length > 1 && (
+            <div
+              data-testid="building-skin-bands-preview"
+              className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-[11px]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {t('civ.details.skinBandsTitle')}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {def.skinBands.map((band) => {
+                  const selectedId = previewBandId ?? activeSkinBand?.bandId ?? def.skinBands![0].bandId;
+                  const isSelected = selectedId === band.bandId;
+                  const isCurrent = activeSkinBand?.bandId === band.bandId;
+                  const bandEra =
+                    band.bandId === 'STONE'
+                      ? 'STONE_AGE'
+                      : band.bandId === 'BRONZE'
+                      ? 'BRONZE_AGE'
+                      : 'IRON_AGE';
+                  return (
+                    <button
+                      key={band.bandId}
+                      type="button"
+                      data-testid={`skin-band-tab-${band.bandId}`}
+                      aria-pressed={isSelected}
+                      onClick={() => setPreviewBandId(band.bandId)}
+                      className={`py-1 px-1.5 rounded-lg border text-center transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-white dark:bg-slate-900 border-indigo-400 dark:border-indigo-500 text-indigo-700 dark:text-indigo-300 font-semibold shadow-2xs'
+                          : 'bg-slate-100/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      <div className="text-[10px] truncate">{getLocalizedEraName(locale, bandEra)}</div>
+                      <div className="text-[9px] opacity-80 tabular-nums">
+                        {isCurrent
+                          ? t('civ.details.skinBandActive')
+                          : t('civ.details.skinBandRange', { min: band.minLevel, max: band.maxLevel })}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {(() => {
+                const chosenBand =
+                  def.skinBands.find((b) => b.bandId === (previewBandId ?? activeSkinBand?.bandId)) ??
+                  def.skinBands[0];
+                const previewSprite = getBuildingSprite(def.id, chosenBand.minLevel);
+                const previewScale = previewSprite
+                  ? previewSprite.width === 16 && previewSprite.height === 16
+                    ? 2
+                    : Math.min(1, 32 / previewSprite.width, 32 / previewSprite.height)
+                  : 1;
+                const previewName = getLocalizedBuildingName(locale, def, def.name, chosenBand.minLevel);
+                const previewDesc = getLocalizedBuildingDescription(
+                  locale,
+                  def,
+                  def.description,
+                  chosenBand.minLevel
+                );
+                const isBandUnlocked = building.level >= chosenBand.minLevel;
+                return (
+                  <div
+                    data-testid="skin-band-preview-card"
+                    className="flex items-start gap-2 p-2 rounded-lg bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/70"
+                  >
+                    {previewSprite && (
+                      <div className="w-9 h-9 rounded-md border border-[#65a556]/40 dark:border-slate-700 bg-[#84c669]/25 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                        <PixelSprite
+                          sprite={previewSprite}
+                          width={Math.round(previewSprite.width * previewScale)}
+                          height={Math.round(previewSprite.height * previewScale)}
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {previewName}
+                        </span>
+                        <span
+                          className={`text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${
+                            isBandUnlocked
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {isBandUnlocked
+                            ? t('civ.details.skinBandUnlocked')
+                            : t('civ.details.skinBandLocked', { min: chosenBand.minLevel })}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-600 dark:text-slate-400 leading-snug">
+                        {previewDesc}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
           {/* Under Construction Banner (Milestone 5E-1) */}
           {placeJob && placeRefundPreview && (
@@ -705,15 +811,30 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : null;
 
                     return (
-                      <div key={eff.lane} className="space-y-0.5">
+                      <div
+                        key={eff.lane}
+                        data-lane-primary={eff.isPrimary ? 'true' : 'false'}
+                        className="space-y-0.5"
+                      >
                         <div
-                          className={
+                          className={`flex items-center justify-between gap-2 ${
                             isCoinLane
                               ? 'text-emerald-700 dark:text-emerald-400 font-medium'
                               : 'text-indigo-700 dark:text-indigo-400 font-medium'
-                          }
+                          }`}
                         >
-                          {formattedEffect}
+                          <span>{formattedEffect}</span>
+                          <span
+                            className={`text-[9px] uppercase tracking-tight px-1 py-0.5 rounded shrink-0 ${
+                              eff.isPrimary
+                                ? 'bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-semibold'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium'
+                            }`}
+                          >
+                            {eff.isPrimary
+                              ? t('civ.details.primaryLaneTag')
+                              : t('civ.details.secondaryLaneTag')}
+                          </span>
                         </div>
                         {clampBadgeText && (
                           <div
@@ -934,8 +1055,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : recruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatRewardAmount(recruitEval.cost),
-                        shortfall: formatRewardAmount(recruitEval.shortfallCoins ?? 0),
+                        cost: formatCompactCoins(recruitEval.cost),
+                        shortfall: formatCompactCoins(recruitEval.shortfallCoins ?? 0),
                       })}
                     </span>
                   ) : (
@@ -949,7 +1070,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatRewardAmount(recruitEval.baseCost)}
+                              {formatCompactCoins(recruitEval.baseCost)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -963,7 +1084,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.recruitCostLabel', {
-                          cost: formatRewardAmount(recruitEval.cost),
+                          cost: formatCompactCoins(recruitEval.cost),
                         })}
                       </span>
                     </span>
@@ -987,7 +1108,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : recruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED'
                       ? t('civ.details.recruitFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatRewardAmount(recruitEval.cost),
+                          cost: formatCompactCoins(recruitEval.cost),
                         })}
                   </span>
                 </button>
@@ -1328,8 +1449,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : bronzeRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatRewardAmount(bronzeRecruitEval.cost),
-                        shortfall: formatRewardAmount(bronzeRecruitEval.shortfallCoins ?? 0),
+                        cost: formatCompactCoins(bronzeRecruitEval.cost),
+                        shortfall: formatCompactCoins(bronzeRecruitEval.shortfallCoins ?? 0),
                       })}
                     </span>
                   ) : (
@@ -1343,7 +1464,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatRewardAmount(bronzeRecruitEval.baseCost)}
+                              {formatCompactCoins(bronzeRecruitEval.baseCost)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -1357,7 +1478,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.longhouseRecruitCostLabel', {
-                          cost: formatRewardAmount(bronzeRecruitEval.cost),
+                          cost: formatCompactCoins(bronzeRecruitEval.cost),
                         })}
                       </span>
                     </span>
@@ -1385,7 +1506,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.bronzeRoleFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatRewardAmount(bronzeRecruitEval.cost),
+                          cost: formatCompactCoins(bronzeRecruitEval.cost),
                         })}
                   </span>
                 </button>
@@ -1608,8 +1729,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : ironRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatRewardAmount(ironRecruitEval.cost),
-                        shortfall: formatRewardAmount(ironRecruitEval.shortfallCoins ?? 0),
+                        cost: formatCompactCoins(ironRecruitEval.cost),
+                        shortfall: formatCompactCoins(ironRecruitEval.shortfallCoins ?? 0),
                       })}
                     </span>
                   ) : (
@@ -1623,7 +1744,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatRewardAmount(ironRecruitEval.baseCost)}
+                              {formatCompactCoins(ironRecruitEval.baseCost)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -1637,7 +1758,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.ironHallRecruitCostLabel', {
-                          cost: formatRewardAmount(ironRecruitEval.cost),
+                          cost: formatCompactCoins(ironRecruitEval.cost),
                         })}
                       </span>
                     </span>
@@ -1665,7 +1786,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.ironRoleFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatRewardAmount(ironRecruitEval.cost),
+                          cost: formatCompactCoins(ironRecruitEval.cost),
                         })}
                   </span>
                 </button>
@@ -1785,7 +1906,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   const fromLevel = toLevel - 1;
                   const isActive = uJob.status === 'ACTIVE';
                   const preview = getCancelJobRefundPreview(uJob, jobs);
-                  const previewRefund = formatRewardAmount(preview.refundCoins);
+                  const previewRefund = formatCompactCoins(preview.refundCoins);
                   const formattedCountdown = formatJobCountdown(uJob.remainingSeconds);
 
                   return (
@@ -1883,7 +2004,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                             data-testid="upgrade-base-cost-strike"
                             className="line-through text-slate-400 dark:text-slate-500"
                           >
-                            {formatRewardAmount(upgradeEval.baseCost)}
+                            {formatCompactCoins(upgradeEval.baseCost)}
                           </span>
                           <span
                             data-testid="upgrade-discount-badge"
@@ -2065,10 +2186,51 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       upgradeEval.shortfallCoins > 0 && (
                         <div className="text-rose-600 dark:text-rose-400 font-medium">
                           {t('civ.details.upgradeNeedCoins', {
-                            shortfall: formatRewardAmount(upgradeEval.shortfallCoins),
+                            shortfall: formatCompactCoins(upgradeEval.shortfallCoins),
                           })}
                         </div>
                       )}
+                    {(() => {
+                      const clampedUpgradeLanes = (def?.lineEffects ?? []).filter((eff) => {
+                        const nxtVal =
+                          upgradeEval.nextLevel !== null
+                            ? getLineTotalEffectAtLevel(eff, upgradeEval.nextLevel)
+                            : 0;
+                        const curVal = getLineTotalEffectAtLevel(eff, upgradeEval.currentLevel);
+                        if (nxtVal <= curVal) return false;
+                        if (eff.lane === 'COIN_BONUS') return effectSummary.coinBonusClamped;
+                        const detail: LaneCapDetail | undefined = effectSummary.lanes[eff.lane];
+                        return Boolean(detail?.isClamped && detail.combinedCap !== null);
+                      });
+                      if (clampedUpgradeLanes.length === 0) return null;
+                      return (
+                        <div
+                          data-testid="upgrade-clamp-warning"
+                          className="mt-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 text-[10px] font-medium text-amber-800 dark:text-amber-200 flex items-start gap-1 tabular-nums"
+                        >
+                          <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                          <div className="space-y-0.5">
+                            {clampedUpgradeLanes.map((eff) => {
+                              const laneName = getLocalizedEffectLabel(locale, eff.labelKey);
+                              const capStr =
+                                eff.lane === 'COIN_BONUS'
+                                  ? `+${formatRewardAmount(effectSummary.coinBonusCap * 100)}%`
+                                  : `-${formatRewardAmount(
+                                      (effectSummary.lanes[eff.lane]?.combinedCap ?? 0) * 100
+                                    )}%`;
+                              return (
+                                <div key={eff.lane}>
+                                  {t('civ.details.upgradeClampWarning', {
+                                    lane: laneName,
+                                    cap: capStr,
+                                  })}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
@@ -2180,7 +2342,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                     <span>
                       {t('civ.details.demolishWarning', {
                         name,
-                        refund: formatRewardAmount(demolishRefund),
+                        refund: formatCompactCoins(demolishRefund),
                       })}
                     </span>
                   </div>

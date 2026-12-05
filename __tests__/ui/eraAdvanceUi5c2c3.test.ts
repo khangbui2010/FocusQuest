@@ -120,7 +120,7 @@ test('5C-2c-3 UI: BuildingCatalogPanel Stone vs Bronze tabs, Bronze building car
     })
   );
   assert.strictEqual(stoneCatalog.includes('data-testid="catalog-era-tabs"'), false);
-  assert.strictEqual(stoneCatalog.includes('data-testid="catalog-card-bronze_longhouse"'), false);
+  assert.strictEqual(stoneCatalog.includes('data-testid="catalog-card-line_council"'), false);
 
   const bronzeCatalogEn = renderWithLocale(
     'en',
@@ -135,11 +135,13 @@ test('5C-2c-3 UI: BuildingCatalogPanel Stone vs Bronze tabs, Bronze building car
     })
   );
   assert.ok(bronzeCatalogEn.includes('data-testid="catalog-era-tabs"'));
-  assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-bronze_longhouse"'));
-  assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-bronze_town_hall"'));
-  assert.ok(bronzeCatalogEn.includes('Bronze Longhouse'));
-  assert.ok(bronzeCatalogEn.includes('Town Hall'));
-  assert.ok(bronzeCatalogEn.includes('Smith, Merchant, Mason'));
+  assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-line_survey"'));
+  assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-line_workshop"'));
+  assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-line_council"'));
+  assert.ok(bronzeCatalogEn.includes('Bronze Scribe Hall'));
+  assert.ok(bronzeCatalogEn.includes('Bronze Craft Workshop'));
+  assert.ok(bronzeCatalogEn.includes('Council Hall'));
+  assert.ok(bronzeCatalogEn.includes('Concurrent Job Slots +1'));
 
   const bronzeCatalogVi = renderWithLocale(
     'vi',
@@ -157,9 +159,10 @@ test('5C-2c-3 UI: BuildingCatalogPanel Stone vs Bronze tabs, Bronze building car
   assert.ok(bronzeCatalogVi.includes('data-testid="catalog-era-tab-BRONZE_AGE"'));
   assert.ok(bronzeCatalogVi.includes('Đồ Đá'));
   assert.ok(bronzeCatalogVi.includes('Đồ Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Nhà Dài Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Nhà Hội đồng'));
-  assert.ok(bronzeCatalogVi.includes('Thợ rèn, Thương nhân, Thợ đá'));
+  assert.ok(bronzeCatalogVi.includes('Nhà Thư Lại Đồng'));
+  assert.ok(bronzeCatalogVi.includes('Xưởng Thủ Công Đồng'));
+  assert.ok(bronzeCatalogVi.includes('Nhà Hội Đồng'));
+  assert.ok(bronzeCatalogVi.includes('Khe việc làm Song song +1'));
 });
 
 test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition + Preview toggle keeps ERA_ADVANCE_ENABLED=false', async () => {
@@ -247,7 +250,7 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
   // Test Preview simulator Era toggle without mutating ERA_ADVANCE_ENABLED
   const baseSeed = applyDevMeetEraRequirements({
     civ: { ...createInitialCivilizationState(), founderRole: 'crafter' },
-    economy: { focusCoins: 900, totalXP: getMinimumXpForLevel(10), level: 10 },
+    economy: { focusCoins: 2500, totalXP: getMinimumXpForLevel(10), level: 10 },
     dailyStats: {},
     nowMs: 1_765_300_000_000,
   });
@@ -269,20 +272,20 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
     const previewOnStatus = await getEraAdvanceStatusClient();
     assert.strictEqual(previewOnStatus.data?.enabled, true);
 
-    // Earn >= 500 focus minutes in simulator so ADVANCE_ERA eligibility passes
+    // Earn >= 480 focus minutes in simulator so ADVANCE_ERA eligibility passes
     await sendExtensionMessage({
       action: 'START_SESSION',
-      payload: { mode: 'COUNTDOWN', targetMinutes: 500, profileId: 'profile-study-research' },
+      payload: { mode: 'COUNTDOWN', targetMinutes: 480, profileId: 'profile-study-research' },
     });
-    fakeNow += 501 * 60 * 1000;
+    fakeNow += 481 * 60 * 1000;
     await sendExtensionMessage({ action: 'GET_SESSION_STATE' });
     await sendExtensionMessage({ action: 'RESET_SESSION' });
-    seedMockCivilizationForTest(baseSeed.civ, { ...baseSeed.economy, focusCoins: 900 });
+    seedMockCivilizationForTest(baseSeed.civ, { ...baseSeed.economy, focusCoins: 2500 });
 
     const advRes = await advanceEraClient({ fromEra: 'STONE_AGE', targetEra: 'BRONZE_AGE' });
     assert.strictEqual(advRes.success, true);
     assert.strictEqual(advRes.data?.newEra, 'BRONZE_AGE');
-    assert.strictEqual(advRes.data?.economy.focusCoins, 400);
+    assert.strictEqual(advRes.data?.economy.focusCoins, 300);
     assert.strictEqual(ERA_ADVANCE_ENABLED, false);
   } finally {
     Date.now = realDateNow;

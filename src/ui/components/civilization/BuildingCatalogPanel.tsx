@@ -23,6 +23,7 @@ import {
   Pickaxe,
   Ship,
   Shield,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   BuildingCategory,
@@ -38,7 +39,7 @@ import {
   isBuildingDefinitionUpgradeable,
 } from '../../../core/civilization/buildingUpgrade.ts';
 import { MIN_CONSTRUCTION_DURATION_SECONDS } from '../../../core/civilization/constants.ts';
-import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
+import { LaneCapDetail, getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
 import { ConstructionJob, getPlaceJobSpec } from '../../../core/civilization/jobs.ts';
 import {
@@ -54,7 +55,7 @@ import {
 import { PixelSprite, VillagerRole, getBuildingSprite } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
-import { formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import { SupportedLocale, TranslationKey } from '../../../i18n/types.ts';
 import {
   getLocalizedBuildingDescription,
@@ -165,7 +166,10 @@ function getEffectSummary(
       if (eff.lane === 'ACTIVE_JOB_SLOTS') {
         return `${label} +${Math.round(lv1Val)}`;
       }
-      return `${label} +${formatRewardAmount(lv1Val * 100)}%`;
+      if (eff.lane === 'COIN_BONUS') {
+        return `${label} +${formatRewardAmount(lv1Val * 100)}%`;
+      }
+      return `${label} -${formatRewardAmount(lv1Val * 100)}%`;
     });
     if (Array.isArray(def.functionalUnlocks) && def.functionalUnlocks.length > 0) {
       for (const unlock of def.functionalUnlocks) {
@@ -315,7 +319,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
               {t('civ.catalog.summary', {
                 level: playerLevel,
-                coins: formatRewardAmount(playerCoins),
+                coins: formatCompactCoins(playerCoins),
                 minutes: lifetimeFocusMinutes,
               })}
             </p>
@@ -423,7 +427,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             const isLocked = !unlockEval.unlocked;
             const canBuild = !isLocked && !capReached && !crewShort && !insufficientCoins;
 
-            const effectiveCostFormatted = formatRewardAmount(effectivePlaceCost);
+            const effectiveCostFormatted = formatCompactCoins(effectivePlaceCost);
             let actionLabel = t('civ.catalog.buildBtn');
             if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
               actionLabel = t('civ.catalog.lockedLevel', {
@@ -528,7 +532,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                             data-testid={`catalog-base-cost-strike-${def.id}`}
                             className="line-through text-[10px] font-normal text-slate-400 dark:text-slate-500"
                           >
-                            {formatRewardAmount(def.baseCost)}
+                            {formatCompactCoins(def.baseCost)}
                           </span>
                         )}
                         <span>{effectiveCostFormatted}</span>
@@ -654,6 +658,87 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                         )}
                       </div>
                     )}
+
+                    {def.lineEffects && def.lineEffects.length > 0 && (
+                      <div
+                        data-testid={`catalog-effects-${def.id}`}
+                        className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px]"
+                      >
+                        {def.lineEffects.map((eff) => {
+                          const lv1Val = getLineTotalEffectAtLevel(eff, 1);
+                          const label = getLocalizedEffectLabel(locale, eff.labelKey);
+                          const valText =
+                            eff.lane === 'VILLAGER_CAPACITY' || eff.lane === 'ACTIVE_JOB_SLOTS'
+                              ? `+${Math.round(lv1Val)}`
+                              : eff.lane === 'COIN_BONUS'
+                              ? `+${formatRewardAmount(lv1Val * 100)}%`
+                              : `-${formatRewardAmount(lv1Val * 100)}%`;
+                          return (
+                            <span
+                              key={eff.lane}
+                              data-lane-primary={eff.isPrimary ? 'true' : 'false'}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border tabular-nums ${
+                                eff.isPrimary
+                                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 font-semibold'
+                                  : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium'
+                              }`}
+                            >
+                              <span className="uppercase tracking-tight text-[9px] opacity-80">
+                                {eff.isPrimary
+                                  ? t('civ.catalog.primaryLaneTag')
+                                  : t('civ.catalog.secondaryLaneTag')}
+                              </span>
+                              <span>{`${label} ${valText}`}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {(() => {
+                      const clampedLanes = (def.lineEffects ?? []).filter((eff) => {
+                        if (eff.lane === 'COIN_BONUS') return effectSummary.coinBonusClamped;
+                        const detail: LaneCapDetail | undefined = effectSummary.lanes[eff.lane];
+                        return Boolean(detail?.isClamped && detail.combinedCap !== null);
+                      });
+                      if (clampedLanes.length === 0) return null;
+                      return (
+                        <div
+                          data-testid={`catalog-clamp-warning-${def.id}`}
+                          className="mt-1.5 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 text-[10px] font-medium text-amber-800 dark:text-amber-200 flex items-start gap-1.5 tabular-nums"
+                        >
+                          <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                          <div className="space-y-0.5">
+                            {clampedLanes.map((eff) => {
+                              const laneName = getLocalizedEffectLabel(locale, eff.labelKey);
+                              if (eff.lane === 'COIN_BONUS') {
+                                return (
+                                  <div key={eff.lane}>
+                                    {t('civ.catalog.effectClampWarning', {
+                                      lane: laneName,
+                                      raw: `+${formatRewardAmount(effectSummary.coinBonusRaw * 100)}%`,
+                                      effective: `+${formatRewardAmount(effectSummary.coinBonus * 100)}%`,
+                                      cap: `+${formatRewardAmount(effectSummary.coinBonusCap * 100)}%`,
+                                    })}
+                                  </div>
+                                );
+                              }
+                              const detail = effectSummary.lanes[eff.lane]!;
+                              return (
+                                <div key={eff.lane}>
+                                  {t('civ.catalog.effectClampWarning', {
+                                    lane: laneName,
+                                    raw: `-${formatRewardAmount(detail.combinedRaw * 100)}%`,
+                                    effective: `-${formatRewardAmount(detail.effectiveRate * 100)}%`,
+                                    cap: `-${formatRewardAmount((detail.combinedCap ?? 0) * 100)}%`,
+                                  })}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span

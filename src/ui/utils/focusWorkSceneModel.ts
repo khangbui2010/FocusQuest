@@ -42,6 +42,7 @@ export interface WorkSubSceneModel {
   readonly villagers: readonly AnyVillager[];
   readonly members: readonly WorkCrewMemberPose[];
   readonly definitionId?: string;
+  readonly buildingLevel?: number;
   readonly subjectFootprint: GridFootprint;
   readonly expandTreeTile: number;
   readonly toolKind: ToolKind;
@@ -192,11 +193,15 @@ export function buildWorkSubSceneModels(
   const activeSubScenes: WorkSubSceneModel[] = assignments
     .slice(0, effectiveMaxActiveJobs)
     .map(({ job, villagers: assigned }) => {
-      const buildingDefId =
-        job.definitionId ??
-        (job.buildingId
-          ? effectiveBuildings.find((b) => b.id === job.buildingId)?.definitionId
-          : undefined);
+      const matchedBuilding = job.buildingId
+        ? effectiveBuildings.find((b) => b.id === job.buildingId)
+        : undefined;
+      const buildingDefId = job.definitionId ?? matchedBuilding?.definitionId;
+      const buildingLevel =
+        matchedBuilding?.level ??
+        (job.kind === 'upgrade' && typeof job.targetLevel === 'number'
+          ? Math.max(1, job.targetLevel - 1)
+          : 1);
       const seed = hashSceneSeed(job.id);
       const leftTree = BACKDROP_TREE_POOL[seed % BACKDROP_TREE_POOL.length];
       const rightTree = BACKDROP_TREE_POOL[(seed >> 4) % BACKDROP_TREE_POOL.length];
@@ -214,6 +219,7 @@ export function buildWorkSubSceneModels(
         villagers: assigned,
         members,
         definitionId: buildingDefId,
+        buildingLevel,
         subjectFootprint,
         expandTreeTile,
         toolKind: getConstructionToolKind(job.kind, buildingDefId),

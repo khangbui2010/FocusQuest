@@ -401,13 +401,13 @@ test('Simulator Builder (totalBuildingsBuilt): async place + cancel keeps counte
   });
   const baseBuilt = beforeAwards.data?.awardState.counters.totalBuildingsBuilt ?? 0;
 
-  // Initial mock economy has 120 Coins & 50 lifetime focus minutes; stone_age_totem costs 30 Coins
+  // Initial mock economy has 120 Coins & 50 lifetime focus minutes; line_monument costs 10 Coins
   const placeAsyncRes = await sendExtensionMessage<{
     job?: { id: string };
   }>({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_totem',
+      buildingDefinitionId: 'line_monument',
       position: { x: 0, y: 0 },
     },
   });
@@ -435,7 +435,7 @@ test('Simulator Builder (totalBuildingsBuilt): async place + cancel keeps counte
   }>({
     action: 'PLACE_BUILDING',
     payload: {
-      buildingDefinitionId: 'stone_age_campfire',
+      buildingDefinitionId: 'line_hearth',
       position: { x: 0, y: 0 },
     },
   });
@@ -469,48 +469,48 @@ test('Simulator Builder (totalBuildingsBuilt): async place + cancel keeps counte
       villagers: [{ id: 'v_sim_helper', role: 'crafter', recruitedAt: mockNow }],
     });
 
-    // Place 2 more Campfires (1 already at (0,0) -> total 3), 4th rejected
+    // Place 2 more Campfires / Hearths (1 already at (0,0) -> total 3), 4th rejected
     await sendExtensionMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: 1, y: 0 } },
+      payload: { buildingDefinitionId: 'line_hearth', position: { x: 1, y: 0 } },
     });
     await sendExtensionMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: 2, y: 0 } },
+      payload: { buildingDefinitionId: 'line_hearth', position: { x: 2, y: 0 } },
     });
     const simFourthCampfire = await sendExtensionMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_campfire', position: { x: 3, y: 0 } },
+      payload: { buildingDefinitionId: 'line_hearth', position: { x: 3, y: 0 } },
     });
     assert.equal(simFourthCampfire.success, false);
     assert.equal(simFourthCampfire.errorCode, 'CIV_BUILDING_PLACEMENT_LIMIT_REACHED');
 
-    // Place 3 Totems, 4th rejected
+    // Place 3 Standing Stones / Monuments, 4th rejected
     for (let i = 0; i < 3; i += 1) {
       const tRes = await sendExtensionMessage({
         action: 'PLACE_BUILDING',
-        payload: { buildingDefinitionId: 'stone_age_totem', position: { x: 4 + i, y: 0 } },
+        payload: { buildingDefinitionId: 'line_monument', position: { x: 4 + i, y: 0 } },
       });
-      assert.equal(tRes.success, true, `Simulator Totem #${i + 1} failed: ${tRes.error}`);
+      assert.equal(tRes.success, true, `Simulator Monument #${i + 1} failed: ${tRes.error}`);
     }
     const simFourthTotem = await sendExtensionMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_totem', position: { x: 7, y: 0 } },
+      payload: { buildingDefinitionId: 'line_monument', position: { x: 7, y: 0 } },
     });
     assert.equal(simFourthTotem.success, false);
     assert.equal(simFourthTotem.errorCode, 'CIV_BUILDING_PLACEMENT_LIMIT_REACHED');
 
-    // Place 2 Elder's Huts, 3rd rejected
+    // Place 2 Elder's Huts / Wisdom sanctuaries, 3rd rejected
     for (let i = 0; i < 2; i += 1) {
       const eRes = await sendExtensionMessage({
         action: 'PLACE_BUILDING',
-        payload: { buildingDefinitionId: 'stone_age_elder_hut', position: { x: i * 2, y: 2 } },
+        payload: { buildingDefinitionId: 'line_wisdom', position: { x: i * 2, y: 2 } },
       });
-      assert.equal(eRes.success, true, `Simulator Elder's Hut #${i + 1} failed: ${eRes.error}`);
+      assert.equal(eRes.success, true, `Simulator Wisdom #${i + 1} failed: ${eRes.error}`);
     }
     const simThirdElder = await sendExtensionMessage({
       action: 'PLACE_BUILDING',
-      payload: { buildingDefinitionId: 'stone_age_elder_hut', position: { x: 4, y: 2 } },
+      payload: { buildingDefinitionId: 'line_wisdom', position: { x: 4, y: 2 } },
     });
     assert.equal(simThirdElder.success, false);
     assert.equal(simThirdElder.errorCode, 'CIV_BUILDING_PLACEMENT_LIMIT_REACHED');

@@ -135,13 +135,13 @@ test('UX-3 + UX-5: Locked forest cells render ground -> tree -> dark scrim unifo
 });
 
 test('UX-3: Unlocked cells remove idle grid borders while preserving hover, placement ghost, buildings, expansion mode, and integer-pixel zoom', () => {
-  const campfire = getBuildingDefinition('stone_age_campfire')!;
+  const campfire = getBuildingDefinition('line_hearth')!;
   const state = {
     ...createInitialCivilizationState(),
     buildings: [
       {
         id: 'b_ux3_1',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 2, y: 2 },
         level: 1,
         placedAt: 1700000000000,

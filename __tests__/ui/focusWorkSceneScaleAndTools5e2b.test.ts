@@ -74,10 +74,10 @@ test('5E-2b Part A Scale Parity: MapGridView and FocusSceneArea share civilizati
     expectedH: number;
   }> = [
     { kind: 'expand', expectedW: 1, expectedH: 1 },
-    { kind: 'place', defId: 'stone_age_campfire', expectedW: 1, expectedH: 1 },
-    { kind: 'place', defId: 'stone_age_foraging_post', expectedW: 2, expectedH: 2 },
-    { kind: 'place', defId: 'stone_age_food_cache', expectedW: 2, expectedH: 3 },
-    { kind: 'place', defId: 'stone_age_study_cave', expectedW: 3, expectedH: 3 },
+    { kind: 'place', defId: 'line_hearth', expectedW: 1, expectedH: 1 },
+    { kind: 'place', defId: 'line_provisions', expectedW: 2, expectedH: 2 },
+    { kind: 'place', defId: 'line_survey', expectedW: 2, expectedH: 3 },
+    { kind: 'place', defId: 'line_dwelling', expectedW: 3, expectedH: 3 },
   ];
 
   for (const jobCount of [1, 2, 3, 4]) {
@@ -102,7 +102,7 @@ test('5E-2b Part A Scale Parity: MapGridView and FocusSceneArea share civilizati
     id: 'job_cave_scale',
     kind: 'place',
     status: 'ACTIVE',
-    definitionId: 'stone_age_study_cave',
+    definitionId: 'line_dwelling',
     buildingId: 'b_cave',
     crewRequired: 1,
     totalSeconds: 3600,
@@ -254,19 +254,19 @@ test('5E-2b Part A Hand-Held Tools: tool renders inside villager element on hand
         id: 'job_hammer',
         kind: 'place' as const,
         status: 'ACTIVE' as const,
-        definitionId: 'stone_age_elder_hut',
+        definitionId: 'line_wisdom',
         buildingId: 'b_hut_1',
         crewRequired: 1,
         totalSeconds: 3600,
         remainingSeconds: 1800,
-        paidCoins: 20,
+        paidCoins: 22,
         createdAt: 1,
       },
       {
         id: 'job_pickaxe',
         kind: 'place' as const,
         status: 'ACTIVE' as const,
-        definitionId: 'stone_age_study_cave',
+        definitionId: 'line_dwelling',
         buildingId: 'b_cave_1',
         crewRequired: 1,
         totalSeconds: 3600,

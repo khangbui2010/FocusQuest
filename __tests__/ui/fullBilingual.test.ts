@@ -128,25 +128,28 @@ test('Stage E UI SSR: RewardHelpModal, StatsView, CivilizationHeader, BuildingCa
   assert.ok(catalogEn.includes('Building Catalog'));
   assert.ok(catalogEn.includes('Campfire'));
   assert.ok(catalogVi.includes('Danh Mục Công Trình'));
-  assert.ok(catalogVi.includes('Lửa trại'));
+  assert.ok(catalogVi.includes('Bếp Lửa Trại'));
 
-  // BuildingDetailsModal (Stage 5C-1: fixed for Decor/Focus Support, upgradeable for Economy)
+  // BuildingDetailsModal (ERA-3: all unified lines are upgradeable)
   const detailsProps = {
     building: sampleInstance,
+    playerLevel: 2,
+    playerCoins: 150,
+    onUpgrade: async () => {},
     onClose: () => {},
     onRemove: async () => {},
   };
   const detailsEn = renderWithLocale('en', React.createElement(BuildingDetailsModal, detailsProps));
   const detailsVi = renderWithLocale('vi', React.createElement(BuildingDetailsModal, detailsProps));
   assert.ok(detailsEn.includes('Demolish Building'));
-  assert.ok(detailsEn.includes('Fixed effect · Cannot be upgraded'));
+  assert.ok(detailsEn.includes('Upgrade Building'));
   assert.ok(detailsVi.includes('Phá dỡ Công trình'));
-  assert.ok(detailsVi.includes('Hiệu ứng cố định · Không nâng cấp'));
+  assert.ok(detailsVi.includes('Nâng Cấp Công Trình'));
 
   const econDetailsProps = {
     building: {
       id: 'b_econ',
-      definitionId: 'stone_age_foraging_post',
+      definitionId: 'line_provisions',
       position: { x: 0, y: 0 },
       level: 1,
       placedAt: 1700000000000,
@@ -160,9 +163,9 @@ test('Stage E UI SSR: RewardHelpModal, StatsView, CivilizationHeader, BuildingCa
   const econEn = renderWithLocale('en', React.createElement(BuildingDetailsModal, econDetailsProps));
   const econVi = renderWithLocale('vi', React.createElement(BuildingDetailsModal, econDetailsProps));
   assert.ok(econEn.includes('Upgrade Building'));
-  assert.ok(econEn.includes('+2% → +4% CoinBonus'));
+  assert.ok(econEn.includes('+6.5% → +13.5% CoinBonus'));
   assert.ok(econVi.includes('Nâng Cấp Công Trình'));
-  assert.ok(econVi.includes('+2% → +4% CoinBonus'));
+  assert.ok(econVi.includes('+6.5% → +13.5% CoinBonus'));
 
   // CivilizationScreen loading state
   const screenEn = renderWithLocale('en', React.createElement(CivilizationScreen));
@@ -171,7 +174,7 @@ test('Stage E UI SSR: RewardHelpModal, StatsView, CivilizationHeader, BuildingCa
   assert.ok(screenVi.includes('Đang tải bản đồ lãnh thổ...'));
 });
 
-test('Stage E i18n helpers: buildingI18n covers all Stone & Bronze Age buildings and all 8 CivilizationEra entries', () => {
+test('Stage E i18n helpers: buildingI18n covers all 10 unified lines, all skinBands, and all 8 CivilizationEra entries', () => {
   assert.ok(ALL_BUILDING_DEFINITIONS.length >= STONE_AGE_BUILDING_DEFINITIONS.length);
   for (const def of ALL_BUILDING_DEFINITIONS) {
     const enName = getLocalizedBuildingName('en', def);
@@ -179,10 +182,17 @@ test('Stage E i18n helpers: buildingI18n covers all Stone & Bronze Age buildings
     const enDesc = getLocalizedBuildingDescription('en', def);
     const viDesc = getLocalizedBuildingDescription('vi', def);
 
-    assert.equal(enName, def.name);
-    assert.ok(viName.length > 0 && viName !== enName, `VI name missing for ${def.id}`);
-    assert.equal(enDesc, def.description);
-    assert.ok(viDesc.length > 0 && viDesc !== enDesc, `VI desc missing for ${def.id}`);
+    assert.ok(enName.length > 0 && viName.length > 0 && enName !== viName, `VI name missing for ${def.id}`);
+    assert.ok(enDesc.length > 0 && viDesc.length > 0 && enDesc !== viDesc, `VI desc missing for ${def.id}`);
+
+    for (const band of def.skinBands ?? []) {
+      const bandEnName = getLocalizedBuildingName('en', def, def.name, band.minLevel);
+      const bandViName = getLocalizedBuildingName('vi', def, def.name, band.minLevel);
+      const bandEnDesc = getLocalizedBuildingDescription('en', def, def.description, band.minLevel);
+      const bandViDesc = getLocalizedBuildingDescription('vi', def, def.description, band.minLevel);
+      assert.ok(bandEnName.length > 0 && bandViName.length > 0 && bandEnName !== bandViName);
+      assert.ok(bandEnDesc.length > 0 && bandViDesc.length > 0 && bandEnDesc !== bandViDesc);
+    }
   }
 
   for (const era of CIVILIZATION_ERAS) {
@@ -212,7 +222,7 @@ test('Stage E errorTranslator: preserves EN raw errors and translates exact/para
   }
 
   assert.ok(
-    localizeErrorMessage('vi', 'Building "Standing Stone" requires Player Level 2 (current: 1)').includes('Đá dựng')
+    localizeErrorMessage('vi', 'Building "Standing Stone" requires Player Level 2 (current: 1)').includes('Trụ Mốc Kỷ Niệm')
   );
   assert.ok(
     localizeErrorMessage(

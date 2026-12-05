@@ -173,16 +173,24 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     await createE2eHarness({ allowEraAdvance: true });
   const now = 1_765_100_000_000;
 
-  // Prepare complete Stone-to-Bronze ready settlement (with Elder Hut Lv.1 & Cave Lv.5) + Lv.18 + 1850m + 5000.375 Coins
+  // Prepare complete Stone-to-Bronze settlement (with Wisdom Lv.1 & Dwelling Lv.5) + Lv.18 + 1850m + 5000.375 Coins
   const seeded = buildReadyStoneSeed(now, 5000.375);
   let civ = seeded.civ;
-  // Ensure extra space for Bronze buildings and verify Option A (Elder Hut stays Lv.1 across ADVANCE_ERA)
-  civ = applyDevUnlockLand(civ, 2, now + 5);
+  // Unlock land, place Dwelling (Lv.5) & Wisdom (Lv.1), and verify Option A (entryFloor = 1 preserves exact levels)
+  civ = applyDevUnlockLand(civ, 4, now + 5);
+  civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', now + 6);
+  civ = {
+    ...civ,
+    buildings: civ.buildings.map((b) =>
+      b.definitionId === 'line_dwelling' ? { ...b, level: 5 } : b
+    ),
+  };
+  civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', now + 7);
   while ((civ.villagers ?? []).length < 10) {
     civ = applyDevRecruitFree(civ, 'crafter', now + 10 + (civ.villagers ?? []).length);
   }
-  const elderHutBefore = civ.buildings.find((b) => b.definitionId === 'stone_age_elder_hut')?.level;
-  assert.strictEqual(elderHutBefore, 1);
+  const wisdomBefore = civ.buildings.find((b) => b.definitionId === 'line_wisdom')?.level;
+  assert.strictEqual(wisdomBefore, 1);
 
   const level18Xp = getMinimumXpForLevel(18);
   const initialDailyStats: Record<string, DailyStatRecord> = {
@@ -219,12 +227,12 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
   assert.strictEqual((await storage.getCivilizationState())?.era, 'STONE_AGE');
   assert.strictEqual((await storage.getEconomy()).focusCoins, 5000.375);
 
-  // 2. Real ADVANCE_ERA succeeds -> 500 Coins exact deduction, Stone levels intact (Option A), stats, quests & awards untouched
+  // 2. Real ADVANCE_ERA succeeds -> 2200 Coins exact deduction, Stone levels intact (Option A, entryFloor = 1), stats, quests & awards untouched
   const beforeStatsJson = JSON.stringify(await adapter.get(STORAGE_KEYS.DAILY_STATS));
   const beforeQuestsJson = JSON.stringify(await adapter.get(STORAGE_KEYS.QUESTS));
   const beforeAwardsJson = JSON.stringify(await adapter.get(STORAGE_KEYS.AWARDS));
-  const stoneCaveLevelBefore = (await storage.getCivilizationState())?.buildings.find(
-    (b) => b.definitionId === 'stone_age_study_cave'
+  const stoneDwellingLevelBefore = (await storage.getCivilizationState())?.buildings.find(
+    (b) => b.definitionId === 'line_dwelling'
   )?.level;
 
   adapter.setMultipleCalls = [];
@@ -236,16 +244,16 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
   const advData = advanceRes.data as AdvanceEraResponseData;
   assert.strictEqual(advData.previousEra, 'STONE_AGE');
   assert.strictEqual(advData.newEra, 'BRONZE_AGE');
-  assert.strictEqual(advData.cost, 500);
-  assert.strictEqual(advData.economy.focusCoins, 4500.375);
+  assert.strictEqual(advData.cost, 2200);
+  assert.strictEqual(advData.economy.focusCoins, 2800.375);
   assert.strictEqual(advData.civilizationState.era, 'BRONZE_AGE');
   assert.strictEqual(
-    advData.civilizationState.buildings.find((b) => b.definitionId === 'stone_age_study_cave')?.level,
-    stoneCaveLevelBefore
+    advData.civilizationState.buildings.find((b) => b.definitionId === 'line_dwelling')?.level,
+    stoneDwellingLevelBefore
   );
   assert.strictEqual(
-    advData.civilizationState.buildings.find((b) => b.definitionId === 'stone_age_elder_hut')?.level,
-    elderHutBefore
+    advData.civilizationState.buildings.find((b) => b.definitionId === 'line_wisdom')?.level,
+    wisdomBefore
   );
   assert.strictEqual(JSON.stringify(await adapter.get(STORAGE_KEYS.DAILY_STATS)), beforeStatsJson);
   assert.strictEqual(JSON.stringify(await adapter.get(STORAGE_KEYS.QUESTS)), beforeQuestsJson);
@@ -259,28 +267,14 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
   assert.strictEqual(secondAdvance.success, false);
   assert.strictEqual(secondAdvance.errorCode, 'ERA_ALREADY_ADVANCED');
 
-  // 4. Build Bronze Longhouse -> complete construction -> upgrade Lv.2 -> recruit smith, merchant, mason
+  // 4. Upgrade Dwelling to Lv.7 (2 Bronze slots -> Lv.6..7) & recruit smith, merchant, mason
   const currentCiv = (await storage.getCivilizationState())!;
-  const longhouseDef = getBuildingDefinition('bronze_longhouse')!;
-  const longhousePos = findFirstFreeFootprintSlot(
-    GridMap.fromSnapshot(currentCiv.grid),
-    longhouseDef.footprint
-  )!;
-  assert.ok(longhousePos, 'Need space for bronze_longhouse');
-
-  const placeLonghouse = await messageHandler.handleMessage({
-    action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'bronze_longhouse', position: longhousePos },
-  });
-  assert.strictEqual(placeLonghouse.success, true);
-  const longhouseId = (placeLonghouse.data as PlaceBuildingResponseData).building.id;
-
-  // Complete construction jobs via pure dev helper so Longhouse becomes active & Lv.2 (capacity 4)
-  let workingCiv = applyDevCompleteAllJobs((await storage.getCivilizationState())!, now + 1000);
+  const dwellingInst = currentCiv.buildings.find((b) => b.definitionId === 'line_dwelling')!;
+  let workingCiv = applyDevCompleteAllJobs(currentCiv, now + 1000);
   workingCiv = {
     ...workingCiv,
     buildings: workingCiv.buildings.map((b) =>
-      b.id === longhouseId ? { ...b, level: 2 } : b
+      b.id === dwellingInst.id ? { ...b, level: 7 } : b
     ),
   };
   await storage.setCivilizationState(workingCiv);
@@ -295,50 +289,45 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
     assert.strictEqual((recRes.data as RecruitVillagerResponseData).villager.role, role);
   }
 
-  // 5. Place Scribe Hall -> complete -> unlock & place Town Hall + Bronze Economy buildings
+  // 5. Place line_survey -> complete -> place line_council + Bronze lines (line_provisions x4, line_workshop x2)
   const afterRecruitCiv = (await storage.getCivilizationState())!;
-  const scribeDef = getBuildingDefinition('bronze_scribe_hall')!;
-  const scribePos = findFirstFreeFootprintSlot(
+  const surveyDef = getBuildingDefinition('line_survey')!;
+  const surveyPos = findFirstFreeFootprintSlot(
     GridMap.fromSnapshot(afterRecruitCiv.grid),
-    scribeDef.footprint
+    surveyDef.footprint
   )!;
-  const placeScribe = await messageHandler.handleMessage({
+  const placeSurvey = await messageHandler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'bronze_scribe_hall', position: scribePos },
+    payload: { buildingDefinitionId: 'line_survey', position: surveyPos },
   });
-  assert.strictEqual(placeScribe.success, true);
+  assert.strictEqual(placeSurvey.success, true);
 
-  let afterScribeCiv = applyDevCompleteAllJobs(
+  let afterSurveyCiv = applyDevCompleteAllJobs(
     (await storage.getCivilizationState())!,
     now + 2000
   );
-  afterScribeCiv = applyDevUnlockLand(afterScribeCiv, 2, now + 2100);
-  await storage.setCivilizationState(afterScribeCiv);
+  afterSurveyCiv = applyDevUnlockLand(afterSurveyCiv, 2, now + 2100);
+  await storage.setCivilizationState(afterSurveyCiv);
 
-  const townHallDef = getBuildingDefinition('bronze_town_hall')!;
-  const townHallPos = findFirstFreeFootprintSlot(
-    GridMap.fromSnapshot(afterScribeCiv.grid),
-    townHallDef.footprint
+  const councilDef = getBuildingDefinition('line_council')!;
+  const councilPos = findFirstFreeFootprintSlot(
+    GridMap.fromSnapshot(afterSurveyCiv.grid),
+    councilDef.footprint
   )!;
-  const placeTownHall = await messageHandler.handleMessage({
+  const placeCouncil = await messageHandler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'bronze_town_hall', position: townHallPos },
+    payload: { buildingDefinitionId: 'line_council', position: councilPos },
   });
-  assert.strictEqual(placeTownHall.success, true, `Town Hall failed: ${placeTownHall.error}`);
+  assert.strictEqual(placeCouncil.success, true, `Council failed: ${placeCouncil.error}`);
 
-  // Also test CoinBonus cap <= +250% in Bronze Age with max legal Bronze economy buildings & Lv.10 upgrades
+  // Also test CoinBonus cap <= +250% in Bronze Age with max legal unified lines upgraded to Lv.10 / Lv.5
   let heavyCiv = applyDevCompleteAllJobs((await storage.getCivilizationState())!, now + 3000);
   heavyCiv = applyDevUnlockLand(heavyCiv, 6, now + 3100);
-  for (const bronzeEconId of [
-    'bronze_market_stall',
-    'bronze_irrigated_field',
-    'bronze_grain_silo',
-    'bronze_craft_workshop',
-    'bronze_forge',
-  ] as const) {
-    heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, bronzeEconId, now + 3200);
-    heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, bronzeEconId, now + 3201);
+  for (let i = 0; i < 4; i += 1) {
+    heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, 'line_provisions', now + 3200 + i);
   }
+  heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, 'line_workshop', now + 3210);
+  heavyCiv = applyDevPlaceFreeBuilding(heavyCiv, 'line_workshop', now + 3211);
   heavyCiv = {
     ...heavyCiv,
     buildings: heavyCiv.buildings.map((b) => {

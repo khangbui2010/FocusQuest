@@ -86,15 +86,23 @@ export interface LineEffectDefinition {
   readonly labelKey: string;
 }
 
-/** Visual and localized identity band for a building level range */
+/** Visual, cost, and effect band for a building level range in a given Era */
 export interface SkinBandSpec {
   readonly bandId: SkinBandId;
+  readonly era: CivilizationEra;
   readonly minLevel: number;
   readonly maxLevel: number;
+  readonly levelCount: number;
+  readonly costMultiplier: number;
+  readonly bandBaseCost?: number;
+  readonly effectsByLane?: Readonly<Partial<Record<EffectLane, readonly number[]>>>;
   readonly nameKey: string;
   readonly descKey: string;
   readonly spriteId: string;
 }
+
+/** Alias highlighting that each SkinBandSpec doubles as a self-contained Era band spec */
+export type EraBandSpec = SkinBandSpec;
 
 /** Functional feature/stat unlock threshold tied to a building level */
 export interface FunctionalUnlockSpec {

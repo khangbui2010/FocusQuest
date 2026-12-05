@@ -296,14 +296,14 @@ test('UX-5 (Cache & Fallback): redraws ONLY when content key or sheet mode chang
 });
 
 test('UX-5 (SSR & Interaction): MapGridView uses single pixelated bitmap canvas, transparent interaction cells, preserves all overlays, disables transition-transform while dragging, and matches SpriteGallery #sprites preview', () => {
-  const campfire = getBuildingDefinition('stone_age_campfire')!;
+  const campfire = getBuildingDefinition('line_hearth')!;
   const baseState = createInitialCivilizationState();
   const stateWithBuilding = {
     ...baseState,
     buildings: [
       {
         id: 'b_ux5_camp',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 2, y: 2 },
         level: 1,
         placedAt: 1700000000000,

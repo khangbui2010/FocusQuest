@@ -31,6 +31,14 @@ import { SpriteGallery } from '../../src/ui/components/civilization/SpriteGaller
 import App from '../../src/App.tsx';
 
 const EXPECTED_STONE_AGE_IDS = [
+  'line_hearth',
+  'line_monument',
+  'line_dwelling',
+  'line_wisdom',
+  'line_provisions',
+] as const;
+
+const EXPECTED_STONE_SPRITE_MATRIX_IDS = [
   'stone_age_campfire',
   'stone_age_totem',
   'stone_age_study_cave',
@@ -39,18 +47,22 @@ const EXPECTED_STONE_AGE_IDS = [
   'stone_age_food_cache',
 ] as const;
 
-test('Sprite Registry (4a): all 6 Stone Age building IDs have registered sprites', () => {
-  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 6);
+test('Sprite Registry (4a): all 5 unified Stone Age building lines and 6 pixel matrices have registered sprites', () => {
+  assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 5);
   for (const id of EXPECTED_STONE_AGE_IDS) {
-    const sprite = getBuildingSprite(id);
-    assert.ok(sprite, `Expected sprite for "${id}"`);
-    assert.equal(sprite.id, id);
+    const sprite = getBuildingSprite(id, 1);
+    assert.ok(sprite, `Expected sprite for unified line "${id}"`);
+  }
+  for (const matrixId of EXPECTED_STONE_SPRITE_MATRIX_IDS) {
+    const sprite = getBuildingSprite(matrixId);
+    assert.ok(sprite, `Expected pixel matrix sprite "${matrixId}"`);
+    assert.equal(sprite.id, matrixId);
   }
 });
 
-test('Sprite Data (4a): each building sprite matches exact footprint * 16px dimensions', () => {
+test('Sprite Data (4a): each unified building sprite matches exact footprint * 16px dimensions', () => {
   for (const def of STONE_AGE_BUILDING_DEFINITIONS) {
-    const sprite = getBuildingSprite(def.id);
+    const sprite = getBuildingSprite(def.id, 1);
     assert.ok(sprite, `Missing sprite for ${def.id}`);
     const expectedWidth = def.footprint.width * 16;
     const expectedHeight = def.footprint.height * 16;
@@ -214,14 +226,14 @@ test('MapGridView SSR (4a): renders Tiny Town grass tiles, building PixelSprites
     buildings: [
       {
         id: 'b_camp',
-        definitionId: 'stone_age_campfire',
+        definitionId: 'line_hearth',
         position: { x: 2, y: 2 },
         level: 1,
         placedAt: 1700000000000,
       },
       {
         id: 'b_granary',
-        definitionId: 'stone_age_food_cache',
+        definitionId: 'line_provisions',
         position: { x: 4, y: 4 },
         level: 2,
         placedAt: 1700000000000,
@@ -251,8 +263,8 @@ test('MapGridView SSR (4a): renders Tiny Town grass tiles, building PixelSprites
   assert.equal(html.includes('<img'), false);
   // Stone Age building sprites rendered inline via PixelSprite
   assert.ok(html.includes('data-sprite-id="stone_age_campfire"'));
-  assert.ok(html.includes('data-sprite-id="stone_age_food_cache"'));
-  assert.ok(html.includes('Lv.2'), 'Granary level badge must remain visible');
+  assert.ok(html.includes('data-sprite-id="stone_age_foraging_post"'));
+  assert.ok(html.includes('Lv.2'), 'Provisions level badge must remain visible');
   // Unknown building renders safely with fallback Lucide hammer icon
   assert.ok(html.includes('title="unknown_future_era_building (Lv.1)"'));
   // Existing camera controls remain unchanged
@@ -260,7 +272,7 @@ test('MapGridView SSR (4a): renders Tiny Town grass tiles, building PixelSprites
   assert.ok(html.includes('title="Zoom In"'));
 });
 
-test('BuildingCatalogPanel SSR (4a): renders pixel sprites for all 6 Stone Age buildings while keeping strings intact', () => {
+test('BuildingCatalogPanel SSR (4a): renders pixel sprites for all 5 Stone Age unified lines while keeping localized band names intact', () => {
   const html = renderToString(
     React.createElement(BuildingCatalogPanel, {
       isOpen: true,
@@ -273,10 +285,12 @@ test('BuildingCatalogPanel SSR (4a): renders pixel sprites for all 6 Stone Age b
   );
 
   for (const id of EXPECTED_STONE_AGE_IDS) {
-    assert.ok(html.includes(`data-sprite-id="${id}"`), `Catalog missing sprite for ${id}`);
+    assert.ok(html.includes(`data-testid="catalog-card-${id}"`), `Catalog missing card for ${id}`);
+    const resolved = getBuildingSprite(id, 1);
+    assert.ok(resolved && html.includes(`data-sprite-id="${resolved.id}"`), `Catalog missing sprite for ${id}`);
   }
   assert.ok(html.includes('Rock Shelter'));
-  assert.ok(html.includes('Primitive Granary'));
+  assert.ok(html.includes('Stilt Granary'));
 });
 
 test('BuildingDetailsModal SSR (4a): renders building sprite in header and falls back safely for unknown IDs', () => {
@@ -284,7 +298,7 @@ test('BuildingDetailsModal SSR (4a): renders building sprite in header and falls
     React.createElement(BuildingDetailsModal, {
       building: {
         id: 'b_cave',
-        definitionId: 'stone_age_study_cave',
+        definitionId: 'line_dwelling',
         position: { x: 3, y: 4 },
         level: 1,
         placedAt: 1700000000000,
@@ -304,7 +318,7 @@ test('BuildingDetailsModal SSR (4a): renders building sprite in header and falls
     React.createElement(BuildingDetailsModal, {
       building: {
         id: 'b_elder_hut',
-        definitionId: 'stone_age_elder_hut',
+        definitionId: 'line_wisdom',
         position: { x: 0, y: 0 },
         level: 1,
         placedAt: 1700000000000,
@@ -314,7 +328,8 @@ test('BuildingDetailsModal SSR (4a): renders building sprite in header and falls
     })
   );
   assert.ok(elderHutHtml.includes('data-sprite-id="stone_age_elder_hut"'));
-  assert.ok(elderHutHtml.includes('Fixed effect · Cannot be upgraded'));
+  assert.ok(elderHutHtml.includes('Upgrade Building'));
+  assert.ok(elderHutHtml.includes('Next Lv. 2'));
 
   const unknownHtml = renderToString(
     React.createElement(BuildingDetailsModal, {
@@ -330,13 +345,17 @@ test('BuildingDetailsModal SSR (4a): renders building sprite in header and falls
     })
   );
   assert.ok(unknownHtml.includes('nonexistent_monument'));
+  assert.ok(unknownHtml.includes('Fixed effect · Cannot be upgraded'));
   assert.ok(!unknownHtml.includes('data-sprite-id="nonexistent_monument"'));
 });
 
 test('SpriteGallery & #sprites route (4a): shows 1x/2x/4x in web preview and is never exposed in live Chrome Extension', () => {
   const galleryHtml = renderToString(React.createElement(SpriteGallery));
   for (const id of EXPECTED_STONE_AGE_IDS) {
-    assert.ok(galleryHtml.includes(`data-sprite-id="${id}"`));
+    assert.ok(galleryHtml.includes(`data-testid="gallery-unified-line-${id}"`));
+  }
+  for (const matrixId of EXPECTED_STONE_SPRITE_MATRIX_IDS) {
+    assert.ok(galleryHtml.includes(`data-sprite-id="${matrixId}"`));
   }
   assert.ok(galleryHtml.includes('1×'));
   assert.ok(galleryHtml.includes('2×'));

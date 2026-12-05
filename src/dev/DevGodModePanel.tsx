@@ -144,7 +144,7 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
   const [coinsInput, setCoinsInput] = useState('1000');
   const [levelInput, setLevelInput] = useState('9');
   const [focusMinsInput, setFocusMinsInput] = useState('60');
-  const [selectedBuildingId, setSelectedBuildingId] = useState('stone_age_campfire');
+  const [selectedBuildingId, setSelectedBuildingId] = useState('line_hearth');
   const [jsonBuffer, setJsonBuffer] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
 

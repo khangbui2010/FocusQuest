@@ -379,7 +379,7 @@ test('UX-5.1 Lifecycle & Source Integrity: pre/post-commit popup restart preserv
     buildings: [
       {
         id: 'cave_seed',
-        definitionId: 'stone_age_study_cave',
+        definitionId: 'line_dwelling',
         position: { x: 0, y: 0 },
         level: 1,
         placedAt: 1,

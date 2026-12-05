@@ -19,48 +19,13 @@ import {
 } from '../../src/core/civilization/buildingTypes.ts';
 import { Villager } from '../../src/core/civilization/villager.ts';
 
-function buildFullStoneAgeFloorSet(): BuildingInstance[] {
-  const caveReq = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
-    (b) => b.definitionId === 'line_dwelling'
-  )!;
-  const provReq = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
-    (b) => b.definitionId === 'line_provisions'
-  )!;
-
-  return [
-    { id: 'c1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
-    { id: 't1', definitionId: 'line_monument', position: { x: 1, y: 0 }, level: 1, placedAt: 1 },
-    { id: 'e1', definitionId: 'line_wisdom', position: { x: 2, y: 0 }, level: 1, placedAt: 1 },
-    {
-      id: 'cave',
-      definitionId: 'line_dwelling',
-      position: { x: 4, y: 0 },
-      level: caveReq.minLevel,
-      placedAt: 1,
-    },
-    ...[0, 2, 4, 6].map((x, idx) => ({
-      id: `fp_${idx}`,
-      definitionId: 'line_provisions',
-      position: { x, y: 4 },
-      level: provReq.minLevel,
-      placedAt: 1,
-    })),
-  ];
-}
-
-function buildCompleteTribeVillagers(): Villager[] {
-  return [
-    { id: 'v_crafter', role: 'crafter', recruitedAt: 1 },
-    { id: 'v_elder', role: 'elder', recruitedAt: 2 },
-    { id: 'v_woodworker', role: 'woodworker', recruitedAt: 3 },
-  ];
-}
+// Helpers for simplified 2-condition Era advance truth table tests.
 
 test('EraRules: ERA_LEVEL_RULES caps, provisional flags, getEraUpgradeCap & getEffectiveMaxLevel', () => {
   assert.strictEqual(ERA_LEVEL_RULES.STONE_AGE.upgradeCap, 5);
   assert.strictEqual(ERA_LEVEL_RULES.STONE_AGE.provisional, false);
   assert.strictEqual(ERA_LEVEL_RULES.BRONZE_AGE.upgradeCap, 10);
-  assert.strictEqual(ERA_LEVEL_RULES.BRONZE_AGE.entryFloor, 5);
+  assert.strictEqual(ERA_LEVEL_RULES.BRONZE_AGE.entryFloor, 1);
   assert.strictEqual(ERA_LEVEL_RULES.BRONZE_AGE.provisional, false);
   assert.strictEqual(ERA_LEVEL_RULES.IRON_AGE.upgradeCap, 15);
   assert.strictEqual(ERA_LEVEL_RULES.IRON_AGE.entryFloor, 1);
@@ -101,15 +66,15 @@ test('EraRules: ERA_LEVEL_RULES caps, provisional flags, getEraUpgradeCap & getE
   assert.strictEqual(getEffectiveMaxLevel(undefined, 'STONE_AGE'), 5);
 });
 
-test('EraRules: getEntryLevel clamps Bronze Age floor [5..10] and safely guards invalid inputs', () => {
+test('EraRules: getEntryLevel preserves carried levels under Bronze entryFloor = 1 and caps safely', () => {
   const bronzeFloor = ERA_LEVEL_RULES.BRONZE_AGE.entryFloor;
   const bronzeCap = ERA_LEVEL_RULES.BRONZE_AGE.upgradeCap;
-  assert.strictEqual(bronzeFloor, 5);
+  assert.strictEqual(bronzeFloor, 1);
 
   assert.strictEqual(getEntryLevel('STONE_AGE', 1), 1);
-  assert.strictEqual(getEntryLevel('BRONZE_AGE', 1), bronzeFloor);
-  assert.strictEqual(getEntryLevel('BRONZE_AGE', 4), bronzeFloor);
-  assert.strictEqual(getEntryLevel('BRONZE_AGE', 5), bronzeFloor);
+  assert.strictEqual(getEntryLevel('BRONZE_AGE', 1), 1);
+  assert.strictEqual(getEntryLevel('BRONZE_AGE', 4), 4);
+  assert.strictEqual(getEntryLevel('BRONZE_AGE', 5), 5);
   assert.strictEqual(getEntryLevel('BRONZE_AGE', 7), 7);
   assert.strictEqual(getEntryLevel('BRONZE_AGE', bronzeCap), bronzeCap);
   assert.strictEqual(getEntryLevel('BRONZE_AGE', 15), bronzeCap);
@@ -118,27 +83,27 @@ test('EraRules: getEntryLevel clamps Bronze Age floor [5..10] and safely guards 
   assert.strictEqual(getEntryLevel('INVALID_ERA', 3), 3);
 });
 
-test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth table', () => {
+test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth table (2 conditions: 480m + 2200C)', () => {
   const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
   assert.deepStrictEqual(getEraAdvanceRequirements('STONE_AGE'), req);
   assert.deepStrictEqual(getEraAdvanceRequirements('BRONZE_AGE'), BRONZE_TO_IRON_ADVANCE_REQUIREMENTS);
   assert.strictEqual(getEraAdvanceRequirements('IRON_AGE'), null);
   assert.strictEqual(getEraAdvanceRequirements('BAD'), null);
 
-  assert.strictEqual(req.minPlayerLevel, 9);
-  assert.strictEqual(req.minTotalFocusMinutes, 500);
-  assert.strictEqual(req.minLandExpansions, 3);
-  assert.strictEqual(req.feeCoins, 500);
+  assert.strictEqual(req.minPlayerLevel, 1);
+  assert.strictEqual(req.minTotalFocusMinutes, 480);
+  assert.strictEqual(req.minLandExpansions, 0);
+  assert.strictEqual(req.feeCoins, 2200);
+  assert.strictEqual(req.buildingRequirements.length, 0);
+  assert.strictEqual(req.villagerRequirements.length, 0);
 
-  const fullBuildings = buildFullStoneAgeFloorSet();
-  const fullVillagers = buildCompleteTribeVillagers();
   const baseCoins = req.feeCoins;
   const happy = evaluateEraAdvance({
     era: 'STONE_AGE',
-    buildings: fullBuildings,
-    villagers: fullVillagers,
-    landExpansions: req.minLandExpansions,
-    playerLevel: req.minPlayerLevel,
+    buildings: [],
+    villagers: [],
+    landExpansions: 0,
+    playerLevel: 1,
     totalFocusMinutes: req.minTotalFocusMinutes,
     coins: baseCoins,
   });
@@ -146,191 +111,59 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
   assert.strictEqual(happy.eligible, true);
   assert.strictEqual(happy.nextEra, 'BRONZE_AGE');
   assert.strictEqual(happy.feeCoins, req.feeCoins);
+  assert.deepStrictEqual(
+    happy.checks.map((c) => c.id),
+    ['total_focus_minutes', 'fee_coins']
+  );
   assert.ok(happy.checks.every((c) => c.met));
-  // Never mutates coins, buildings, or villagers array
   assert.strictEqual(baseCoins, req.feeCoins);
-  assert.strictEqual(fullBuildings.length, 8);
-  assert.strictEqual(fullVillagers.length, 3);
 
-  // Missing any single villager role breaks eligibility
-  for (const missingRole of ['crafter', 'elder', 'woodworker'] as const) {
-    const partialVillagers = fullVillagers.filter((v) => v.role !== missingRole);
-    const res = evaluateEraAdvance({
-      era: 'STONE_AGE',
-      buildings: fullBuildings,
-      villagers: partialVillagers,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel,
-      totalFocusMinutes: req.minTotalFocusMinutes,
-      coins: req.feeCoins,
-    });
-    assert.strictEqual(res.eligible, false, `Missing ${missingRole} must fail`);
-    const vCheck = res.checks.find((c) => c.id === `villager:${missingRole}`);
-    assert.strictEqual(vCheck?.current, 0);
-    assert.strictEqual(vCheck?.required, 1);
-    assert.strictEqual(vCheck?.met, false);
-  }
-
-  // Omitting villagers fails
-  assert.strictEqual(
-    evaluateEraAdvance({
-      era: 'STONE_AGE',
-      buildings: fullBuildings,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel,
-      totalFocusMinutes: req.minTotalFocusMinutes,
-      coins: req.feeCoins,
-    }).eligible,
-    false
-  );
-
-  // Land expansions: 2 -> false, 3 -> true
-  const twoExpRes = evaluateEraAdvance({
+  // 479 minutes fails (480 passes above)
+  const lowMinutes = evaluateEraAdvance({
     era: 'STONE_AGE',
-    buildings: fullBuildings,
-    villagers: fullVillagers,
-    landExpansions: req.minLandExpansions - 1,
-    playerLevel: req.minPlayerLevel,
-    totalFocusMinutes: req.minTotalFocusMinutes,
+    buildings: [],
+    villagers: [],
+    landExpansions: 0,
+    playerLevel: 1,
+    totalFocusMinutes: req.minTotalFocusMinutes - 1,
     coins: req.feeCoins,
   });
-  assert.strictEqual(twoExpRes.eligible, false);
-  assert.strictEqual(twoExpRes.checks.find((c) => c.id === 'land_expansions')?.current, 2);
-  assert.strictEqual(twoExpRes.checks.find((c) => c.id === 'land_expansions')?.met, false);
+  assert.strictEqual(lowMinutes.eligible, false);
+  assert.strictEqual(lowMinutes.checks.find((c) => c.id === 'total_focus_minutes')?.met, false);
 
-  // Missing each required building breaks eligibility
-  for (const bReq of req.buildingRequirements) {
-    const minusOne = fullBuildings.filter((_, idx) => {
-      const firstMatch = fullBuildings.findIndex((item) => item.definitionId === bReq.definitionId);
-      return idx !== firstMatch;
-    });
-    const res = evaluateEraAdvance({
-      era: 'STONE_AGE',
-      buildings: minusOne,
-      villagers: fullVillagers,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel,
-      totalFocusMinutes: req.minTotalFocusMinutes,
-      coins: req.feeCoins,
-    });
-    assert.strictEqual(res.eligible, false, `Should be ineligible when missing ${bReq.definitionId}`);
-    const check = res.checks.find((c) => c.id === `building:${bReq.definitionId}`);
-    assert.strictEqual(check?.met, false);
-  }
-
-  // Dwelling at Lv.4 (<5) and Provisions at Lv.4 (<5) fail
-  const caveLv4 = fullBuildings.map((b) =>
-    b.definitionId === 'line_dwelling' ? { ...b, level: 4 } : b
-  );
-  assert.strictEqual(
-    evaluateEraAdvance({
-      era: 'STONE_AGE',
-      buildings: caveLv4,
-      villagers: fullVillagers,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel,
-      totalFocusMinutes: req.minTotalFocusMinutes,
-      coins: req.feeCoins,
-    }).eligible,
-    false
-  );
-
-  const oneProvLv4 = fullBuildings.map((b) => (b.id === 'fp_3' ? { ...b, level: 4 } : b));
-  const forageRes = evaluateEraAdvance({
+  // 2199 Coins fails (2200 passes above)
+  const lowCoins = evaluateEraAdvance({
     era: 'STONE_AGE',
-    buildings: oneProvLv4,
-    villagers: fullVillagers,
-    landExpansions: req.minLandExpansions,
-    playerLevel: req.minPlayerLevel,
+    buildings: [],
+    villagers: [],
+    landExpansions: 0,
+    playerLevel: 1,
     totalFocusMinutes: req.minTotalFocusMinutes,
-    coins: req.feeCoins,
+    coins: req.feeCoins - 1,
   });
-  assert.strictEqual(forageRes.eligible, false);
-  assert.strictEqual(forageRes.checks.find((c) => c.id === 'building:line_provisions')?.current, 3);
-
-  // Level 8 fails (9 passes above)
-  assert.strictEqual(
-    evaluateEraAdvance({
-      era: 'STONE_AGE',
-      buildings: fullBuildings,
-      villagers: fullVillagers,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel - 1,
-      totalFocusMinutes: req.minTotalFocusMinutes,
-      coins: req.feeCoins,
-    }).eligible,
-    false
-  );
-
-  // 499 minutes fails (500 passes above)
-  assert.strictEqual(
-    evaluateEraAdvance({
-      era: 'STONE_AGE',
-      buildings: fullBuildings,
-      villagers: fullVillagers,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel,
-      totalFocusMinutes: req.minTotalFocusMinutes - 1,
-      coins: req.feeCoins,
-    }).eligible,
-    false
-  );
-
-  // 499 Coins fails (500 passes above)
-  assert.strictEqual(
-    evaluateEraAdvance({
-      era: 'STONE_AGE',
-      buildings: fullBuildings,
-      villagers: fullVillagers,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel,
-      totalFocusMinutes: req.minTotalFocusMinutes,
-      coins: req.feeCoins - 1,
-    }).eligible,
-    false
-  );
+  assert.strictEqual(lowCoins.eligible, false);
+  assert.strictEqual(lowCoins.checks.find((c) => c.id === 'fee_coins')?.met, false);
 
   // Safe on null/undefined/frozen inputs (must not mutate frozen arrays or objects)
   assert.strictEqual(evaluateEraAdvance(null).eligible, false);
   assert.strictEqual(evaluateEraAdvance(undefined).eligible, false);
-  const frozenBuildings = Object.freeze(buildFullStoneAgeFloorSet().map((b) => Object.freeze(b)));
-  const frozenVillagers = Object.freeze(buildCompleteTribeVillagers().map((v) => Object.freeze(v)));
+  const sampleBuildings: BuildingInstance[] = [
+    { id: 'c1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
+  ];
+  const sampleVillagers: Villager[] = [{ id: 'v1', role: 'crafter', recruitedAt: 1 }];
+  const frozenBuildings = Object.freeze(sampleBuildings.map((b) => Object.freeze(b)));
+  const frozenVillagers = Object.freeze(sampleVillagers.map((v) => Object.freeze(v)));
   assert.strictEqual(
     evaluateEraAdvance({
       era: 'STONE_AGE',
       buildings: frozenBuildings,
       villagers: frozenVillagers,
-      landExpansions: req.minLandExpansions,
-      playerLevel: req.minPlayerLevel,
+      landExpansions: 0,
+      playerLevel: 1,
       totalFocusMinutes: req.minTotalFocusMinutes,
       coins: req.feeCoins,
     }).eligible,
     true
-  );
-
-  // Bronze Age specialists passed alongside incomplete Stone roles must NOT count toward Stone -> Bronze advance
-  const withBronzeIgnored = evaluateEraAdvance({
-    era: 'STONE_AGE',
-    buildings: fullBuildings,
-    villagers: fullVillagers.filter((v) => v.role !== 'elder'),
-    bronzeVillagers: [
-      { id: 'bv_1', role: 'smith', recruitedAt: 10 },
-      { id: 'bv_2', role: 'merchant', recruitedAt: 11 },
-      { id: 'bv_3', role: 'mason', recruitedAt: 12 },
-    ],
-    landExpansions: req.minLandExpansions,
-    playerLevel: req.minPlayerLevel,
-    totalFocusMinutes: req.minTotalFocusMinutes,
-    coins: req.feeCoins,
-  } as Parameters<typeof evaluateEraAdvance>[0]);
-  assert.strictEqual(withBronzeIgnored.eligible, false);
-  assert.strictEqual(
-    withBronzeIgnored.checks.find((c) => c.id === 'villager:elder')?.met,
-    false
-  );
-  assert.strictEqual(
-    withBronzeIgnored.checks.some((c) => (c.id as string) === 'villager:smith'),
-    false
   );
 });
 

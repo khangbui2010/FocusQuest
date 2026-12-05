@@ -212,10 +212,10 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
               Preview Only · #sprites
             </p>
             <h1 className="text-xl font-bold tracking-tight">
-              Focus Quest — Stone Age Sprite Gallery (Stage 4a &amp; 4a-3)
+              Focus Quest — Sprite Gallery (Unified Era-3 Lines &amp; Terrain)
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              6 công trình Stone Age + cảnh quan đất/cỏ/mầm/nấm (vùng mở) &amp; 6 mẫu cây M1–M6 + bụi filler #5 (~30% mật độ cây) với lớp phủ tối đồng đều cả nền và cây (vùng chưa mở).
+              10 dòng công trình thống nhất (Đá · Đồng · Sắt) + cảnh quan đất/cỏ/mầm/nấm (vùng mở) &amp; 6 mẫu cây M1–M6 + bụi filler #5 (~30% mật độ cây) với lớp phủ tối đồng đều cả nền và cây (vùng chưa mở).
             </p>
           </div>
 

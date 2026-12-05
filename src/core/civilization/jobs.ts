@@ -81,29 +81,103 @@ export function getPlaceJobSpec(definitionId: string): JobSpec {
   return CONSTRUCTION_PLACE_SPEC[definitionId] ?? { crew: 1, durationSeconds: 3600 };
 }
 
+export interface UpgradeJobBandRule {
+  readonly era: 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE' | 'MEDIEVAL' | 'EARLY_MODERN' | 'MODERN' | 'FUTURISTIC' | 'INTERPLANETARY';
+  readonly baseDurationMinutes: number;
+  readonly stepMinutes: number;
+}
+
+const UPGRADE_JOB_BAND_ORDER: readonly UpgradeJobBandRule['era'][] = Object.freeze([
+  'STONE_AGE',
+  'BRONZE_AGE',
+  'IRON_AGE',
+  'MEDIEVAL',
+  'EARLY_MODERN',
+  'MODERN',
+  'FUTURISTIC',
+  'INTERPLANETARY',
+]);
+
 /**
- * Single centralized design rule for upgrading L -> L+1 (L in 1..14) (ERA-3):
- * - Crew: 1 if L <= 2, else 2.
- * - Duration:
- *   - L < 5  (Lv.1..4 -> 2..5):   5 * L minutes (5m, 10m, 15m, 20m)
- *   - L < 10 (Lv.5..9 -> 6..10):  15 * (L - 3) minutes (30m..90m)
- *   - L >= 10 (Lv.10..14 -> 11..15): 20 * (L - 5) minutes (100m..180m)
+ * Era-band table for upgrade job duration calculation using `(targetBandEra, targetLevelInBand)`.
+ * Preserves exact legacy Lv.1..14 -> Lv.2..15 durations:
+ * - Tier 1 (target Lv.2..5): 5, 10, 15, 20m (`5 * (targetLevelInBand - 1)`)
+ * - Tier 2 (target Lv.6..10): 30, 45, 60, 75, 90m (`30 + 15 * (targetLevelInBand - 1)`)
+ * - Tier 3 (target Lv.11..15): 100, 120, 140, 160, 180m (`100 + 20 * (targetLevelInBand - 1)`)
  */
-export function getUpgradeJobSpec(currentLevel: number): JobSpec {
+export const UPGRADE_JOB_BAND_RULES: Readonly<Record<UpgradeJobBandRule['era'], UpgradeJobBandRule>> =
+  Object.freeze({
+    STONE_AGE: Object.freeze({ era: 'STONE_AGE', baseDurationMinutes: 0, stepMinutes: 5 }),
+    BRONZE_AGE: Object.freeze({ era: 'BRONZE_AGE', baseDurationMinutes: 30, stepMinutes: 15 }),
+    IRON_AGE: Object.freeze({ era: 'IRON_AGE', baseDurationMinutes: 100, stepMinutes: 20 }),
+    MEDIEVAL: Object.freeze({ era: 'MEDIEVAL', baseDurationMinutes: 210, stepMinutes: 30 }),
+    EARLY_MODERN: Object.freeze({ era: 'EARLY_MODERN', baseDurationMinutes: 360, stepMinutes: 40 }),
+    MODERN: Object.freeze({ era: 'MODERN', baseDurationMinutes: 560, stepMinutes: 50 }),
+    FUTURISTIC: Object.freeze({ era: 'FUTURISTIC', baseDurationMinutes: 810, stepMinutes: 60 }),
+    INTERPLANETARY: Object.freeze({ era: 'INTERPLANETARY', baseDurationMinutes: 1110, stepMinutes: 75 }),
+  });
+
+export const DEFAULT_UPGRADE_LEVELS_PER_BAND = 5;
+
+/**
+ * Maps current building level `L` (upgrading `L -> L + 1`) to target `(bandEra, targetLevelInBand)`.
+ */
+export function resolveUpgradeJobBand(
+  currentLevel: number,
+  levelsPerBand: number = DEFAULT_UPGRADE_LEVELS_PER_BAND
+): { readonly bandEra: UpgradeJobBandRule['era']; readonly levelInBand: number } {
   const safeLevel =
     typeof currentLevel === 'number' && Number.isInteger(currentLevel) && currentLevel >= 1
       ? currentLevel
       : 1;
-  const durationMinutes =
-    safeLevel < 5
-      ? 5 * safeLevel
-      : safeLevel < 10
-        ? 15 * (safeLevel - 3)
-        : 20 * (safeLevel - 5);
+  const bandSize =
+    typeof levelsPerBand === 'number' && Number.isInteger(levelsPerBand) && levelsPerBand >= 1
+      ? levelsPerBand
+      : DEFAULT_UPGRADE_LEVELS_PER_BAND;
+  const targetLevel = safeLevel + 1;
+  const bandIndex = Math.min(
+    UPGRADE_JOB_BAND_ORDER.length - 1,
+    Math.floor((targetLevel - 1) / bandSize)
+  );
+  const levelInBand = targetLevel - bandIndex * bandSize;
   return {
-    crew: safeLevel <= 2 ? 1 : 2,
-    durationSeconds: durationMinutes * 60,
+    bandEra: UPGRADE_JOB_BAND_ORDER[bandIndex],
+    levelInBand,
   };
+}
+
+/**
+ * Computes upgrade job crew & Focus seconds directly from `(targetBandEra, targetLevelInBand)`.
+ */
+export function getUpgradeJobSpecForBand(
+  bandEra: UpgradeJobBandRule['era'],
+  levelInBand: number
+): JobSpec {
+  const rule = UPGRADE_JOB_BAND_RULES[bandEra] ?? UPGRADE_JOB_BAND_RULES.STONE_AGE;
+  const safeLvInBand =
+    typeof levelInBand === 'number' && Number.isFinite(levelInBand) && levelInBand >= 1
+      ? Math.floor(levelInBand)
+      : 1;
+  const durationMinutes =
+    rule.baseDurationMinutes + rule.stepMinutes * Math.max(0, safeLvInBand - 1);
+  const isEarlyStoneCrew = bandEra === 'STONE_AGE' && safeLvInBand <= 3;
+  return {
+    crew: isEarlyStoneCrew ? 1 : 2,
+    durationSeconds: Math.max(60, durationMinutes * 60),
+  };
+}
+
+/**
+ * Single centralized design rule for upgrading L -> L+1 (L in 1..14) (ERA-3):
+ * - Crew: 1 if L <= 2, else 2.
+ * - Duration derived via `(targetBandEra, targetLevelInBand)`:
+ *   - Lv.1..4 -> 2..5: 5m, 10m, 15m, 20m
+ *   - Lv.5..9 -> 6..10: 30m, 45m, 60m, 75m, 90m
+ *   - Lv.10..14 -> 11..15: 100m, 120m, 140m, 160m, 180m
+ */
+export function getUpgradeJobSpec(currentLevel: number): JobSpec {
+  const { bandEra, levelInBand } = resolveUpgradeJobBand(currentLevel);
+  return getUpgradeJobSpecForBand(bandEra, levelInBand);
 }
 
 /**

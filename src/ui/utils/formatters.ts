@@ -126,3 +126,80 @@ export function formatRewardAmount(amount: number, maxDecimals: number = 2): str
 export const formatCoinAmount = formatRewardAmount;
 export const formatXpAmount = formatRewardAmount;
 export const formatDecimalMax2 = formatRewardAmount;
+
+export interface CompactNumberOptions {
+  /** Minimum absolute value before compacting to K/M/B (default: 10000) */
+  readonly threshold?: number;
+  /** Maximum fractional digits for compact suffix values (default: 2) */
+  readonly maxDecimals?: number;
+}
+
+const COMPACT_TIERS = [
+  { divisor: 1_000_000_000, suffix: 'B' },
+  { divisor: 1_000_000, suffix: 'M' },
+  { divisor: 1_000, suffix: 'K' },
+] as const;
+
+/**
+ * Pure compact number formatter (`K`, `M`, `B`) for large UI coin balances & prices.
+ * Preserves full numeric precision below `threshold` (default `10,000`) using `formatRewardAmount`.
+ * Rolls boundary rounding up cleanly (e.g. `999,999` with `maxDecimals=1` -> `1M`, never `1000K`).
+ */
+export function formatCompactNumber(
+  amount: number,
+  options?: CompactNumberOptions
+): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+    return '0';
+  }
+  if (amount === 0) {
+    return '0';
+  }
+
+  const threshold =
+    typeof options?.threshold === 'number' &&
+    Number.isFinite(options.threshold) &&
+    options.threshold >= 0
+      ? options.threshold
+      : 10_000;
+  const maxDecimals =
+    typeof options?.maxDecimals === 'number' &&
+    Number.isInteger(options.maxDecimals) &&
+    options.maxDecimals >= 0
+      ? Math.min(options.maxDecimals, 4)
+      : 2;
+
+  const isNegative = amount < 0;
+  const absAmount = Math.abs(amount);
+
+  if (absAmount < threshold) {
+    return formatRewardAmount(amount, maxDecimals);
+  }
+
+  for (let i = 0; i < COMPACT_TIERS.length; i += 1) {
+    const tier = COMPACT_TIERS[i];
+    if (absAmount >= tier.divisor) {
+      const scaledStr = formatRewardAmount(absAmount / tier.divisor, maxDecimals);
+      const scaledNum = Number(scaledStr);
+      // If rounding pushed scaled value to >= 1000 and a higher tier exists, promote to higher tier
+      if (scaledNum >= 1000 && i > 0) {
+        const nextTier = COMPACT_TIERS[i - 1];
+        const promotedStr = formatRewardAmount(absAmount / nextTier.divisor, maxDecimals);
+        return `${isNegative ? '-' : ''}${promotedStr}${nextTier.suffix}`;
+      }
+      return `${isNegative ? '-' : ''}${scaledStr}${tier.suffix}`;
+    }
+  }
+
+  return formatRewardAmount(amount, maxDecimals);
+}
+
+/**
+ * Compact formatter specialized for Coins balances and large prices (`>= 10,000` -> `K/M/B`).
+ */
+export function formatCompactCoins(
+  amount: number,
+  options?: CompactNumberOptions
+): string {
+  return formatCompactNumber(amount, options);
+}
