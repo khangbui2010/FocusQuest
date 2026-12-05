@@ -31,27 +31,15 @@ function buildSampleChecks(allMet: boolean): EraAdvanceCheckItem[] {
       met: allMet,
     })),
     {
-      id: 'land_expansions',
-      current: allMet ? 3 : 1,
-      required: 3,
-      met: allMet,
-    },
-    {
-      id: 'player_level',
-      current: allMet ? 9 : 4,
-      required: 9,
-      met: allMet,
-    },
-    {
       id: 'total_focus_minutes',
-      current: allMet ? 520 : 120,
-      required: 500,
-      met: allMet,
+      current: 520,
+      required: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes,
+      met: true,
     },
     {
       id: 'fee_coins',
-      current: allMet ? 600 : 150,
-      required: 500,
+      current: allMet ? 2400 : 150,
+      required: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins,
       met: allMet,
     },
   ];
@@ -67,7 +55,7 @@ test('5C-2a UI: EraAdvanceModal renders switch-OFF disabled banner, checklist & 
     currentEra: 'STONE_AGE',
     nextEra: 'BRONZE_AGE',
     eligible: false,
-    feeCoins: 500,
+    feeCoins: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins,
     checks: buildSampleChecks(false),
   };
 

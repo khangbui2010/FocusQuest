@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Compass, Trash2 } from 'lucide-react';
 import { ConstructionJob } from '../../../core/civilization/jobs.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
-import { formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCompactCoins } from '../../utils/formatters.ts';
 import { formatJobCountdown, getCancelJobRefundPreview } from './jobProjection.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon } from './spriteRegistry.ts';
 
@@ -36,8 +36,8 @@ export const ClearingChunkModal: React.FC<ClearingChunkModalProps> = ({
 
   const isActive = job.status === 'ACTIVE';
   const refundPreview = getCancelJobRefundPreview(job, allJobs);
-  const formattedRefund = formatRewardAmount(refundPreview.refundCoins);
-  const formattedPaid = formatRewardAmount(job.paidCoins);
+  const formattedRefund = formatCompactCoins(refundPreview.refundCoins);
+  const formattedPaid = formatCompactCoins(job.paidCoins);
   const busy = isSubmitting || isCancelling;
 
   const handleCancelClick = async () => {

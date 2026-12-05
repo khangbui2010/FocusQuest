@@ -216,7 +216,7 @@
 - **Con số chốt:** `144` ErrorCodes, `862` khóa EN/VI, `CURRENT_SCHEMA_VERSION = 7`, `ERA_ADVANCE_ENABLED = false`.
 
 ### Milestone 5C-2c-3 — Hoàn thiện Chuyển Era `Stone → Bronze`, Web Preview & Nghiệm thu 5C
-- **Ngày:** `2026-11-30` | **Tests:** `828` PASS | **Nguồn:** `docs/reports/report_5c2c3.md`
+- **Ngày:** `2026-11-30` | **Tests:** `828` PASS | **Nguồn:** `docs/reports_archive/report_5c2c3.md`
 - **Quyết định & Lý do:** Gia cố `LevelSystem.calculateLevel` theo nghiệm đóng O(1); thêm `.fq-era-celebrate` (tôn trọng `prefers-reduced-motion`) và công cụ xem thử `era_ready`, `bronze_started`, `Preview Era Switch` (`DEV_SET_ERA_ADVANCE_OVERRIDE`) cô lập trong `src/dev/` để QA trên Web Preview mà không cần bật cờ thật ở production.
 - **Trạng thái:** `ERA_ADVANCE_ENABLED = false` mặc định; `0 B` dev code trong `dist/` (`34` tệp, `1,432,735 B`).
 
@@ -254,11 +254,20 @@
 - **Trạng thái:** Đã được Chủ dự án phản hồi định hướng tiếp sang `ERA-2c` (đa hiệu ứng, đường cong mượt, chủ đề Cận Đông/Iron).
 
 ### Milestone ERA-2c — Công trình Nhiều Hiệu ứng, Đường cong Mượt, Chỉnh Chủ đề (Chỉ Thiết kế + Mô phỏng)
-- **Ngày:** `2026-12-03` | **Tests:** `847` PASS · `npm run lint` **`0` lỗi toàn repo** | **Nguồn:** `/respond.md` *(chờ duyệt)*
+- **Ngày:** `2026-12-03` | **Tests:** `847` PASS · `npm run lint` **`0` lỗi toàn repo** | **Nguồn:** `docs/reports/report_era2c.md` *(đã duyệt & triển khai sang `ERA-3` Hướng A)*
 - **Quyết định & Lý do (`Q1–Q3`, `B1–B5`):**
   - **Đường cong mượt (`Q2`):** Thay đường cong `line_provisions` giật bậc (`10%→2%→3%`) bằng `[6.5, 7.0, 7.0, 7.5, 7.5 | 7.5, 7.5, 8.0, 8.0, 8.0 | 8.0, 8.0, 8.5, 8.5, 8.5]%` (tổng `+116%/cụm`, `maxStep = 1.08×`, `0` tụt bậc) với `baseCost = 8C`, `mult = 1.24`, `placeSeconds = 600` (10m), giữ hệ số slot `O6-B Slot-Scaled` (`#5 = 4×`, `#6 = 10×`). Toàn bộ `18` đường cong hiệu ứng của `10` dòng đều `monotonic = YES`, `zero = NO`, `maxStep = 1.00×..1.25×`.
   - **Công trình nhiều hiệu ứng từ `Lv.1` (`Q3`):** `7/10` dòng mang `2–3` hiệu ứng kích hoạt ngay từ `Lv.1` (`*Primary` luôn là làn khác với `Secondary`), `3/10` dòng giữ `1` hiệu ứng thuần số (`line_provisions`, `line_dwelling`, `line_council`); `line_hearth` làm **Trạm Nền Móng** thuần giảm xây (`BUILD_COST -20.2%` + `BUILD_TIME -25.1%`), `line_survey` gộp giảm `RECRUIT_COST -26%` + `LAND_COST -27%` + `EXPAND_TIME -26.8%`. Tổng cộng dồn tôn trọng `12` làn sub-cap (`O4`) không làn nào chạm trần quá sớm hay triệt tiêu nhau (`line_workshop` chỉ thu `coinGain 1,686C` so với `line_wisdom 7,356C`).
   - **B1–B5 Verified:** `1h/2h/4h/d` đạt **`23.1% / 28.6% / 25.0%` (S→B)** và **`52.3% / 57.9% / 61.9%` (B→I)** (`>= 20%` PASS); Anti-Skip `5m/10m/15m/25m` không nhảy cóc; `O6-B Slot-Scaled` giữ giá biên `#5` (`4.92–7.21 C/+1%`) cao hơn `Lv.5→6` (`3.07 C/+1%`).
   - **Kiểm toán Asset & Chủ đề (`Q1` + `ERA_ASSET_PLAN.md`):** Kiểm toán trực quan bộ Stone thực tế dẫn tới quyết định **không dùng `stone_age_foraging_post` (`1×1`) phóng/căn giả** mà **vẽ mới `Kho Lương Sàn` (`2×2` `32×32`)**; chốt danh sách **`11` tái sử dụng + `12` vẽ mới = `23` sprite hoàn thiện** (`104` ô giữ nguyên).
-- **Trạng thái:** **CHƯA SỬA MÃ GAME, CHƯA KIỂM CHỨNG TRÊN CHROME THẬT — DỪNG CHỜ DUYỆT.**
+- **Trạng thái:** Đã được Chủ dự án duyệt kèm điều chỉnh **Hướng A** (cố định `line_provisions 4/4/4`, bỏ `slotCostMult`) → triển khai ở **Milestone ERA-3**.
+
+### Milestone ERA-3 — Hiện thực hóa Công trình Thống nhất, Đa hiệu ứng & Chuyển Era Mới (Hướng A)
+- **Ngày:** `2026-12-04` | **Tests:** `864 / 864` PASS (`140` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `/respond.md` *(chờ duyệt)*
+- **Quyết định & Lý do (`Hướng A`, Chặng 1→3):**
+  - **Chốt Hướng A & Mô phỏng (`scripts/simulateEra2.ts`):** Đặt giới hạn `line_provisions` thành **`4/4/4`** (bỏ hoàn toàn `slotCostMult ×4/×10`, tổng bản đồ `21` công trình / **`96` ô**, `ALL_GROSS = 20,381C`), chấp nhận dư địa thô `+19.2%` Bronze / `+32.6%` Iron bị kẹp tại trần Era `+250%/+350%` kèm cảnh báo UI. Nhịp B1 đạt `23.1% / 28.6% / 25.0%` (`S→B`, đúng mục tiêu **`d5 vs d7` ở `2h/d`**) và `53.8% / 60.5% / 61.9%` (`B→I`).
+  - **ERA-3a (Data, Helper Đa Era & Migration `v8`):** Hợp nhất `buildingCatalog.ts` thành `10` dòng (`line_provisions..line_guildhouse`) dùng cấu trúc `EraBandSpec` nhận `(bandEra, levelInBand)` sẵn sàng cho nhiều Era sau; giữ toàn bộ `12` làn sub-cap `O4` + sàn `60s`; nâng `ACTIVE_JOB_SLOTS` lên `4→5→6` qua `line_council`; migration `v7→v8` (`CURRENT_SCHEMA_VERSION = 8`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 3`) gộp công trình cũ + hoàn tiền 100% khi cắt vượt `4` căn `line_provisions` hoặc dòng bỏ; thêm `formatCompactNumber` / `formatCompactCoins` (`K/M/B` cho `>= 10,000`).
+  - **ERA-3b (Catalog + UI + Sprites):** `spriteRegistry.ts` định nghĩa `UNIFIED_LINE_SPRITE_BANDS` & danh sách ghép chính xác **`12` placeholder skins (`PLACEHOLDER_BUILDING_SKINS`)** dùng fallback đúng footprint `1:1`; UI hiển thị đa hiệu ứng (`*Primary` / `Secondary`), **huy hiệu/cảnh báo kẹp trần `O4`**, chuyển tab skin Band (`Lv.1–5` / `6–10` / `11–15`), và `formatCompactCoins`.
+  - **ERA-3c (Era Advance giản lược & QA Docs):** `eraRules.ts` giản lược còn **2 điều kiện** (`Stone→Bronze: 2,200C + 480m`, `Bronze→Iron: 12,000C + 2,100m`, `entryFloor = 1`), cập nhật `devStateHelpers.ts`, `AwardsEngine`, `EraAdvanceModal`, `1,047` khóa EN/VI (`0` lệch parity), `149` ErrorCodes, giữ **`ERA_ADVANCE_ENABLED = false`** mặc định (`dist/`: `34` tệp, `1,591,946 B`, `0` code dev).
+- **Trạng thái:** **CHƯA KIỂM CHỨNG TRÊN CHROME THẬT — DỪNG CHỜ DUYỆT.**
 

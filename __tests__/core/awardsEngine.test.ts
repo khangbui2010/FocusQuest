@@ -367,11 +367,11 @@ test('Awards Engine: all 13 Stone Age awards reach max level cleanly under real 
     },
   };
 
-  // Level 20 requires 19*20/2 * 100 = 19,000 XP (500 x 60m sessions yield >= 150,000 XP)
+  // Level 20 requires 19*20/2 * 100 = 19,000 XP (500 x 60m sessions yield >= 150,000 XP); era_ready requires 2200 Coins (ERA-3c)
   const realCtx = makeBaseContext({
     nowMs,
     todayDateKey: '2026-02-02',
-    economy: { focusCoins: 500, totalXP: 19000, level: 20 },
+    economy: { focusCoins: 2200, totalXP: 19000, level: 20 },
     dailyStats,
     civilization: {
       ...baseCiv,

@@ -1,7 +1,7 @@
 # MILESTONE ERA-3 — TIẾN ĐỘ & CHECKPOINT KIỂM TOÁN (`HƯỚNG A`)
 
-> **Trạng thái hiện tại:** **CHẶNG 1 (`ERA-3a`) HOÀN TẤT (`PASS`) THEO HƯỚNG A (`line_provisions 4/4/4`, bỏ `slotCostMult`). CHUYỂN SANG CHẶNG 2 (`ERA-3b`: 12 Sprite + UI đa hiệu ứng + Cảnh báo kẹp trần `O4`).**
-> **Kiểm tra Checkpoint 1:** `npm run lint` = `0` lỗi · Storage + Core = `348 / 348 PASS` · Background phạm vi 3a (`29` tệp) = `100% PASS` · Toàn suite `810 / 859 PASS` (`49` ca fail được phân loại rõ `0` hồi quy `(b)`, `100%` thuộc UI Chặng 2 / Era Advance & Dev Tools Chặng 3).
+> **Trạng thái hiện tại:** **HOÀN TẤT TOÀN BỘ CHẶNG 1–3 (`ERA-3a`, `ERA-3b`, `ERA-3c`) THEO HƯỚNG A (`line_provisions 4/4/4`, bỏ `slotCostMult`). `ERA_ADVANCE_ENABLED = false` mặc định — CHƯA KIỂM CHỨNG TRÊN CHROME THẬT — DỪNG CHỜ DUYỆT.**
+> **Kiểm tra Nghiệm thu Cuối:** `npm run lint` = `0` lỗi · `npm run build` (`ERA_ADVANCE=false` mặc định) = PASS (`34` tệp, `1,591,946 B`, `0` dev/audio leak) · `VITE_ERA_ADVANCE=true npm run build` = PASS · Toàn suite = **`864 / 864 PASS`** (`140` tệp).
 
 ---
 
@@ -11,9 +11,9 @@
 |---|---|---|---|---|---|
 | **Chặng 0 — Kiểm toán & Cổng Mô phỏng (Hướng A)** | **PASS** | `0` lỗi | `847 / 847 PASS` | PASS (`dist/`) | Chốt Hướng A vào `design_unified_buildings.md`: `4/4/4` (`96` ô / `21` nhà, `20,381C`), bỏ `slotCostMult`, B1 `1h/2h/4h` đạt `>= 20%` (`2h/d`: `d5 vs d7` = `28.6%`), đồng ý dư địa thô `+19% / +33%` + bắt buộc UI cảnh báo kẹp trần |
 | **Chặng 1 — ERA-3a (Data + Migration v8)** | **PASS** | `0` lỗi | `348/348` core+storage + `29/29` bg-3a PASS (`810/859` toàn repo) | Đợi Chặng 2 | Đủ `10` dòng, `12` lane + sub-cap `O4` + sàn `60s`, slot job `4→6`, schema `v8`/`civ v3` test đủ 8 ca (Stone/Bronze/Iron/rỗng/hỏng), `0` hồi quy `(b)` |
-| **Chặng 2 — ERA-3b (Catalog + UI + Sprites)** | **Đang làm** | — | — | — | `spriteRegistry` 1 điểm ghép `12` sprite, đa hiệu ứng, **UI cảnh báo kẹp trần**, Help/Stats/Map/Scene, EN/VI i18n |
-| **Chặng 3 — ERA-3c (Era Advance + QA Docs)** | Chưa chạy | — | — | — | `eraRules.ts` giản lược `2` điều kiện (`2,200C/480m`, `12,000C/2,100m`), Atomic flow, Kill-Switch `false`, God Mode, QA docs |
-| **Hoàn tất — Xoay vòng báo cáo & Nghiệm thu** | Chưa chạy | — | — | — | `lint = 0`, `test × 3`, `build`, đồng bộ docs, xoay vòng `report_era2c.md`, báo cáo `respond.md` |
+| **Chặng 2 — ERA-3b (Catalog + UI + Sprites)** | **PASS** | `0` lỗi | `265/265` UI + `4/4` `era3bUnifiedUi` PASS | PASS | `spriteRegistry` 1 điểm ghép (`UNIFIED_LINE_SPRITE_BANDS` + `12` slot `PLACEHOLDER_BUILDING_SKINS`), đa hiệu ứng, cảnh báo kẹp trần `O4`, `formatCompactCoins` `K/M/B`, Help/Stats/Map/Scene, `1,047` khóa EN/VI parity |
+| **Chặng 3 — ERA-3c (Era Advance + QA Docs)** | **PASS** | `0` lỗi | `864 / 864 PASS` | PASS | `eraRules.ts` giản lược `2` điều kiện (`2,200C/480m`, `12,000C/2,100m`, `entryFloor = 1`), `devStateHelpers.ts`, `AwardsEngine`, Atomic flow, Kill-Switch `false`, cập nhật test nhóm `(a)` & QA docs |
+| **Hoàn tất — Xoay vòng báo cáo & Nghiệm thu** | **PASS** | `0` lỗi | `864 / 864` (`3/3` lượt) | PASS (`dist/`) | Đồng bộ docs, xoay vòng `report_5c2c3.md` → `reports_archive/` & `respond.md` (`ERA-2c`) → `reports/report_era2c.md`, báo cáo `respond.md` (`ERA-3`) |
 
 ---
 
@@ -63,3 +63,15 @@
 - **Nhóm `(c)` Chặng 3 — Era Advance & Dev God Mode (`7` ca background):**
   - `eraAdvance5c2a.test.ts:290` (`1` ca), `eraAdvanceE2e5c2c3.test.ts:171` (`1` ca), `eraAdvanceHardening5c3.test.ts:211` (`1` ca), `ironAgeCoordinator5c3.test.ts:175,311` (`2` ca): chờ giản lược `eraRules.ts` (`2` checks `2,200C/480m`, `12,000C/2,100m`, `entryFloor=1`) và ID thống nhất ở **Chặng 3 (`ERA-3c`)**.
   - `devGodMode5e2b.test.ts:247,301` (`2` ca): `src/dev/devStateHelpers.ts` còn dùng `stone_age_*`/`bronze_*` cho `DEV_SEED_DEMO_DATA` và preset `bronze_started` (cập nhật ở **Chặng 3**).
+
+---
+
+## 5. TỔNG KẾT XỬ LÝ CHẶNG 2 (`ERA-3b`) & CHẶNG 3 (`ERA-3c`)
+
+- **Phân loại & Cập nhật nhóm `(a)` (không sửa mù, ghi nhận lý do rõ):**
+  - `awardsIntegration.test.ts`, `awardsEngine.test.ts`: cập nhật theo `buildingRequirements = []` của ERA-3c, phí nâng Era `2,200C`, và giới hạn đặt mới (`3/3/2`).
+  - `economyBalance.test.ts`: tính tổng đầu tư sàn Stone qua chỉ số sàn hợp lệ thay cho `buildingRequirements`, và kiểm chứng lợi thế `[45,45]` qua `daysToEligible <= noBuff && finalCoins > noBuff` (vì mốc discrete Day 8 đạt đúng `2,200C`, bản buff dư `+149C`).
+  - `eraAdvanceHardening5c3.test.ts`: đồng bộ coin test mutex `2,201.5` (`line_hearth` `baseCost = 2`), thêm `line_dwelling Lv.1` vào fixture rollback Bronze để giữ 2 dân Stone hợp lệ khi `validateCivilizationState` kiểm tra sức chứa.
+  - `ironAgeCoordinator5c3.test.ts`: kiểm tra chặn phá `line_dwelling` trước khi xóa sạch `villagers`/`bronzeVillagers` để kiểm tra `CIV_IRON_HALL_HAS_VILLAGERS`, và đồng bộ thời gian mở đất `3,366s` (`-5% architect - 1.5% line_aqueduct Lv.1 = -6.5%`).
+  - `eraAdvanceUi5c2a.test.ts`: cập nhật mẫu UI `buildSampleChecks` theo 2 điều kiện ERA-3c (`2,200C + 480m`).
+- **Tất cả bất biến sản phẩm giữ nguyên 100%:** Focus Countdown `1.5C/5XP`, Stopwatch `1.0C/3XP`, Zero Passive Income, All-or-Nothing, `ERA_ADVANCE_ENABLED = false` mặc định, `0` quyền `manifest.json` mới, `0` `localStorage` cho dữ liệu game, `0` `GOD MODE` trong `dist/`.

@@ -156,9 +156,9 @@ test('5C-3 B2: Flag matrix verifies coordinator & simulator behavior under both 
 test('5C-3 B3: Concurrent advanceEra + placeBuilding are serialized via StorageMutex without double-spending Coins', async () => {
   const adapter = new MemoryStorageAdapter();
   const { storage, civCoordinator } = createHarness(adapter, { allowEraAdvance: true });
-  // Give 2203.5 Coins: advancing costs 2200 -> leaves 3.5 Coins, which is < 4 (line_hearth).
-  // Or if line_hearth places first (costs 4) -> leaves 2199.5 < 2200 -> advanceEra must reject!
-  const fixture = buildEligibleStoneFixture(2203.5);
+  // Give 2201.5 Coins: advancing costs 2200 -> leaves 1.5 Coins, which is < 2 (line_hearth).
+  // Or if line_hearth places first (costs 2) -> leaves 2199.5 < 2200 -> advanceEra must reject!
+  const fixture = buildEligibleStoneFixture(2201.5);
   await adapter.setMultiple({
     [STORAGE_KEYS.CIVILIZATION]: fixture.civ,
     [STORAGE_KEYS.ECONOMY]: fixture.economy,
@@ -201,7 +201,7 @@ test('5C-3 B3: Concurrent advanceEra + placeBuilding are serialized via StorageM
   assert.ok(finalEconomy.focusCoins >= 0);
   if (advOutcome.ok) {
     assert.equal(finalCiv?.era, 'BRONZE_AGE');
-    assert.equal(finalEconomy.focusCoins, 3.5);
+    assert.equal(finalEconomy.focusCoins, 1.5);
   } else {
     assert.equal(finalCiv?.era, 'STONE_AGE');
     assert.equal(finalEconomy.focusCoins, 2199.5);
@@ -228,6 +228,18 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
   const { GridMap } = await import('../../src/core/civilization/gridMap.ts');
   const tempGrid = GridMap.fromSnapshot(bronzeCiv.grid);
   const bBounds = tempGrid.getBoundingBox();
+  let dwellingPos = { x: 0, y: 0 };
+  outerDwelling: for (let y = bBounds.minY; y <= bBounds.maxY - 2; y += 1) {
+    for (let x = bBounds.minX; x <= bBounds.maxX - 2; x += 1) {
+      if (tempGrid.canPlaceBuilding({ x, y }, { width: 3, height: 3 }).isValid) {
+        dwellingPos = { x, y };
+        break outerDwelling;
+      }
+    }
+  }
+  const dwellingId = 'bld_bronze_dwelling_rollback';
+  tempGrid.placeBuilding(dwellingId, dwellingPos, { width: 3, height: 3 });
+
   let provPos = { x: 0, y: 0 };
   outerMarket: for (let y = bBounds.minY; y <= bBounds.maxY - 1; y += 1) {
     for (let x = bBounds.minX; x <= bBounds.maxX - 1; x += 1) {
@@ -241,9 +253,22 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
   tempGrid.placeBuilding(provId, provPos, { width: 2, height: 2 });
   const bronzeCivWithProv = {
     ...bronzeCiv,
+    // Ensure 3 crew (1 founder + 2 Stone villagers sheltered in line_dwelling) so Bronze 3-crew Workshop can be placed
+    villagers: [
+      ...(bronzeCiv.villagers ?? []),
+      { id: 'sv_rb_1', role: 'elder' as const, recruitedAt: 10 },
+      { id: 'sv_rb_2', role: 'woodworker' as const, recruitedAt: 11 },
+    ],
     grid: tempGrid.toSnapshot(),
     buildings: [
       ...bronzeCiv.buildings,
+      {
+        id: dwellingId,
+        definitionId: 'line_dwelling',
+        position: dwellingPos,
+        level: 1,
+        placedAt: 1_759_999_999_000,
+      },
       {
         id: provId,
         definitionId: 'line_provisions',
@@ -269,15 +294,15 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
   const loaded = await civCoordinator.getCivilizationState();
   assert.equal(loaded.era, 'BRONZE_AGE');
 
-  // 2. Can place Bronze buildings while flag is OFF (find valid unlocked 2x2 slot via GridMap)
+  // 2. Can place Bronze buildings while flag is OFF (find valid unlocked 3x2 slot via GridMap)
   const gridMap = GridMap.fromSnapshot(loaded.grid);
   const bounds = gridMap.getBoundingBox();
   let workshopPos = { x: 0, y: 0 };
-  outerApiary: for (let y = bounds.minY; y <= bounds.maxY - 1; y += 1) {
-    for (let x = bounds.minX; x <= bounds.maxX - 1; x += 1) {
-      if (gridMap.canPlaceBuilding({ x, y }, { width: 2, height: 2 }).isValid) {
+  outerWorkshop: for (let y = bounds.minY; y <= bounds.maxY - 1; y += 1) {
+    for (let x = bounds.minX; x <= bounds.maxX - 2; x += 1) {
+      if (gridMap.canPlaceBuilding({ x, y }, { width: 3, height: 2 }).isValid) {
         workshopPos = { x, y };
-        break outerApiary;
+        break outerWorkshop;
       }
     }
   }

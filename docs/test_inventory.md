@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (MILESTONE 5G-2)
+# TEST INVENTORY — FOCUS QUEST (MILESTONE ERA-3)
 
-> **Nguồn đo thực tế:** Thu thập từ chạy cô lập từng tệp (`./node_modules/.bin/tsx --test --test-reporter=tap <file>`) trên toàn bộ **`137`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại (`5G-2`):** **`137`** tệp | **`843`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`847`** ca kiểm thử thực thi (`847 PASS / 0 FAIL`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`140`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại (`ERA-3`):** **`140`** tệp | **`860`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`864`** ca kiểm thử thực thi (`864 PASS / 0 FAIL` × 3 lượt).
 
 ---
 
@@ -10,11 +10,11 @@
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
 | `__tests__/background/` | `34` | `240` | `244` | `+4` | `244 / 244 PASS` |
-| `__tests__/core/` | `41` | `302` | `302` | `0` | `302 / 302 PASS` |
-| `__tests__/storage/` | `12` | `34` | `34` | `0` | `34 / 34 PASS` |
+| `__tests__/core/` | `42` | `308` | `308` | `0` | `308 / 308 PASS` |
+| `__tests__/storage/` | `13` | `41` | `41` | `0` | `41 / 41 PASS` |
 | `__tests__/integration/` | `2` | `6` | `6` | `0` | `6 / 6 PASS` |
-| `__tests__/ui/` | `48` | `261` | `261` | `0` | `261 / 261 PASS` |
-| **Tổng toàn repo** | **`137`** | **`843`** | **`847`** | **`+4`** | **`847 / 847 PASS`** |
+| `__tests__/ui/` | `49` | `265` | `265` | `0` | `265 / 265 PASS` |
+| **Tổng toàn repo** | **`140`** | **`860`** | **`864`** | **`+4`** | **`864 / 864 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -35,11 +35,12 @@
 | **5C-2c-2** | `128` | `811` | `815` | `815` | Thêm `3` tệp `+11` test (`bronzeVillagers5c2c2` [bg] `3`, `bronzeVillagers5c2c2` [core] `4`, `bronzeVillagersUi5c2c2` [ui] `4`); `__tests__/core/levelSystem.test.ts` (`4` ca) chưa hiện diện trên đĩa ở mốc `5C-2c-2` (`800 + 11 = 811` tĩnh / `815` runtime) |
 | **5C-2c-3** | `131` | `824` | `828` | `828` | Khôi phục + gia cố `levelSystem.test.ts` (`+5`: 4 ca gốc + 1 ca O(1)/edge cases), hardening `bronzeVillagers5c2c2` [bg] (`+1` → `4`), `devGodMode5e2b` (`+1` → `5`), thêm `eraAdvanceE2e5c2c3.test.ts` (`2`) và `eraAdvanceUi5c2c3.test.ts` (`4`) → `811 + 13 = 824` tĩnh / `828` runtime |
 | **5C-3** | `136` | `839` | `843` | `843` | Thêm `5` tệp `+15` test (`eraAdvanceHardening5c3` `5`, `ironAgeCoordinator5c3` `2`, `ironAgeCore5c3` `3`, `eraAdvanceReadiness5c3` `2`, `ironAgeUi5c3` `3`) và bổ sung khẳng định Iron Age vào `10` tệp test hiện có (`0` xóa test) → `824 + 15 = 839` tĩnh / `843` runtime |
-| **5G-2 (Hiện tại)** | **`137`** | **`843`** | **`847`** | **`847`** | Thêm `__tests__/ui/eraAssets5g2.test.ts` (`4` ca: lật ngang 6 sheet dân làng, khóa SHA-256 hàng 0 & 2 `tool_skins_16.png`, bảng màu Tiny Town & `reusedTiles: []` của 10+40 ma trận Bronze mới, SSR `#sprites`/`MapGridView`/`FocusSceneArea`) → `839 + 4 = 843` tĩnh / `847` runtime |
+| **5G-2** | `137` | `843` | `847` | `847` | Thêm `__tests__/ui/eraAssets5g2.test.ts` (`4` ca) → `839 + 4 = 843` tĩnh / `847` runtime |
+| **ERA-3 (Hiện tại)** | **`140`** | **`860`** | **`864`** | **`864`** | Thêm `3` tệp `+17` test (`unifiedLinesEra3a.test.ts` `6`, `v8Migration.test.ts` `7`, `era3bUnifiedUi.test.ts` `4`) và cập nhật nhóm `(a)` theo Hướng A (`line_provisions 4/4/4`, bỏ `slotCostMult`, giản lược 2 điều kiện chuyển Era) → `843 + 17 = 860` tĩnh / `864` runtime |
 
 ---
 
-## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp & Tên Từng Ca Kiểm Thử (`136` Tệp / `843` Ca)
+## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp & Tên Từng Ca Kiểm Thử (`140` Tệp / `860` Tĩnh / `864` Thực Tế)
 
 ### 3.1. `__tests__/background/` (34 tệp · 240 tĩnh · 244 thực tế)
 
@@ -361,7 +362,7 @@
   2. VillagerBuffs Integration: Elder discounts ONLY building upgrades (never recruit/place) & Woodworker discounts land expansion (level gate unchanged)
   3. VillagerBuffs Integration: Concurrent Promise.all mutations serialize cleanly & partial failure rolls back cache and state
 
-### 3.2. `__tests__/core/` (41 tệp · 302 tĩnh · 302 thực tế)
+### 3.2. `__tests__/core/` (42 tệp · 308 tĩnh · 308 thực tế)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -403,9 +404,10 @@
 | 36 | `__tests__/core/statsDateConsistency.test.ts` | 3 | 3 | 810 ms | 3/3 PASS |
 | 37 | `__tests__/core/timeCalculator.test.ts` | 7 | 7 | 802 ms | 7/7 PASS |
 | 38 | `__tests__/core/timerStateMachine.test.ts` | 3 | 3 | 798 ms | 3/3 PASS |
-| 39 | `__tests__/core/villager.test.ts` | 5 | 5 | 1037 ms | 5/5 PASS |
-| 40 | `__tests__/core/villagerBuffs.test.ts` | 7 | 7 | 1085 ms | 7/7 PASS |
-| 41 | `__tests__/core/villagerWander.test.ts` | 7 | 7 | 1493 ms | 7/7 PASS |
+| 39 | `__tests__/core/unifiedLinesEra3a.test.ts` | 6 | 6 | ERA-3a | 6/6 PASS |
+| 40 | `__tests__/core/villager.test.ts` | 5 | 5 | 1037 ms | 5/5 PASS |
+| 41 | `__tests__/core/villagerBuffs.test.ts` | 7 | 7 | 1085 ms | 7/7 PASS |
+| 42 | `__tests__/core/villagerWander.test.ts` | 7 | 7 | 1493 ms | 7/7 PASS |
 
 #### Danh sách tên ca kiểm thử thực thi (`node:test`)
 
@@ -753,7 +755,7 @@
   6. Villager Wander Engine (V3): getSpawnCell & syncWanderStates spawn new villagers at Cave entrance & revalidate placed buildings
   7. Villager Wander Engine (V3): pure static checks — zero Date.now(), zero Math.random(), zero storage writes, Schema v4 unchanged
 
-### 3.3. `__tests__/storage/` (12 tệp · 34 tĩnh · 34 thực tế)
+### 3.3. `__tests__/storage/` (13 tệp · 41 tĩnh · 41 thực tế)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -768,7 +770,8 @@
 | 9 | `__tests__/storage/v5Migration.test.ts` | 1 | 1 | 1107 ms | 1/1 PASS |
 | 10 | `__tests__/storage/v6Migration.test.ts` | 2 | 2 | 1272 ms | 2/2 PASS |
 | 11 | `__tests__/storage/v7Migration.test.ts` | 2 | 2 | 1309 ms | 2/2 PASS |
-| 12 | `__tests__/storage/villagerMigration.test.ts` | 3 | 3 | 1308 ms | 3/3 PASS |
+| 12 | `__tests__/storage/v8Migration.test.ts` | 7 | 7 | ERA-3a | 7/7 PASS |
+| 13 | `__tests__/storage/villagerMigration.test.ts` | 3 | 3 | 1308 ms | 3/3 PASS |
 
 #### Danh sách tên ca kiểm thử thực thi (`node:test`)
 
@@ -837,7 +840,7 @@
   3. Integration: Concurrent completion requests guarantee exactly-once reward processing
   4. Integration: Full end-to-end flow via MessageHandler
 
-### 3.5. `__tests__/ui/` (47 tệp · 257 tĩnh · 257 thực tế)
+### 3.5. `__tests__/ui/` (49 tệp · 265 tĩnh · 265 thực tế)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -849,11 +852,13 @@
 | 6 | `__tests__/ui/civilizationView.test.ts` | 12 | 12 | 4670 ms | 12/12 PASS |
 | 7 | `__tests__/ui/constructionJobsUi.test.ts` | 8 | 8 | 6514 ms | 8/8 PASS |
 | 8 | `__tests__/ui/devGodModeBuildIsolation5e2b.test.ts` | 3 | 3 | 547 ms | 3/3 PASS |
-| 9 | `__tests__/ui/eraAdvanceReadiness5c3.test.ts` | 2 | 2 | 1254 ms | 2/2 PASS |
-| 10 | `__tests__/ui/eraAdvanceUi5c2a.test.ts` | 4 | 4 | 2390 ms | 4/4 PASS |
-| 11 | `__tests__/ui/eraAdvanceUi5c2c3.test.ts` | 4 | 4 | 1566 ms | 4/4 PASS |
-| 12 | `__tests__/ui/eraAssets5g.test.ts` | 7 | 7 | 1879 ms | 7/7 PASS |
-| 13 | `__tests__/ui/expansionReveal.test.ts` | 5 | 5 | 2678 ms | 5/5 PASS |
+| 9 | `__tests__/ui/era3bUnifiedUi.test.ts` | 4 | 4 | ERA-3b | 4/4 PASS |
+| 10 | `__tests__/ui/eraAdvanceReadiness5c3.test.ts` | 2 | 2 | 1254 ms | 2/2 PASS |
+| 11 | `__tests__/ui/eraAdvanceUi5c2a.test.ts` | 4 | 4 | 2390 ms | 4/4 PASS |
+| 12 | `__tests__/ui/eraAdvanceUi5c2c3.test.ts` | 4 | 4 | 1566 ms | 4/4 PASS |
+| 13 | `__tests__/ui/eraAssets5g.test.ts` | 7 | 7 | 1879 ms | 7/7 PASS |
+| 14 | `__tests__/ui/eraAssets5g2.test.ts` | 4 | 4 | 5G-2 | 4/4 PASS |
+| 15 | `__tests__/ui/expansionReveal.test.ts` | 5 | 5 | 2678 ms | 5/5 PASS |
 | 14 | `__tests__/ui/extensionClient.test.ts` | 10 | 10 | 1479 ms | 10/10 PASS |
 | 15 | `__tests__/ui/extensionPopupShell.test.ts` | 1 | 1 | 2884 ms | 1/1 PASS |
 | 16 | `__tests__/ui/focusJobAssignmentUi5e2.test.ts` | 2 | 2 | 3357 ms | 2/2 PASS |

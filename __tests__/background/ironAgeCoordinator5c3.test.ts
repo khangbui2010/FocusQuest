@@ -222,13 +222,27 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
   const expJob = (expRes.data as { job: { totalSeconds: number } }).job;
   assert.equal(expJob.totalSeconds, 3420);
 
-  // 5. Demolishing Dwelling while Iron villagers live in it fails with CIV_IRON_HALL_HAS_VILLAGERS
+  // 5. Demolishing unified Dwelling checks Stone -> Bronze -> Iron villagers; clearing Stone+Bronze tests CIV_IRON_HALL_HAS_VILLAGERS cleanly
+  const demolishWithStone = await handler.handleMessage({
+    action: 'REMOVE_BUILDING',
+    payload: { buildingInstanceId: dwellingInst.id },
+  });
+  assert.equal(demolishWithStone.success, false);
+  assert.equal(demolishWithStone.errorCode, 'CIV_CAVE_HAS_VILLAGERS');
+
+  const preGuardCiv = (await storage.getCivilizationState())!;
+  await adapter.set(STORAGE_KEYS.CIVILIZATION, {
+    ...preGuardCiv,
+    villagers: [],
+    bronzeVillagers: [],
+  });
   const demolishDwelling = await handler.handleMessage({
     action: 'REMOVE_BUILDING',
     payload: { buildingInstanceId: dwellingInst.id },
   });
   assert.equal(demolishDwelling.success, false);
   assert.equal(demolishDwelling.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
+  await adapter.set(STORAGE_KEYS.CIVILIZATION, preGuardCiv);
 
   // 6. Export/Import via DevBackgroundController preserves ironVillagers and IRON_AGE era
   const exported = await devService.handleMessage({ action: 'DEV_EXPORT_STATE' });
@@ -338,11 +352,21 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     assert.equal(recArch.success, true, recArch.error);
     assert.equal(recArch.data?.cost, 228);
 
+    // With completed Aqueduct Lv.1 (-1.5% ALL_JOB_TIME_REDUCTION) + 1 Architect (-5% EXPAND_TIME_REDUCTION) -> -6.5% = 3366s
     const expandSlot = GridMap.fromSnapshot(recArch.data!.civilizationState.grid).getAvailableExpansionSlots()[0];
     const simExp = await expandLandClient({ origin: expandSlot });
     assert.equal(simExp.success, true, simExp.error);
-    assert.equal(simExp.data?.job?.totalSeconds, 3420);
+    assert.equal(simExp.data?.job?.totalSeconds, 3366);
 
+    // Clear Stone+Bronze villagers so unified Dwelling demolish guard verifies CIV_IRON_HALL_HAS_VILLAGERS
+    seedMockCivilizationForTest(
+      {
+        ...simExp.data!.civilizationState,
+        villagers: [],
+        bronzeVillagers: [],
+      },
+      simExp.data!.economy
+    );
     const remDwelling = await removeBuildingClient({ buildingInstanceId: dwellingInst.id });
     assert.equal(remDwelling.success, false);
     assert.equal(remDwelling.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');

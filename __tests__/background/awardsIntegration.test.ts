@@ -29,6 +29,7 @@ import { localizeErrorMessage } from '../../src/i18n/errorTranslator.ts';
 import { STONE_TO_BRONZE_ADVANCE_REQUIREMENTS } from '../../src/core/civilization/eraRules.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { getBuildingDefinition } from '../../src/core/civilization/buildingCatalog.ts';
+import { getBuildingPlacementLimit } from '../../src/core/civilization/buildingUpgrade.ts';
 import { getLocalizedBuildingName } from '../../src/ui/utils/buildingI18n.ts';
 
 async function withMockedNow<T>(nowProvider: () => number, fn: () => Promise<T>): Promise<T> {
@@ -428,12 +429,10 @@ test('Awards Integration (Builder Cap & Placement Limits): blocks Hearth (>3), M
     });
     assert.equal(recruitRes.success, true, `Recruit failed: ${recruitRes.error}`);
 
-    for (const reqId of ['line_hearth', 'line_monument', 'line_wisdom'] as const) {
-      const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.find(
-        (r) => r.definitionId === reqId
-      );
-      assert.equal(req?.minCount, 1);
-    }
+    assert.equal(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.length, 0);
+    assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_hearth')!, 'STONE_AGE'), 3);
+    assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_monument')!, 'STONE_AGE'), 3);
+    assert.equal(getBuildingPlacementLimit(getBuildingDefinition('line_wisdom')!, 'STONE_AGE'), 2);
 
     // 1. Hearth (Campfire): 3 allowed, 4th rejected with CIV_BUILDING_PLACEMENT_LIMIT_REACHED
     const hearthIds: string[] = [];
