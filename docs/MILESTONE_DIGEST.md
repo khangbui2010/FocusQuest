@@ -221,7 +221,7 @@
 - **Trạng thái:** `ERA_ADVANCE_ENABLED = false` mặc định; `0 B` dev code trong `dist/` (`34` tệp, `1,432,735 B`).
 
 ### Milestone 5C-3 — Era Advance Readiness (B) & Thiết kế/Triển khai Iron Age (C)
-- **Ngày:** `2026-12-01` | **Tests:** `843` PASS (`136` tệp) | **Nguồn:** `docs/reports/report_5c3.md`
+- **Ngày:** `2026-12-01` | **Tests:** `843` PASS (`136` tệp) | **Nguồn:** `docs/reports_archive/report_5c3.md`
 - **Quyết định & Lý do:**
   - **Phần B (Readiness):** Gắn biến build-time `__FQ_ERA_ADVANCE_ENABLED__` (`vite.config.ts`) từ `VITE_ERA_ADVANCE === 'true'` (`false` mặc định ở production), chứng minh **"Đường lui"** an toàn (tắt cờ không tụt Era hay hỏng save `BRONZE_AGE`/`IRON_AGE`), phát hành `docs/QA_ERA_ADVANCE.md` & `docs/RELEASE_ERA_ADVANCE.md`.
   - **Phần C (Iron Age):** Bổ sung `10` công trình Iron (`5` Economy tới `Lv.15`, `iron_hall` chứa `10` dân Iron, `iron_chronicle_archive` mở `Iron Mastery`, `iron_senate` preset `60/90m`), `3` dân Iron (`metallurgist` `-5%..-20%` phí tuyển mọi Era, `broker` `+5%..+20%` CoinBonus, `architect` `-5%..-20%` thời gian mở đất sàn `60s`, `Iron Guild +10%`, tuyển `200×1.20^n`, tổng thợ `31`), **`5` thành tựu Iron (`18` tổng)**, chia trần `CoinBonus` theo 3 Era **`+150% / +250% / +350%`** để giữ động lực nâng cấp qua từng kỷ nguyên mà không lạm phát quá mức, và dùng filter `hue-rotate(195deg)` cho dân Iron (`0` PNG mới).
@@ -263,11 +263,19 @@
 - **Trạng thái:** Đã được Chủ dự án duyệt kèm điều chỉnh **Hướng A** (cố định `line_provisions 4/4/4`, bỏ `slotCostMult`) → triển khai ở **Milestone ERA-3**.
 
 ### Milestone ERA-3 — Hiện thực hóa Công trình Thống nhất, Đa hiệu ứng & Chuyển Era Mới (Hướng A)
-- **Ngày:** `2026-12-04` | **Tests:** `864 / 864` PASS (`140` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `/respond.md` *(chờ duyệt)*
+- **Ngày:** `2026-12-04` | **Tests:** `864 / 864` PASS (`140` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_era3.md`
 - **Quyết định & Lý do (`Hướng A`, Chặng 1→3):**
   - **Chốt Hướng A & Mô phỏng (`scripts/simulateEra2.ts`):** Đặt giới hạn `line_provisions` thành **`4/4/4`** (bỏ hoàn toàn `slotCostMult ×4/×10`, tổng bản đồ `21` công trình / **`96` ô**, `ALL_GROSS = 20,381C`), chấp nhận dư địa thô `+19.2%` Bronze / `+32.6%` Iron bị kẹp tại trần Era `+250%/+350%` kèm cảnh báo UI. Nhịp B1 đạt `23.1% / 28.6% / 25.0%` (`S→B`, đúng mục tiêu **`d5 vs d7` ở `2h/d`**) và `53.8% / 60.5% / 61.9%` (`B→I`).
   - **ERA-3a (Data, Helper Đa Era & Migration `v8`):** Hợp nhất `buildingCatalog.ts` thành `10` dòng (`line_provisions..line_guildhouse`) dùng cấu trúc `EraBandSpec` nhận `(bandEra, levelInBand)` sẵn sàng cho nhiều Era sau; giữ toàn bộ `12` làn sub-cap `O4` + sàn `60s`; nâng `ACTIVE_JOB_SLOTS` lên `4→5→6` qua `line_council`; migration `v7→v8` (`CURRENT_SCHEMA_VERSION = 8`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 3`) gộp công trình cũ + hoàn tiền 100% khi cắt vượt `4` căn `line_provisions` hoặc dòng bỏ; thêm `formatCompactNumber` / `formatCompactCoins` (`K/M/B` cho `>= 10,000`).
   - **ERA-3b (Catalog + UI + Sprites):** `spriteRegistry.ts` định nghĩa `UNIFIED_LINE_SPRITE_BANDS` & danh sách ghép chính xác **`12` placeholder skins (`PLACEHOLDER_BUILDING_SKINS`)** dùng fallback đúng footprint `1:1`; UI hiển thị đa hiệu ứng (`*Primary` / `Secondary`), **huy hiệu/cảnh báo kẹp trần `O4`**, chuyển tab skin Band (`Lv.1–5` / `6–10` / `11–15`), và `formatCompactCoins`.
   - **ERA-3c (Era Advance giản lược & QA Docs):** `eraRules.ts` giản lược còn **2 điều kiện** (`Stone→Bronze: 2,200C + 480m`, `Bronze→Iron: 12,000C + 2,100m`, `entryFloor = 1`), cập nhật `devStateHelpers.ts`, `AwardsEngine`, `EraAdvanceModal`, `1,047` khóa EN/VI (`0` lệch parity), `149` ErrorCodes, giữ **`ERA_ADVANCE_ENABLED = false`** mặc định (`dist/`: `34` tệp, `1,591,946 B`, `0` code dev).
-- **Trạng thái:** **CHƯA KIỂM CHỨNG TRÊN CHROME THẬT — DỪNG CHỜ DUYỆT.**
+- **Trạng thái:** Đã bổ sung 2 bản vá QA + 2 phòng vệ ở mốc tiếp theo.
+
+### Bản vá QA sau ERA-3 — Sửa lỗi Phút Give Up, Hiển thị CoinBonus lúc Tổng kết & Phòng vệ R1/R2
+- **Ngày:** `2026-12-06` | **Tests:** `870 / 870` PASS (`141` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `/respond.md` *(chưa kiểm chứng trên Chrome thật)*
+- **Quyết định & Lý do:**
+  - **Lỗi 1 (P1):** Bổ sung `completedFocusMinutes?: number` trên `DailyStatRecord` và `calculateCompletedLifetimeFocusMinutes` (phân tách riêng với `totalFocusMinutes` của StatsView; giữ tương thích bản ghi cũ), chuyển toàn bộ kiểm tra điều kiện mở khóa công trình, tuyển dân, chuyển Era và thành tựu sang chỉ tính phiên hoàn tất (`Give Up` / ngắt quãng ghi `completedFocusMinutes += 0`).
+  - **Lỗi 2 (P2):** Chốt và lưu `coinBonusRateApplied?: number` vào `SessionSnapshot` trước khi chạy `commitSessionOutcomeInternal`; `getSessionRewardPreviewFromSnapshot` và `TimerView` ưu tiên đọc `coinBonusRateApplied` cho phiên terminal để màn tổng kết và thông báo khớp 100% số Coin cộng vào ví dù có job hoàn thành trong phiên.
+  - **Phòng vệ R1 & R2:** Ghi chú quy tắc chạy `MigrationRunner` trước sanitizer trong `ARCHITECTURE.md` + test hồi quy `R1`, và thêm `STORAGE_KEYS.CIVILIZATION_BACKUP` (`fq_civilization_backup`) + `console.warn` 1 dòng khi `fq_civilization` bị hỏng.
+- **Bất biến giữ nguyên:** Giá, công thức thưởng, `ERA_ADVANCE_ENABLED = false`, schema `v8` (`civ v3`), `BUILDING_CATALOG`.
 

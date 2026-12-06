@@ -7,7 +7,10 @@ import { ProfileManager } from '../core/profiles/profileManager.ts';
 import { TimerStateMachine } from '../core/timer/timerStateMachine.ts';
 import { TimeCalculator, MAX_PAUSE_DURATION_MS } from '../core/timer/timeCalculator.ts';
 import { RewardEngine } from '../core/reward/rewardEngine.ts';
-import { getCoinBonusMultiplier } from '../core/economy/coinBonus.ts';
+import {
+  aggregateCoinBonus,
+  getCoinBonusMultiplier,
+} from '../core/economy/coinBonus.ts';
 import { MultiplierRules } from '../core/reward/multiplierRules.ts';
 import {
   SessionMode,
@@ -21,7 +24,10 @@ import { FocusProfile } from '../types/profiles.ts';
 import { FullSessionStateResponse } from '../types/messages.ts';
 import { LifecycleReason, LifecycleEventContext } from '../types/lifecycle.ts';
 import { getLocalDateKey } from '../core/utils/dateUtils.ts';
-import { calculateLifetimeFocusMinutes } from '../core/stats/statsAggregator.ts';
+import {
+  calculateCompletedLifetimeFocusMinutes,
+  resolveRecordCompletedFocusMinutes,
+} from '../core/stats/statsAggregator.ts';
 import { formatSessionNotificationContent } from './notificationFormatter.ts';
 import { TranslationKey } from '../i18n/types.ts';
 import { toQuestOutcomeDelta } from '../core/quests/questEngine.ts';
@@ -298,6 +304,7 @@ export class SessionCoordinator {
    */
   private async recordDailyFocusInternal(delta: {
     focusMinutes: number;
+    completedFocusMinutes?: number;
     isCompleted: boolean;
     isAbandoned: boolean;
     coins: number;
@@ -308,15 +315,27 @@ export class SessionCoordinator {
     const existing = allStats[todayKey] ?? {
       date: todayKey,
       totalFocusMinutes: 0,
+      completedFocusMinutes: 0,
       completedSessions: 0,
       abandonedSessions: 0,
       coinsEarned: 0,
       xpEarned: 0,
     };
+    const completedDelta =
+      typeof delta.completedFocusMinutes === 'number' &&
+      Number.isFinite(delta.completedFocusMinutes)
+        ? Math.max(0, delta.completedFocusMinutes)
+        : delta.isCompleted
+        ? Math.max(0, delta.focusMinutes)
+        : 0;
 
     allStats[todayKey] = {
       date: todayKey,
       totalFocusMinutes: Math.max(0, existing.totalFocusMinutes + delta.focusMinutes),
+      completedFocusMinutes: Math.max(
+        0,
+        resolveRecordCompletedFocusMinutes(existing) + completedDelta
+      ),
       completedSessions: existing.completedSessions + (delta.isCompleted ? 1 : 0),
       abandonedSessions: existing.abandonedSessions + (delta.isAbandoned ? 1 : 0),
       coinsEarned: Math.max(0, existing.coinsEarned + delta.coins),
@@ -391,7 +410,7 @@ export class SessionCoordinator {
     const settings = await this.storage.getSettings();
     const todayStats = stats[this.getTodayDateKey()] ?? null;
     const isBlockingActive = isWebsiteBlockingActive(session);
-    const lifetimeFocusMinutes = calculateLifetimeFocusMinutes(stats);
+    const lifetimeFocusMinutes = calculateCompletedLifetimeFocusMinutes(stats);
 
     return {
       currentSession: session,
@@ -881,6 +900,7 @@ export class SessionCoordinator {
             ? {
                 date: this.getTodayDateKey(),
                 focusMinutes: focusMinutesToRecord,
+                completedFocusMinutes: 0,
                 isCompleted: false,
                 isAbandoned: true,
                 coins: 0,
@@ -1000,12 +1020,14 @@ export class SessionCoordinator {
         let finalMultiplier = 1.0;
         let finalCoins = 0;
         let finalXp = 0;
+        const appliedCoinBonuses = this.coinBonusProvider();
+        const appliedBonusRate = aggregateCoinBonus(appliedCoinBonuses);
 
         if (rewardFocusMinutes > 0) {
           const settlement = this.rewardEngine.calculatePomodoroCumulativeReward({
             mode: 'POMODORO_STOPWATCH',
             totalCompletedFocusMinutes: rewardFocusMinutes,
-            coinBonuses: this.coinBonusProvider(),
+            coinBonuses: appliedCoinBonuses,
           });
           finalMultiplier = settlement.multiplier;
           finalCoins = settlement.totalCoins;
@@ -1025,6 +1047,7 @@ export class SessionCoordinator {
           pauseHistory,
           completedAt: now,
           finalFocusMinutes: actualFocusMinutes,
+          coinBonusRateApplied: completedIntervals > 0 ? appliedBonusRate : 0,
           rewardProcessed: true,
           lockedMultiplier: finalMultiplier,
           pomodoroState: pState
@@ -1052,6 +1075,7 @@ export class SessionCoordinator {
               ? {
                   date: completedDateKey,
                   focusMinutes: actualFocusMinutes,
+                  completedFocusMinutes: completedIntervals > 0 ? rewardFocusMinutes : 0,
                   isCompleted: completedIntervals > 0,
                   isAbandoned: false,
                   coins: finalCoins,
@@ -1114,12 +1138,14 @@ export class SessionCoordinator {
           : 0
       );
 
+      const appliedCoinBonuses = this.coinBonusProvider();
+      const appliedBonusRate = aggregateCoinBonus(appliedCoinBonuses);
       const rewardResult = this.rewardEngine.calculateReward({
         mode: 'STOPWATCH',
         status: 'COMPLETED',
         targetMinutes: 0,
         actualFocusMinutes,
-        coinBonuses: this.coinBonusProvider(),
+        coinBonuses: appliedCoinBonuses,
       });
 
       const updated: SessionSnapshot = {
@@ -1130,6 +1156,7 @@ export class SessionCoordinator {
         pauseHistory,
         completedAt: now,
         finalFocusMinutes: actualFocusMinutes,
+        coinBonusRateApplied: rewardResult.isThresholdMet ? appliedBonusRate : 0,
         rewardProcessed: true,
         lockedMultiplier: rewardResult.multiplier,
       };
@@ -1149,6 +1176,7 @@ export class SessionCoordinator {
             ? {
                 date: completedDateKey,
                 focusMinutes: actualFocusMinutes,
+                completedFocusMinutes: rewardResult.isThresholdMet ? actualFocusMinutes : 0,
                 isCompleted: rewardResult.isThresholdMet,
                 isAbandoned: !rewardResult.isThresholdMet,
                 coins: rewardResult.coinsEarned,
@@ -1229,14 +1257,16 @@ export class SessionCoordinator {
         totalCompletedPauseMs: session.totalPauseMs,
       });
 
-      // Calculate 100% completed rewards
+      // Calculate 100% completed rewards (capture pre-job bonus rate before job advancement)
+      const appliedCoinBonuses = this.coinBonusProvider();
+      const appliedBonusRate = aggregateCoinBonus(appliedCoinBonuses);
       const rewardResult = this.rewardEngine.calculateReward({
         mode: 'COUNTDOWN',
         status: 'COMPLETED',
         targetMinutes: session.targetMinutes,
         actualFocusMinutes: elapsed.actualFocusMinutes,
         lockedMultiplier: session.lockedMultiplier,
-        coinBonuses: this.coinBonusProvider(),
+        coinBonuses: appliedCoinBonuses,
       });
 
       const updated: SessionSnapshot = {
@@ -1245,6 +1275,7 @@ export class SessionCoordinator {
         currentPauseStartedAt: null,
         completedAt: now,
         finalFocusMinutes: session.targetMinutes,
+        coinBonusRateApplied: appliedBonusRate,
         rewardProcessed: true,
       };
 
@@ -1261,6 +1292,7 @@ export class SessionCoordinator {
         dailyStatDelta: {
           date: completedDateKey,
           focusMinutes: session.targetMinutes,
+          completedFocusMinutes: session.targetMinutes,
           isCompleted: true,
           isAbandoned: false,
           coins: rewardResult.coinsEarned,
@@ -1477,7 +1509,9 @@ export class SessionCoordinator {
           const plannedFocusMinutes = totalPlannedIntervals * intervalDuration;
           const cdMultiplier =
             session.lockedMultiplier || MultiplierRules.getCountdownMultiplier(plannedFocusMinutes);
-          const totalCoins = plannedFocusMinutes * 1.5 * cdMultiplier * this.getCoinBonusFactor();
+          const appliedCoinBonuses = this.coinBonusProvider();
+          const appliedBonusRate = aggregateCoinBonus(appliedCoinBonuses);
+          const totalCoins = plannedFocusMinutes * 1.5 * cdMultiplier * (1 + appliedBonusRate);
           const totalXp = plannedFocusMinutes * 5.0 * cdMultiplier;
           console.log(`[POMODORO] Reward recalculated: multiplier=${cdMultiplier}x, totalCoins=${totalCoins}, totalXp=${totalXp}`);
 
@@ -1492,6 +1526,7 @@ export class SessionCoordinator {
               pauseHistory,
               completedAt: now,
               finalFocusMinutes: plannedFocusMinutes,
+              coinBonusRateApplied: appliedBonusRate,
               rewardProcessed: true,
               lockedMultiplier: cdMultiplier,
               pomodoroState: {
@@ -1517,6 +1552,7 @@ export class SessionCoordinator {
               dailyStatDelta: {
                 date: completedDateKey,
                 focusMinutes: plannedFocusMinutes,
+                completedFocusMinutes: plannedFocusMinutes,
                 isCompleted: true,
                 isAbandoned: false,
                 coins: totalCoins,
@@ -1623,8 +1659,10 @@ export class SessionCoordinator {
 
         // BRANCH 1B: Pomodoro Stopwatch (Infinite cycles, recalculate accumulated reward on total focus time)
         const newMultiplier = MultiplierRules.getSessionMultiplier(newTotalFocusMinutes);
+        const appliedCoinBonuses = this.coinBonusProvider();
+        const appliedBonusRate = aggregateCoinBonus(appliedCoinBonuses);
         const accumulatedCoins =
-          newTotalFocusMinutes * 1.0 * newMultiplier * this.getCoinBonusFactor();
+          newTotalFocusMinutes * 1.0 * newMultiplier * (1 + appliedBonusRate);
         const accumulatedXp = newTotalFocusMinutes * 3.0 * newMultiplier;
         console.log(`[POMODORO] Reward recalculated: multiplier=${newMultiplier}x, accumulatedCoins=${accumulatedCoins}, accumulatedXp=${accumulatedXp}`);
 
@@ -1657,6 +1695,7 @@ export class SessionCoordinator {
           lastCheckpointAt: now,
           accumulatedFocusMs: (session.accumulatedFocusMs ?? 0) + intervalDuration * 60 * 1000,
           lockedMultiplier: newMultiplier,
+          coinBonusRateApplied: appliedBonusRate,
           pomodoroState: updatedState,
         };
 
@@ -1862,6 +1901,7 @@ export class SessionCoordinator {
               ? {
                   date: this.getTodayDateKey(),
                   focusMinutes: validMinutes,
+                  completedFocusMinutes: 0,
                   isCompleted: false,
                   isAbandoned: true,
                   coins: 0,
@@ -1905,6 +1945,7 @@ export class SessionCoordinator {
               ? {
                   date: this.getTodayDateKey(),
                   focusMinutes: validMinutes,
+                  completedFocusMinutes: 0,
                   isCompleted: false,
                   isAbandoned: true,
                   coins: 0,
@@ -1942,6 +1983,7 @@ export class SessionCoordinator {
               ? {
                   date: this.getTodayDateKey(),
                   focusMinutes: validMinutes,
+                  completedFocusMinutes: 0,
                   isCompleted: false,
                   isAbandoned: true,
                   coins: 0,
@@ -2499,6 +2541,7 @@ export class SessionCoordinator {
                 ? {
                     date: this.getTodayDateKey(),
                     focusMinutes: validMinutes,
+                    completedFocusMinutes: 0,
                     isCompleted: false,
                     isAbandoned: true,
                     coins: 0,
@@ -2579,6 +2622,7 @@ export class SessionCoordinator {
               ? {
                   date: this.getTodayDateKey(),
                   focusMinutes: validMinutes,
+                  completedFocusMinutes: 0,
                   isCompleted: false,
                   isAbandoned: true,
                   coins: 0,
@@ -2662,6 +2706,7 @@ export class SessionCoordinator {
               ? {
                   date: this.getTodayDateKey(),
                   focusMinutes: totalActualMinutes,
+                  completedFocusMinutes: completedCount > 0 ? completedMinutes : 0,
                   isCompleted: completedCount > 0,
                   isAbandoned: completedCount === 0,
                   coins: coinsEarned,
@@ -2749,6 +2794,7 @@ export class SessionCoordinator {
                 ? {
                     date: this.getTodayDateKey(),
                     focusMinutes: totalActualMinutes,
+                    completedFocusMinutes: 0,
                     isCompleted: false, // Never mark as completed if interrupted!
                     isAbandoned: true,
                     coins: 0,

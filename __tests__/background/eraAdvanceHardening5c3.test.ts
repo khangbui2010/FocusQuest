@@ -222,6 +222,7 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
     [firstStatKey]: {
       ...stoneFixture.dailyStats[firstStatKey],
       totalFocusMinutes: 600,
+      completedFocusMinutes: 600,
     },
   };
 

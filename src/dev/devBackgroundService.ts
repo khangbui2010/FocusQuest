@@ -11,7 +11,7 @@ import { FocusProfile } from '../types/profiles.ts';
 import { SessionSnapshot } from '../types/session.ts';
 import { isTerminalSessionStatus } from '../core/timer/timeCalculator.ts';
 import { TimerStateMachine } from '../core/timer/timerStateMachine.ts';
-import { calculateLifetimeFocusMinutes } from '../core/stats/statsAggregator.ts';
+import { calculateCompletedLifetimeFocusMinutes } from '../core/stats/statsAggregator.ts';
 import { getLocalDateKey } from '../core/utils/dateUtils.ts';
 import {
   CivilizationState,
@@ -119,7 +119,7 @@ export function createDevBackgroundController(
       session,
       questState,
       awards,
-      lifetimeFocusMinutes: calculateLifetimeFocusMinutes(dailyStats),
+      lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(dailyStats),
       todayFocusMinutes: dailyStats[todayKey]?.totalFocusMinutes ?? 0,
       timeSpeed,
     };

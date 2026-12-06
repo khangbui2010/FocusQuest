@@ -16,7 +16,10 @@ import { GridMap } from '../core/civilization/gridMap.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
 import { CachedMusicCatalog, MusicPlayerState } from '../types/music.ts';
 import { QuestOutcomeDelta, QuestState } from '../types/quests.ts';
-import { isValidDateKey } from '../core/stats/statsAggregator.ts';
+import {
+  isValidDateKey,
+  resolveRecordCompletedFocusMinutes,
+} from '../core/stats/statsAggregator.ts';
 import { getLocalDateKey } from '../core/utils/dateUtils.ts';
 import {
   applyCompletedSession,
@@ -153,6 +156,7 @@ export class StorageManager {
     date: string,
     delta: {
       focusMinutes: number;
+      completedFocusMinutes?: number;
       isCompleted: boolean;
       isAbandoned: boolean;
       coins: number;
@@ -164,15 +168,27 @@ export class StorageManager {
       const existing = allStats[date] ?? {
         date,
         totalFocusMinutes: 0,
+        completedFocusMinutes: 0,
         completedSessions: 0,
         abandonedSessions: 0,
         coinsEarned: 0,
         xpEarned: 0,
       };
+      const completedDelta =
+        typeof delta.completedFocusMinutes === 'number' &&
+        Number.isFinite(delta.completedFocusMinutes)
+          ? Math.max(0, delta.completedFocusMinutes)
+          : delta.isCompleted
+          ? Math.max(0, delta.focusMinutes)
+          : 0;
 
       const updated: DailyStatRecord = {
         date,
         totalFocusMinutes: Math.max(0, existing.totalFocusMinutes + delta.focusMinutes),
+        completedFocusMinutes: Math.max(
+          0,
+          resolveRecordCompletedFocusMinutes(existing) + completedDelta
+        ),
         completedSessions: existing.completedSessions + (delta.isCompleted ? 1 : 0),
         abandonedSessions: existing.abandonedSessions + (delta.isAbandoned ? 1 : 0),
         coinsEarned: Math.max(0, existing.coinsEarned + delta.coins),
@@ -195,6 +211,7 @@ export class StorageManager {
     dailyStatDelta?: {
       date: string;
       focusMinutes: number;
+      completedFocusMinutes?: number;
       isCompleted: boolean;
       isAbandoned: boolean;
       coins: number;
@@ -234,19 +251,38 @@ export class StorageManager {
     let finalDailyStats: Record<string, DailyStatRecord>;
     if (params.dailyStatDelta) {
       const allStats = await this.getDailyStats();
-      const { date, focusMinutes, isCompleted, isAbandoned, coins, xp } = params.dailyStatDelta;
+      const {
+        date,
+        focusMinutes,
+        completedFocusMinutes,
+        isCompleted,
+        isAbandoned,
+        coins,
+        xp,
+      } = params.dailyStatDelta;
       const existing = allStats[date] ?? {
         date,
         totalFocusMinutes: 0,
+        completedFocusMinutes: 0,
         completedSessions: 0,
         abandonedSessions: 0,
         coinsEarned: 0,
         xpEarned: 0,
       };
+      const completedDelta =
+        typeof completedFocusMinutes === 'number' && Number.isFinite(completedFocusMinutes)
+          ? Math.max(0, completedFocusMinutes)
+          : isCompleted
+          ? Math.max(0, focusMinutes)
+          : 0;
 
       allStats[date] = {
         date,
         totalFocusMinutes: Math.max(0, existing.totalFocusMinutes + focusMinutes),
+        completedFocusMinutes: Math.max(
+          0,
+          resolveRecordCompletedFocusMinutes(existing) + completedDelta
+        ),
         completedSessions: existing.completedSessions + (isCompleted ? 1 : 0),
         abandonedSessions: existing.abandonedSessions + (isAbandoned ? 1 : 0),
         coinsEarned: Math.max(0, existing.coinsEarned + coins),
@@ -675,6 +711,15 @@ export class StorageManager {
       let hasChanges = false;
 
       // Commit civilization if mutated OR if storage held corrupt data that was healed in-place
+      if (isStorageCorrupted) {
+        itemsToSet[STORAGE_KEYS.CIVILIZATION_BACKUP] = {
+          backedUpAt: Date.now(),
+          rawState: rawCiv,
+        };
+        console.warn(
+          '[StorageManager] Corrupt fq_civilization detected; backed up raw state to fq_civilization_backup before resetting.'
+        );
+      }
       if (outcome.nextCivilization || isStorageCorrupted) {
         itemsToSet[STORAGE_KEYS.CIVILIZATION] = finalCivilization;
         hasChanges = true;

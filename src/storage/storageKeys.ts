@@ -12,6 +12,7 @@ export const STORAGE_KEYS = {
   SETTINGS: 'fq_settings',
   SESSION_MARKER: 'fq_session_active_marker',
   CIVILIZATION: 'fq_civilization',
+  CIVILIZATION_BACKUP: 'fq_civilization_backup',
   MUSIC_STATE: 'fq_music_state',
   MUSIC_CATALOG_CACHE: 'fq_music_catalog_cache',
   QUESTS: 'fq_quests',

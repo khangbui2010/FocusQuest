@@ -452,7 +452,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         }
         const lifetime =
           sessionRes.data.lifetimeFocusMinutes ??
-          sessionRes.data.todayStats?.totalFocusMinutes ??
+          sessionRes.data.todayStats?.completedFocusMinutes ??
           0;
         setFetchedLifetimeMinutes(lifetime);
       }

@@ -20,8 +20,8 @@ import { calculatePlayerLevel } from '../economy/levelSystem.ts';
 import { getActiveQuestDefinitions } from '../quests/questEngine.ts';
 import { QuestState } from '../../types/quests.ts';
 import {
+  calculateCompletedLifetimeFocusMinutes,
   calculateFocusStreak,
-  calculateLifetimeFocusMinutes,
 } from '../stats/statsAggregator.ts';
 import { ALL_AWARDS_CATALOG } from './awardsCatalog.ts';
 import {
@@ -112,7 +112,7 @@ export function computeAwardMetrics(
   counters: AwardCounters,
   metricOverrides?: Readonly<Record<string, number>>
 ): Record<string, number> {
-  const lifetimeMinutes = Math.floor(calculateLifetimeFocusMinutes(context.dailyStats));
+  const lifetimeMinutes = Math.floor(calculateCompletedLifetimeFocusMinutes(context.dailyStats));
   const completedSessions = countCompletedFocusSessions(context.dailyStats);
   const streakSummary = calculateFocusStreak(context.dailyStats, context.todayDateKey);
   const bestStreak = Math.max(streakSummary.longest, counters.maxFocusStreakDays);

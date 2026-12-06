@@ -77,6 +77,7 @@ export interface SessionSnapshot {
   interruptedReason?: 'EXTENSION_DISABLED' | 'EXTENSION_RELOADED' | 'USER_ABANDONED' | 'MANUAL' | 'BROWSER_CLOSED' | 'BROWSER_CRASH' | 'UNKNOWN'; // Diagnostic reason for interruption
   lastKnownValidFocusMinutes?: number; // Focus minutes recorded up to interruption
   finalFocusMinutes?: number;      // Settled/frozen focus minutes recorded at terminal completion/abandonment/interruption
+  coinBonusRateApplied?: number;   // Additive CoinBonus rate locked at reward settlement (e.g. 1.275 for +127.5%)
   lastCheckpointAt?: number;       // Unix timestamp (ms) when focus time was last checkpointed
   accumulatedFocusMs?: number;     // Confirmed focus milliseconds accumulated up to lastCheckpointAt
   pomodoroConfig?: PomodoroConfig; // Configuration if session is in Pomodoro mode

@@ -11,7 +11,10 @@ import { SessionSnapshot } from '../types/session.ts';
 import { DailyStatRecord } from '../types/storageSchema.ts';
 import { CURRENT_SCHEMA_VERSION } from '../storage/migrations/migrationRunner.ts';
 import { isTerminalSessionStatus } from '../core/timer/timeCalculator.ts';
-import { calculateLifetimeFocusMinutes, isValidDateKey } from '../core/stats/statsAggregator.ts';
+import {
+  calculateCompletedLifetimeFocusMinutes,
+  isValidDateKey,
+} from '../core/stats/statsAggregator.ts';
 import { getLocalDateKey } from '../core/utils/dateUtils.ts';
 import { createInitialCivilizationState } from '../core/civilization/civilizationState.ts';
 import { createInitialQuestState } from '../core/quests/questEngine.ts';
@@ -98,7 +101,7 @@ function buildSimSnapshot(adapter: SimStateAdapter, nowMs: number = Date.now()):
     session: state.currentSession,
     questState,
     awards,
-    lifetimeFocusMinutes: calculateLifetimeFocusMinutes(dailyStats),
+    lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(dailyStats),
     todayFocusMinutes: state.todayStats?.totalFocusMinutes ?? dailyStats[todayKey]?.totalFocusMinutes ?? 0,
     timeSpeed: simulatorTimeSpeed,
     eraAdvanceOverride: simulatorEraAdvanceOverride,
@@ -293,7 +296,7 @@ export function handleSimDevMessage(message: {
         adapter.setFullState({
           ...st,
           todayStats: updatedStats[todayKey],
-          lifetimeFocusMinutes: calculateLifetimeFocusMinutes(updatedStats),
+          lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(updatedStats),
         });
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
       }
@@ -384,7 +387,7 @@ export function handleSimDevMessage(message: {
           ...st,
           economy: next.economy,
           todayStats: next.dailyStats[todayKey] ?? st.todayStats,
-          lifetimeFocusMinutes: calculateLifetimeFocusMinutes(next.dailyStats),
+          lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(next.dailyStats),
         });
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
       }
@@ -450,7 +453,7 @@ export function handleSimDevMessage(message: {
             coinsEarned: 0,
             xpEarned: 0,
           },
-          lifetimeFocusMinutes: calculateLifetimeFocusMinutes(next.dailyStats),
+          lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(next.dailyStats),
         });
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
       }
@@ -476,7 +479,7 @@ export function handleSimDevMessage(message: {
           ...st,
           economy: seeded.economy,
           todayStats: seeded.dailyStats[todayKey],
-          lifetimeFocusMinutes: calculateLifetimeFocusMinutes(seeded.dailyStats),
+          lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(seeded.dailyStats),
         });
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
       }
@@ -518,7 +521,7 @@ export function handleSimDevMessage(message: {
             coinsEarned: 0,
             xpEarned: 0,
           },
-          lifetimeFocusMinutes: calculateLifetimeFocusMinutes(preset.dailyStats),
+          lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(preset.dailyStats),
         });
         adapter.syncMusicWithSession();
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
@@ -580,7 +583,7 @@ export function handleSimDevMessage(message: {
             coinsEarned: 0,
             xpEarned: 0,
           },
-          lifetimeFocusMinutes: calculateLifetimeFocusMinutes(sanitized.dailyStats),
+          lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(sanitized.dailyStats),
           settings: sanitized.settings ?? st.settings,
         });
         adapter.syncMusicWithSession();

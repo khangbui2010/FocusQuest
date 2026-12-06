@@ -9,6 +9,7 @@ import { AwardState } from './awards.ts';
 export interface DailyStatRecord {
   date: string;               // ISO date string 'YYYY-MM-DD'
   totalFocusMinutes: number;  // Valid focus minutes worked that day (all sessions, including give-up)
+  completedFocusMinutes?: number; // Completed-only focus minutes used for Era advance & building unlocks
   completedSessions: number;  // Number of sessions finished successfully
   abandonedSessions: number;  // Number of sessions abandoned/interrupted
   coinsEarned: number;        // Coins earned that day

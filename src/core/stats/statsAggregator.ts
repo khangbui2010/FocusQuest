@@ -205,9 +205,52 @@ function readValidRecord(
 }
 
 /**
- * Calculates authoritative cumulative lifetime focus minutes from all daily stat records.
- * Single source of truth across background, civilization unlock gates, and UI stats.
- * Pause and break times are strictly excluded by the timer domain models.
+ * Resolves completed-only focus minutes for a DailyStatRecord with backward
+ * compatibility for legacy records missing `completedFocusMinutes`.
+ */
+export function resolveRecordCompletedFocusMinutes(
+  record: Partial<DailyStatRecord> | null | undefined
+): number {
+  if (!record || typeof record !== 'object') {
+    return 0;
+  }
+  if (
+    typeof record.completedFocusMinutes === 'number' &&
+    Number.isFinite(record.completedFocusMinutes)
+  ) {
+    return Math.max(0, record.completedFocusMinutes);
+  }
+  const completed = sanitizeNonNegative(record.completedSessions);
+  const abandoned = sanitizeNonNegative(record.abandonedSessions);
+  const coins = sanitizeNonNegative(record.coinsEarned);
+  const xp = sanitizeNonNegative(record.xpEarned);
+  if (completed === 0 && abandoned > 0 && coins === 0 && xp === 0) {
+    return 0;
+  }
+  return sanitizeNonNegative(record.totalFocusMinutes);
+}
+
+/**
+ * Calculates cumulative completed-only lifetime focus minutes across all daily stat records.
+ * Used as the single source of truth for Era advance, building unlocks, and milestone awards.
+ * Give-Up / abandoned / incomplete focus minutes are excluded.
+ */
+export function calculateCompletedLifetimeFocusMinutes(
+  dailyStats: Record<string, DailyStatRecord> | null | undefined
+): number {
+  if (!dailyStats || typeof dailyStats !== 'object') {
+    return 0;
+  }
+  let total = 0;
+  for (const record of Object.values(dailyStats)) {
+    total += resolveRecordCompletedFocusMinutes(record);
+  }
+  return total;
+}
+
+/**
+ * Calculates authoritative cumulative lifetime worked focus minutes across all daily stat records
+ * (preserves historical StatsView consistency).
  */
 export function calculateLifetimeFocusMinutes(
   dailyStats: Record<string, DailyStatRecord> | null | undefined

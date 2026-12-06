@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **60 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **61 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 60 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 61 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -69,16 +69,17 @@
 | 58 | `respond_5c2c2_prev.md` *(trước ở `docs/reports/`)* | `report_5c2c1c.md` | Milestone 5C-2c-1c (`2026-11-30`) | `design_numbers.json` & `test_inventory.md`, `808` tests |
 | 59 | *(xoay vòng từ `docs/reports/`)* | `report_5c2c2.md` | Milestone 5C-2c-2 (`2026-11-30`) | Dân làng Bronze & `entryFloor` Phương án A, `815` tests |
 | 60 | *(xoay vòng từ `docs/reports/`)* | `report_5c2c3.md` | Milestone 5C-2c-3 (`2026-11-30`) | Hoàn thiện chuyển Era Stone→Bronze & Preview, `828` tests |
+| 61 | *(xoay vòng từ `docs/reports/`)* | `report_5c3.md` | Milestone 5C-3 (`2026-12-01`) | Era Advance Readiness & Iron Age, `843` tests |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của ERA-3):**
-  1. [`docs/reports/report_5c3.md`](../reports/report_5c3.md) (`5C-3`, `843` tests)
-  2. [`docs/reports/report_5g2.md`](../reports/report_5g2.md) (`5G-2`, `847` tests)
-  3. [`docs/reports/report_era2.md`](../reports/report_era2.md) (`ERA-2`, `847` tests)
-  4. [`docs/reports/report_doc1.md`](../reports/report_doc1.md) (`DOC-1`, `847` tests)
-  5. [`docs/reports/report_era2b.md`](../reports/report_era2b.md) (`ERA-2b`, `847` tests)
-  6. [`docs/reports/report_era2c.md`](../reports/report_era2c.md) (`ERA-2c`, `847` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của QA Post-ERA-3):**
+  1. [`docs/reports/report_5g2.md`](../reports/report_5g2.md) (`5G-2`, `847` tests)
+  2. [`docs/reports/report_era2.md`](../reports/report_era2.md) (`ERA-2`, `847` tests)
+  3. [`docs/reports/report_doc1.md`](../reports/report_doc1.md) (`DOC-1`, `847` tests)
+  4. [`docs/reports/report_era2b.md`](../reports/report_era2b.md) (`ERA-2b`, `847` tests)
+  5. [`docs/reports/report_era2c.md`](../reports/report_era2c.md) (`ERA-2c`, `847` tests)
+  6. [`docs/reports/report_era3.md`](../reports/report_era3.md) (`ERA-3`, `864` tests)

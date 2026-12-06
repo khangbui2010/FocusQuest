@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (MILESTONE ERA-3)
+# TEST INVENTORY — FOCUS QUEST (BẢN VÁ QA SAU ERA-3)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`140`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại (`ERA-3`):** **`140`** tệp | **`860`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`864`** ca kiểm thử thực thi (`864 PASS / 0 FAIL` × 3 lượt).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`141`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại (`QA Post-ERA-3`):** **`141`** tệp | **`866`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`870`** ca kiểm thử thực thi (`870 PASS / 0 FAIL`).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `34` | `240` | `244` | `+4` | `244 / 244 PASS` |
+| `__tests__/background/` | `35` | `246` | `250` | `+4` | `250 / 250 PASS` |
 | `__tests__/core/` | `42` | `308` | `308` | `0` | `308 / 308 PASS` |
 | `__tests__/storage/` | `13` | `41` | `41` | `0` | `41 / 41 PASS` |
 | `__tests__/integration/` | `2` | `6` | `6` | `0` | `6 / 6 PASS` |
 | `__tests__/ui/` | `49` | `265` | `265` | `0` | `265 / 265 PASS` |
-| **Tổng toàn repo** | **`140`** | **`860`** | **`864`** | **`+4`** | **`864 / 864 PASS`** |
+| **Tổng toàn repo** | **`141`** | **`866`** | **`870`** | **`+4`** | **`870 / 870 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -36,13 +36,14 @@
 | **5C-2c-3** | `131` | `824` | `828` | `828` | Khôi phục + gia cố `levelSystem.test.ts` (`+5`: 4 ca gốc + 1 ca O(1)/edge cases), hardening `bronzeVillagers5c2c2` [bg] (`+1` → `4`), `devGodMode5e2b` (`+1` → `5`), thêm `eraAdvanceE2e5c2c3.test.ts` (`2`) và `eraAdvanceUi5c2c3.test.ts` (`4`) → `811 + 13 = 824` tĩnh / `828` runtime |
 | **5C-3** | `136` | `839` | `843` | `843` | Thêm `5` tệp `+15` test (`eraAdvanceHardening5c3` `5`, `ironAgeCoordinator5c3` `2`, `ironAgeCore5c3` `3`, `eraAdvanceReadiness5c3` `2`, `ironAgeUi5c3` `3`) và bổ sung khẳng định Iron Age vào `10` tệp test hiện có (`0` xóa test) → `824 + 15 = 839` tĩnh / `843` runtime |
 | **5G-2** | `137` | `843` | `847` | `847` | Thêm `__tests__/ui/eraAssets5g2.test.ts` (`4` ca) → `839 + 4 = 843` tĩnh / `847` runtime |
-| **ERA-3 (Hiện tại)** | **`140`** | **`860`** | **`864`** | **`864`** | Thêm `3` tệp `+17` test (`unifiedLinesEra3a.test.ts` `6`, `v8Migration.test.ts` `7`, `era3bUnifiedUi.test.ts` `4`) và cập nhật nhóm `(a)` theo Hướng A (`line_provisions 4/4/4`, bỏ `slotCostMult`, giản lược 2 điều kiện chuyển Era) → `843 + 17 = 860` tĩnh / `864` runtime |
+| **ERA-3** | `140` | `860` | `864` | `864` | Thêm `3` tệp `+17` test (`unifiedLinesEra3a.test.ts` `6`, `v8Migration.test.ts` `7`, `era3bUnifiedUi.test.ts` `4`) và cập nhật nhóm `(a)` theo Hướng A → `843 + 17 = 860` tĩnh / `864` runtime |
+| **QA Post-ERA-3 (Hiện tại)** | **`141`** | **`866`** | **`870`** | **`870`** | Thêm `__tests__/background/qaPostEra3Fixes.test.ts` (`+6` ca Chặng 0/hồi quy P1, P2, R1, R2) + chỉnh fixture `5C-3 B4` (`completedFocusMinutes: 600`) → `860 + 6 = 866` tĩnh / `870` runtime |
 
 ---
 
-## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp & Tên Từng Ca Kiểm Thử (`140` Tệp / `860` Tĩnh / `864` Thực Tế)
+## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp & Tên Từng Ca Kiểm Thử (`141` Tệp / `866` Tĩnh / `870` Thực Tế)
 
-### 3.1. `__tests__/background/` (34 tệp · 240 tĩnh · 244 thực tế)
+### 3.1. `__tests__/background/` (35 tệp · 246 tĩnh · 250 thực tế)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -80,6 +81,7 @@
 | 32 | `__tests__/background/upgradeBuilding.test.ts` | 4 | 4 | 1699 ms | 4/4 PASS |
 | 33 | `__tests__/background/ux2PomodoroCountdownSettlement.test.ts` | 2 | 2 | 1466 ms | 2/2 PASS |
 | 34 | `__tests__/background/villagerBuffsIntegration.test.ts` | 3 | 3 | 1588 ms | 3/3 PASS |
+| 35 | `__tests__/background/qaPostEra3Fixes.test.ts` | 6 | 6 | 380 ms | 6/6 PASS |
 
 #### Danh sách tên ca kiểm thử thực thi (`node:test`)
 

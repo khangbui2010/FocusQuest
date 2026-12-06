@@ -521,7 +521,7 @@ export const App: React.FC<AppProps> = ({
           setTodayStats(stateRes.data.todayStats);
           setLifetimeFocusMinutes(
             stateRes.data.lifetimeFocusMinutes ??
-              stateRes.data.todayStats?.totalFocusMinutes ??
+              stateRes.data.todayStats?.completedFocusMinutes ??
               0
           );
           setIsBlockingActive(Boolean(stateRes.data.isBlockingActive));

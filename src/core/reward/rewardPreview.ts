@@ -418,13 +418,20 @@ export function getSessionRewardPreviewFromSnapshot(
       ? getFrozenSessionFocusMinutes(session)
       : undefined;
 
+  const resolvedBonusRate =
+    isTerminalSessionStatus(session.status) &&
+    typeof session.coinBonusRateApplied === 'number' &&
+    Number.isFinite(session.coinBonusRateApplied)
+      ? Math.max(0, session.coinBonusRateApplied)
+      : options?.coinBonusRate;
+
   return getSessionRewardPreview({
     mode: session.mode,
     status: session.status,
     targetMinutes: session.targetMinutes,
     actualFocusMinutes: resolvedActualFocusMinutes,
     lockedMultiplier: session.lockedMultiplier,
-    coinBonusRate: options?.coinBonusRate,
+    coinBonusRate: resolvedBonusRate,
     pomodoroConfig: session.pomodoroConfig,
     pomodoroState: session.pomodoroState,
     interruptedReason: session.interruptedReason,

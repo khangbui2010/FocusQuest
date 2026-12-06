@@ -65,8 +65,9 @@ import {
 } from '../core/quests/questEngine.ts';
 import {
   addDaysToDateKey,
-  calculateLifetimeFocusMinutes,
+  calculateCompletedLifetimeFocusMinutes,
   isValidDateKey,
+  resolveRecordCompletedFocusMinutes,
 } from '../core/stats/statsAggregator.ts';
 import { getLocalDateKey } from '../core/utils/dateUtils.ts';
 import { getLocalWeekStartKeyFromDateKey } from '../core/quests/questDates.ts';
@@ -151,6 +152,7 @@ export function applyDevSetTodayFocusMinutes(
       ...existing,
       date: todayKey,
       totalFocusMinutes: safeMinutes,
+      completedFocusMinutes: safeMinutes,
       completedSessions:
         safeMinutes > 0 ? Math.max(1, existing.completedSessions) : existing.completedSessions,
     },
@@ -790,13 +792,14 @@ export function applyDevMeetEraRequirements(params: {
 
   // 5. Ensure Lifetime Focus Minutes requirement
   let nextDailyStats = { ...params.dailyStats };
-  const currentLifetime = calculateLifetimeFocusMinutes(nextDailyStats);
+  const currentLifetime = calculateCompletedLifetimeFocusMinutes(nextDailyStats);
   if (currentLifetime < reqs.minTotalFocusMinutes) {
     const deficit = reqs.minTotalFocusMinutes - currentLifetime;
     const todayKey = getLocalDateKey(nowMs);
     const existing = nextDailyStats[todayKey] ?? {
       date: todayKey,
       totalFocusMinutes: 0,
+      completedFocusMinutes: 0,
       completedSessions: 0,
       abandonedSessions: 0,
       coinsEarned: 0,
@@ -806,6 +809,7 @@ export function applyDevMeetEraRequirements(params: {
       ...existing,
       date: todayKey,
       totalFocusMinutes: existing.totalFocusMinutes + deficit,
+      completedFocusMinutes: resolveRecordCompletedFocusMinutes(existing) + deficit,
       completedSessions: Math.max(1, existing.completedSessions),
     };
   }
@@ -832,7 +836,7 @@ export function buildEraEvaluationSummary(
     founderRole: civ.founderRole,
     landExpansions: Math.max(0, civ.grid.chunks.length - INITIAL_CHUNK_COUNT),
     playerLevel: calculatePlayerLevel(economy.totalXP),
-    totalFocusMinutes: calculateLifetimeFocusMinutes(dailyStats),
+    totalFocusMinutes: calculateCompletedLifetimeFocusMinutes(dailyStats),
     coins: economy.focusCoins,
   });
 }
@@ -1244,6 +1248,14 @@ export function sanitizeImportedBundle(
       cleanStats[k] = {
         date: k,
         totalFocusMinutes: Math.min(1440, toSafeFiniteNonNegInt(statRec.totalFocusMinutes)),
+        ...(statRec.completedFocusMinutes !== undefined
+          ? {
+              completedFocusMinutes: Math.min(
+                1440,
+                toSafeFiniteNonNegInt(statRec.completedFocusMinutes)
+              ),
+            }
+          : {}),
         completedSessions: toSafeFiniteNonNegInt(statRec.completedSessions),
         abandonedSessions: toSafeFiniteNonNegInt(statRec.abandonedSessions),
         coinsEarned: toSafeFiniteNonNegNumber(statRec.coinsEarned),

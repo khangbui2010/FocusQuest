@@ -154,15 +154,19 @@ import {
   getEffectiveMaxLevel,
   getNextEra,
 } from '../../core/civilization/eraRules.ts';
-import { getCoinBonusMultiplier } from '../../core/economy/coinBonus.ts';
+import {
+  aggregateCoinBonus,
+  getCoinBonusMultiplier,
+} from '../../core/economy/coinBonus.ts';
 import { TimeCalculator } from '../../core/timer/timeCalculator.ts';
 import { isSupportedLocale } from '../../i18n/translator.ts';
 import { DomainNormalizer } from '../../core/profiles/domainNormalizer.ts';
 import { getLocalDateKey } from '../../core/utils/dateUtils.ts';
 import {
   addDaysToDateKey,
-  calculateLifetimeFocusMinutes,
+  calculateCompletedLifetimeFocusMinutes,
   isValidDateKey,
+  resolveRecordCompletedFocusMinutes,
 } from '../../core/stats/statsAggregator.ts';
 import { ALL_QUEST_DEFINITIONS, getQuestDefinition } from '../../core/quests/questCatalog.ts';
 import { getResetCountdown } from '../../core/quests/questDates.ts';
@@ -534,8 +538,8 @@ function getMockEraAdvanceEvaluation(nowMs: number) {
     calculatePlayerLevel(mockState.economy.totalXP)
   );
   const totalFocusMinutes = mockCustomDailyStats
-    ? calculateLifetimeFocusMinutes(dailyStats)
-    : mockState.lifetimeFocusMinutes ?? calculateLifetimeFocusMinutes(dailyStats);
+    ? calculateCompletedLifetimeFocusMinutes(dailyStats)
+    : mockState.lifetimeFocusMinutes ?? calculateCompletedLifetimeFocusMinutes(dailyStats);
   const landExpansions = Math.max(0, mockCivilizationState.grid.chunks.length - INITIAL_CHUNK_COUNT);
   return evaluateEraAdvance({
     era: mockCivilizationState.era,
@@ -1005,6 +1009,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
             mockCivilizationState.bronzeVillagers,
             mockCivilizationState.ironVillagers
           );
+          const appliedBonusRate = aggregateCoinBonus(coinBonuses);
           const rewardResult = rewardEngine.calculateReward({
             mode: 'COUNTDOWN',
             status: 'COMPLETED',
@@ -1019,6 +1024,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
             currentPauseStartedAt: null,
             completedAt: now,
             finalFocusMinutes: currentSession.targetMinutes,
+            coinBonusRateApplied: appliedBonusRate,
             rewardProcessed: true,
           };
           mockState.currentSession = completedSession;
@@ -1030,6 +1036,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
             (mockState.lifetimeFocusMinutes ?? 0) + currentSession.targetMinutes;
           if (mockState.todayStats) {
             mockState.todayStats.totalFocusMinutes += currentSession.targetMinutes;
+            mockState.todayStats.completedFocusMinutes =
+              resolveRecordCompletedFocusMinutes(mockState.todayStats) +
+              currentSession.targetMinutes;
             mockState.todayStats.completedSessions += 1;
             mockState.todayStats.coinsEarned += rewardResult.coinsEarned;
             mockState.todayStats.xpEarned += rewardResult.xpEarned;
@@ -1277,6 +1286,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           mockCivilizationState.ironVillagers
         );
         const coinBonusFactor = getCoinBonusMultiplier(coinBonuses);
+        const appliedBonusRate = aggregateCoinBonus(coinBonuses);
 
         if (s.mode === 'POMODORO_COUNTDOWN') {
           const totalPlannedIntervals = intervalsPerCycle * cycles;
@@ -1299,6 +1309,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
               pauseExpiresAt: null,
               completedAt: now,
               finalFocusMinutes: plannedFocusMinutes,
+              coinBonusRateApplied: appliedBonusRate,
               rewardProcessed: true,
               lockedMultiplier: cdMultiplier,
               accumulatedFocusMs: (s.accumulatedFocusMs ?? 0) + focusDuration * 60 * 1000,
@@ -1320,6 +1331,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
               (mockState.lifetimeFocusMinutes ?? 0) + plannedFocusMinutes;
             if (mockState.todayStats) {
               mockState.todayStats.totalFocusMinutes += plannedFocusMinutes;
+              mockState.todayStats.completedFocusMinutes =
+                resolveRecordCompletedFocusMinutes(mockState.todayStats) + plannedFocusMinutes;
               mockState.todayStats.completedSessions += 1;
               mockState.todayStats.coinsEarned += totalCoins;
               mockState.todayStats.xpEarned += totalXp;
@@ -1392,6 +1405,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           s.lastCheckpointAt = now;
           s.accumulatedFocusMs = (s.accumulatedFocusMs ?? 0) + focusDuration * 60 * 1000;
           s.lockedMultiplier = settlement.multiplier;
+          s.coinBonusRateApplied = appliedBonusRate;
           s.pomodoroState = {
             ...ps,
             currentPhase: nextPhase,
@@ -1561,6 +1575,13 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         finalFocusMinutes: focusMinutesToRecord,
         rewardProcessed: true,
       };
+      if (focusMinutesToRecord > 0 && mockState.todayStats) {
+        mockState.todayStats.totalFocusMinutes += focusMinutesToRecord;
+        mockState.todayStats.abandonedSessions += 1;
+        if (mockCustomDailyStats) {
+          mockCustomDailyStats[mockState.todayStats.date] = { ...mockState.todayStats };
+        }
+      }
       mockState.isBlockingActive = false;
       syncSimulatedMusicWithSession();
       return { success: true, data: mockState.currentSession as unknown as T };
@@ -1697,6 +1718,20 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         lockedMultiplier = reward.multiplier;
       }
 
+      const appliedBonusRate = aggregateCoinBonus(coinBonuses);
+      const isCompletedSession =
+        s.mode === 'POMODORO_STOPWATCH'
+          ? (updatedPomodoroState?.completedFocusCount ?? 0) > 0
+          : actualFocusMins >= 5;
+      const completedMinutesToAdd =
+        s.mode === 'POMODORO_STOPWATCH'
+          ? isCompletedSession
+            ? updatedPomodoroState?.totalCompletedFocusMinutes ?? 0
+            : 0
+          : isCompletedSession
+          ? actualFocusMins
+          : 0;
+
       const updatedSession: SessionSnapshot = {
         ...s,
         status: 'COMPLETED',
@@ -1706,6 +1741,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         pauseHistory,
         completedAt: now,
         finalFocusMinutes: actualFocusMins,
+        coinBonusRateApplied: isCompletedSession ? appliedBonusRate : 0,
         rewardProcessed: true,
         lockedMultiplier,
         pomodoroState: updatedPomodoroState,
@@ -1719,18 +1755,17 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       mockState.economy.totalXP += xpEarned;
       mockState.economy.level = calculatePlayerLevel(mockState.economy.totalXP);
 
-      if (actualFocusMins > 0) {
-        mockState.lifetimeFocusMinutes = (mockState.lifetimeFocusMinutes ?? 0) + actualFocusMins;
+      if (completedMinutesToAdd > 0) {
+        mockState.lifetimeFocusMinutes =
+          (mockState.lifetimeFocusMinutes ?? 0) + completedMinutesToAdd;
       }
 
       if (mockState.todayStats && actualFocusMins > 0) {
         mockState.todayStats.totalFocusMinutes += actualFocusMins;
+        mockState.todayStats.completedFocusMinutes =
+          resolveRecordCompletedFocusMinutes(mockState.todayStats) + completedMinutesToAdd;
         mockState.todayStats.coinsEarned += coinsEarned;
         mockState.todayStats.xpEarned += xpEarned;
-        const isCompletedSession =
-          s.mode === 'POMODORO_STOPWATCH'
-            ? (updatedPomodoroState?.completedFocusCount ?? 0) > 0
-            : actualFocusMins >= 5;
         if (isCompletedSession) {
           mockState.todayStats.completedSessions += 1;
         }

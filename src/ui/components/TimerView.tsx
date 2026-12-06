@@ -540,7 +540,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
     const earnedCoins = outcomePreview.coins;
     const earnedXp = outcomePreview.xp;
     const showOutcomeBonusBadge =
-      isCompleted && earnedCoins > 0 && activeBonusRate > 0;
+      isCompleted && earnedCoins > 0 && outcomePreview.bonusRate > 0;
 
     const completedIntervals = session.pomodoroState?.completedFocusCount ?? 0;
     const totalPomoFocusMins = session.pomodoroState?.totalCompletedFocusMinutes ?? focusMinutes;
@@ -638,7 +638,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                       data-testid="outcome-coin-bonus-chip"
                       className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-1 py-0.2 rounded font-medium tabular-nums"
                     >
-                      +{formatRewardAmount(activeBonusRate * 100)}%
+                      +{formatRewardAmount(outcomePreview.bonusRate * 100)}%
                     </span>
                   )}
                 </span>

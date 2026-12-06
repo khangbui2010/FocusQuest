@@ -106,7 +106,10 @@ import {
 } from '../core/civilization/constants.ts';
 import { evaluateExpansion } from '../core/civilization/landExpansion.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
-import { calculateLifetimeFocusMinutes } from '../core/stats/statsAggregator.ts';
+import {
+  calculateCompletedLifetimeFocusMinutes,
+  calculateLifetimeFocusMinutes,
+} from '../core/stats/statsAggregator.ts';
 import {
   ConstructionJob,
   EXPAND_JOB_SPEC,
@@ -120,7 +123,7 @@ import {
   getUpgradeJobSpec,
   getUpgradeJobsForBuilding,
 } from '../core/civilization/jobs.ts';
-export { calculateLifetimeFocusMinutes };
+export { calculateCompletedLifetimeFocusMinutes, calculateLifetimeFocusMinutes };
 
 export class CivilizationCoordinator {
   private isInitialized = false;
@@ -242,7 +245,7 @@ export class CivilizationCoordinator {
         economy.level ?? calculatePlayerLevel(economy.totalXP),
         calculatePlayerLevel(economy.totalXP)
       );
-      const lifetimeMinutes = calculateLifetimeFocusMinutes(dailyStats);
+      const lifetimeMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
       const unlockEval = evaluateBuildingUnlockRequirements({
         definition,
         playerLevel,
@@ -1523,7 +1526,7 @@ export class CivilizationCoordinator {
       economy.level ?? calculatePlayerLevel(economy.totalXP),
       calculatePlayerLevel(economy.totalXP)
     );
-    const totalFocusMinutes = calculateLifetimeFocusMinutes(dailyStats);
+    const totalFocusMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
     const landExpansions = Math.max(0, civilization.grid.chunks.length - INITIAL_CHUNK_COUNT);
 
     const evaluation = evaluateEraAdvance({
@@ -1618,7 +1621,7 @@ export class CivilizationCoordinator {
         economy.level ?? calculatePlayerLevel(economy.totalXP),
         calculatePlayerLevel(economy.totalXP)
       );
-      const totalFocusMinutes = calculateLifetimeFocusMinutes(dailyStats);
+      const totalFocusMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
       const landExpansions = Math.max(0, civilization.grid.chunks.length - INITIAL_CHUNK_COUNT);
 
       const evaluation = evaluateEraAdvance({
