@@ -5,7 +5,7 @@
     "eraAdvanceEnabled": false
   },
   "unifiedModel": {
-    "buildingLinesCount": 10,
+    "buildingLinesCount": 12,
     "totalMaxBuildings": 21,
     "totalMaxBuildingCells": 96,
     "placeGrossCoins": 926,
@@ -154,6 +154,38 @@
       "ironGuildCoinBonus": 0.1
     }
   },
+  "classical": {
+    "buildingTypesCount": 2,
+    "maxCumulativeBuildings": 24,
+    "maxCumulativeBuildingCells": 114,
+    "coinBonusCapRate": 4.75,
+    "entryFloor": 1,
+    "upgradeCap": 22,
+    "dwellingSlotsRange": "16..22",
+    "dwellingClassicalSlotsSchedule": [2, 2, 2, 1, 1, 1, 1],
+    "dwellingClassicalMaxSlots": 10,
+    "advanceRequirementsFromIron": {
+      "feeCoins": 12100,
+      "minTotalFocusMinutes": 2820
+    },
+    "villagerRecruitment": {
+      "baseCost": 140,
+      "costRatio": 1.14,
+      "maxPaidVillagers": 10,
+      "maxPerRole": 4,
+      "costs_n0to9": [140, 160, 182, 207, 236, 270, 307, 350, 399, 455],
+      "total_n0to9": 2706
+    },
+    "villagerBuffs": {
+      "philosopherCoinBonusRate": 0.05,
+      "philosopherCoinBonusCap": 0.2,
+      "oratorUpgradeDiscountRate": 0.05,
+      "oratorUpgradeDiscountCap": 0.2,
+      "legionEngineerAllJobTimeDiscountRate": 0.05,
+      "legionEngineerAllJobTimeDiscountCap": 0.2,
+      "classicalGuildCoinBonus": 0.15
+    }
+  },
   "era4aProposed": {
     "status": "IMPLEMENTED_IN_ERA4B",
     "gracePolicy": {
@@ -204,7 +236,7 @@
     }
   },
   "era5aProposed": {
-    "status": "FRAMEWORK_IMPLEMENTED_IN_ERA5B",
+    "status": "CLASSICAL_IMPLEMENTED_IN_ERA5C1",
     "canonical11ErasOrder": [
       "STONE_AGE",
       "BRONZE_AGE",

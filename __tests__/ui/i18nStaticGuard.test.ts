@@ -123,6 +123,7 @@ test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ e
     'tab.labelKey', // BuildingCatalogPanel & AwardsView typed filter tab key
     'CATEGORY_LABEL_KEYS[def.category]', // BuildingCatalogPanel Record<BuildingCategory, TranslationKey>
     'MONTH_SHORT_KEYS[monthNumber - 1]', // statsPeriod stats.monthShort.1..12 verified below
+    'WEEKDAY_SHORT_KEYS[wd]', // StatsView stats.weekdayShort.0..6 verified below
     'eraKey', // Header eras.<CivilizationEra> verified across ERA_ORDER below
     'eraShortKey', // Header header.eraShort.<CivilizationEra> verified across ERA_ORDER below
     'row.key', // RewardHelpModal MULTIPLIER_TIER_ROWS help.tier1..tier7
@@ -235,6 +236,12 @@ test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ e
     const key = `stats.monthShort.${m}`;
     if (!enSet.has(key) || !viSet.has(key)) {
       missingKeys.push(`Months -> '${key}'`);
+    }
+  }
+  for (let wd = 0; wd <= 6; wd += 1) {
+    const key = `stats.weekdayShort.${wd}`;
+    if (!enSet.has(key) || !viSet.has(key)) {
+      missingKeys.push(`Weekdays -> '${key}'`);
     }
   }
 

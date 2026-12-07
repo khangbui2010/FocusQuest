@@ -173,6 +173,7 @@ export interface EraO4LaneCaps {
   readonly landCostCombinedCap: number;
   readonly recruitCostBuildingCap: number;
   readonly recruitCostCombinedCap: number;
+  readonly buildTimeBuildingCap: number;
   readonly jobTimeCombinedCap: number;
   readonly allJobTimeBuildingCap: number;
 }
@@ -187,20 +188,22 @@ function makeEraO4Caps(
   recruitCostCombined: number,
   jobTimeCombined: number
 ): EraO4LaneCaps {
+  const scaleCap = (base: number) => Math.round(base * eraScaleFactor * 10000) / 10000;
   return Object.freeze({
     coinBonus,
-    upgradeCostBuildingCap: Math.round(BUILDING_UPGRADE_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    upgradeCostBuildingCap: scaleCap(BUILDING_UPGRADE_COST_DISCOUNT_CAP),
     upgradeCostCombinedCap: upgradeCostCombined,
-    ironHeavyBuildingCap: BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP,
+    ironHeavyBuildingCap: scaleCap(BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP),
     ironHeavyCombinedCap: ironHeavyCombined,
-    buildCostBuildingCap: Math.round(BUILDING_BUILD_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    buildCostBuildingCap: scaleCap(BUILDING_BUILD_COST_DISCOUNT_CAP),
     buildCostCombinedCap: buildCostCombined,
-    landCostBuildingCap: Math.round(BUILDING_LAND_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    landCostBuildingCap: scaleCap(BUILDING_LAND_COST_DISCOUNT_CAP),
     landCostCombinedCap: landCostCombined,
-    recruitCostBuildingCap: Math.round(BUILDING_RECRUIT_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    recruitCostBuildingCap: scaleCap(BUILDING_RECRUIT_COST_DISCOUNT_CAP),
     recruitCostCombinedCap: recruitCostCombined,
+    buildTimeBuildingCap: scaleCap(BUILDING_BUILD_TIME_REDUCTION_CAP),
     jobTimeCombinedCap: jobTimeCombined,
-    allJobTimeBuildingCap: BUILDING_ALL_JOB_TIME_REDUCTION_CAP,
+    allJobTimeBuildingCap: scaleCap(BUILDING_ALL_JOB_TIME_REDUCTION_CAP),
   });
 }
 
@@ -243,6 +246,19 @@ export const IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE = 0.05;
 export const IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP = 0.2;
 export const IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS = MIN_CONSTRUCTION_DURATION_SECONDS;
 export const IRON_VILLAGER_GUILD_COIN_BONUS = 0.1;
+
+// Classical Era villager recruitment & role buff constants (ERA-5c-1: 140 * 1.14^n)
+export const CLASSICAL_VILLAGER_BASE_RECRUIT_COST = 140;
+export const CLASSICAL_VILLAGER_RECRUIT_COST_RATIO = 1.14;
+export const CLASSICAL_VILLAGER_MAX_PER_ROLE = 4;
+export const CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE = 0.05;
+export const CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP = 0.2;
+export const CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_RATE = 0.05;
+export const CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP = 0.2;
+export const CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE = 0.05;
+export const CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP = 0.2;
+export const CLASSICAL_VILLAGER_LEGION_ENGINEER_MIN_DURATION_SECONDS = MIN_CONSTRUCTION_DURATION_SECONDS;
+export const CLASSICAL_VILLAGER_GUILD_COIN_BONUS = 0.15;
 
 // ERA-4b Pacing Retune & Villager Staggered Retirement Grace constants
 export const BRONZE_TO_IRON_ADVANCE_COINS = 5500;

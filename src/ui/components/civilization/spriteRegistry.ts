@@ -177,10 +177,34 @@ export function getIronVillagerSheetUrl(role: string): string | null {
   return IRON_VILLAGER_SHEETS[role];
 }
 
+export const CLASSICAL_VILLAGER_ROLES = ['philosopher', 'orator', 'legion_engineer'] as const;
+export type ClassicalVillagerRole = (typeof CLASSICAL_VILLAGER_ROLES)[number];
+
+export const CLASSICAL_VILLAGER_SHEETS: Readonly<Record<ClassicalVillagerRole, string>> = Object.freeze({
+  philosopher: '/assets/sprites/villagers/merchant.png',
+  orator: '/assets/sprites/villagers/elder.png',
+  legion_engineer: '/assets/sprites/villagers/mason.png',
+});
+
+export function isClassicalVillagerRole(role: unknown): role is ClassicalVillagerRole {
+  return (
+    typeof role === 'string' &&
+    (CLASSICAL_VILLAGER_ROLES as readonly string[]).includes(role)
+  );
+}
+
+export function getClassicalVillagerSheetUrl(role: string): string | null {
+  if (!isClassicalVillagerRole(role)) {
+    return null;
+  }
+  return CLASSICAL_VILLAGER_SHEETS[role];
+}
+
 export const ALL_VILLAGER_ROLES = [
   ...VILLAGER_ROLES,
   ...BRONZE_VILLAGER_ROLES,
   ...IRON_VILLAGER_ROLES,
+  ...CLASSICAL_VILLAGER_ROLES,
 ] as const;
 export type AnyVillagerRole = (typeof ALL_VILLAGER_ROLES)[number];
 
@@ -193,6 +217,7 @@ export const VILLAGER_ROLES_BY_ERA: Readonly<Record<CivilizationEra, readonly An
     map.STONE_AGE = VILLAGER_ROLES;
     map.BRONZE_AGE = BRONZE_VILLAGER_ROLES;
     map.IRON_AGE = IRON_VILLAGER_ROLES;
+    map.CLASSICAL = CLASSICAL_VILLAGER_ROLES;
     return Object.freeze(map as Record<CivilizationEra, readonly AnyVillagerRole[]>);
   })();
 
@@ -200,6 +225,7 @@ export function getVillagerRoleEra(role: unknown): CivilizationEra | null {
   if (isVillagerRole(role)) return 'STONE_AGE';
   if (isBronzeVillagerRole(role)) return 'BRONZE_AGE';
   if (isIronVillagerRole(role)) return 'IRON_AGE';
+  if (isClassicalVillagerRole(role)) return 'CLASSICAL';
   return null;
 }
 
@@ -250,6 +276,19 @@ export const VILLAGER_VISUAL_REGISTRY: Readonly<
       ])
     )
   ),
+  CLASSICAL: Object.freeze(
+    Object.fromEntries(
+      CLASSICAL_VILLAGER_ROLES.map((role) => [
+        role,
+        Object.freeze({
+          era: 'CLASSICAL' as const,
+          role,
+          sheetUrl: CLASSICAL_VILLAGER_SHEETS[role],
+          cssFilter: 'sepia(0.32) hue-rotate(-14deg) saturate(1.18) contrast(1.05)',
+        }),
+      ])
+    )
+  ),
 });
 
 export function getVillagerVisualSpec(
@@ -270,7 +309,12 @@ export function getVillagerVisualSpec(
 }
 
 export function isAnyVillagerRole(role: unknown): role is AnyVillagerRole {
-  return isVillagerRole(role) || isBronzeVillagerRole(role) || isIronVillagerRole(role);
+  return (
+    isVillagerRole(role) ||
+    isBronzeVillagerRole(role) ||
+    isIronVillagerRole(role) ||
+    isClassicalVillagerRole(role)
+  );
 }
 
 export function getAnyVillagerSheetUrl(role: string): string | null {
@@ -278,7 +322,8 @@ export function getAnyVillagerSheetUrl(role: string): string | null {
     getVillagerVisualSpec(role)?.sheetUrl ??
     getVillagerSheetUrl(role) ??
     getBronzeVillagerSheetUrl(role) ??
-    getIronVillagerSheetUrl(role)
+    getIronVillagerSheetUrl(role) ??
+    getClassicalVillagerSheetUrl(role)
   );
 }
 
@@ -327,7 +372,7 @@ export interface TerrainTileSelection {
   readonly sheetPath: string;
 }
 
-export type BuildingSpriteBand = 'STONE' | 'BRONZE' | 'IRON';
+export type BuildingSpriteBand = 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL';
 
 export interface LineSpriteResolution {
   readonly lineId: string;
@@ -406,6 +451,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Iron Supply Depot',
       constructionSourceId: 'stone_age_foraging_post',
     },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 16,
+      maxLevel: 22,
+      slotKey: 'line_provisions:CLASSICAL',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Kho Lương Lớn Cổ Đại',
+      expectedNameEn: 'Classical Public Granary',
+      constructionSourceId: 'stone_age_foraging_post',
+    },
   ],
   line_dwelling: [
     {
@@ -442,6 +499,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Đại Sảnh Sắt',
       expectedNameEn: 'Iron Great Hall',
+      constructionSourceId: 'stone_age_study_cave',
+    },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 16,
+      maxLevel: 22,
+      slotKey: 'line_dwelling:CLASSICAL',
+      spriteId: 'iron_quarry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Biệt Thự Cổ Đại',
+      expectedNameEn: 'Classical Domus',
       constructionSourceId: 'stone_age_study_cave',
     },
   ],
@@ -482,6 +551,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Iron Chronicle Archive',
       constructionSourceId: 'stone_age_elder_hut',
     },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 16,
+      maxLevel: 22,
+      slotKey: 'line_wisdom:CLASSICAL',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Thư Viện Cổ Đại',
+      expectedNameEn: 'Classical Library',
+      constructionSourceId: 'stone_age_elder_hut',
+    },
   ],
   line_hearth: [
     {
@@ -516,6 +597,17 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Lò Luyện Kim Sắt',
       expectedNameEn: 'Iron Smelter',
+    },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 16,
+      maxLevel: 22,
+      slotKey: 'line_hearth:CLASSICAL',
+      spriteId: 'stone_age_campfire',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Lò Nung Cẩm Thạch',
+      expectedNameEn: 'Classical Kiln',
     },
   ],
   line_monument: [
@@ -555,6 +647,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Iron Milestone Pillar',
       constructionSourceId: 'stone_age_totem',
     },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 16,
+      maxLevel: 22,
+      slotKey: 'line_monument:CLASSICAL',
+      spriteId: 'stone_age_totem',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Cột Đài Tưởng Niệm',
+      expectedNameEn: 'Classical Obelisk',
+      constructionSourceId: 'stone_age_totem',
+    },
   ],
   line_survey: [
     {
@@ -579,6 +683,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Sở Địa Bạ Sắt',
       expectedNameEn: 'Iron Registry Hall',
+      constructionSourceId: 'bronze_scribe_hall',
+    },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 11,
+      maxLevel: 17,
+      slotKey: 'line_survey:CLASSICAL',
+      spriteId: 'bronze_scribe_hall',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Văn Phòng Địa Bạ Cổ Đại',
+      expectedNameEn: 'Classical Census Bureau',
       constructionSourceId: 'bronze_scribe_hall',
     },
   ],
@@ -607,6 +723,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Iron Foundry',
       constructionSourceId: 'bronze_craft_workshop',
     },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 11,
+      maxLevel: 17,
+      slotKey: 'line_workshop:CLASSICAL',
+      spriteId: 'iron_foundry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Công Trường Cổ Đại',
+      expectedNameEn: 'Classical Stoneworks',
+      constructionSourceId: 'bronze_craft_workshop',
+    },
   ],
   line_council: [
     {
@@ -633,6 +761,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Iron Senate',
       constructionSourceId: 'bronze_town_hall',
     },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 3,
+      maxLevel: 3,
+      slotKey: 'line_council:CLASSICAL',
+      spriteId: 'iron_senate',
+      isPlaceholder: true,
+      footprint: { width: 4, height: 3 },
+      expectedNameVi: 'Viện Nguyên Lão Cổ Đại',
+      expectedNameEn: 'Classical Curia',
+      constructionSourceId: 'bronze_town_hall',
+    },
   ],
   line_aqueduct: [
     {
@@ -645,6 +785,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Cầu Dẫn Nước',
       expectedNameEn: 'Iron Aqueduct',
+      constructionSourceId: 'iron_aqueduct',
+    },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 6,
+      maxLevel: 12,
+      slotKey: 'line_aqueduct:CLASSICAL',
+      spriteId: 'iron_aqueduct',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Hệ Thống Cống Vòm',
+      expectedNameEn: 'Grand Roman Aqueduct',
       constructionSourceId: 'iron_aqueduct',
     },
   ],
@@ -660,6 +812,46 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameVi: 'Thương Hội Sắt',
       expectedNameEn: 'Iron Guildhouse',
       constructionSourceId: 'iron_guildhouse',
+    },
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 6,
+      maxLevel: 12,
+      slotKey: 'line_guildhouse:CLASSICAL',
+      spriteId: 'iron_guildhouse',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Thương Hội Đá Cẩm Thạch',
+      expectedNameEn: 'Classical Forum Guild',
+      constructionSourceId: 'iron_guildhouse',
+    },
+  ],
+  line_amphitheater: [
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 1,
+      maxLevel: 7,
+      slotKey: 'line_amphitheater:CLASSICAL',
+      spriteId: 'bronze_scribe_hall',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Đấu Trường Cổ / Giảng Đài',
+      expectedNameEn: 'Classical Amphitheater',
+      constructionSourceId: 'bronze_scribe_hall',
+    },
+  ],
+  line_academy: [
+    {
+      bandId: 'CLASSICAL',
+      minLevel: 1,
+      maxLevel: 7,
+      slotKey: 'line_academy:CLASSICAL',
+      spriteId: 'iron_foundry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Học Viện Cổ Điển',
+      expectedNameEn: 'Classical Academy',
+      constructionSourceId: 'iron_foundry',
     },
   ],
 };

@@ -30,7 +30,11 @@ export type IronAgeAwardId =
   | 'iron_senate'
   | 'iron_master';
 
-export type AwardId = StoneAgeAwardId | IronAgeAwardId | (string & {});
+export type ClassicalAgeAwardId =
+  | 'classical_patron'
+  | 'classical_scribe_master';
+
+export type AwardId = StoneAgeAwardId | IronAgeAwardId | ClassicalAgeAwardId | (string & {});
 
 export type AwardUnit =
   | 'minutes'

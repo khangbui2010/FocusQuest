@@ -9,6 +9,8 @@ import { formatRewardAmount } from '../ui/utils/formatters.ts';
 import {
   BRONZE_VILLAGER_ROLES,
   BronzeVillagerRole,
+  CLASSICAL_VILLAGER_ROLES,
+  ClassicalVillagerRole,
   IRON_VILLAGER_ROLES,
   IronVillagerRole,
   VILLAGER_ROLES,
@@ -42,6 +44,8 @@ const PRESET_BUTTONS: ReadonlyArray<{ id: DevPresetId; label: string }> = [
   { id: 'bronze_started', label: 'Bronze Started' },
   { id: 'iron_ready', label: 'Iron Ready' },
   { id: 'iron_started', label: 'Iron Started' },
+  { id: 'classical_ready', label: 'Classical Ready' },
+  { id: 'classical_started', label: 'Classical Start' },
   { id: 'full_jobs', label: 'Full Jobs (4+2)' },
   { id: 'late_stone', label: 'Late Stone Max' },
 ];
@@ -303,6 +307,7 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
   const villagers = getVillagersForEra(allVillagers, 'STONE_AGE');
   const bronzeVillagers = getVillagersForEra(allVillagers, 'BRONZE_AGE');
   const ironVillagers = getVillagersForEra(allVillagers, 'IRON_AGE');
+  const classicalVillagers = getVillagersForEra(allVillagers, 'CLASSICAL');
   const totalCrewCount =
     allVillagers.length +
     (snapshot?.civ.founderRole && !snapshot?.civ.founderRetired ? 1 : 0);
@@ -372,7 +377,8 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 <div className="font-mono font-bold text-emerald-300">
                   {totalCrewCount} ({villagers.length}/{villagerCap}
                   {bronzeVillagers.length > 0 ? `+${bronzeVillagers.length}B` : ''}
-                  {ironVillagers.length > 0 ? `+${ironVillagers.length}I` : ''}) ·{' '}
+                  {ironVillagers.length > 0 ? `+${ironVillagers.length}I` : ''}
+                  {classicalVillagers.length > 0 ? `+${classicalVillagers.length}C` : ''}) ·{' '}
                   {snapshot.civ.grid.chunks.length}ch
                 </div>
               </div>
@@ -398,8 +404,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 <div className="text-slate-400">Era ({snapshot.civ.era})</div>
                 <div
                   className={`font-mono font-bold ${
-                    snapshot.civ.era === 'IRON_AGE'
-                      ? 'text-cyan-300'
+                    snapshot.civ.era === 'CLASSICAL'
+                      ? 'text-purple-300'
+                      : snapshot.civ.era === 'IRON_AGE'
+                      ? eraEval?.eligible
+                        ? 'text-emerald-300'
+                        : 'text-cyan-300'
                       : snapshot.civ.era === 'BRONZE_AGE'
                       ? 'text-amber-300'
                       : eraEval?.eligible
@@ -407,8 +417,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                       : 'text-slate-400'
                   }`}
                 >
-                  {snapshot.civ.era === 'IRON_AGE'
-                    ? 'Iron Age'
+                  {snapshot.civ.era === 'CLASSICAL'
+                    ? 'Classical'
+                    : snapshot.civ.era === 'IRON_AGE'
+                    ? eraEval?.eligible
+                      ? 'Iron · Classical Ready'
+                      : 'Iron Age'
                     : snapshot.civ.era === 'BRONZE_AGE'
                     ? eraEval?.eligible
                       ? 'Bronze · Iron Ready'
@@ -810,6 +824,19 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 </button>
               ))}
             </div>
+            <div className="grid grid-cols-3 gap-1">
+              {CLASSICAL_VILLAGER_ROLES.map((role: ClassicalVillagerRole) => (
+                <button
+                  key={role}
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void runAction(`Recruit ${role}`, 'DEV_RECRUIT_FREE', { role })}
+                  className="rounded bg-slate-800 hover:bg-purple-800/60 py-1 text-[10px] font-medium capitalize text-purple-200 cursor-pointer"
+                >
+                  +{role.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
           </section>
 
           {/* 5. Era Readiness & Web Preview Switch */}
@@ -817,7 +844,9 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[11px] text-slate-300 uppercase tracking-wider">
                 Era Readiness (
-                {snapshot?.civ.era === 'IRON_AGE'
+                {snapshot?.civ.era === 'CLASSICAL'
+                  ? 'Classical'
+                  : snapshot?.civ.era === 'IRON_AGE'
                   ? 'Iron Age'
                   : snapshot?.civ.era === 'BRONZE_AGE'
                   ? 'Bronze Age'
@@ -826,8 +855,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
               </span>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                  snapshot?.civ.era === 'IRON_AGE'
-                    ? 'bg-cyan-900 text-cyan-200'
+                  snapshot?.civ.era === 'CLASSICAL'
+                    ? 'bg-purple-900 text-purple-200'
+                    : snapshot?.civ.era === 'IRON_AGE'
+                    ? eraEval?.eligible
+                      ? 'bg-emerald-900 text-emerald-200'
+                      : 'bg-cyan-900 text-cyan-200'
                     : snapshot?.civ.era === 'BRONZE_AGE'
                     ? eraEval?.eligible
                       ? 'bg-emerald-900 text-emerald-200'
@@ -837,8 +870,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                {snapshot?.civ.era === 'IRON_AGE'
-                  ? 'Era: IRON_AGE'
+                {snapshot?.civ.era === 'CLASSICAL'
+                  ? 'Era: CLASSICAL'
+                  : snapshot?.civ.era === 'IRON_AGE'
+                  ? eraEval?.eligible
+                    ? 'Classical Ready: YES'
+                    : 'Era: IRON_AGE'
                   : snapshot?.civ.era === 'BRONZE_AGE'
                   ? eraEval?.eligible
                     ? 'Iron Ready: YES'
@@ -874,6 +911,19 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 className="w-full rounded bg-cyan-800 hover:bg-cyan-700 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
               >
                 Meet Bronze → Iron Requirements (stays Bronze Age)
+              </button>
+              <button
+                type="button"
+                data-testid="dev-meet-classical-era-requirements"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  void runAction('Meet Iron → Classical requirements', 'DEV_MEET_ERA_REQUIREMENTS', {
+                    targetEra: 'CLASSICAL',
+                  })
+                }
+                className="w-full rounded bg-purple-800 hover:bg-purple-700 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+              >
+                Meet Iron → Classical Requirements (stays Iron Age)
               </button>
             </div>
             <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80">

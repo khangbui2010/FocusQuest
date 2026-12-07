@@ -437,7 +437,7 @@ export function evaluateBuildingUpgrade(
     : instance?.level ?? 0;
   const currentCoinBonusRate = getBuildingCoinBonusRateAtLevel(definition, fromLevel);
   const rawComputedDiscount = effectSummary
-    ? getEffectiveUpgradeCostDiscountRate(effectSummary, fromLevel + 1)
+    ? getEffectiveUpgradeCostDiscountRate(effectSummary, fromLevel + 1, definition)
     : fallbackDiscountRate;
   const safeDiscountRate =
     typeof rawComputedDiscount === 'number' && Number.isFinite(rawComputedDiscount)

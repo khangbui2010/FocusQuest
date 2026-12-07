@@ -8,6 +8,7 @@ import { CoinBonus } from '../../types/economy.ts';
 import {
   VillagerRole,
   isBronzeVillagerRole,
+  isClassicalVillagerRole,
   isIronVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
@@ -20,6 +21,13 @@ import {
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_GUILD_COIN_BONUS,
+  CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP,
+  CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP,
+  CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
+  CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE,
   IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
   IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE,
   IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
@@ -56,6 +64,26 @@ export interface IronVillagerRoleCounts {
   readonly broker: number;
   readonly architect: number;
   readonly total: number;
+}
+
+export interface ClassicalVillagerRoleCounts {
+  readonly philosopher: number;
+  readonly orator: number;
+  readonly legion_engineer: number;
+  readonly total: number;
+}
+
+export interface ClassicalVillagerBuffSummary {
+  readonly classicalCounts: ClassicalVillagerRoleCounts;
+  readonly philosopherCoinBonus: number;
+  readonly philosopherAtCap: boolean;
+  readonly hasClassicalGuild: boolean;
+  readonly classicalGuildCoinBonus: number;
+  readonly totalCoinBonus: number;
+  readonly oratorUpgradeDiscountRate: number;
+  readonly oratorAtCap: boolean;
+  readonly legionAllJobTimeDiscountRate: number;
+  readonly legionAtCap: boolean;
 }
 
 export interface VillagerBuffSummary {
@@ -204,6 +232,38 @@ export function getIronVillagerRoleCounts(
 }
 
 /**
+ * Counts valid Classical Era villagers by role from unified `villagers[]`.
+ */
+export function getClassicalVillagerRoleCounts(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): ClassicalVillagerRoleCounts {
+  let philosopher = 0;
+  let orator = 0;
+  let legion_engineer = 0;
+
+  if (Array.isArray(villagers)) {
+    for (const v of villagers) {
+      if (!v || typeof v !== 'object') continue;
+      if (resolveVillagerEra(v) !== 'CLASSICAL' || !isClassicalVillagerRole(v.role)) continue;
+      if (v.role === 'philosopher') {
+        philosopher += 1;
+      } else if (v.role === 'orator') {
+        orator += 1;
+      } else if (v.role === 'legion_engineer') {
+        legion_engineer += 1;
+      }
+    }
+  }
+
+  return {
+    philosopher,
+    orator,
+    legion_engineer,
+    total: philosopher + orator + legion_engineer,
+  };
+}
+
+/**
  * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker.
  */
 export function hasCompleteTribeSynergy(
@@ -233,6 +293,20 @@ export function hasIronGuildSynergy(
 ): boolean {
   const ironCounts = getIronVillagerRoleCounts(villagers);
   return ironCounts.metallurgist >= 1 && ironCounts.broker >= 1 && ironCounts.architect >= 1;
+}
+
+/**
+ * Checks whether the settlement has at least 1 philosopher, 1 orator, and 1 legion_engineer.
+ */
+export function hasClassicalGuildSynergy(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): boolean {
+  const classicalCounts = getClassicalVillagerRoleCounts(villagers);
+  return (
+    classicalCounts.philosopher >= 1 &&
+    classicalCounts.orator >= 1 &&
+    classicalCounts.legion_engineer >= 1
+  );
 }
 
 /**
@@ -338,6 +412,47 @@ export function getVillagerBuffSummary(
 }
 
 /**
+ * Computes Classical Era villager buffs & Guild (+15%) cleanly without altering VillagerBuffSummary keys.
+ */
+export function getClassicalVillagerBuffSummary(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): ClassicalVillagerBuffSummary {
+  const classicalCounts = getClassicalVillagerRoleCounts(villagers);
+  const philosopherCoinBonus = Math.min(
+    CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
+    roundRate(classicalCounts.philosopher * CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE)
+  );
+  const hasClassicalGuild =
+    classicalCounts.philosopher >= 1 &&
+    classicalCounts.orator >= 1 &&
+    classicalCounts.legion_engineer >= 1;
+  const classicalGuildCoinBonus = hasClassicalGuild ? CLASSICAL_VILLAGER_GUILD_COIN_BONUS : 0;
+  const oratorUpgradeDiscountRate = Math.min(
+    CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP,
+    roundRate(classicalCounts.orator * CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_RATE)
+  );
+  const legionAllJobTimeDiscountRate = Math.min(
+    CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP,
+    roundRate(
+      classicalCounts.legion_engineer * CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE
+    )
+  );
+
+  return {
+    classicalCounts,
+    philosopherCoinBonus,
+    philosopherAtCap: philosopherCoinBonus >= CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
+    hasClassicalGuild,
+    classicalGuildCoinBonus,
+    totalCoinBonus: roundRate(philosopherCoinBonus + classicalGuildCoinBonus),
+    oratorUpgradeDiscountRate,
+    oratorAtCap: oratorUpgradeDiscountRate >= CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP,
+    legionAllJobTimeDiscountRate,
+    legionAtCap: legionAllJobTimeDiscountRate >= CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP,
+  };
+}
+
+/**
  * Extracts additive CoinBonus descriptors from unified `villagers[]` (+ optional Founder).
  */
 export function extractVillagerCoinBonuses(
@@ -346,6 +461,7 @@ export function extractVillagerCoinBonuses(
   founderRetired?: boolean | null
 ): readonly CoinBonus[] {
   const summary = getVillagerBuffSummary(villagers, founderRole, founderRetired);
+  const classicalSummary = getClassicalVillagerBuffSummary(villagers);
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {
@@ -393,6 +509,22 @@ export function extractVillagerCoinBonuses(
       id: 'villager:ironGuild',
       source: 'OTHER',
       rate: summary.ironGuildCoinBonus,
+    });
+  }
+
+  if (classicalSummary.philosopherCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:philosopher',
+      source: 'OTHER',
+      rate: classicalSummary.philosopherCoinBonus,
+    });
+  }
+
+  if (classicalSummary.classicalGuildCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:classicalGuild',
+      source: 'OTHER',
+      rate: classicalSummary.classicalGuildCoinBonus,
     });
   }
 

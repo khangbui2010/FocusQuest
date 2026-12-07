@@ -13,6 +13,8 @@ import {
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   evaluateEraAdvance,
   getEffectiveMaxLevel,
+  getEraAdvanceRequirements,
+  isEraImplemented,
 } from '../core/civilization/eraRules.ts';
 import {
   INITIAL_CHUNK_COUNT,
@@ -37,6 +39,7 @@ import {
 import {
   AnyVillagerRole,
   BRONZE_VILLAGER_ROLES,
+  IRON_VILLAGER_ROLES,
   VILLAGER_ROLES,
   VILLAGER_ROLES_BY_ERA,
   VillagerRole,
@@ -445,20 +448,30 @@ export function applyDevMaxBuildings(
   );
 }
 
+function resolveNeededDwellingLevelForEra(
+  era: CivilizationEra,
+  minCapacity: number,
+  maxBuildingLevel: number
+): number {
+  const spec = VILLAGER_ERA_REGISTRY[era] ?? VILLAGER_ERA_REGISTRY.STONE_AGE!;
+  const maxCheck = Math.min(maxBuildingLevel, spec.dwellingMaxLevel);
+  for (let lv = spec.dwellingMinLevel; lv <= maxCheck; lv += 1) {
+    if (getVillagerCapacityForEra({ definitionId: VILLAGE_DWELLING_DEFINITION_ID, level: lv }, era) >= minCapacity) {
+      return lv;
+    }
+  }
+  return maxCheck;
+}
+
 function ensureHousingBuildingWithCapacity(
   civState: CivilizationState,
   definitionId: string,
-  slotsPerLevel: number,
-  minCapacity: number,
-  nowMs: number,
-  levelOffset: number = 0
+  minLevelNeeded: number,
+  nowMs: number
 ): CivilizationState {
   const def = getBuildingDefinition(definitionId)!;
   const maxBuildingLevel = getEffectiveMaxLevel(def, civState.era);
-  const neededLevel = Math.min(
-    maxBuildingLevel,
-    levelOffset + Math.max(1, Math.ceil(minCapacity / slotsPerLevel))
-  );
+  const neededLevel = Math.min(maxBuildingLevel, Math.max(1, minLevelNeeded));
 
   let working = civState;
   let existing = working.buildings.find((b) => b.definitionId === definitionId);
@@ -498,14 +511,14 @@ function ensureHousingBuildingForEra(
   minCapacity: number,
   nowMs: number
 ): CivilizationState {
-  const spec = VILLAGER_ERA_REGISTRY[era] ?? VILLAGER_ERA_REGISTRY.STONE_AGE!;
+  const def = getBuildingDefinition(VILLAGE_DWELLING_DEFINITION_ID)!;
+  const maxBuildingLevel = getEffectiveMaxLevel(def, civState.era);
+  const minLevelNeeded = resolveNeededDwellingLevelForEra(era, minCapacity, maxBuildingLevel);
   return ensureHousingBuildingWithCapacity(
     civState,
     VILLAGE_DWELLING_DEFINITION_ID,
-    spec.slotsPerLevel,
-    minCapacity,
-    nowMs,
-    spec.dwellingMinLevel - 1
+    minLevelNeeded,
+    nowMs
   );
 }
 
@@ -525,7 +538,10 @@ export function applyDevRecruitFree(
 
   const allVillagers = [...(civState.villagers ?? [])];
   const eraVillagers = getVillagersForEra(allVillagers, targetEra);
-  const maxEraCapacity = (spec.dwellingMaxLevel - spec.dwellingMinLevel + 1) * spec.slotsPerLevel;
+  const maxEraCapacity = getVillagerCapacityForEra(
+    { definitionId: VILLAGE_DWELLING_DEFINITION_ID, level: spec.dwellingMaxLevel },
+    targetEra
+  );
   if (eraVillagers.length >= maxEraCapacity) {
     throw new Error(`Max ${targetEra} dwelling capacity (${maxEraCapacity}) already reached.`);
   }
@@ -543,7 +559,14 @@ export function applyDevRecruitFree(
       ? ensureHousingBuildingForEra(civState, targetEra, needCap, nowMs)
       : civState;
 
-  const idPrefix = targetEra === 'STONE_AGE' ? 'v_dev' : targetEra === 'BRONZE_AGE' ? 'bv_dev' : 'iv_dev';
+  const idPrefix =
+    targetEra === 'STONE_AGE'
+      ? 'v_dev'
+      : targetEra === 'BRONZE_AGE'
+      ? 'bv_dev'
+      : targetEra === 'IRON_AGE'
+      ? 'iv_dev'
+      : 'cv_dev';
   const idSet = new Set(allVillagers.map((v) => v.id));
   let seq = eraVillagers.length + 1;
   let vId = `${idPrefix}_${nowMs}_${seq}`;
@@ -621,7 +644,7 @@ export function applyDevMeetEraRequirements(params: {
   civ: CivilizationState;
   economy: PlayerEconomy;
   dailyStats: Record<string, DailyStatRecord>;
-  targetEra?: 'BRONZE_AGE' | 'IRON_AGE';
+  targetEra?: 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL';
   nowMs?: number;
 }): {
   civ: CivilizationState;
@@ -630,11 +653,17 @@ export function applyDevMeetEraRequirements(params: {
 } {
   const nowMs = params.nowMs ?? Date.now();
   const targetEra = params.targetEra ?? 'BRONZE_AGE';
+  const stayEra: CivilizationEra =
+    targetEra === 'CLASSICAL'
+      ? 'IRON_AGE'
+      : targetEra === 'IRON_AGE'
+      ? 'BRONZE_AGE'
+      : 'STONE_AGE';
   const reqs =
-    targetEra === 'IRON_AGE'
+    getEraAdvanceRequirements(stayEra) ??
+    (targetEra === 'IRON_AGE'
       ? BRONZE_TO_IRON_ADVANCE_REQUIREMENTS
-      : STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
-  const stayEra: CivilizationEra = targetEra === 'IRON_AGE' ? 'BRONZE_AGE' : 'STONE_AGE';
+      : STONE_TO_BRONZE_ADVANCE_REQUIREMENTS);
 
   let working = applyDevCompleteAllJobs(
     {
@@ -1141,12 +1170,7 @@ export function sanitizeImportedBundle(
   const rawCiv = sanitizeCivilizationState(rec.civilization) ?? createInitialCivilizationState();
   const sanitizedCiv: CivilizationState = {
     ...rawCiv,
-    era:
-      rawCiv.era === 'IRON_AGE'
-        ? 'IRON_AGE'
-        : rawCiv.era === 'BRONZE_AGE'
-        ? 'BRONZE_AGE'
-        : 'STONE_AGE',
+    era: isEraImplemented(rawCiv.era) ? rawCiv.era : 'STONE_AGE',
   };
 
   const sanitizedQuests = sanitizeQuestState(rec.quests, safeNow);
@@ -1638,6 +1662,179 @@ export function buildDevPresetState(
     const totalXP = getMinimumXpForLevel(32);
     return {
       economy: { focusCoins: 14000, totalXP, level: calculatePlayerLevel(totalXP) },
+      civ: finalized,
+      questState: createInitialQuestState(safeNow),
+      dailyStats,
+    };
+  }
+
+  if (presetId === 'classical_ready') {
+    const dailyStats = buildDailyStatsSeries(safeNow, 35, (offset) =>
+      offset === 0 ? 150 : 120 + (Math.abs(offset) % 4) * 15
+    );
+    let baseCiv: CivilizationState = {
+      ...createInitialCivilizationState(),
+      era: 'IRON_AGE',
+      founderRole: 'crafter',
+      founderRetired: true,
+      founderLifecycle: {
+        recruitedAtFocusMinutes: 0,
+        graceStartedAtFocusMinutes: 480,
+        retiresAtFocusMinutes: 900,
+      },
+      recruitedHistory: { STONE_AGE: 4, BRONZE_AGE: 3, IRON_AGE: 3, CLASSICAL: 0 },
+      eraAdvancedAtMinutes: { BRONZE_AGE: 480, IRON_AGE: 2100 },
+    };
+    baseCiv = applyDevUnlockLand(baseCiv, 10, safeNow);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_dwelling', safeNow);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_hearth', safeNow + 1);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_wisdom', safeNow + 2);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_provisions', safeNow + 3);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_workshop', safeNow + 4);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_aqueduct', safeNow + 5);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_guildhouse', safeNow + 6);
+    baseCiv = {
+      ...baseCiv,
+      buildings: baseCiv.buildings.map((b) =>
+        b.definitionId === 'line_dwelling' ? { ...b, level: 15 } : b
+      ),
+    };
+    for (let i = 0; i < IRON_VILLAGER_ROLES.length; i += 1) {
+      baseCiv = applyDevRecruitFree(baseCiv, IRON_VILLAGER_ROLES[i], safeNow + 10 + i);
+    }
+    const eraResult = applyDevMeetEraRequirements({
+      civ: baseCiv,
+      economy: {
+        focusCoins: 15000,
+        totalXP: getMinimumXpForLevel(38),
+        level: 38,
+      },
+      dailyStats,
+      targetEra: 'CLASSICAL',
+      nowMs: safeNow,
+    });
+    const questState = applyDevCompleteAllQuests(createInitialQuestState(safeNow), safeNow);
+    return {
+      economy: eraResult.economy,
+      civ: eraResult.civ,
+      questState,
+      dailyStats: eraResult.dailyStats,
+    };
+  }
+
+  if (presetId === 'classical_started') {
+    const dailyStats = buildDailyStatsSeries(safeNow, 40, (offset) =>
+      offset === 0 ? 150 : 95 + (Math.abs(offset) % 5) * 20
+    );
+    const lifetimeFocusMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
+    const classicalGraceAnchor = Math.max(0, lifetimeFocusMinutes - 180);
+
+    let civ: CivilizationState = {
+      ...createInitialCivilizationState(),
+      era: 'IRON_AGE',
+      founderRole: 'crafter',
+      founderRetired: true,
+      founderLifecycle: {
+        recruitedAtFocusMinutes: 0,
+        graceStartedAtFocusMinutes: 480,
+        retiresAtFocusMinutes: 900,
+      },
+      eraAdvancedAtMinutes: { BRONZE_AGE: 480, IRON_AGE: 2100 },
+    };
+    civ = applyDevUnlockLand(civ, 12, safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow + 10);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow + 11);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 12);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 13);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_survey', safeNow + 15);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_council', safeNow + 16);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_workshop', safeNow + 17);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_aqueduct', safeNow + 18);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_guildhouse', safeNow + 19);
+
+    civ = {
+      ...civ,
+      buildings: civ.buildings.map((b) =>
+        b.definitionId === 'line_dwelling' ? { ...b, level: 15 } : b
+      ),
+    };
+
+    const ironRoles = IRON_VILLAGER_ROLES;
+    for (let i = 0; i < ironRoles.length; i += 1) {
+      civ = applyDevRecruitFree(civ, ironRoles[i], safeNow + 20 + i);
+    }
+
+    // Advance cleanly into CLASSICAL so Iron cohort sits in Elder Quarters (grace window active)
+    civ = assignStaggeredGraceOnEraAdvance(
+      { ...civ, era: 'CLASSICAL' },
+      'CLASSICAL',
+      classicalGraceAnchor
+    );
+
+    civ = applyDevPlaceFreeBuilding(civ, 'line_amphitheater', safeNow + 32);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_academy', safeNow + 33);
+
+    const gridMap = GridMap.fromSnapshot(civ.grid);
+    const upgradedBuildings = civ.buildings.map((b) => {
+      if (b.definitionId === 'line_dwelling') {
+        return { ...b, level: 19 };
+      }
+      if (b.definitionId === 'line_provisions' || b.definitionId === 'line_wisdom') {
+        return { ...b, level: 17 };
+      }
+      if (b.definitionId === 'line_hearth') {
+        return { ...b, level: 16 };
+      }
+      if (b.definitionId === 'line_workshop') {
+        return { ...b, level: 12 };
+      }
+      if (b.definitionId === 'line_aqueduct') {
+        return { ...b, level: 7 };
+      }
+      if (b.definitionId === 'line_amphitheater' || b.definitionId === 'line_academy') {
+        return { ...b, level: 2 };
+      }
+      return { ...b };
+    });
+
+    const classicalVillagers: Villager[] = [
+      { id: `cv_dev_philosopher_${safeNow}`, era: 'CLASSICAL', role: 'philosopher', recruitedAt: safeNow + 40, recruitedAtFocusMinutes: classicalGraceAnchor + 30 },
+      { id: `cv_dev_orator_${safeNow}`, era: 'CLASSICAL', role: 'orator', recruitedAt: safeNow + 41, recruitedAtFocusMinutes: classicalGraceAnchor + 60 },
+      { id: `cv_dev_legion_engineer_${safeNow}`, era: 'CLASSICAL', role: 'legion_engineer', recruitedAt: safeNow + 42, recruitedAtFocusMinutes: classicalGraceAnchor + 90 },
+    ];
+
+    const withClassical: CivilizationState = {
+      ...civ,
+      era: 'CLASSICAL',
+      villagers: [...(civ.villagers ?? []), ...classicalVillagers],
+      recruitedHistory: {
+        STONE_AGE: 4,
+        BRONZE_AGE: 3,
+        IRON_AGE: ironRoles.length,
+        CLASSICAL: classicalVillagers.length,
+      },
+      eraAdvancedAtMinutes: {
+        ...(civ.eraAdvancedAtMinutes ?? {}),
+        BRONZE_AGE: 480,
+        IRON_AGE: 2100,
+        CLASSICAL: classicalGraceAnchor,
+      },
+    };
+
+    const finalized = finalizeBuildingsAndJobs(
+      withClassical,
+      gridMap,
+      upgradedBuildings,
+      [],
+      withClassical.villagers ?? [],
+      withClassical.founderRole,
+      safeNow
+    );
+
+    const totalXP = getMinimumXpForLevel(42);
+    return {
+      economy: { focusCoins: 18000, totalXP, level: calculatePlayerLevel(totalXP) },
       civ: finalized,
       questState: createInitialQuestState(safeNow),
       dailyStats,

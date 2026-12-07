@@ -163,12 +163,13 @@ test('ERA-5b Chặng 1: Canonical 11-Era order, band widths [5,5,5,7,8,9,11,12,1
     assert.equal(ERA_CONFIG_TABLE[era].upgradeCap, expectedCumulativeCaps[idx]);
   });
 
-  // Implementation flags: Era 1-3 implemented, Era 4-11 unimplemented in ERA-5b
+  // Implementation flags: Era 1-4 implemented, Era 5-11 unimplemented in ERA-5c-1
   assert.equal(isEraImplemented('STONE_AGE'), true);
   assert.equal(isEraImplemented('BRONZE_AGE'), true);
   assert.equal(isEraImplemented('IRON_AGE'), true);
-  for (const era of CIVILIZATION_ERAS.slice(3)) {
-    assert.equal(isEraImplemented(era), false, `${era} must stay unimplemented in ERA-5b`);
+  assert.equal(isEraImplemented('CLASSICAL'), true);
+  for (const era of CIVILIZATION_ERAS.slice(4)) {
+    assert.equal(isEraImplemented(era), false, `${era} must stay unimplemented in ERA-5c-1`);
   }
 });
 
@@ -217,19 +218,20 @@ test('ERA-5b Chặng 1: Data-driven CoinBonus caps, O4 caps, and Era Advance fee
     minTotalFocusMinutes: 12480,
   });
 
-  // Gameplay advance requirements still block advancing into unimplemented Era 4+
-  assert.equal(getEraAdvanceRequirements('IRON_AGE'), null);
+  // Iron -> Classical is now enabled; advancing from Classical to unimplemented Medieval remains blocked
+  assert.deepStrictEqual(getEraAdvanceRequirements('IRON_AGE'), ERA_ADVANCE_FEE_DATA.IRON_AGE);
   assert.equal(getEraAdvanceRequirements('CLASSICAL'), null);
-  const ironCiv = { ...createInitialCivilizationState(), era: 'IRON_AGE' as const };
+  const classicalCiv = { ...createInitialCivilizationState(), era: 'CLASSICAL' as const };
   assert.throws(
-    () => applyEraAdvance(ironCiv, 'IRON_AGE', 'CLASSICAL', 3000),
+    () => applyEraAdvance(classicalCiv, 'CLASSICAL', 'MEDIEVAL', 5500),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 });
 
 test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs, durations, effects, limits & land expansions', () => {
   const golden = loadGoldenBaseline();
-  assert.equal(UNIFIED_BUILDING_LINES.length, golden.buildings.length);
+  const era1to3Lines = UNIFIED_BUILDING_LINES.filter((def) => isEraUnlocked('IRON_AGE', def.unlockEra ?? def.era));
+  assert.equal(era1to3Lines.length, golden.buildings.length);
 
   for (const era of ['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE'] as const) {
     assert.equal(getEraUpgradeCap(era), golden.eraRules[era].upgradeCap);

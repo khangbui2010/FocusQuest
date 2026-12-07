@@ -21,10 +21,12 @@ import {
   aggregateMonthStats,
   aggregateYearStats,
   calculateFocusStreak,
+  dateKeyToEpochDay,
   isValidDateKey,
 } from '../../core/stats/statsAggregator.ts';
 import { getLocalDateKey } from '../../core/utils/dateUtils.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
+import { TranslationKey } from '../../i18n/types.ts';
 import { localizeErrorMessage } from '../../i18n/errorTranslator.ts';
 import { DailyStatRecord } from '../../types/storageSchema.ts';
 import {
@@ -33,6 +35,7 @@ import {
 } from '../services/extensionClient.ts';
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
 import {
+  CLASSICAL_CONSISTENCY_STAT_ID,
   ERA_PRODUCTIVITY_STAT_ID,
   IRON_MASTERY_STAT_ID,
   STREAK_ANALYSIS_STAT_ID,
@@ -63,6 +66,17 @@ export interface StatsViewProps {
   initialPeriodKey?: string;
   todayOverride?: string;
 }
+
+const WEEKDAY_DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+const WEEKDAY_SHORT_KEYS: Readonly<Record<number, TranslationKey>> = {
+  0: 'stats.weekdayShort.0',
+  1: 'stats.weekdayShort.1',
+  2: 'stats.weekdayShort.2',
+  3: 'stats.weekdayShort.3',
+  4: 'stats.weekdayShort.4',
+  5: 'stats.weekdayShort.5',
+  6: 'stats.weekdayShort.6',
+};
 
 export const StatsView: React.FC<StatsViewProps> = ({
   todayStats,
@@ -226,6 +240,24 @@ export const StatsView: React.FC<StatsViewProps> = ({
     undefined,
     ironMasteryUnlockLevel
   );
+  const isClassicalConsistencyUnlocked = hasFocusStatUnlock(
+    effectiveBuildings,
+    CLASSICAL_CONSISTENCY_STAT_ID,
+    effectiveJobs
+  );
+  const classicalConsistencyBuildingDef = getUnlockingBuildingDefinition(
+    CLASSICAL_CONSISTENCY_STAT_ID
+  );
+  const classicalConsistencyUnlockLevel =
+    classicalConsistencyBuildingDef?.functionalUnlocks?.find(
+      (u) => u.unlockId === CLASSICAL_CONSISTENCY_STAT_ID
+    )?.level ?? 1;
+  const classicalConsistencyBuildingName = getLocalizedBuildingName(
+    locale,
+    classicalConsistencyBuildingDef ?? 'line_academy',
+    undefined,
+    classicalConsistencyUnlockLevel
+  );
   const eraProductivity = useMemo(() => {
     let totalFocusMinutes = 0;
     let totalCompleted = 0;
@@ -264,6 +296,51 @@ export const StatsView: React.FC<StatsViewProps> = ({
       activeDays,
     };
   }, [effectiveDailyStats]);
+  const classicalConsistency = useMemo(() => {
+    const todayEpoch = dateKeyToEpochDay(todayDateKey);
+    const windowStart = todayEpoch !== null ? todayEpoch - 27 : null;
+    let activeDays28 = 0;
+    const weekdayMinutes: Record<number, number> = {
+      0: 0,
+      1: 0,
+      2: 0,
+      3: 0,
+      4: 0,
+      5: 0,
+      6: 0,
+    };
+    for (const [dateKey, rec] of Object.entries(effectiveDailyStats)) {
+      if (!rec || !Number.isFinite(rec.totalFocusMinutes) || rec.totalFocusMinutes <= 0) {
+        continue;
+      }
+      const recDateKey = isValidDateKey(dateKey) ? dateKey : isValidDateKey(rec.date) ? rec.date : null;
+      if (!recDateKey) continue;
+      const epochDay = dateKeyToEpochDay(recDateKey);
+      if (epochDay === null) continue;
+      if (todayEpoch !== null && windowStart !== null && epochDay >= windowStart && epochDay <= todayEpoch) {
+        activeDays28 += 1;
+      }
+      const weekday = (((epochDay + 4) % 7) + 7) % 7;
+      weekdayMinutes[weekday] += rec.totalFocusMinutes;
+    }
+    const rhythmPct28 = Math.round((activeDays28 / 28) * 100);
+    let bestWeekday: { weekday: number; minutes: number } | null = null;
+    for (const wd of WEEKDAY_DISPLAY_ORDER) {
+      const mins = weekdayMinutes[wd];
+      if (mins > 0 && (bestWeekday === null || mins > bestWeekday.minutes)) {
+        bestWeekday = { weekday: wd, minutes: mins };
+      }
+    }
+    const maxWeekdayMinutes = Math.max(1, ...WEEKDAY_DISPLAY_ORDER.map((wd) => weekdayMinutes[wd]));
+    return {
+      activeDays28,
+      windowDays: 28,
+      rhythmPct28,
+      weekdayMinutes,
+      bestWeekday,
+      maxWeekdayMinutes,
+    };
+  }, [effectiveDailyStats, todayDateKey]);
   const focusStreak = useMemo(
     () => calculateFocusStreak(effectiveDailyStats, todayDateKey),
     [effectiveDailyStats, todayDateKey]
@@ -975,6 +1052,130 @@ export const StatsView: React.FC<StatsViewProps> = ({
             className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
           >
             {t('stats.ironMastery.lockedHint', { building: ironMasteryBuildingName })}
+          </p>
+        )}
+      </section>
+
+      {/* Classical Focus Consistency Card (Classical Academy FOCUS_STAT_UNLOCK gate) */}
+      <section
+        data-testid="stats-classical-consistency-card"
+        data-unlocked={isClassicalConsistencyUnlocked ? 'true' : 'false'}
+        className={`rounded-lg border p-3 space-y-2 ${
+          isClassicalConsistencyUnlocked
+            ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-200/90 dark:border-slate-700/80'
+            : 'bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-800 opacity-85'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+            {isClassicalConsistencyUnlocked ? (
+              <Calendar className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            ) : (
+              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            )}
+            <span>{t('stats.classicalConsistency.title')}</span>
+          </div>
+          <span
+            className={`text-[11px] font-semibold ${
+              isClassicalConsistencyUnlocked
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {isClassicalConsistencyUnlocked
+              ? t('stats.classicalConsistency.unlockedBadge')
+              : t('stats.classicalConsistency.lockedBadge')}
+          </span>
+        </div>
+
+        {isClassicalConsistencyUnlocked ? (
+          <div className="space-y-2 pt-0.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {t('stats.classicalConsistency.daysActiveLabel')}
+                </div>
+                <div
+                  data-testid="stats-classical-consistency-rhythm"
+                  className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+                >
+                  {t('stats.classicalConsistency.daysActiveValue', {
+                    active: classicalConsistency.activeDays28,
+                    total: classicalConsistency.windowDays,
+                    pct: classicalConsistency.rhythmPct28,
+                  })}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {t('stats.classicalConsistency.bestWeekdayLabel')}
+                </div>
+                <div
+                  data-testid="stats-classical-consistency-best-weekday"
+                  className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums"
+                >
+                  {classicalConsistency.bestWeekday
+                    ? t('stats.classicalConsistency.weekdayValue', {
+                        weekday: t(
+                          WEEKDAY_SHORT_KEYS[classicalConsistency.bestWeekday.weekday]
+                        ),
+                        mins: formatRewardAmount(classicalConsistency.bestWeekday.minutes),
+                      })
+                    : t('stats.classicalConsistency.noDataValue')}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                {t('stats.classicalConsistency.weekdayBarsTitle')}
+              </div>
+              <div
+                data-testid="stats-classical-consistency-weekday-bars"
+                className="grid grid-cols-7 gap-1 items-end"
+              >
+                {WEEKDAY_DISPLAY_ORDER.map((wd) => {
+                  const mins = classicalConsistency.weekdayMinutes[wd];
+                  const barPct =
+                    mins > 0
+                      ? Math.max(15, Math.round((mins / classicalConsistency.maxWeekdayMinutes) * 100))
+                      : 0;
+                  const isBest = classicalConsistency.bestWeekday?.weekday === wd;
+                  return (
+                    <div
+                      key={wd}
+                      data-testid={`stats-classical-weekday-${wd}`}
+                      className="flex flex-col items-center gap-0.5"
+                    >
+                      <div className="w-full h-7 flex items-end justify-center bg-slate-200/70 dark:bg-slate-700/60 rounded overflow-hidden">
+                        {barPct > 0 && (
+                          <div
+                            style={{ height: `${barPct}%` }}
+                            className={`w-full rounded-t ${
+                              isBest
+                                ? 'bg-rose-600 dark:bg-rose-500'
+                                : 'bg-indigo-500/80 dark:bg-indigo-400/80'
+                            }`}
+                          />
+                        )}
+                      </div>
+                      <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400">
+                        {t(WEEKDAY_SHORT_KEYS[wd])}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p
+            data-testid="stats-classical-consistency-locked-hint"
+            className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
+          >
+            {t('stats.classicalConsistency.lockedHint', {
+              building: classicalConsistencyBuildingName,
+            })}
           </p>
         )}
       </section>

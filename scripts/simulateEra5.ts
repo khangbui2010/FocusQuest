@@ -469,7 +469,9 @@ export function buildEra5Lines(): readonly SimLineSpec[] {
     line_guildhouse: { CLASSICAL: 1.09, MEDIEVAL: 1.06, RENAISSANCE: 1.045 },
   };
 
-  const existingSpecs: SimLineSpec[] = UNIFIED_BUILDING_LINES.map((def) => {
+  const existingSpecs: SimLineSpec[] = UNIFIED_BUILDING_LINES.filter(
+    (def) => (def.unlockEra ?? def.era) !== 'CLASSICAL'
+  ).map((def) => {
     const unlockEra = (def.unlockEra ?? def.era) as ExtendedEra;
     const isCouncil = def.id === 'line_council';
     const placeJob = getPlaceJobSpec(def.id);

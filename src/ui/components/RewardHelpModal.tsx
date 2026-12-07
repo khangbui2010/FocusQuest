@@ -23,6 +23,14 @@ import {
   BRONZE_VILLAGER_MERCHANT_COIN_BONUS_RATE,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_CAP,
   BRONZE_VILLAGER_SMITH_PLACE_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_GUILD_COIN_BONUS,
+  CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP,
+  CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP,
+  CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
+  CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE,
+  ERA_COIN_BONUS_CAPS,
   IRON_AGE_COIN_BONUS_CAP,
   IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
   IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE,
@@ -32,6 +40,7 @@ import {
   IRON_VILLAGER_GUILD_COIN_BONUS,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
+  MIN_CONSTRUCTION_DURATION_SECONDS,
   STONE_AGE_COIN_BONUS_CAP,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
@@ -310,10 +319,39 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
               </p>
               <p>
                 •{' '}
+                {t('help.villagerPhilosopherRule', {
+                  rate: Math.round(CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE * 100),
+                  cap: Math.round(CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerOratorRule', {
+                  rate: Math.round(CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_RATE * 100),
+                  cap: Math.round(CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerLegionEngineerRule', {
+                  rate: Math.round(CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE * 100),
+                  cap: Math.round(CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP * 100),
+                  minSec: MIN_CONSTRUCTION_DURATION_SECONDS,
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerClassicalGuildRule', {
+                  rate: Math.round(CLASSICAL_VILLAGER_GUILD_COIN_BONUS * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
                 {t('help.coinBonusCapsRule', {
                   stone: Math.round(STONE_AGE_COIN_BONUS_CAP * 100),
                   bronze: Math.round(BRONZE_AGE_COIN_BONUS_CAP * 100),
                   iron: Math.round(IRON_AGE_COIN_BONUS_CAP * 100),
+                  classical: Math.round(ERA_COIN_BONUS_CAPS.CLASSICAL * 100),
                 })}
               </p>
               <p data-testid="help-era-matched-placement-rule">

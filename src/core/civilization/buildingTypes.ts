@@ -61,7 +61,7 @@ export function isEraUnlocked(currentEra: CivilizationEra, requiredEra?: Civiliz
 /** High-level functional category of a building */
 export type BuildingCategory = 'DECORATIVE' | 'FOCUS_SUPPORT' | 'ECONOMY_EFFECT';
 
-/** Canonical identifiers for the 10 unified building lines (ERA-2c / ERA-3) */
+/** Canonical identifiers for the unified building lines (10 base + Classical line_amphitheater & line_academy) */
 export type UnifiedLineId =
   | 'line_provisions'
   | 'line_dwelling'
@@ -72,7 +72,9 @@ export type UnifiedLineId =
   | 'line_workshop'
   | 'line_council'
   | 'line_aqueduct'
-  | 'line_guildhouse';
+  | 'line_guildhouse'
+  | 'line_amphitheater'
+  | 'line_academy';
 
 /** All 12 civilization effect lanes across unified buildings & villagers */
 export type EffectLane =

@@ -43,7 +43,11 @@ import {
 import { getBuildingDefinition, getLineTotalEffectAtLevel } from './buildingCatalog.ts';
 import { getEraCoinBonusCap } from './eraRules.ts';
 import { VillagerLike } from './villager.ts';
-import { extractVillagerCoinBonuses, getVillagerBuffSummary } from './villagerBuffs.ts';
+import {
+  extractVillagerCoinBonuses,
+  getClassicalVillagerBuffSummary,
+  getVillagerBuffSummary,
+} from './villagerBuffs.ts';
 import {
   ConstructionJob,
   getEffectiveMaxActiveJobs,
@@ -273,20 +277,24 @@ export function getCivilizationEffectSummary(state: {
     state.founderRole,
     state.founderRetired
   );
+  const cVSummary = getClassicalVillagerBuffSummary(state.villagers);
+  const vCoinTotal = roundRate(vSummary.totalCoinBonus + cVSummary.totalCoinBonus);
+  const vUpgradeTotal = roundRate(vSummary.upgradeDiscountRate + cVSummary.oratorUpgradeDiscountRate);
+  const vAllJobTimeTotal = cVSummary.legionAllJobTimeDiscountRate;
 
   const o4Caps = ERA_O4_LANE_CAPS[era];
 
   // 1. COIN_BONUS
   const coinCap = getEraCoinBonusCap(era);
-  const coinCombinedRaw = roundRate(rawByLane.COIN_BONUS + vSummary.totalCoinBonus);
+  const coinCombinedRaw = roundRate(rawByLane.COIN_BONUS + vCoinTotal);
   const coinEffective = Math.min(coinCap, coinCombinedRaw);
 
   // 2. UPGRADE_COST_DISCOUNT + IRON_HEAVY_UPGRADE_DISCOUNT
   const upCostBuildingCap = o4Caps?.upgradeCostBuildingCap ?? BUILDING_UPGRADE_COST_DISCOUNT_CAP;
   const upCostCombinedCap = o4Caps?.upgradeCostCombinedCap ?? COMBINED_UPGRADE_COST_DISCOUNT_CAP;
   const upBuildingEff = Math.min(upCostBuildingCap, rawByLane.UPGRADE_COST_DISCOUNT);
-  const upCombinedRaw = roundRate(upBuildingEff + vSummary.upgradeDiscountRate);
-  const upTotalPreClamp = roundRate(rawByLane.UPGRADE_COST_DISCOUNT + vSummary.upgradeDiscountRate);
+  const upCombinedRaw = roundRate(upBuildingEff + vUpgradeTotal);
+  const upTotalPreClamp = roundRate(rawByLane.UPGRADE_COST_DISCOUNT + vUpgradeTotal);
   const upEffective = Math.min(upCostCombinedCap, upCombinedRaw);
 
   const ironHeavyBuildingCap = o4Caps?.ironHeavyBuildingCap ?? BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP;
@@ -317,39 +325,44 @@ export function getCivilizationEffectSummary(state: {
   const recruitCostCombined = roundRate(recruitCostBuildingEff + vSummary.recruitDiscountRate);
   const recruitCostEffective = Math.min(recruitCostCombinedCap, recruitCostCombined);
 
-  // 6. Time reduction lanes + ALL_JOB_TIME_REDUCTION (Aqueduct)
+  // 6. Time reduction lanes + ALL_JOB_TIME_REDUCTION (Aqueduct / Council Lv.3 / Legion Engineer)
   const allJobTimeBuildingCap = o4Caps?.allJobTimeBuildingCap ?? BUILDING_ALL_JOB_TIME_REDUCTION_CAP;
   const allJobTimeRaw = rawByLane.ALL_JOB_TIME_REDUCTION;
   const allJobTimeEff = Math.min(allJobTimeBuildingCap, allJobTimeRaw);
+  const allJobTimeCombined = roundRate(allJobTimeEff + vAllJobTimeTotal);
   const timeCombinedCap =
-    isEraUnlocked(era, 'IRON_AGE') && allJobTimeEff > 0
+    isEraAtLeast(era, 'CLASSICAL') || (isEraUnlocked(era, 'IRON_AGE') && allJobTimeCombined > 0)
       ? (o4Caps?.jobTimeCombinedCap ?? COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP)
       : COMBINED_JOB_TIME_REDUCTION_CAP;
 
+  const buildTimeBuildingCap = o4Caps?.buildTimeBuildingCap ?? BUILDING_BUILD_TIME_REDUCTION_CAP;
+  const upTimeBuildingCap = o4Caps?.buildTimeBuildingCap ?? BUILDING_UPGRADE_TIME_REDUCTION_CAP;
+  const expTimeBuildingCap = o4Caps?.buildTimeBuildingCap ?? BUILDING_EXPAND_TIME_REDUCTION_CAP;
+
   const buildTimeBuildingEff = Math.min(
-    BUILDING_BUILD_TIME_REDUCTION_CAP,
+    buildTimeBuildingCap,
     rawByLane.BUILD_TIME_REDUCTION
   );
   const buildTimeCombined = roundRate(
-    buildTimeBuildingEff + vSummary.constructionTimeDiscountRate + allJobTimeEff
+    buildTimeBuildingEff + vSummary.constructionTimeDiscountRate + allJobTimeCombined
   );
   const buildTimeEffective = Math.min(timeCombinedCap, buildTimeCombined);
 
   const upTimeBuildingEff = Math.min(
-    BUILDING_UPGRADE_TIME_REDUCTION_CAP,
+    upTimeBuildingCap,
     rawByLane.UPGRADE_TIME_REDUCTION
   );
   const upTimeCombined = roundRate(
-    upTimeBuildingEff + vSummary.constructionTimeDiscountRate + allJobTimeEff
+    upTimeBuildingEff + vSummary.constructionTimeDiscountRate + allJobTimeCombined
   );
   const upTimeEffective = Math.min(timeCombinedCap, upTimeCombined);
 
   const expTimeBuildingEff = Math.min(
-    BUILDING_EXPAND_TIME_REDUCTION_CAP,
+    expTimeBuildingCap,
     rawByLane.EXPAND_TIME_REDUCTION
   );
   const expTimeCombined = roundRate(
-    expTimeBuildingEff + vSummary.expandTimeDiscountRate + allJobTimeEff
+    expTimeBuildingEff + vSummary.expandTimeDiscountRate + allJobTimeCombined
   );
   const expTimeEffective = Math.min(timeCombinedCap, expTimeCombined);
 
@@ -403,7 +416,7 @@ export function getCivilizationEffectSummary(state: {
       buildingRaw: rawByLane.COIN_BONUS,
       buildingCap: null,
       buildingEffective: rawByLane.COIN_BONUS,
-      villagerRaw: vSummary.totalCoinBonus,
+      villagerRaw: vCoinTotal,
       combinedCap: coinCap,
       effectiveRate: coinEffective,
     }),
@@ -420,7 +433,7 @@ export function getCivilizationEffectSummary(state: {
       buildingRaw: rawByLane.UPGRADE_COST_DISCOUNT,
       buildingCap: upCostBuildingCap,
       buildingEffective: upBuildingEff,
-      villagerRaw: vSummary.upgradeDiscountRate,
+      villagerRaw: vUpgradeTotal,
       combinedCap: upCostCombinedCap,
       effectiveRate: upEffective,
     }),
@@ -463,30 +476,30 @@ export function getCivilizationEffectSummary(state: {
     BUILD_TIME_REDUCTION: makeDetail({
       lane: 'BUILD_TIME_REDUCTION',
       buildingRaw: rawByLane.BUILD_TIME_REDUCTION,
-      buildingCap: BUILDING_BUILD_TIME_REDUCTION_CAP,
+      buildingCap: buildTimeBuildingCap,
       buildingEffective: buildTimeBuildingEff,
       villagerRaw: vSummary.constructionTimeDiscountRate,
-      extraRaw: allJobTimeEff,
+      extraRaw: allJobTimeCombined,
       combinedCap: timeCombinedCap,
       effectiveRate: buildTimeEffective,
     }),
     UPGRADE_TIME_REDUCTION: makeDetail({
       lane: 'UPGRADE_TIME_REDUCTION',
       buildingRaw: rawByLane.UPGRADE_TIME_REDUCTION,
-      buildingCap: BUILDING_UPGRADE_TIME_REDUCTION_CAP,
+      buildingCap: upTimeBuildingCap,
       buildingEffective: upTimeBuildingEff,
       villagerRaw: vSummary.constructionTimeDiscountRate,
-      extraRaw: allJobTimeEff,
+      extraRaw: allJobTimeCombined,
       combinedCap: timeCombinedCap,
       effectiveRate: upTimeEffective,
     }),
     EXPAND_TIME_REDUCTION: makeDetail({
       lane: 'EXPAND_TIME_REDUCTION',
       buildingRaw: rawByLane.EXPAND_TIME_REDUCTION,
-      buildingCap: BUILDING_EXPAND_TIME_REDUCTION_CAP,
+      buildingCap: expTimeBuildingCap,
       buildingEffective: expTimeBuildingEff,
       villagerRaw: vSummary.expandTimeDiscountRate,
-      extraRaw: allJobTimeEff,
+      extraRaw: allJobTimeCombined,
       combinedCap: timeCombinedCap,
       effectiveRate: expTimeEffective,
     }),
@@ -495,8 +508,9 @@ export function getCivilizationEffectSummary(state: {
       buildingRaw: allJobTimeRaw,
       buildingCap: allJobTimeBuildingCap,
       buildingEffective: allJobTimeEff,
+      villagerRaw: vAllJobTimeTotal,
       combinedCap: null,
-      effectiveRate: allJobTimeEff,
+      effectiveRate: allJobTimeCombined,
     }),
     ACTIVE_JOB_SLOTS: makeDetail({
       lane: 'ACTIVE_JOB_SLOTS',
@@ -523,7 +537,7 @@ export function getCivilizationEffectSummary(state: {
     buildTimeReduction: buildTimeEffective,
     upgradeTimeReduction: upTimeEffective,
     expandTimeReduction: expTimeEffective,
-    allJobTimeReduction: allJobTimeEff,
+    allJobTimeReduction: allJobTimeCombined,
     villagerCapacityBonus: rawByLane.VILLAGER_CAPACITY,
     councilJobSlots,
     maxActiveJobs,

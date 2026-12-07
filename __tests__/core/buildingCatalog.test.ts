@@ -36,7 +36,7 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
   assert.ok(focusSupport.length >= 2, 'Should have at least 2 focus support buildings');
   assert.ok(economyEffect.length >= 2, 'Should have at least 2 economy effect buildings');
 
-  // Verify era filtering (ERA-3a: 5 Stone Age + 3 Bronze Age + 2 Iron Age = 10 unified lines)
+  // Verify era filtering (ERA-5c-1: 5 Stone + 3 Bronze + 2 Iron + 2 Classical = 12 unified lines)
   const stoneAge = getBuildingDefinitionsByEra('STONE_AGE');
   assert.strictEqual(stoneAge.length, 5);
 
@@ -45,11 +45,15 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
 
   const ironAge = getBuildingDefinitionsByEra('IRON_AGE');
   assert.strictEqual(ironAge.length, 2);
+
+  const classicalAge = getBuildingDefinitionsByEra('CLASSICAL');
+  assert.strictEqual(classicalAge.length, 2);
+
   assert.strictEqual(
-    stoneAge.length + bronzeAge.length + ironAge.length,
+    stoneAge.length + bronzeAge.length + ironAge.length + classicalAge.length,
     getAllBuildingDefinitions().length
   );
-  assert.strictEqual(getAllBuildingDefinitions().length, 10);
+  assert.strictEqual(getAllBuildingDefinitions().length, 12);
 });
 
 test('BuildingCatalog: lookups return definitions correctly and handle unknown IDs safely', () => {
@@ -73,7 +77,12 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
   for (const def of getAllBuildingDefinitions()) {
     assert.ok(def.name.length > 0);
     assert.ok(def.description.length > 0);
-    assert.ok(def.era === 'STONE_AGE' || def.era === 'BRONZE_AGE' || def.era === 'IRON_AGE');
+    assert.ok(
+      def.era === 'STONE_AGE' ||
+        def.era === 'BRONZE_AGE' ||
+        def.era === 'IRON_AGE' ||
+        def.era === 'CLASSICAL'
+    );
 
     // Footprint
     assert.ok(Number.isInteger(def.footprint.width) && def.footprint.width >= 1);
@@ -94,14 +103,16 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
 });
 
 test('BuildingCatalog: category & unified lineEffect rules strictly isolate CoinBonus to line_provisions', () => {
-  // DECORATIVE & FOCUS_SUPPORT lines must NEVER declare CoinBonus in effects or lineEffects
+  // DECORATIVE & non-Academy FOCUS_SUPPORT lines must NEVER declare CoinBonus in effects or lineEffects
   for (const def of [
     ...getBuildingDefinitionsByCategory('DECORATIVE'),
     ...getBuildingDefinitionsByCategory('FOCUS_SUPPORT'),
   ]) {
     assert.ok((def.lineEffects?.length ?? 0) >= 1, `${def.id} must declare unified lineEffects`);
-    for (const le of def.lineEffects ?? []) {
-      assert.notStrictEqual(le.lane, 'COIN_BONUS', `${def.id} must not grant COIN_BONUS`);
+    if (def.id !== 'line_academy') {
+      for (const le of def.lineEffects ?? []) {
+        assert.notStrictEqual(le.lane, 'COIN_BONUS', `${def.id} must not grant COIN_BONUS`);
+      }
     }
     for (const effect of def.effects) {
       assert.notStrictEqual(effect.type, 'COIN_BONUS', `${def.id} legacy effects must not award CoinBonus`);
@@ -131,7 +142,7 @@ test('calculateUpgradeCost: computes progressive integer costs for line_provisio
   assert.ok(provisions);
   assert.strictEqual(provisions.baseCost, 8);
   assert.strictEqual(provisions.upgradeCostMultiplier, 1.24);
-  assert.strictEqual(provisions.maxLevel, 15);
+  assert.strictEqual(provisions.maxLevel, 22);
 
   // Level 1 -> 2: Math.round(8 * 1.24^1) = 10
   const costL1 = calculateUpgradeCost(provisions, 1);
@@ -146,9 +157,9 @@ test('calculateUpgradeCost: computes progressive integer costs for line_provisio
   const costL14 = calculateUpgradeCost(provisions, 14);
   assert.strictEqual(costL14, Math.round(8 * Math.pow(1.24, 14)));
 
-  // At or above maxLevel: returns 0 (cannot upgrade)
-  assert.strictEqual(calculateUpgradeCost(provisions, 15), 0);
-  assert.strictEqual(calculateUpgradeCost(provisions, 16), 0);
+  // At or above maxLevel (22 in Classical): returns 0 (cannot upgrade)
+  assert.strictEqual(calculateUpgradeCost(provisions, 22), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, 23), 0);
 
   // Invalid levels
   assert.strictEqual(calculateUpgradeCost(provisions, 0), 0);

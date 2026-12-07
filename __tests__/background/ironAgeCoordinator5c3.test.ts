@@ -320,7 +320,7 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
 
     const status = await getEraAdvanceStatusClient();
     assert.equal(status.data?.currentEra, 'IRON_AGE');
-    assert.equal(status.data?.nextEra, null);
+    assert.equal(status.data?.nextEra, 'CLASSICAL');
 
     // Elevate Dwelling to Lv.13 (Iron Hall tier) & place Iron Aqueduct via client
     const aqPos = findEmptyRect(advSim.data!.civilizationState.grid, 3, 2);

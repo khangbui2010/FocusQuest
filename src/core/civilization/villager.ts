@@ -9,6 +9,9 @@ import {
   BRONZE_VILLAGER_BASE_RECRUIT_COST,
   BRONZE_VILLAGER_MAX_PER_ROLE,
   BRONZE_VILLAGER_RECRUIT_COST_RATIO,
+  CLASSICAL_VILLAGER_BASE_RECRUIT_COST,
+  CLASSICAL_VILLAGER_MAX_PER_ROLE,
+  CLASSICAL_VILLAGER_RECRUIT_COST_RATIO,
   IRON_HALL_SLOTS_PER_LEVEL,
   IRON_VILLAGER_BASE_RECRUIT_COST,
   IRON_VILLAGER_MAX_PER_ROLE,
@@ -24,6 +27,8 @@ import {
   AnyVillagerRole,
   BRONZE_VILLAGER_ROLES,
   BronzeVillagerRole,
+  CLASSICAL_VILLAGER_ROLES,
+  ClassicalVillagerRole,
   IRON_VILLAGER_ROLES,
   IronVillagerRole,
   VILLAGER_ROLES,
@@ -31,6 +36,7 @@ import {
   getVillagerRoleEra,
   isAnyVillagerRole,
   isBronzeVillagerRole,
+  isClassicalVillagerRole,
   isIronVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
@@ -70,6 +76,7 @@ export interface VillagerEraSpec {
   readonly baseCost: number;
   readonly costRatio: number;
   readonly slotsPerLevel: number;
+  readonly slotsPerLevelSchedule?: readonly number[];
   readonly dwellingMinLevel: number;
   readonly dwellingMaxLevel: number;
   readonly maxPerRole: number | null;
@@ -109,6 +116,18 @@ export const VILLAGER_ERA_REGISTRY: Readonly<Partial<Record<CivilizationEra, Vil
       dwellingMinLevel: 11,
       dwellingMaxLevel: 15,
       maxPerRole: IRON_VILLAGER_MAX_PER_ROLE,
+      founderCountsForCost: false,
+    }),
+    CLASSICAL: Object.freeze({
+      era: 'CLASSICAL',
+      roles: CLASSICAL_VILLAGER_ROLES,
+      baseCost: CLASSICAL_VILLAGER_BASE_RECRUIT_COST,
+      costRatio: CLASSICAL_VILLAGER_RECRUIT_COST_RATIO,
+      slotsPerLevel: 1,
+      slotsPerLevelSchedule: Object.freeze([2, 2, 2, 1, 1, 1, 1]),
+      dwellingMinLevel: 16,
+      dwellingMaxLevel: 22,
+      maxPerRole: CLASSICAL_VILLAGER_MAX_PER_ROLE,
       founderCountsForCost: false,
     }),
   });
@@ -455,10 +474,17 @@ export function getVillagerCapacityForEra(
   }
   const bandWidth = Math.max(1, spec.dwellingMaxLevel - spec.dwellingMinLevel + 1);
   const legacyId = LEGACY_DWELLING_IDS_BY_ERA[era];
-  if (legacyId && dwelling.definitionId === legacyId) {
-    return Math.min(dwelling.level, bandWidth) * spec.slotsPerLevel;
+  const tierLevels =
+    legacyId && dwelling.definitionId === legacyId
+      ? Math.min(dwelling.level, bandWidth)
+      : Math.max(0, Math.min(dwelling.level - (spec.dwellingMinLevel - 1), bandWidth));
+  if (Array.isArray(spec.slotsPerLevelSchedule) && spec.slotsPerLevelSchedule.length > 0) {
+    let total = 0;
+    for (let i = 0; i < tierLevels; i += 1) {
+      total += spec.slotsPerLevelSchedule[i] ?? spec.slotsPerLevel;
+    }
+    return total;
   }
-  const tierLevels = Math.max(0, Math.min(dwelling.level - (spec.dwellingMinLevel - 1), bandWidth));
   return tierLevels * spec.slotsPerLevel;
 }
 

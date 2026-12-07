@@ -50,11 +50,13 @@ import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import {
   BRONZE_COUNCIL_PRESETS,
+  CLASSICAL_MARATHON_PRESETS,
   DurationPresetChips,
   IRON_DEEP_PRESETS,
 } from './DurationPresetChips.tsx';
 import {
   BRONZE_COUNCIL_PRESET_FEATURE_ID,
+  CLASSICAL_MARATHON_PRESET_FEATURE_ID,
   IRON_DEEP_PRESET_FEATURE_ID,
   hasFocusFeatureUnlock,
 } from '../utils/focusStatUnlock.ts';
@@ -1293,6 +1295,15 @@ export const TimerView: React.FC<TimerViewProps> = ({
                   effectiveCivState?.jobs
                 )
                   ? IRON_DEEP_PRESETS
+                  : undefined
+              }
+              classicalPresets={
+                hasFocusFeatureUnlock(
+                  effectiveCivState?.buildings,
+                  CLASSICAL_MARATHON_PRESET_FEATURE_ID,
+                  effectiveCivState?.jobs
+                )
+                  ? CLASSICAL_MARATHON_PRESETS
                   : undefined
               }
               disabled={isLoading}

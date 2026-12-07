@@ -192,6 +192,20 @@ export function computeAwardMetrics(
       0
     ) + (context.civilization.founderRole ? 1 : 0);
 
+  const hasClassicalAmphitheater = completedIronBuildings.some(
+    (b) => b.definitionId === 'line_amphitheater'
+  );
+  const hasClassicalAcademy = completedIronBuildings.some(
+    (b) => b.definitionId === 'line_academy'
+  );
+  const hasClassicalVillager =
+    getVillagersForEra(context.civilization.villagers, 'CLASSICAL').length >= 1;
+  const totalCompletedBuildingLevels = completedIronBuildings.reduce(
+    (sum, b) =>
+      sum + (typeof b.level === 'number' && Number.isFinite(b.level) && b.level >= 1 ? Math.floor(b.level) : 0),
+    0
+  );
+
   const metrics: Record<string, number> = {
     focus_hours: lifetimeMinutes,
     focus_sessions: completedSessions,
@@ -211,6 +225,9 @@ export function computeAwardMetrics(
     iron_guild: hasIronGuildSynergy(context.civilization.villagers) ? 1 : 0,
     iron_senate: hasCompletedIronSenate ? 1 : 0,
     iron_master: hasMaxedIronEconomy ? 1 : 0,
+    classical_patron:
+      hasClassicalAmphitheater && hasClassicalAcademy && hasClassicalVillager ? 1 : 0,
+    classical_scribe_master: totalCompletedBuildingLevels,
   };
 
   if (metricOverrides) {

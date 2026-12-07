@@ -6,11 +6,13 @@ import path from 'node:path';
 import {
   ALL_BUILDING_DEFINITIONS,
   BRONZE_AGE_BUILDING_DEFINITIONS,
+  CLASSICAL_AGE_BUILDING_DEFINITIONS,
   IRON_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
   calculateUpgradeCost,
   getBuildingDefinition,
 } from '../../src/core/civilization/buildingCatalog.ts';
+import { isEraUnlocked } from '../../src/core/civilization/buildingTypes.ts';
 import {
   calculateTotalBuildingCoinsSpent,
   getBuildingCoinBonusRateAtLevel,
@@ -82,12 +84,25 @@ import {
   getExpansionRequiredLevel,
 } from '../../src/core/civilization/landExpansion.ts';
 import {
+  CLASSICAL_VILLAGER_BASE_RECRUIT_COST,
+  CLASSICAL_VILLAGER_GUILD_COIN_BONUS,
+  CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP,
+  CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_MAX_PER_ROLE,
+  CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP,
+  CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_RATE,
+  CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
+  CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE,
+  CLASSICAL_VILLAGER_RECRUIT_COST_RATIO,
+} from '../../src/core/civilization/constants.ts';
+import {
   evaluateBronzeRecruitment,
   evaluateIronRecruitment,
   evaluateRecruitment,
   getBronzeVillagerRecruitCost,
   getIronVillagerRecruitCost,
   getVillagerRecruitCost,
+  getVillagerRecruitCostForEra,
 } from '../../src/core/civilization/villager.ts';
 import { CURRENT_SCHEMA_VERSION } from '../../src/storage/migrations/migrationRunner.ts';
 
@@ -247,6 +262,38 @@ interface DesignNumbersJson {
       ironGuildCoinBonus: number;
     };
   };
+  classical: {
+    buildingTypesCount: number;
+    maxCumulativeBuildings: number;
+    maxCumulativeBuildingCells: number;
+    coinBonusCapRate: number;
+    entryFloor: number;
+    upgradeCap: number;
+    dwellingSlotsRange: string;
+    dwellingClassicalSlotsSchedule: number[];
+    dwellingClassicalMaxSlots: number;
+    advanceRequirementsFromIron: {
+      feeCoins: number;
+      minTotalFocusMinutes: number;
+    };
+    villagerRecruitment: {
+      baseCost: number;
+      costRatio: number;
+      maxPaidVillagers: number;
+      maxPerRole: number;
+      costs_n0to9: number[];
+      total_n0to9: number;
+    };
+    villagerBuffs: {
+      philosopherCoinBonusRate: number;
+      philosopherCoinBonusCap: number;
+      oratorUpgradeDiscountRate: number;
+      oratorUpgradeDiscountCap: number;
+      legionEngineerAllJobTimeDiscountRate: number;
+      legionEngineerAllJobTimeDiscountCap: number;
+      classicalGuildCoinBonus: number;
+    };
+  };
 }
 
 function packAllUnifiedBuildings(targetExpansions: number): {
@@ -326,8 +373,8 @@ function packAllUnifiedBuildings(targetExpansions: number): {
   }
 
   const items: Array<{ id: string; w: number; h: number; area: number }> = [];
-  for (const def of ALL_BUILDING_DEFINITIONS) {
-    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 1;
+  for (const def of ALL_BUILDING_DEFINITIONS.filter((d) => isEraUnlocked('IRON_AGE', d.unlockEra ?? d.era))) {
+    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 0;
     for (let i = 0; i < limit; i += 1) {
       items.push({
         id: `${def.id}_${i + 1}`,
@@ -388,8 +435,8 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
   let totalCells = 0;
   let placeGrossCoins = 0;
   let upgradeGrossCoins = 0;
-  for (const def of ALL_BUILDING_DEFINITIONS) {
-    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 1;
+  for (const def of ALL_BUILDING_DEFINITIONS.filter((d) => isEraUnlocked('IRON_AGE', d.unlockEra ?? d.era))) {
+    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 0;
     const maxLv = getEffectiveMaxLevel(def, 'IRON_AGE');
     totalBuildings += limit;
     totalCells += limit * def.footprint.width * def.footprint.height;
@@ -701,5 +748,41 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
     architectExpandTimeDiscountCap: IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP,
     architectMinDurationSeconds: IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
     ironGuildCoinBonus: IRON_VILLAGER_GUILD_COIN_BONUS,
+  });
+
+  // 7. Classical Era counts, CoinBonus cap, Iron->Classical advance, and Classical villager costs/buffs
+  let classicalCumBuildings = 0;
+  let classicalCumCells = 0;
+  for (const def of ALL_BUILDING_DEFINITIONS) {
+    const limit = getBuildingPlacementLimit(def, 'CLASSICAL') ?? 0;
+    classicalCumBuildings += limit;
+    classicalCumCells += limit * def.footprint.width * def.footprint.height;
+  }
+  const classicalRecruitCosts = Array.from(
+    { length: designNumbers.classical.villagerRecruitment.maxPaidVillagers },
+    (_, n) => getVillagerRecruitCostForEra('CLASSICAL', n)
+  );
+  assert.equal(designNumbers.classical.buildingTypesCount, CLASSICAL_AGE_BUILDING_DEFINITIONS.length);
+  assert.equal(designNumbers.classical.maxCumulativeBuildings, classicalCumBuildings);
+  assert.equal(designNumbers.classical.maxCumulativeBuildingCells, classicalCumCells);
+  assert.equal(designNumbers.classical.coinBonusCapRate, getEraCoinBonusCap('CLASSICAL'));
+  assert.equal(designNumbers.classical.entryFloor, ERA_LEVEL_RULES.CLASSICAL.entryFloor);
+  assert.equal(designNumbers.classical.upgradeCap, ERA_LEVEL_RULES.CLASSICAL.upgradeCap);
+  assert.equal(designNumbers.classical.villagerRecruitment.baseCost, CLASSICAL_VILLAGER_BASE_RECRUIT_COST);
+  assert.equal(designNumbers.classical.villagerRecruitment.costRatio, CLASSICAL_VILLAGER_RECRUIT_COST_RATIO);
+  assert.equal(designNumbers.classical.villagerRecruitment.maxPerRole, CLASSICAL_VILLAGER_MAX_PER_ROLE);
+  assert.deepStrictEqual(designNumbers.classical.villagerRecruitment.costs_n0to9, classicalRecruitCosts);
+  assert.equal(
+    designNumbers.classical.villagerRecruitment.total_n0to9,
+    classicalRecruitCosts.reduce((a, b) => a + b, 0)
+  );
+  assert.deepStrictEqual(designNumbers.classical.villagerBuffs, {
+    philosopherCoinBonusRate: CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE,
+    philosopherCoinBonusCap: CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
+    oratorUpgradeDiscountRate: CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_RATE,
+    oratorUpgradeDiscountCap: CLASSICAL_VILLAGER_ORATOR_UPGRADE_DISCOUNT_CAP,
+    legionEngineerAllJobTimeDiscountRate: CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE,
+    legionEngineerAllJobTimeDiscountCap: CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP,
+    classicalGuildCoinBonus: CLASSICAL_VILLAGER_GUILD_COIN_BONUS,
   });
 });

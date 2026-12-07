@@ -385,7 +385,12 @@ export function handleSimDevMessage(message: {
 
       case 'DEV_MEET_ERA_REQUIREMENTS': {
         const rawTarget = (payload as { targetEra?: unknown } | undefined)?.targetEra;
-        const targetEra = rawTarget === 'IRON_AGE' ? 'IRON_AGE' : 'BRONZE_AGE';
+        const targetEra =
+          rawTarget === 'CLASSICAL'
+            ? 'CLASSICAL'
+            : rawTarget === 'IRON_AGE'
+            ? 'IRON_AGE'
+            : 'BRONZE_AGE';
         const st = adapter.getFullState();
         const dailyStats = resolveEffectiveDailyStats(adapter, nowMs);
         const next = applyDevMeetEraRequirements({

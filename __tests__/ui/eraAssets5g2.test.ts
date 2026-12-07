@@ -291,7 +291,7 @@ test('Milestone 5G-2 UI & Preview: #sprites, MapGridView, FocusSceneArea, and Ir
       })
     )
   );
-  assert.equal(UNIFIED_BUILDING_LINES.length, 10);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 12);
   for (const id of BRONZE_AGE_BUILDING_IDS) {
     assert.ok(mapHtml.includes(`data-sprite-id="${id}"`), `Map missing Bronze sprite ${id}`);
   }

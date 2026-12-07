@@ -21,6 +21,7 @@ import { createInitialCivilizationState } from '../../src/core/civilization/civi
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { createInitialQuestState, getActiveQuestDefinitions } from '../../src/core/quests/questEngine.ts';
 import { ERA_LEVEL_RULES } from '../../src/core/civilization/eraRules.ts';
+import { isEraUnlocked } from '../../src/core/civilization/buildingTypes.ts';
 import { EN_MESSAGES } from '../../src/i18n/locales/en.ts';
 import { VI_MESSAGES } from '../../src/i18n/locales/vi.ts';
 
@@ -71,11 +72,11 @@ test('Awards Catalog: defines all 13 Stone Age awards with strict ordering, vali
 
   assert.deepStrictEqual(
     getAwardDefinition('focus_hours')?.tiers.map((t) => t.threshold),
-    [60, 600, 3000, 6000, 30000]
+    [60, 600, 3000, 6000, 30000, 60000]
   );
   assert.deepStrictEqual(
     getAwardDefinition('focus_sessions')?.tiers.map((t) => t.threshold),
-    [1, 10, 50, 100, 500]
+    [1, 10, 50, 100, 500, 1000]
   );
   assert.deepStrictEqual(
     getAwardDefinition('quest_keeper')?.tiers.map((t) => t.threshold),
@@ -260,13 +261,14 @@ test('Awards Engine: dynamically supports future-era Lv.6, exposes level & nextT
 });
 
 test('Awards Engine: checks strictly below, exact, and strictly above every tier threshold for all 13 awards', () => {
-  const ctx = makeBaseContext();
+  const stoneCtx = makeBaseContext();
   for (const def of STONE_AGE_AWARDS_CATALOG) {
-    for (let idx = 0; idx < def.tiers.length; idx += 1) {
-      const tierSpec = def.tiers[idx];
+    const stoneTiers = def.tiers.filter((t) => isEraUnlocked('STONE_AGE', t.availableFrom ?? def.availableFrom));
+    for (let idx = 0; idx < stoneTiers.length; idx += 1) {
+      const tierSpec = stoneTiers[idx];
       const expectedPrevLevel = idx;
       const belowVal = Math.max(0, tierSpec.threshold - 1);
-      const belowRes = evaluateAwards(createInitialAwardState(), ctx, {
+      const belowRes = evaluateAwards(createInitialAwardState(), stoneCtx, {
         catalog: [def],
         metricOverrides: { [def.id]: belowVal },
       });
@@ -279,7 +281,7 @@ test('Awards Engine: checks strictly below, exact, and strictly above every tier
       assert.equal(belowRes.viewModels[0].level, expectedPrevLevel);
       assert.equal(belowRes.viewModels[0].nextThreshold, tierSpec.threshold);
 
-      const exactRes = evaluateAwards(createInitialAwardState(), ctx, {
+      const exactRes = evaluateAwards(createInitialAwardState(), stoneCtx, {
         catalog: [def],
         metricOverrides: { [def.id]: tierSpec.threshold },
       });
@@ -288,15 +290,15 @@ test('Awards Engine: checks strictly below, exact, and strictly above every tier
         tierSpec.tier,
         `${def.id} must be Lv.${tierSpec.tier} at exact ${tierSpec.threshold}`
       );
-      const expectedNext = idx + 1 < def.tiers.length ? def.tiers[idx + 1].threshold : null;
+      const expectedNext = idx + 1 < stoneTiers.length ? stoneTiers[idx + 1].threshold : null;
       assert.equal(exactRes.levels[def.id]?.nextThreshold, expectedNext);
-      assert.equal(exactRes.viewModels[0].isSingleLevel, def.tiers.length === 1);
+      assert.equal(exactRes.viewModels[0].isSingleLevel, stoneTiers.length === 1);
 
       const aboveVal =
         expectedNext !== null
           ? Math.min(tierSpec.threshold + 1, expectedNext - 1)
           : tierSpec.threshold + 1;
-      const aboveRes = evaluateAwards(createInitialAwardState(), ctx, {
+      const aboveRes = evaluateAwards(createInitialAwardState(), stoneCtx, {
         catalog: [def],
         metricOverrides: { [def.id]: aboveVal },
       });
@@ -306,6 +308,29 @@ test('Awards Engine: checks strictly below, exact, and strictly above every tier
         `${def.id} must stay Lv.${tierSpec.tier} above tier ${tierSpec.tier} at ${aboveVal}`
       );
       assert.equal(aboveRes.levels[def.id]?.nextThreshold, expectedNext);
+    }
+
+    // Classical tier 6 gating verification on focus_hours & focus_sessions
+    const classicalTiers = def.tiers.filter((t) => t.availableFrom === 'CLASSICAL');
+    if (classicalTiers.length > 0) {
+      const classicalCtx = makeBaseContext({
+        civilization: {
+          ...createInitialCivilizationState(),
+          era: 'CLASSICAL',
+        },
+      });
+      for (const tierSpec of classicalTiers) {
+        const stoneBlocked = evaluateAwards(createInitialAwardState(), stoneCtx, {
+          catalog: [def],
+          metricOverrides: { [def.id]: tierSpec.threshold },
+        });
+        assert.equal(stoneBlocked.levels[def.id]?.level, tierSpec.tier - 1);
+        const classicalUnlocked = evaluateAwards(createInitialAwardState(), classicalCtx, {
+          catalog: [def],
+          metricOverrides: { [def.id]: tierSpec.threshold },
+        });
+        assert.equal(classicalUnlocked.levels[def.id]?.level, tierSpec.tier);
+      }
     }
   }
 });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
+  ERA_ADVANCE_FEE_DATA,
   ERA_LEVEL_RULES,
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   evaluateEraAdvance,
@@ -87,7 +88,11 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
   const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
   assert.deepStrictEqual(getEraAdvanceRequirements('STONE_AGE'), req);
   assert.deepStrictEqual(getEraAdvanceRequirements('BRONZE_AGE'), BRONZE_TO_IRON_ADVANCE_REQUIREMENTS);
-  assert.strictEqual(getEraAdvanceRequirements('IRON_AGE'), null);
+  const ironAdv = getEraAdvanceRequirements('IRON_AGE');
+  assert.ok(ironAdv);
+  assert.strictEqual(ironAdv.feeCoins, ERA_ADVANCE_FEE_DATA.IRON_AGE!.feeCoins);
+  assert.strictEqual(ironAdv.minTotalFocusMinutes, ERA_ADVANCE_FEE_DATA.IRON_AGE!.minTotalFocusMinutes);
+  assert.strictEqual(getEraAdvanceRequirements('CLASSICAL'), null);
   assert.strictEqual(getEraAdvanceRequirements('BAD'), null);
 
   assert.strictEqual(req.minPlayerLevel, 1);

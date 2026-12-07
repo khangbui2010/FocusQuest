@@ -16,6 +16,7 @@ import { getBuildingDefinition } from './buildingCatalog.ts';
 import { VillagerLike, assignStaggeredGraceOnEraAdvance } from './villager.ts';
 import {
   getBronzeVillagerRoleCounts,
+  getClassicalVillagerRoleCounts,
   getIronVillagerRoleCounts,
   getVillagerRoleCounts,
 } from './villagerBuffs.ts';
@@ -23,6 +24,7 @@ import {
   AnyVillagerRole,
   VillagerRole,
   isBronzeVillagerRole,
+  isClassicalVillagerRole,
   isIronVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
@@ -112,6 +114,7 @@ const IMPLEMENTED_ERAS: ReadonlySet<CivilizationEra> = new Set([
   'STONE_AGE',
   'BRONZE_AGE',
   'IRON_AGE',
+  'CLASSICAL',
 ]);
 
 export const ERA_CONFIG_TABLE: Readonly<Record<CivilizationEra, EraConfigEntry>> = (() => {
@@ -415,6 +418,7 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
   const roleCounts = getVillagerRoleCounts(input.villagers, input.founderRole, input.founderRetired);
   const bronzeRoleCounts = getBronzeVillagerRoleCounts(input.villagers);
   const ironRoleCounts = getIronVillagerRoleCounts(input.villagers);
+  const classicalRoleCounts = getClassicalVillagerRoleCounts(input.villagers);
   const safeLandExpansions = Math.floor(toNonNegativeFinite(input.landExpansions ?? 0));
   const safeLevel = Math.floor(toNonNegativeFinite(input.playerLevel));
   const safeMinutes = toNonNegativeFinite(input.totalFocusMinutes);
@@ -446,6 +450,8 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
       ? bronzeRoleCounts[vReq.role]
       : isIronVillagerRole(vReq.role)
       ? ironRoleCounts[vReq.role]
+      : isClassicalVillagerRole(vReq.role)
+      ? classicalRoleCounts[vReq.role]
       : 0;
     checks.push({
       id: `villager:${vReq.role}`,

@@ -80,8 +80,8 @@ function makeBld(id: string, definitionId: UnifiedLineId, level: number): Buildi
   };
 }
 
-test('ERA-3a Catalog & Economics: exact 10 unified lines, 4/4/4 provisions without slotCostMult, 21 max buildings / 96 cells, and ALL_GROSS 20,381C', () => {
-  assert.equal(ALL_BUILDING_DEFINITIONS.length, 10);
+test('ERA-3a Catalog & Economics: exact 10 Era 1-3 lines (+2 Classical = 12 total), 4/4/4 provisions without slotCostMult, 21 max buildings / 96 cells in Iron Age', () => {
+  assert.equal(ALL_BUILDING_DEFINITIONS.length, 12);
   const actualIds = ALL_BUILDING_DEFINITIONS.map((d) => d.id);
   assert.deepStrictEqual(actualIds, [
     'line_provisions',
@@ -94,6 +94,8 @@ test('ERA-3a Catalog & Economics: exact 10 unified lines, 4/4/4 provisions witho
     'line_council',
     'line_aqueduct',
     'line_guildhouse',
+    'line_amphitheater',
+    'line_academy',
   ]);
 
   const provisions = getBuildingDefinition('line_provisions')!;
@@ -107,10 +109,10 @@ test('ERA-3a Catalog & Economics: exact 10 unified lines, 4/4/4 provisions witho
   let placeGross = 0;
   let upgradeGross = 0;
 
-  for (const def of ALL_BUILDING_DEFINITIONS) {
-    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 1;
+  for (const def of ALL_BUILDING_DEFINITIONS.filter((d) => d.era !== 'CLASSICAL')) {
+    const limit = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 0;
     const maxLv = getEffectiveMaxLevel(def, 'IRON_AGE');
-    assert.equal(maxLv, def.maxLevel);
+    assert.equal(getEffectiveMaxLevel(def, 'CLASSICAL'), def.maxLevel);
     totalMaxBuildings += limit;
     totalMaxCells += limit * def.footprint.width * def.footprint.height;
     placeGross += limit * def.baseCost;

@@ -19,6 +19,7 @@ export const STONE_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freez
       { tier: 3, threshold: 3000, availableFrom: 'STONE_AGE' },
       { tier: 4, threshold: 6000, availableFrom: 'STONE_AGE' },
       { tier: 5, threshold: 30000, availableFrom: 'STONE_AGE' },
+      { tier: 6, threshold: 60000, availableFrom: 'CLASSICAL' },
     ],
   },
   {
@@ -36,6 +37,7 @@ export const STONE_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freez
       { tier: 3, threshold: 50, availableFrom: 'STONE_AGE' },
       { tier: 4, threshold: 100, availableFrom: 'STONE_AGE' },
       { tier: 5, threshold: 500, availableFrom: 'STONE_AGE' },
+      { tier: 6, threshold: 1000, availableFrom: 'CLASSICAL' },
     ],
   },
   {
@@ -277,9 +279,40 @@ export const IRON_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze
   },
 ]);
 
+export const CLASSICAL_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
+  {
+    id: 'classical_patron',
+    category: 'civilization',
+    order: 19,
+    titleKey: 'awards.items.classical_patron.title',
+    descriptionKey: 'awards.items.classical_patron.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 86 },
+    unit: 'boolean',
+    availableFrom: 'CLASSICAL',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'CLASSICAL' }],
+  },
+  {
+    id: 'classical_scribe_master',
+    category: 'civilization',
+    order: 20,
+    titleKey: 'awards.items.classical_scribe_master.title',
+    descriptionKey: 'awards.items.classical_scribe_master.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 118 },
+    unit: 'levels',
+    availableFrom: 'CLASSICAL',
+    tiers: [
+      { tier: 1, threshold: 80, availableFrom: 'CLASSICAL' },
+      { tier: 2, threshold: 120, availableFrom: 'CLASSICAL' },
+      { tier: 3, threshold: 160, availableFrom: 'CLASSICAL' },
+      { tier: 4, threshold: 200, availableFrom: 'CLASSICAL' },
+    ],
+  },
+]);
+
 export const ALL_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
   ...STONE_AGE_AWARDS_CATALOG,
   ...IRON_AGE_AWARDS_CATALOG,
+  ...CLASSICAL_AGE_AWARDS_CATALOG,
 ]);
 
 export function getAwardDefinition(

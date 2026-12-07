@@ -18,6 +18,8 @@ export const BRONZE_COUNCIL_PRESET_FEATURE_ID = 'focus_preset_bronze_council';
 export const IRON_HOUSING_FEATURE_ID = 'iron_villager_housing';
 export const IRON_MASTERY_STAT_ID = 'focus_metric_iron_mastery';
 export const IRON_DEEP_PRESET_FEATURE_ID = 'focus_preset_iron_deep';
+export const CLASSICAL_MARATHON_PRESET_FEATURE_ID = 'focus_preset_classical_marathon';
+export const CLASSICAL_CONSISTENCY_STAT_ID = 'focus_metric_classical_consistency';
 
 export function hasFocusStatUnlock(
   buildings: readonly BuildingInstance[] | null | undefined,

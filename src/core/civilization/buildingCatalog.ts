@@ -24,20 +24,49 @@ const PROVISIONS_RATES_BY_LEVEL: readonly number[] = Object.freeze([
   0.065, 0.07, 0.07, 0.075, 0.075, // Lv.1..5 (+35.5% cumulative)
   0.075, 0.075, 0.08, 0.08, 0.08, // Lv.6..10 (+74.5% cumulative)
   0.08, 0.08, 0.085, 0.085, 0.085, // Lv.11..15 (+116.0% cumulative)
+  0.085, 0.085, 0.085, 0.085, 0.085, 0.085, 0.085, // Lv.16..22 (+175.5% cumulative)
 ]);
 
-function makeThreeBandRates(stoneRate: number, bronzeRate: number, ironRate: number): readonly number[] {
+const DWELLING_RATES_BY_LEVEL: readonly number[] = Object.freeze([
+  2, 2, 2, 2, 2, // Lv.1..5 Stone
+  2, 2, 2, 2, 2, // Lv.6..10 Bronze
+  2, 2, 2, 2, 2, // Lv.11..15 Iron
+  2, 2, 2, 1, 1, 1, 1, // Lv.16..22 Classical (10 new Classical slots)
+]);
+
+function makeFourBandRates(
+  stoneRate: number,
+  bronzeRate: number,
+  ironRate: number,
+  classicalRate: number = ironRate
+): readonly number[] {
   return Object.freeze([
     stoneRate, stoneRate, stoneRate, stoneRate, stoneRate,
     bronzeRate, bronzeRate, bronzeRate, bronzeRate, bronzeRate,
     ironRate, ironRate, ironRate, ironRate, ironRate,
+    classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate,
   ]);
 }
 
-function makeTwoBandRates(bronzeRate: number, ironRate: number): readonly number[] {
+function makeThreeBandFromBronzeRates(
+  bronzeRate: number,
+  ironRate: number,
+  classicalRate: number = ironRate
+): readonly number[] {
   return Object.freeze([
     bronzeRate, bronzeRate, bronzeRate, bronzeRate, bronzeRate,
     ironRate, ironRate, ironRate, ironRate, ironRate,
+    classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate,
+  ]);
+}
+
+function makeTwoBandFromIronRates(
+  ironRate: number,
+  classicalRate: number = ironRate
+): readonly number[] {
+  return Object.freeze([
+    ironRate, ironRate, ironRate, ironRate, ironRate,
+    classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate,
   ]);
 }
 
@@ -99,21 +128,21 @@ export function buildEraBands(
  * Master catalog of the 10 Unified Building Lines (ERA-3a).
  */
 export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.freeze([
-  // 1. line_provisions (STONE_AGE 2x2, lim 4/4/4, maxLv 5/10/15, base 8, mult 1.24)
+  // 1. line_provisions (STONE_AGE 2x2, lim 4/4/4/4, maxLv 5/10/15/22, base 8, mult 1.24 -> 1.09 in Classical)
   {
     id: 'line_provisions',
     lineId: 'line_provisions',
     name: 'Granary Platform',
-    description: 'Organized food stores amplifying Focus session Coin rewards from Lv.1 to Lv.15.',
+    description: 'Organized food stores amplifying Focus session Coin rewards from Lv.1 to Lv.22.',
     era: 'STONE_AGE',
     unlockEra: 'STONE_AGE',
     category: 'ECONOMY_EFFECT',
     footprint: { width: 2, height: 2 },
     baseCost: 8,
     upgradeCostMultiplier: 1.24,
-    maxLevel: 15,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 4, BRONZE_AGE: 4, IRON_AGE: 4 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 }),
+    maxLevel: 22,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 4, BRONZE_AGE: 4, IRON_AGE: 4, CLASSICAL: 4 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22 }),
     placeJob: Object.freeze({ crew: 1, durationSeconds: 600 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -169,27 +198,37 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_provisions.bands.iron.desc',
           spriteId: 'line_provisions_iron',
         },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 16,
+          maxLevel: 22,
+          costMultiplier: 1.09,
+          nameKey: 'buildings.line_provisions.bands.classical.name',
+          descKey: 'buildings.line_provisions.bands.classical.desc',
+          spriteId: 'line_provisions_classical',
+        },
       ]
     ),
     effects: Object.freeze([Object.freeze({ type: 'COIN_BONUS', rate: 0.065 })]),
     iconIdentifier: 'archive',
   },
 
-  // 2. line_dwelling (STONE_AGE 3x3, lim 1/1/1, maxLv 5/10/15, base 12, mult 1.32)
+  // 2. line_dwelling (STONE_AGE 3x3, lim 1/1/1/1, maxLv 5/10/15/22, base 12, mult 1.32 -> 1.07 in Classical)
   {
     id: 'line_dwelling',
     lineId: 'line_dwelling',
     name: 'Rock Shelter',
-    description: 'Central settlement housing sheltering Stone, Bronze, and Iron specialists across level tiers.',
+    description: 'Central settlement housing sheltering Stone, Bronze, Iron, and Classical specialists across level tiers.',
     era: 'STONE_AGE',
     unlockEra: 'STONE_AGE',
     category: 'FOCUS_SUPPORT',
     footprint: { width: 3, height: 3 },
     baseCost: 12,
     upgradeCostMultiplier: 1.32,
-    maxLevel: 15,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 1, BRONZE_AGE: 1, IRON_AGE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 }),
+    maxLevel: 22,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 1, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22 }),
     placeJob: Object.freeze({ crew: 0, durationSeconds: 3600 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -200,7 +239,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'VILLAGER_CAPACITY',
         isPrimary: true,
-        ratesByLevel: makeSingleBandRates(2, 15),
+        ratesByLevel: DWELLING_RATES_BY_LEVEL,
         labelKey: 'buildings.effects.villagerCapacity',
       }),
     ]),
@@ -210,7 +249,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'VILLAGER_CAPACITY',
           isPrimary: true,
-          ratesByLevel: makeSingleBandRates(2, 15),
+          ratesByLevel: DWELLING_RATES_BY_LEVEL,
           labelKey: 'buildings.effects.villagerCapacity',
         },
       ],
@@ -245,6 +284,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_dwelling.bands.iron.desc',
           spriteId: 'line_dwelling_iron',
         },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 16,
+          maxLevel: 22,
+          costMultiplier: 1.07,
+          nameKey: 'buildings.line_dwelling.bands.classical.name',
+          descKey: 'buildings.line_dwelling.bands.classical.desc',
+          spriteId: 'line_dwelling_classical',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([
@@ -256,7 +305,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     iconIdentifier: 'book-open',
   },
 
-  // 3. line_wisdom (STONE_AGE 2x2, lim 2/2/2, maxLv 5/10/15, base 22, mult 1.24)
+  // 3. line_wisdom (STONE_AGE 2x2, lim 2/2/2/2, maxLv 5/10/15/22, base 22, mult 1.24 -> 1.09 in Classical)
   {
     id: 'line_wisdom',
     lineId: 'line_wisdom',
@@ -268,9 +317,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 2 },
     baseCost: 22,
     upgradeCostMultiplier: 1.24,
-    maxLevel: 15,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 2, BRONZE_AGE: 2, IRON_AGE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 }),
+    maxLevel: 22,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 2, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 7200 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 2,
@@ -281,13 +330,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'UPGRADE_COST_DISCOUNT',
         isPrimary: true,
-        ratesByLevel: makeThreeBandRates(0.007, 0.008, 0.009),
+        ratesByLevel: makeFourBandRates(0.007, 0.008, 0.009, 0.009),
         labelKey: 'buildings.effects.upgradeCostDiscount',
       }),
       Object.freeze({
         lane: 'UPGRADE_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: makeThreeBandRates(0.0025, 0.003, 0.0035),
+        ratesByLevel: makeFourBandRates(0.0025, 0.003, 0.0035, 0.0035),
         labelKey: 'buildings.effects.upgradeTimeReduction',
       }),
     ]),
@@ -297,13 +346,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'UPGRADE_COST_DISCOUNT',
           isPrimary: true,
-          ratesByLevel: makeThreeBandRates(0.007, 0.008, 0.009),
+          ratesByLevel: makeFourBandRates(0.007, 0.008, 0.009, 0.009),
           labelKey: 'buildings.effects.upgradeCostDiscount',
         },
         {
           lane: 'UPGRADE_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: makeThreeBandRates(0.0025, 0.003, 0.0035),
+          ratesByLevel: makeFourBandRates(0.0025, 0.003, 0.0035, 0.0035),
           labelKey: 'buildings.effects.upgradeTimeReduction',
         },
       ],
@@ -338,6 +387,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_wisdom.bands.iron.desc',
           spriteId: 'line_wisdom_iron',
         },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 16,
+          maxLevel: 22,
+          costMultiplier: 1.09,
+          nameKey: 'buildings.line_wisdom.bands.classical.name',
+          descKey: 'buildings.line_wisdom.bands.classical.desc',
+          spriteId: 'line_wisdom_classical',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([
@@ -351,7 +410,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     iconIdentifier: 'award',
   },
 
-  // 4. line_hearth (STONE_AGE 1x1, lim 3/3/3, maxLv 5/10/15, base 6, mult 1.20)
+  // 4. line_hearth (STONE_AGE 1x1, lim 3/3/3/3, maxLv 5/10/15/22, base 6, mult 1.20 -> 1.04 in Classical)
   {
     id: 'line_hearth',
     lineId: 'line_hearth',
@@ -363,9 +422,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 1, height: 1 },
     baseCost: 6,
     upgradeCostMultiplier: 1.2,
-    maxLevel: 15,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 }),
+    maxLevel: 22,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3, CLASSICAL: 3 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22 }),
     placeJob: Object.freeze({ crew: 0, durationSeconds: 0 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -376,13 +435,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'BUILD_COST_DISCOUNT',
         isPrimary: true,
-        ratesByLevel: makeThreeBandRates(0.004, 0.0045, 0.005),
+        ratesByLevel: makeFourBandRates(0.004, 0.0045, 0.005, 0.005),
         labelKey: 'buildings.effects.buildCostDiscount',
       }),
       Object.freeze({
         lane: 'BUILD_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: makeThreeBandRates(0.0015, 0.0018, 0.0021),
+        ratesByLevel: makeFourBandRates(0.0015, 0.0018, 0.0021, 0.0021),
         labelKey: 'buildings.effects.buildTimeReduction',
       }),
     ]),
@@ -392,13 +451,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'BUILD_COST_DISCOUNT',
           isPrimary: true,
-          ratesByLevel: makeThreeBandRates(0.004, 0.0045, 0.005),
+          ratesByLevel: makeFourBandRates(0.004, 0.0045, 0.005, 0.005),
           labelKey: 'buildings.effects.buildCostDiscount',
         },
         {
           lane: 'BUILD_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: makeThreeBandRates(0.0015, 0.0018, 0.0021),
+          ratesByLevel: makeFourBandRates(0.0015, 0.0018, 0.0021, 0.0021),
           labelKey: 'buildings.effects.buildTimeReduction',
         },
       ],
@@ -433,13 +492,23 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_hearth.bands.iron.desc',
           spriteId: 'line_hearth_iron',
         },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 16,
+          maxLevel: 22,
+          costMultiplier: 1.04,
+          nameKey: 'buildings.line_hearth.bands.classical.name',
+          descKey: 'buildings.line_hearth.bands.classical.desc',
+          spriteId: 'line_hearth_classical',
+        },
       ]
     ),
     effects: Object.freeze([]),
     iconIdentifier: 'flame',
   },
 
-  // 5. line_monument (STONE_AGE 1x1, lim 3/3/3, maxLv 5/10/15, base 10, mult 1.18)
+  // 5. line_monument (STONE_AGE 1x1, lim 3/3/3/3, maxLv 5/10/15/22, base 10, mult 1.18 -> 1.08 in Classical)
   {
     id: 'line_monument',
     lineId: 'line_monument',
@@ -451,9 +520,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 1, height: 1 },
     baseCost: 10,
     upgradeCostMultiplier: 1.18,
-    maxLevel: 15,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 }),
+    maxLevel: 22,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3, CLASSICAL: 3 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22 }),
     placeJob: Object.freeze({ crew: 1, durationSeconds: 900 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -464,13 +533,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'BUILD_TIME_REDUCTION',
         isPrimary: true,
-        ratesByLevel: makeThreeBandRates(0.0045, 0.005, 0.0055),
+        ratesByLevel: makeFourBandRates(0.0045, 0.005, 0.0055, 0.0055),
         labelKey: 'buildings.effects.buildTimeReduction',
       }),
       Object.freeze({
         lane: 'EXPAND_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: makeThreeBandRates(0.003, 0.0035, 0.004),
+        ratesByLevel: makeFourBandRates(0.003, 0.0035, 0.004, 0.004),
         labelKey: 'buildings.effects.expandTimeReduction',
       }),
     ]),
@@ -480,13 +549,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'BUILD_TIME_REDUCTION',
           isPrimary: true,
-          ratesByLevel: makeThreeBandRates(0.0045, 0.005, 0.0055),
+          ratesByLevel: makeFourBandRates(0.0045, 0.005, 0.0055, 0.0055),
           labelKey: 'buildings.effects.buildTimeReduction',
         },
         {
           lane: 'EXPAND_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: makeThreeBandRates(0.003, 0.0035, 0.004),
+          ratesByLevel: makeFourBandRates(0.003, 0.0035, 0.004, 0.004),
           labelKey: 'buildings.effects.expandTimeReduction',
         },
       ],
@@ -521,13 +590,23 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_monument.bands.iron.desc',
           spriteId: 'line_monument_iron',
         },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 16,
+          maxLevel: 22,
+          costMultiplier: 1.08,
+          nameKey: 'buildings.line_monument.bands.classical.name',
+          descKey: 'buildings.line_monument.bands.classical.desc',
+          spriteId: 'line_monument_classical',
+        },
       ]
     ),
     effects: Object.freeze([]),
     iconIdentifier: 'sparkles',
   },
 
-  // 6. line_survey (BRONZE_AGE 2x3, lim 0/2/2, maxLv 0/5/10, base 25, mult 1.12)
+  // 6. line_survey (BRONZE_AGE 2x3, lim 0/2/2/2, maxLv 0/5/10/17, base 25, mult 1.12 -> 1.08 in Classical)
   {
     id: 'line_survey',
     lineId: 'line_survey',
@@ -539,9 +618,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 3 },
     baseCost: 25,
     upgradeCostMultiplier: 1.12,
-    maxLevel: 10,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10 }),
+    maxLevel: 17,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10, CLASSICAL: 17 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 5400 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 6,
@@ -552,19 +631,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'RECRUIT_COST_DISCOUNT',
         isPrimary: true,
-        ratesByLevel: makeTwoBandRates(0.008, 0.01),
+        ratesByLevel: makeThreeBandFromBronzeRates(0.008, 0.01, 0.01),
         labelKey: 'buildings.effects.recruitCostDiscount',
       }),
       Object.freeze({
         lane: 'LAND_COST_DISCOUNT',
         isPrimary: false,
-        ratesByLevel: makeTwoBandRates(0.008, 0.009),
+        ratesByLevel: makeThreeBandFromBronzeRates(0.008, 0.009, 0.009),
         labelKey: 'buildings.effects.landCostDiscount',
       }),
       Object.freeze({
         lane: 'EXPAND_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: makeTwoBandRates(0.005, 0.006),
+        ratesByLevel: makeThreeBandFromBronzeRates(0.005, 0.006, 0.006),
         labelKey: 'buildings.effects.expandTimeReduction',
       }),
     ]),
@@ -574,19 +653,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'RECRUIT_COST_DISCOUNT',
           isPrimary: true,
-          ratesByLevel: makeTwoBandRates(0.008, 0.01),
+          ratesByLevel: makeThreeBandFromBronzeRates(0.008, 0.01, 0.01),
           labelKey: 'buildings.effects.recruitCostDiscount',
         },
         {
           lane: 'LAND_COST_DISCOUNT',
           isPrimary: false,
-          ratesByLevel: makeTwoBandRates(0.008, 0.009),
+          ratesByLevel: makeThreeBandFromBronzeRates(0.008, 0.009, 0.009),
           labelKey: 'buildings.effects.landCostDiscount',
         },
         {
           lane: 'EXPAND_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: makeTwoBandRates(0.005, 0.006),
+          ratesByLevel: makeThreeBandFromBronzeRates(0.005, 0.006, 0.006),
           labelKey: 'buildings.effects.expandTimeReduction',
         },
       ],
@@ -611,13 +690,23 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_survey.bands.iron.desc',
           spriteId: 'line_survey_iron',
         },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 11,
+          maxLevel: 17,
+          costMultiplier: 1.08,
+          nameKey: 'buildings.line_survey.bands.classical.name',
+          descKey: 'buildings.line_survey.bands.classical.desc',
+          spriteId: 'line_survey_classical',
+        },
       ]
     ),
     effects: Object.freeze([]),
     iconIdentifier: 'scroll',
   },
 
-  // 7. line_workshop (BRONZE_AGE 3x2, lim 0/2/2, maxLv 0/5/10, base 55, mult 1.22)
+  // 7. line_workshop (BRONZE_AGE 3x2, lim 0/2/2/2, maxLv 0/5/10/17, base 55, mult 1.22 -> 1.09 in Classical)
   {
     id: 'line_workshop',
     lineId: 'line_workshop',
@@ -629,9 +718,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 2 },
     baseCost: 55,
     upgradeCostMultiplier: 1.22,
-    maxLevel: 10,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10 }),
+    maxLevel: 17,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10, CLASSICAL: 17 }),
     placeJob: Object.freeze({ crew: 3, durationSeconds: 9000 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 8,
@@ -642,19 +731,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'UPGRADE_TIME_REDUCTION',
         isPrimary: true,
-        ratesByLevel: makeTwoBandRates(0.01, 0.012),
+        ratesByLevel: makeThreeBandFromBronzeRates(0.01, 0.012, 0.012),
         labelKey: 'buildings.effects.upgradeTimeReduction',
       }),
       Object.freeze({
         lane: 'UPGRADE_COST_DISCOUNT',
         isPrimary: false,
-        ratesByLevel: makeTwoBandRates(0.0025, 0.003),
+        ratesByLevel: makeThreeBandFromBronzeRates(0.0025, 0.003, 0.003),
         labelKey: 'buildings.effects.upgradeCostDiscount',
       }),
       Object.freeze({
         lane: 'BUILD_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: makeTwoBandRates(0.0025, 0.003),
+        ratesByLevel: makeThreeBandFromBronzeRates(0.0025, 0.003, 0.003),
         labelKey: 'buildings.effects.buildTimeReduction',
       }),
     ]),
@@ -664,19 +753,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'UPGRADE_TIME_REDUCTION',
           isPrimary: true,
-          ratesByLevel: makeTwoBandRates(0.01, 0.012),
+          ratesByLevel: makeThreeBandFromBronzeRates(0.01, 0.012, 0.012),
           labelKey: 'buildings.effects.upgradeTimeReduction',
         },
         {
           lane: 'UPGRADE_COST_DISCOUNT',
           isPrimary: false,
-          ratesByLevel: makeTwoBandRates(0.0025, 0.003),
+          ratesByLevel: makeThreeBandFromBronzeRates(0.0025, 0.003, 0.003),
           labelKey: 'buildings.effects.upgradeCostDiscount',
         },
         {
           lane: 'BUILD_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: makeTwoBandRates(0.0025, 0.003),
+          ratesByLevel: makeThreeBandFromBronzeRates(0.0025, 0.003, 0.003),
           labelKey: 'buildings.effects.buildTimeReduction',
         },
       ],
@@ -701,27 +790,37 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_workshop.bands.iron.desc',
           spriteId: 'line_workshop_iron',
         },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 11,
+          maxLevel: 17,
+          costMultiplier: 1.09,
+          nameKey: 'buildings.line_workshop.bands.classical.name',
+          descKey: 'buildings.line_workshop.bands.classical.desc',
+          spriteId: 'line_workshop_classical',
+        },
       ]
     ),
     effects: Object.freeze([]),
     iconIdentifier: 'hammer',
   },
 
-  // 8. line_council (BRONZE_AGE 4x3, lim 0/1/1, maxLv 0/1/2, base 180, mult 1.24)
+  // 8. line_council (BRONZE_AGE 4x3, lim 0/1/1/1, maxLv 0/1/2/3, base 180, mult 1.24 -> 1.15 in Classical)
   {
     id: 'line_council',
     lineId: 'line_council',
     name: 'Council Hall',
-    description: 'Civic assembly unlocking concurrent active construction slots (+1 per level) and deep-focus presets.',
+    description: 'Civic assembly unlocking concurrent active construction slots (+1 per level), job acceleration at Classical Lv.3, and deep-focus presets.',
     era: 'BRONZE_AGE',
     unlockEra: 'BRONZE_AGE',
     category: 'FOCUS_SUPPORT',
     footprint: { width: 4, height: 3 },
     baseCost: 180,
     upgradeCostMultiplier: 1.24,
-    maxLevel: 2,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 2 }),
+    maxLevel: 3,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 2, CLASSICAL: 3 }),
     placeJob: Object.freeze({ crew: 4, durationSeconds: 14400 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 10,
@@ -732,8 +831,14 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'ACTIVE_JOB_SLOTS',
         isPrimary: true,
-        ratesByLevel: Object.freeze([1, 1]),
+        ratesByLevel: Object.freeze([1, 1, 1]),
         labelKey: 'buildings.effects.activeJobSlots',
+      }),
+      Object.freeze({
+        lane: 'ALL_JOB_TIME_REDUCTION',
+        isPrimary: false,
+        ratesByLevel: Object.freeze([0, 0, 0.06]),
+        labelKey: 'buildings.effects.allJobTimeReduction',
       }),
     ]),
     skinBands: buildEraBands(
@@ -742,8 +847,14 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'ACTIVE_JOB_SLOTS',
           isPrimary: true,
-          ratesByLevel: Object.freeze([1, 1]),
+          ratesByLevel: Object.freeze([1, 1, 1]),
           labelKey: 'buildings.effects.activeJobSlots',
+        },
+        {
+          lane: 'ALL_JOB_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: Object.freeze([0, 0, 0.06]),
+          labelKey: 'buildings.effects.allJobTimeReduction',
         },
       ],
       [
@@ -753,6 +864,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           minLevel: 1,
           maxLevel: 1,
           costMultiplier: 1.24,
+          isHeavyBand: false,
           nameKey: 'buildings.line_council.bands.bronze.name',
           descKey: 'buildings.line_council.bands.bronze.desc',
           spriteId: 'line_council_bronze',
@@ -763,9 +875,21 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           minLevel: 2,
           maxLevel: 2,
           costMultiplier: 1.24,
+          isHeavyBand: true,
           nameKey: 'buildings.line_council.bands.iron.name',
           descKey: 'buildings.line_council.bands.iron.desc',
           spriteId: 'line_council_iron',
+        },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 3,
+          maxLevel: 3,
+          costMultiplier: 1.15,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_council.bands.classical.name',
+          descKey: 'buildings.line_council.bands.classical.desc',
+          spriteId: 'line_council_classical',
         },
       ]
     ),
@@ -779,21 +903,21 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     iconIdentifier: 'landmark',
   },
 
-  // 9. line_aqueduct (IRON_AGE 3x2, lim 0/0/2, maxLv 0/0/5, base 160, mult 1.32)
+  // 9. line_aqueduct (IRON_AGE 3x2, lim 0/0/2/2, maxLv 0/0/5/12, base 160, mult 1.32 -> 1.09 in Classical)
   {
     id: 'line_aqueduct',
     lineId: 'line_aqueduct',
     name: 'Aqueduct',
-    description: 'Masonry waterworks reducing all Focus job durations (raising the Iron time cap to 50%) and cutting land expansion costs.',
+    description: 'Masonry waterworks reducing all Focus job durations and cutting land expansion costs.',
     era: 'IRON_AGE',
     unlockEra: 'IRON_AGE',
     category: 'DECORATIVE',
     footprint: { width: 3, height: 2 },
     baseCost: 160,
     upgradeCostMultiplier: 1.32,
-    maxLevel: 5,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5 }),
+    maxLevel: 12,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 2, CLASSICAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5, CLASSICAL: 12 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 7200 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 14,
@@ -804,13 +928,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'ALL_JOB_TIME_REDUCTION',
         isPrimary: true,
-        ratesByLevel: makeSingleBandRates(0.015, 5),
+        ratesByLevel: makeTwoBandFromIronRates(0.015, 0.015),
         labelKey: 'buildings.effects.allJobTimeReduction',
       }),
       Object.freeze({
         lane: 'LAND_COST_DISCOUNT',
         isPrimary: false,
-        ratesByLevel: makeSingleBandRates(0.01, 5),
+        ratesByLevel: makeTwoBandFromIronRates(0.01, 0.01),
         labelKey: 'buildings.effects.landCostDiscount',
       }),
     ]),
@@ -820,13 +944,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'ALL_JOB_TIME_REDUCTION',
           isPrimary: true,
-          ratesByLevel: makeSingleBandRates(0.015, 5),
+          ratesByLevel: makeTwoBandFromIronRates(0.015, 0.015),
           labelKey: 'buildings.effects.allJobTimeReduction',
         },
         {
           lane: 'LAND_COST_DISCOUNT',
           isPrimary: false,
-          ratesByLevel: makeSingleBandRates(0.01, 5),
+          ratesByLevel: makeTwoBandFromIronRates(0.01, 0.01),
           labelKey: 'buildings.effects.landCostDiscount',
         },
       ],
@@ -837,9 +961,21 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           minLevel: 1,
           maxLevel: 5,
           costMultiplier: 1.32,
+          isHeavyBand: false,
           nameKey: 'buildings.line_aqueduct.bands.iron.name',
           descKey: 'buildings.line_aqueduct.bands.iron.desc',
           spriteId: 'line_aqueduct_iron',
+        },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 6,
+          maxLevel: 12,
+          costMultiplier: 1.09,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_aqueduct.bands.classical.name',
+          descKey: 'buildings.line_aqueduct.bands.classical.desc',
+          spriteId: 'line_aqueduct_classical',
         },
       ]
     ),
@@ -847,21 +983,21 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     iconIdentifier: 'droplets',
   },
 
-  // 10. line_guildhouse (IRON_AGE 3x3, lim 0/0/1, maxLv 0/0/5, base 130, mult 1.20)
+  // 10. line_guildhouse (IRON_AGE 3x3, lim 0/0/1/1, maxLv 0/0/5/12, base 130, mult 1.20 -> 1.09 in Classical)
   {
     id: 'line_guildhouse',
     lineId: 'line_guildhouse',
     name: 'Iron Guildhouse',
-    description: 'Trade & metallurgy guild discounting heavy Lv.11–15 upgrades (up to 50% combined) and lowering villager recruitment costs.',
+    description: 'Trade & metallurgy guild discounting heavy Lv.11+ upgrades and lowering villager recruitment costs.',
     era: 'IRON_AGE',
     unlockEra: 'IRON_AGE',
     category: 'ECONOMY_EFFECT',
     footprint: { width: 3, height: 3 },
     baseCost: 130,
     upgradeCostMultiplier: 1.2,
-    maxLevel: 5,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5 }),
+    maxLevel: 12,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 1, CLASSICAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5, CLASSICAL: 12 }),
     placeJob: Object.freeze({ crew: 4, durationSeconds: 14400 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 16,
@@ -872,13 +1008,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'IRON_HEAVY_UPGRADE_DISCOUNT',
         isPrimary: true,
-        ratesByLevel: makeSingleBandRates(0.02, 5),
+        ratesByLevel: makeTwoBandFromIronRates(0.02, 0.02),
         labelKey: 'buildings.effects.ironHeavyUpgradeDiscount',
       }),
       Object.freeze({
         lane: 'RECRUIT_COST_DISCOUNT',
         isPrimary: false,
-        ratesByLevel: makeSingleBandRates(0.016, 5),
+        ratesByLevel: makeTwoBandFromIronRates(0.016, 0.016),
         labelKey: 'buildings.effects.recruitCostDiscount',
       }),
     ]),
@@ -888,13 +1024,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'IRON_HEAVY_UPGRADE_DISCOUNT',
           isPrimary: true,
-          ratesByLevel: makeSingleBandRates(0.02, 5),
+          ratesByLevel: makeTwoBandFromIronRates(0.02, 0.02),
           labelKey: 'buildings.effects.ironHeavyUpgradeDiscount',
         },
         {
           lane: 'RECRUIT_COST_DISCOUNT',
           isPrimary: false,
-          ratesByLevel: makeSingleBandRates(0.016, 5),
+          ratesByLevel: makeTwoBandFromIronRates(0.016, 0.016),
           labelKey: 'buildings.effects.recruitCostDiscount',
         },
       ],
@@ -905,14 +1041,187 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           minLevel: 1,
           maxLevel: 5,
           costMultiplier: 1.2,
+          isHeavyBand: false,
           nameKey: 'buildings.line_guildhouse.bands.iron.name',
           descKey: 'buildings.line_guildhouse.bands.iron.desc',
           spriteId: 'line_guildhouse_iron',
+        },
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 6,
+          maxLevel: 12,
+          costMultiplier: 1.09,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_guildhouse.bands.classical.name',
+          descKey: 'buildings.line_guildhouse.bands.classical.desc',
+          spriteId: 'line_guildhouse_classical',
         },
       ]
     ),
     effects: Object.freeze([]),
     iconIdentifier: 'shield',
+  },
+
+  // 11. line_amphitheater (CLASSICAL 2x3, lim 0/0/0/1, maxLv 0/0/0/7, base 180, mult 1.10)
+  {
+    id: 'line_amphitheater',
+    lineId: 'line_amphitheater',
+    name: 'Classical Amphitheater',
+    description: 'Open-air civic arena amplifying Focus session Coin rewards and discounting villager recruitment while unlocking the 90m Classical Marathon preset.',
+    era: 'CLASSICAL',
+    unlockEra: 'CLASSICAL',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 2, height: 3 },
+    baseCost: 180,
+    upgradeCostMultiplier: 1.1,
+    maxLevel: 7,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7 }),
+    placeJob: Object.freeze({ crew: 2, durationSeconds: 10800 }),
+    unlockRequirements: Object.freeze({
+      minPlayerLevel: 18,
+      minTotalFocusMinutes: 2820,
+      minEra: 'CLASSICAL',
+    }),
+    lineEffects: Object.freeze([
+      Object.freeze({
+        lane: 'COIN_BONUS',
+        isPrimary: true,
+        ratesByLevel: makeSingleBandRates(0.07, 7),
+        labelKey: 'buildings.effects.coinBonus',
+      }),
+      Object.freeze({
+        lane: 'RECRUIT_COST_DISCOUNT',
+        isPrimary: false,
+        ratesByLevel: makeSingleBandRates(0.01, 7),
+        labelKey: 'buildings.effects.recruitCostDiscount',
+      }),
+    ]),
+    skinBands: buildEraBands(
+      180,
+      [
+        {
+          lane: 'COIN_BONUS',
+          isPrimary: true,
+          ratesByLevel: makeSingleBandRates(0.07, 7),
+          labelKey: 'buildings.effects.coinBonus',
+        },
+        {
+          lane: 'RECRUIT_COST_DISCOUNT',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.01, 7),
+          labelKey: 'buildings.effects.recruitCostDiscount',
+        },
+      ],
+      [
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 1,
+          maxLevel: 7,
+          costMultiplier: 1.1,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_amphitheater.bands.classical.name',
+          descKey: 'buildings.line_amphitheater.bands.classical.desc',
+          spriteId: 'line_amphitheater_classical',
+        },
+      ]
+    ),
+    functionalUnlocks: Object.freeze([
+      Object.freeze({ level: 1, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_classical_marathon' }),
+    ]),
+    effects: Object.freeze([
+      Object.freeze({ type: 'COIN_BONUS', rate: 0.07 }),
+      Object.freeze({ type: 'FOCUS_FEATURE_UNLOCK', featureId: 'focus_preset_classical_marathon' }),
+    ]),
+    iconIdentifier: 'landmark',
+  },
+
+  // 12. line_academy (CLASSICAL 3x2, lim 0/0/0/2, maxLv 0/0/0/7, base 150, mult 1.09)
+  {
+    id: 'line_academy',
+    lineId: 'line_academy',
+    name: 'Classical Academy',
+    description: 'Philosophical school lowering building upgrade Coin costs, accelerating all Focus jobs, and lifting Coins yield while unlocking Focus consistency analytics.',
+    era: 'CLASSICAL',
+    unlockEra: 'CLASSICAL',
+    category: 'FOCUS_SUPPORT',
+    footprint: { width: 3, height: 2 },
+    baseCost: 150,
+    upgradeCostMultiplier: 1.09,
+    maxLevel: 7,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7 }),
+    placeJob: Object.freeze({ crew: 2, durationSeconds: 10800 }),
+    unlockRequirements: Object.freeze({
+      minPlayerLevel: 19,
+      minTotalFocusMinutes: 3000,
+      minEra: 'CLASSICAL',
+    }),
+    lineEffects: Object.freeze([
+      Object.freeze({
+        lane: 'UPGRADE_COST_DISCOUNT',
+        isPrimary: true,
+        ratesByLevel: makeSingleBandRates(0.01, 7),
+        labelKey: 'buildings.effects.upgradeCostDiscount',
+      }),
+      Object.freeze({
+        lane: 'ALL_JOB_TIME_REDUCTION',
+        isPrimary: false,
+        ratesByLevel: makeSingleBandRates(0.005, 7),
+        labelKey: 'buildings.effects.allJobTimeReduction',
+      }),
+      Object.freeze({
+        lane: 'COIN_BONUS',
+        isPrimary: false,
+        ratesByLevel: makeSingleBandRates(0.035, 7),
+        labelKey: 'buildings.effects.coinBonus',
+      }),
+    ]),
+    skinBands: buildEraBands(
+      150,
+      [
+        {
+          lane: 'UPGRADE_COST_DISCOUNT',
+          isPrimary: true,
+          ratesByLevel: makeSingleBandRates(0.01, 7),
+          labelKey: 'buildings.effects.upgradeCostDiscount',
+        },
+        {
+          lane: 'ALL_JOB_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.005, 7),
+          labelKey: 'buildings.effects.allJobTimeReduction',
+        },
+        {
+          lane: 'COIN_BONUS',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.035, 7),
+          labelKey: 'buildings.effects.coinBonus',
+        },
+      ],
+      [
+        {
+          bandId: 'CLASSICAL',
+          era: 'CLASSICAL',
+          minLevel: 1,
+          maxLevel: 7,
+          costMultiplier: 1.09,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_academy.bands.classical.name',
+          descKey: 'buildings.line_academy.bands.classical.desc',
+          spriteId: 'line_academy_classical',
+        },
+      ]
+    ),
+    functionalUnlocks: Object.freeze([
+      Object.freeze({ level: 1, kind: 'FOCUS_STAT_UNLOCK', unlockId: 'focus_metric_classical_consistency' }),
+    ]),
+    effects: Object.freeze([
+      Object.freeze({ type: 'FOCUS_STAT_UNLOCK', statId: 'focus_metric_classical_consistency' }),
+    ]),
+    iconIdentifier: 'book-open',
   },
 ]);
 
@@ -926,6 +1235,10 @@ export const BRONZE_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Ob
 
 export const IRON_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze(
   UNIFIED_BUILDING_LINES.filter((d) => (d.unlockEra ?? d.era) === 'IRON_AGE')
+);
+
+export const CLASSICAL_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze(
+  UNIFIED_BUILDING_LINES.filter((d) => (d.unlockEra ?? d.era) === 'CLASSICAL')
 );
 
 export const ALL_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = UNIFIED_BUILDING_LINES;

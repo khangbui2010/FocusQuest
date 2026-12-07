@@ -64,7 +64,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
 
   const effectiveEra = status?.currentEra ?? currentEra;
   const reqs = getEraAdvanceRequirements(effectiveEra);
-  const nextEra = status?.nextEra ?? reqs?.nextEra ?? null;
+  const nextEra = status ? status.nextEra : (reqs?.nextEra ?? null);
   const isEnabled = Boolean(status?.enabled);
   const checks: readonly EraAdvanceCheckItem[] = status?.checks ?? [];
   const eligible = Boolean(status?.eligible);
@@ -264,6 +264,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                   ? t('civ.era.successBronze')
                   : successEra === 'IRON_AGE'
                   ? t('civ.era.successIron')
+                  : successEra === 'CLASSICAL'
+                  ? t('civ.era.successClassical')
                   : t('civ.era.successGeneric', {
                       era: getLocalizedEraName(locale, successEra),
                     })}
@@ -279,6 +281,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
             <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">
               {successEra === 'BRONZE_AGE'
                 ? t('civ.era.ironNowAvailable')
+                : successEra === 'IRON_AGE'
+                ? t('civ.era.classicalNowAvailable')
                 : t('civ.era.medievalComingLater')}
             </div>
 

@@ -283,6 +283,31 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           buildings: nextCivState.buildings,
           gridMap,
         });
+      } else if (roleEra === 'CLASSICAL') {
+        const classicalHall = findDwellingForEra(
+          nextCivState.buildings,
+          'CLASSICAL',
+          nextCivState.jobs
+        );
+        if (!classicalHall) return;
+        if (
+          cam &&
+          !isBuildingVisibleInViewport({
+            building: classicalHall,
+            footprint:
+              classicalHall.definitionId === VILLAGE_DWELLING_DEFINITION_ID
+                ? { width: 3, height: 3 }
+                : { width: 4, height: 2 },
+            ...cam,
+          })
+        ) {
+          return;
+        }
+        plan = computeVillagerIronHallEntryPlan({
+          ironHall: classicalHall,
+          buildings: nextCivState.buildings,
+          gridMap,
+        });
       } else {
         const cave = findDwellingForEra(nextCivState.buildings, 'STONE_AGE', nextCivState.jobs);
         if (!cave) return;
@@ -346,6 +371,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
       const gridMap = GridMap.fromSnapshot(nextCivState.grid);
       const dwelling =
+        findDwellingForEra(nextCivState.buildings, 'CLASSICAL', nextCivState.jobs) ??
         findDwellingForEra(nextCivState.buildings, 'IRON_AGE', nextCivState.jobs) ??
         findDwellingForEra(nextCivState.buildings, 'BRONZE_AGE', nextCivState.jobs) ??
         findDwellingForEra(nextCivState.buildings, 'STONE_AGE', nextCivState.jobs);

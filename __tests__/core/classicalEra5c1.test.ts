@@ -276,7 +276,9 @@ test('ERA-5c-1 Chặng 1: Classical placement caps (480m), upgrade cap (360m), v
   assert.equal(calculateGrossPlacementCost(provisions, 16), 1008);
 
   const dwelling = getBuildingDefinition('line_dwelling')!;
-  assert.equal(getUpgradeJobSpec(21, dwelling).durationSeconds, MAX_SINGLE_UPGRADE_JOB_MINUTES * 60);
+  const dw21Spec = getUpgradeJobSpec(21, dwelling);
+  assert.equal(dw21Spec.durationSeconds, 16200);
+  assert.ok(dw21Spec.durationSeconds <= MAX_SINGLE_UPGRADE_JOB_MINUTES * 60);
 
   const amph = getBuildingDefinition('line_amphitheater')!;
   assert.deepStrictEqual(amph.footprint, { width: 2, height: 3 });
@@ -359,6 +361,8 @@ test('ERA-5c-1 Chặng 1: Classical placement caps (480m), upgrade cap (360m), v
     makeBuilding('m3', 'line_monument', 22, 1, 7),
     makeBuilding('s1', 'line_survey', 17, 2, 7),
     makeBuilding('s2', 'line_survey', 17, 4, 7),
+    makeBuilding('ws1', 'line_workshop', 17, 6, 7),
+    makeBuilding('ws2', 'line_workshop', 17, 9, 7),
     makeBuilding('aq1', 'line_aqueduct', 12, 0, 10),
     makeBuilding('aq2', 'line_aqueduct', 12, 3, 10),
     makeBuilding('g1', 'line_guildhouse', 12, 6, 10),
@@ -373,34 +377,65 @@ test('ERA-5c-1 Chặng 1: Classical placement caps (480m), upgrade cap (360m), v
     { id: 'le1', era: 'CLASSICAL' as const, role: 'legion_engineer' as const, recruitedAt: 9 },
     { id: 'le2', era: 'CLASSICAL' as const, role: 'legion_engineer' as const, recruitedAt: 10 },
   ];
-  const maxClassSummary = getCivilizationEffectSummary({
+  const maxClassSummaryOnly = getCivilizationEffectSummary({
     era: 'CLASSICAL',
     buildings: maxClassicalBuildings,
     villagers: fullOratorsAndEngineers,
   });
-  assert.equal(maxClassSummary.coinBonus, 4.75);
-  assert.equal(maxClassSummary.coinBonusClamped, true);
-  assert.equal(maxClassSummary.upgradeCostDiscount, 0.5);
-  assert.equal(maxClassSummary.upgradeCostDiscountWithIronHeavy, 0.55);
-  assert.equal(maxClassSummary.buildCostDiscount, 0.4);
-  assert.equal(maxClassSummary.landCostDiscount, 0.5);
-  assert.equal(maxClassSummary.recruitCostDiscount, 0.4);
-  assert.equal(maxClassSummary.buildTimeReduction, 0.55);
-  assert.equal(maxClassSummary.upgradeTimeReduction, 0.55);
-  assert.equal(maxClassSummary.expandTimeReduction, 0.55);
-  assert.equal(maxClassSummary.lanes.BUILD_TIME_REDUCTION.buildingEffective, 0.2875);
-  assert.equal(maxClassSummary.lanes.ALL_JOB_TIME_REDUCTION.buildingEffective, 0.1725);
-  assert.equal(maxClassSummary.lanes.IRON_HEAVY_UPGRADE_DISCOUNT.buildingEffective, 0.115);
+  assert.equal(maxClassSummaryOnly.coinBonus, 4.75);
+  assert.equal(maxClassSummaryOnly.coinBonusClamped, true);
+  assert.equal(maxClassSummaryOnly.upgradeCostDiscount, 0.4875);
+  assert.equal(maxClassSummaryOnly.upgradeCostDiscountWithIronHeavy, 0.55);
+  assert.equal(maxClassSummaryOnly.buildCostDiscount, 0.23);
+  assert.equal(maxClassSummaryOnly.landCostDiscount, 0.2875);
+  assert.equal(maxClassSummaryOnly.recruitCostDiscount, 0.23);
+  assert.equal(maxClassSummaryOnly.buildTimeReduction, 0.55);
+  assert.equal(maxClassSummaryOnly.upgradeTimeReduction, 0.55);
+  assert.equal(maxClassSummaryOnly.expandTimeReduction, 0.55);
+  assert.equal(maxClassSummaryOnly.lanes.BUILD_TIME_REDUCTION.buildingEffective, 0.2875);
+  assert.equal(maxClassSummaryOnly.lanes.ALL_JOB_TIME_REDUCTION.buildingEffective, 0.1725);
+  assert.equal(maxClassSummaryOnly.lanes.IRON_HEAVY_UPGRADE_DISCOUNT.buildingEffective, 0.115);
+
+  const maxClassWithGraceCohort = getCivilizationEffectSummary({
+    era: 'CLASSICAL',
+    buildings: maxClassicalBuildings,
+    villagers: [
+      ...fullOratorsAndEngineers,
+      { id: 'se1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 11 },
+      { id: 'sw1', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 12 },
+      { id: 'sw2', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 13 },
+      { id: 'sw3', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 14 },
+      { id: 'sw4', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 15 },
+      { id: 'sw5', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 16 },
+      { id: 'bs1', era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 17 },
+      { id: 'bs2', era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 18 },
+      { id: 'bs3', era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 19 },
+      { id: 'bs4', era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 20 },
+      { id: 'im1', era: 'IRON_AGE' as const, role: 'metallurgist' as const, recruitedAt: 21 },
+      { id: 'im2', era: 'IRON_AGE' as const, role: 'metallurgist' as const, recruitedAt: 22 },
+      { id: 'im3', era: 'IRON_AGE' as const, role: 'metallurgist' as const, recruitedAt: 23 },
+      { id: 'im4', era: 'IRON_AGE' as const, role: 'metallurgist' as const, recruitedAt: 24 },
+    ],
+  });
+  assert.equal(maxClassWithGraceCohort.upgradeCostDiscount, 0.5);
+  assert.equal(maxClassWithGraceCohort.upgradeCostDiscountWithIronHeavy, 0.55);
+  assert.equal(maxClassWithGraceCohort.buildCostDiscount, 0.4);
+  assert.equal(maxClassWithGraceCohort.landCostDiscount, 0.5);
+  assert.equal(maxClassWithGraceCohort.recruitCostDiscount, 0.4);
+  assert.equal(maxClassWithGraceCohort.buildTimeReduction, 0.55);
+  assert.equal(maxClassWithGraceCohort.upgradeTimeReduction, 0.55);
+  assert.equal(maxClassWithGraceCohort.expandTimeReduction, 0.55);
 
   // Council Lv.3 is NOT treated as heavy band
+  const council = getBuildingDefinition('line_council')!;
   assert.equal(
-    getEffectiveUpgradeCostDiscountRate(maxClassSummary, 3, council),
-    maxClassSummary.upgradeCostDiscount
+    getEffectiveUpgradeCostDiscountRate(maxClassWithGraceCohort, 3, council),
+    maxClassWithGraceCohort.upgradeCostDiscount
   );
   // Provisions Lv.16 IS heavy band
   assert.equal(
-    getEffectiveUpgradeCostDiscountRate(maxClassSummary, 16, provisions),
-    maxClassSummary.upgradeCostDiscountWithIronHeavy
+    getEffectiveUpgradeCostDiscountRate(maxClassWithGraceCohort, 16, provisions),
+    maxClassWithGraceCohort.upgradeCostDiscountWithIronHeavy
   );
 });
 
@@ -448,7 +483,7 @@ test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Tra
     economy: { focusCoins: 50000, totalXP: 50000, level: 25 },
     dailyStats: {
       '2026-12-07': {
-        dateKey: '2026-12-07',
+        date: '2026-12-07',
         totalFocusMinutes: 60000,
         completedFocusMinutes: 60000,
         completedSessions: 1000,
@@ -495,7 +530,7 @@ test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Tra
   });
   await storage.setDailyStats({
     '2026-12-07': {
-      dateKey: '2026-12-07',
+      date: '2026-12-07',
       totalFocusMinutes: 3000,
       completedFocusMinutes: 3000,
       completedSessions: 60,
@@ -508,7 +543,7 @@ test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Tra
     ...createInitialCivilizationState(),
     era: 'IRON_AGE',
     grid: map.toSnapshot(),
-    buildings: [makeBuilding('d1', 'line_dwelling', 16, 0, 0)],
+    buildings: [makeBuilding('d1', 'line_dwelling', 15, 0, 0)],
     villagers: [
       { id: 'iv1', era: 'IRON_AGE', role: 'metallurgist', recruitedAt: 1 },
       { id: 'iv2', era: 'IRON_AGE', role: 'broker', recruitedAt: 2 },
@@ -531,6 +566,14 @@ test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Tra
   });
   assert.equal(placeRes.building.definitionId, 'line_amphitheater');
   assert.equal(placeRes.building.level, 1);
+
+  const upDwelling = await coordinator.upgradeBuilding({ buildingId: 'd1', expectedLevel: 15 });
+  assert.equal(upDwelling.job?.crewRequired, 0);
+  await storage.updateCivilizationState((cur) => ({
+    ...cur,
+    buildings: cur.buildings.map((b) => (b.id === 'd1' ? { ...b, level: 16 } : b)),
+    jobs: [],
+  }));
 
   const recruitRes = await coordinator.recruitVillager({ role: 'philosopher' });
   assert.equal(recruitRes.villager.era, 'CLASSICAL');
