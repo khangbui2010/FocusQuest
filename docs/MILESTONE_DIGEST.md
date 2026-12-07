@@ -228,7 +228,7 @@
 - **Con số chốt (`design_iron_age.md`, `design_numbers.json`, `eraRules.ts`):** `BRONZE_TO_IRON_ADVANCE_REQUIREMENTS` (`2,000C`, `Lv.27`, `3,600m`, `8` exp, `10` Bronze, `6` roles); `upgradeCap = 15`; `941` khóa EN/VI; `149` ErrorCodes; `ERA_ADVANCE_ENABLED = false`.
 
 ### Milestone 5G-2 — Thay Bộ Asset Bronze Age (Cận Đông) & Dân làng Stone Age Đồng bộ Phong cách
-- **Ngày:** `2026-12-01` | **Tests:** `847` PASS (`137` tệp) | **Nguồn:** `docs/reports/report_5g2.md`
+- **Ngày:** `2026-12-01` | **Tests:** `847` PASS (`137` tệp) | **Nguồn:** `docs/reports_archive/report_5g2.md`
 - **Quyết định & Lý do:** Tích hợp nguyên vẹn gói vẽ tay Cận Đông gạch bùn thay cho bộ nhà trung cổ trong `bronzeSpriteData.ts` (`reusedTiles: []`) + `bronzeConstructionSpriteData.ts`, cập nhật hàng 1 `tool_skins_16.png` (khóa SHA-256 hàng 0 & 2), và thay 6 sheet dân `64×64` (`elder`, `crafter`, `woodworker`, `smith`, `merchant`, `mason`) với góc nhìn nghiêng `walk_right` lật chính xác sang `walk_left`.
 - **Con số chốt:** `eraAssets5g2.test.ts` (`+4` tests); `dist/` `34` tệp (`1,510,733 B`); `ERA_ADVANCE_ENABLED = false`; `0` quyền `manifest.json` mới.
 
@@ -272,10 +272,19 @@
 - **Trạng thái:** Đã bổ sung 2 bản vá QA + 2 phòng vệ ở mốc tiếp theo.
 
 ### Bản vá QA sau ERA-3 — Sửa lỗi Phút Give Up, Hiển thị CoinBonus lúc Tổng kết & Phòng vệ R1/R2
-- **Ngày:** `2026-12-06` | **Tests:** `870 / 870` PASS (`141` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `/respond.md` *(chưa kiểm chứng trên Chrome thật)*
+- **Ngày:** `2026-12-06` | **Tests:** `870 / 870` PASS (`141` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_qa_era3.md` *(chưa kiểm chứng trên Chrome thật)*
 - **Quyết định & Lý do:**
   - **Lỗi 1 (P1):** Bổ sung `completedFocusMinutes?: number` trên `DailyStatRecord` và `calculateCompletedLifetimeFocusMinutes` (phân tách riêng với `totalFocusMinutes` của StatsView; giữ tương thích bản ghi cũ), chuyển toàn bộ kiểm tra điều kiện mở khóa công trình, tuyển dân, chuyển Era và thành tựu sang chỉ tính phiên hoàn tất (`Give Up` / ngắt quãng ghi `completedFocusMinutes += 0`).
   - **Lỗi 2 (P2):** Chốt và lưu `coinBonusRateApplied?: number` vào `SessionSnapshot` trước khi chạy `commitSessionOutcomeInternal`; `getSessionRewardPreviewFromSnapshot` và `TimerView` ưu tiên đọc `coinBonusRateApplied` cho phiên terminal để màn tổng kết và thông báo khớp 100% số Coin cộng vào ví dù có job hoàn thành trong phiên.
   - **Phòng vệ R1 & R2:** Ghi chú quy tắc chạy `MigrationRunner` trước sanitizer trong `ARCHITECTURE.md` + test hồi quy `R1`, và thêm `STORAGE_KEYS.CIVILIZATION_BACKUP` (`fq_civilization_backup`) + `console.warn` 1 dòng khi `fq_civilization` bị hỏng.
 - **Bất biến giữ nguyên:** Giá, công thức thưởng, `ERA_ADVANCE_ENABLED = false`, schema `v8` (`civ v3`), `BUILDING_CATALOG`.
+
+### Milestone ERA-4a — Thiết kế Vòng đời Dân làng, Đặt mới Theo Era & Retune Nhịp chơi (`Chỉ Thiết kế + Mô phỏng`)
+- **Ngày:** `2026-12-06` | **Tests:** `870 / 870` PASS *(không sửa `src/`/`__tests__/`)* · `npm run lint` **`0` lỗi** | **Nguồn:** `/respond.md`, `docs/design_era_lifecycle.md`, `scripts/simulateEra4.ts`
+- **Quyết định thiết kế đề xuất (chờ Chủ dự án duyệt trước `ERA-4b`):**
+  - **Vòng đời Dân làng:** Dân Era cũ (kể cả Founder ở chặng cuối cùng) bước vào trạng thái `ELDER` ân hạn theo **Phút Focus hoàn tất** (khuyến nghị `STAGGERED_240_420`: `240..420m`, hoặc `FIXED_360`), ngồi ở khu Elder Quarters (`0` chiếm slot Era mới), rồi chạy animation walk-off rời map (`0` PNG mới). Ép `line_dwelling` (`place` + `upgrade`) có **`crewRequired = 0`** để triệt tiêu hoàn toàn nguy cơ kẹt `Pop = 0`, giữ `recruitedHistory[E]` để giá tuyển không tụt lùi, và vá `AwardsEngine` (`tribe`, `tribe_complete`) tránh mất thành tựu.
+  - **Công trình Xây mới Đồng bộ Era:** Đặt mới ở Era `E` sinh tại `startLevel = band.minLevel` (`Lv.6` Bronze / `Lv.11` Iron cho dòng Stone; `Lv.6` Iron cho dòng Bronze; `Lv.2` cho `line_council`), tính `grossPlaceCost` = tổng phí cộng dồn `Lv.1..startLevel` (`0` exploit phá-xây), thời gian thi công = `75%` tổng thời gian cộng dồn, sinh stage `0..3` bằng `gen_bronze_construction.py` (`0` sprite vẽ tay mới).
+  - **Retune Nhịp độ (`2h/ngày Optimal = 5d / 8d / 14d`):** Giữ `Stone→Bronze = 2,200C + 480m`, chỉnh **`Bronze→Iron = 5,500C + 1,380m`**, mốc tham chiếu **`Iron→Era 4 (Medieval) = 12,100C + 2,820m`**, và hạ thang dân Bronze **`60 × 1.24^n`** + Iron **`100 × 1.20^n`**; mô phỏng đạt **`d5 (5.00d) / d13 (+8.00d) / d27 (+14.00d)`** tại `2h/d`, ~`2×` ở `1h/d`, ~`0.5×` ở `4h/d`, nhanh hơn `28.6%–64.1%` vs `NO_INVEST`.
+- **Trạng thái:** **DỪNG CHỜ DUYỆT** `3` câu hỏi cuối trong `docs/design_era_lifecycle.md` & `/respond.md`; `src/`, `__tests__/`, schema `v8`, `ERA_ADVANCE_ENABLED = false` giữ nguyên 100%.
+
 

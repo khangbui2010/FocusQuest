@@ -73,3 +73,16 @@
    - Stone (`2`): `stone_age_foraging_post` (`2×2`), `stone_age_food_cache` (`2×3`, mẫu cho Kho Lương Sàn `2×2`).
    - Bronze (`7`): `bronze_longhouse` (`4×2`), `bronze_grain_silo` (`2×3`), `bronze_irrigated_field` (`3×3`), `bronze_watchtower` (`2×3`), `bronze_forge` (`3×2`), `bronze_market_stall` (`2×2`), `bronze_apiary` (`2×2`).
    - Iron (`6` — tính cả các biến thể lệch cỡ): `iron_hall` (`4×2`), `iron_chronicle_archive` (`3×2`), `iron_watermill` (`2×3`), `iron_milestone_arch` (`2×2`), `iron_quarry` (`3×3`), `iron_canal_wharf` (`3×2`).
+
+---
+
+## 4. TÁC ĐỘNG ĐẾN ASSET TỪ THIẾT KẾ `ERA-4a` (ĐẶT MỚI `Lv.6 / Lv.11` & DÂN VỀ HƯU)
+
+1. **Giữ nguyên tổng số sprite vẽ tay (`0` sprite bổ sung ngoài `12` sprite đã chốt):**
+   - `line_hearth` khi đặt mới ở Bronze (`Lv.6`, `60m`) và Iron (`Lv.11`, `338m`) không còn xây tức thì `0s` như ở Stone (`Lv.1`), nên cần bộ `4` giai đoạn thi công (`0..3`) cho `line_hearth_bronze` (`16×16`) và `line_hearth_iron` (`16×16`), cùng `4` giai đoạn cho toàn bộ Band 2 (`Lv.6`) & Band 3 (`Lv.11`) của `line_provisions`, `line_dwelling`, `line_wisdom`, `line_monument`, `line_survey` (Band 3 Iron), `line_workshop` (đã có `iron_foundry_construction_0..3`), và `line_council` (đã có `iron_senate_construction_0..3`).
+   - Toàn bộ các stage `0..3` bổ sung này được **sinh tự động 100%** bằng script `gen_bronze_construction.py` ngay từ `12` ma trận sprite hoàn thiện vừa ghép — **không cần vẽ tay thêm bất kỳ khung hình nào**.
+   - Về code nối (`ERA-4b`): `getConstructionSprite(id, remaining, total, instance.level)` tại `src/ui/components/civilization/spriteRegistry.ts:760` đã hỗ trợ truyền `level`; chỉ cần cập nhật `constructionSourceId` trong `UNIFIED_LINE_SPRITE_BANDS` trỏ về các mảng stage `0..3` vừa sinh.
+2. **Dân làng Trạng thái Ân hạn (`ELDER`) & Hiệu ứng Rời Map (`0` PNG mới):**
+   - Dân trong thời gian ân hạn vẫn sử dụng nguyên `6` sheet `64×64` hiện hành (`elder`, `crafter`, `woodworker`, `smith`, `merchant`, `mason` + filter `hue-rotate(195deg)` cho Iron). Trạng thái Elder chỉ gắn badge/progress UI trên `VillagerSprite.tsx` / `VillagerPanel`.
+   - Khi hết hạn ân hạn sau phiên Focus, UI phát animation **walk-off `1.5s`** bằng chính hàng **`walk_left` / `walk_right`** (`row 2 / row 3`, `4 frames × 150ms`) hướng về rìa bản đồ kết hợp `opacity: 1 → 0` (`prefers-reduced-motion`: fade trực tiếp `300ms`).
+

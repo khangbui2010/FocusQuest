@@ -153,5 +153,54 @@
       "architectMinDurationSeconds": 60,
       "ironGuildCoinBonus": 0.1
     }
+  },
+  "era4aProposed": {
+    "status": "PROPOSED_DESIGN_NOT_YET_IN_SRC",
+    "gracePolicy": {
+      "recommendedMode": "STAGGERED_240_420",
+      "staggeredBaseMinutes": 240,
+      "staggeredStepMinutes": 20,
+      "staggeredMaxMinutes": 420,
+      "alternativeFixedMinutes": 360,
+      "founderRetiresLast": true,
+      "dwellingCrewRequiredZeroAntiSoftlock": true
+    },
+    "advanceRequirements": {
+      "stoneToBronze": { "feeCoins": 2200, "minTotalFocusMinutes": 480 },
+      "bronzeToIron": { "feeCoins": 5500, "minTotalFocusMinutes": 1380 },
+      "ironToEra4MedievalProvisional": { "feeCoins": 12100, "minTotalFocusMinutes": 2820 }
+    },
+    "villagerRecruitmentProposed": {
+      "bronze": {
+        "baseCost": 60,
+        "costRatio": 1.24,
+        "costs_n0to9": [60, 74, 92, 114, 142, 176, 218, 270, 335, 415],
+        "total_n0to9": 1896
+      },
+      "iron": {
+        "baseCost": 100,
+        "costRatio": 1.2,
+        "costs_n0to9": [100, 120, 144, 173, 207, 249, 299, 358, 430, 516],
+        "total_n0to9": 2596
+      }
+    },
+    "eraMatchedPlacementGrossCostsAndMinutes": {
+      "line_provisions": { "stoneLv1": [8, 10], "bronzeLv6": [87, 68], "ironLv11": [321, 345] },
+      "line_dwelling": { "stoneLv1": [12, 60], "bronzeLv6": [161, 105], "ironLv11": [758, 383] },
+      "line_wisdom": { "stoneLv1": [22, 120], "bronzeLv6": [241, 150], "ironLv11": [884, 428] },
+      "line_hearth": { "stoneLv1": [2, 0], "bronzeLv6": [12, 60], "ironLv11": [27, 338] },
+      "line_monument": { "stoneLv1": [10, 15], "bronzeLv6": [94, 71], "ironLv11": [287, 349] },
+      "line_survey": { "bronzeLv1": [25, 90], "ironLv6": [202, 345] },
+      "line_workshop": { "bronzeLv1": [55, 150], "ironLv6": [575, 390] },
+      "line_council": { "bronzeLv1": [180, 240], "ironLv2": [403, 255] },
+      "line_aqueduct": { "ironLv1": [160, 120] },
+      "line_guildhouse": { "ironLv1": [130, 240] }
+    },
+    "pacing2hPerDayOptimalDays": {
+      "stoneToBronze": 5,
+      "bronzeDurationDays": 8,
+      "ironDurationDays": 14,
+      "cumulativeDaysToEra4": 27
+    }
   }
 }
