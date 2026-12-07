@@ -61,6 +61,7 @@ import {
   hasFocusFeatureUnlock,
 } from '../utils/focusStatUnlock.ts';
 import { FocusSceneArea, resolveFocusSceneState } from './FocusSceneArea.tsx';
+import { SkyState } from '../../core/visuals/dayNightCycle.ts';
 import { FocusJobAssignmentCard } from './FocusJobAssignmentCard.tsx';
 import { computeLiveSessionElapsedFocusSeconds } from './civilization/jobProjection.ts';
 import {
@@ -184,6 +185,7 @@ interface TimerViewProps {
   onNavigateToMap?: () => void;
   chimeEnabled?: boolean;
   onToggleChime?: (enabled: boolean) => Promise<void> | void;
+  skyState?: SkyState;
 }
 
 export const TimerView: React.FC<TimerViewProps> = ({
@@ -208,6 +210,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   onNavigateToMap,
   chimeEnabled: propChimeEnabled,
   onToggleChime,
+  skyState,
 }) => {
   const { locale, t } = useTranslation();
   const [localChimeEnabled, setLocalChimeEnabled] = useState<boolean>(
@@ -774,6 +777,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           civilizationState={effectiveCivState}
           session={session}
           liveFocusSeconds={liveFocusSeconds}
+          skyState={skyState}
         />
 
         {/* Compact Pause Auto-Resume Notice (shown only while PAUSED) */}

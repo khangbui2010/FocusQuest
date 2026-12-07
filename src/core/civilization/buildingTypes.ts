@@ -171,6 +171,18 @@ export interface BuildingUnlockRequirements {
   readonly prerequisiteBuildingIds?: readonly string[];
 }
 
+/** Purely visual light source configuration emitted during dusk/evening/night (P8.1) */
+export interface BuildingLightSourceSpec {
+  readonly radiusTiles: number;
+  readonly color: string;
+  readonly intensity: number;
+  readonly flicker: boolean;
+  readonly activeFromPhase: 'dusk' | 'evening' | 'night';
+  readonly scaleWithLevel: boolean;
+  readonly requiresResidents?: boolean;
+  readonly kind?: 'hearth' | 'torch' | 'window' | 'forge' | 'lamp';
+}
+
 /**
  * Immutable master template definition for a building type / unified building line.
  */
@@ -201,6 +213,8 @@ export interface BuildingDefinition {
   readonly skinBands?: readonly SkinBandSpec[];
   /** Level-gated Focus presets & stats unlocks */
   readonly functionalUnlocks?: readonly FunctionalUnlockSpec[];
+  /** Optional purely visual night-time light source specification */
+  readonly lightSource?: BuildingLightSourceSpec;
   /** Requirements needed to unlock construction */
   readonly unlockRequirements: BuildingUnlockRequirements;
   /** Legacy / functional effects provided by this building */

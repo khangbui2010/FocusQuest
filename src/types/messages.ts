@@ -57,6 +57,7 @@ export type MessageAction =
   | 'SET_LANGUAGE'
   | 'SET_CHIME_ENABLED'
   | 'SET_MUSIC_PLAYER_EXPANDED'
+  | 'SET_SKY_MODE'
   | 'MUSIC_GET_STATE'
   | 'MUSIC_PLAY'
   | 'MUSIC_PAUSE'
@@ -148,6 +149,10 @@ export interface SetChimeEnabledPayload {
 
 export interface SetMusicPlayerExpandedPayload {
   expanded: boolean;
+}
+
+export interface SetSkyModePayload {
+  skyMode: 'clock' | 'always_day';
 }
 
 export interface MusicPlayPayload {
@@ -299,6 +304,7 @@ export type ExtensionMessage =
   | { action: 'SET_LANGUAGE'; payload: SetLanguagePayload }
   | { action: 'SET_CHIME_ENABLED'; payload: SetChimeEnabledPayload }
   | { action: 'SET_MUSIC_PLAYER_EXPANDED'; payload: SetMusicPlayerExpandedPayload }
+  | { action: 'SET_SKY_MODE'; payload: SetSkyModePayload }
   | { action: 'MUSIC_GET_STATE' }
   | { action: 'MUSIC_PLAY'; payload?: MusicPlayPayload }
   | { action: 'MUSIC_PAUSE' }

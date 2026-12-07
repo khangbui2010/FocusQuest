@@ -118,3 +118,26 @@
 | **Biểu tượng Thành tựu (`6` dòng mới)** | Tái sử dụng chỉ mục tile trong `tiny-town` / `tiny-dungeon` & icon đồng hồ sẵn có (tương tự `STONE_AGE_AWARDS_CATALOG` tại `awardsCatalog.ts:30,64,81`) → **`0` PNG mới**. | Vẽ `6` huy hiệu SVG/pixel `16×16` riêng (`~6 KB`). |
 | **Âm thanh / Nhạc nền** | Giữ nguyên stream HTTPS (`FocusQuest-LOFI-archive`) → **`0` MP3 đóng gói**. | Không đóng gói audio cục bộ. |
 
+### 5.3. Danh sách Sprite Era 4 (`CLASSICAL`) Cần Vẽ — Shopping List cho Họa sĩ (`ERA-5c-1`)
+
+> Ở bản beta **`ERA-5c-1`**, `UNIFIED_LINE_SPRITE_BANDS` đã nối sẵn `12` slot `CLASSICAL` trong `src/ui/components/civilization/spriteRegistry.ts` qua **`12` fallback giữ chỗ (`PLACEHOLDER_BUILDING_SKINS`, tổng `24` slot toàn catalog)** kèm bộ `4` giai đoạn thi công `0..3` và badge/tint rõ ràng để **0 crash** khi chơi thử. Bảng dưới đây là danh sách file đích cần vẽ tay khi sản xuất bộ pixel art Hy–La (đá cẩm thạch trắng-kem + mái ngói đất nung; tuân thủ `TINY_TOWN_ALLOWED_HEXES`, `reusedTiles: []`):
+
+| # | `lineId` | Tên file đích (`spriteId`) | Kích thước (`px` / ô) | Giai đoạn thi công (`0..3`) | Fallback Beta hiện dùng (`ERA-5c-1`) |
+|---:|---|---|---|---|---|
+| 1 | `line_provisions` | `line_provisions_classical.png` | **`32×32`** (`2×2`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_milestone_arch` (`32×32`) |
+| 2 | `line_dwelling` | `line_dwelling_classical.png` | **`48×48`** (`3×3`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_guildhouse` (`48×48`) |
+| 3 | `line_wisdom` | `line_wisdom_classical.png` | **`32×32`** (`2×2`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_milestone_arch` (`32×32`) |
+| 4 | `line_hearth` | `line_hearth_classical.png` | **`16×16`** (`1×1`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `stone_age_campfire` (`16×16`) |
+| 5 | `line_monument` | `line_monument_classical.png` | **`16×16`** (`1×1`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `stone_age_totem` (`16×16`) |
+| 6 | `line_survey` | `line_survey_classical.png` | **`32×48`** (`2×3`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `bronze_scribe_hall` (`32×48`) |
+| 7 | `line_workshop` | `line_workshop_classical.png` | **`48×32`** (`3×2`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_foundry` (`48×32`) |
+| 8 | `line_council` | `line_council_classical.png` | **`64×48`** (`4×3`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_senate` (`64×48`) |
+| 9 | `line_aqueduct` | `line_aqueduct_classical.png` | **`48×32`** (`3×2`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_aqueduct` (`48×32`) |
+| 10 | `line_guildhouse` | `line_guildhouse_classical.png` | **`48×48`** (`3×3`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_guildhouse` (`48×48`) |
+| 11 | `line_amphitheater` | `line_amphitheater_classical.png` | **`32×48`** (`2×3`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `bronze_scribe_hall` (`32×48`) |
+| 12 | `line_academy` | `line_academy_classical.png` | **`48×32`** (`3×2`) | Tự sinh `0..3` bằng `gen_bronze_construction.py` | `iron_foundry` (`48×32`) |
+
+- **Dân làng Era 4 (`philosopher`, `orator`, `legion_engineer`):** **`0` PNG sheet mới** — tái sử dụng 3 mẫu sheet `64×64` gốc qua CSS tint (`sepia(0.35) saturate(1.4) hue-rotate(-15deg)`) + huy hiệu vai trò trên `VillagerSprite.tsx`.
+- **Tổng asset mới cần đặt vẽ riêng cho Era 4:** **`12` file PNG hoàn thiện** (`10` Band 4 kế thừa + `2` công trình mới), **`0` khung thi công vẽ tay** (sinh 100% tự động cho các stage `0..3`), **`0` PNG dân làng**, **`0` PNG thành tựu**.
+
+

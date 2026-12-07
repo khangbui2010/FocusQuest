@@ -171,6 +171,7 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'INVALID_LANGUAGE',
   'INVALID_CHIME_FLAG',
   'INVALID_MUSIC_PLAYER_EXPANDED_FLAG',
+  'INVALID_SKY_MODE',
   'MUSIC_COORDINATOR_NOT_INITIALIZED',
   'MUSIC_INVALID_SEEK_POSITION',
   'MUSIC_INVALID_VOLUME',
@@ -369,6 +370,7 @@ const EXACT_VI_ERROR_MAP: Record<string, string> = {
   "SET_LANGUAGE requires valid language ('en' | 'vi').": "Ngôn ngữ không hợp lệ (chỉ hỗ trợ 'en' hoặc 'vi').",
   'SET_CHIME_ENABLED requires boolean enabled flag.': 'Cấu hình chuông báo không hợp lệ.',
   'SET_MUSIC_PLAYER_EXPANDED requires boolean expanded flag.': 'Trạng thái thu phóng trình phát nhạc không hợp lệ.',
+  "SET_SKY_MODE requires skyMode ('clock' | 'always_day').": 'Chế độ ngày đêm không hợp lệ.',
   'Failed to exit session.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Could not exit the session. Please try again.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Background worker unreachable.': 'Không thể kết nối tiến trình nền. Vui lòng thử lại.',
@@ -1258,6 +1260,10 @@ function translateByErrorCode(
       return isVi
         ? 'Trạng thái thu phóng trình phát nhạc không hợp lệ.'
         : 'SET_MUSIC_PLAYER_EXPANDED requires boolean expanded flag.';
+    case 'INVALID_SKY_MODE':
+      return isVi
+        ? 'Chế độ ngày đêm không hợp lệ.'
+        : "SET_SKY_MODE requires skyMode ('clock' | 'always_day').";
     case 'MUSIC_COORDINATOR_NOT_INITIALIZED':
       return isVi ? 'Trình điều phối nhạc chưa được khởi tạo.' : 'Music coordinator is not initialized.';
     case 'MUSIC_INVALID_SEEK_POSITION':

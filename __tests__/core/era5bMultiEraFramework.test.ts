@@ -219,7 +219,13 @@ test('ERA-5b Chặng 1: Data-driven CoinBonus caps, O4 caps, and Era Advance fee
   });
 
   // Iron -> Classical is now enabled; advancing from Classical to unimplemented Medieval remains blocked
-  assert.deepStrictEqual(getEraAdvanceRequirements('IRON_AGE'), ERA_ADVANCE_FEE_DATA.IRON_AGE);
+  assert.deepStrictEqual(getEraAdvanceRequirements('IRON_AGE'), {
+    ...ERA_ADVANCE_FEE_DATA.IRON_AGE!,
+    minPlayerLevel: 1,
+    minLandExpansions: 0,
+    buildingRequirements: [],
+    villagerRequirements: [],
+  });
   assert.equal(getEraAdvanceRequirements('CLASSICAL'), null);
   const classicalCiv = { ...createInitialCivilizationState(), era: 'CLASSICAL' as const };
   assert.throws(
@@ -236,7 +242,18 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
   for (const era of ['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE'] as const) {
     assert.equal(getEraUpgradeCap(era), golden.eraRules[era].upgradeCap);
     assert.equal(getEraCoinBonusCap(era), golden.eraRules[era].coinBonusCap);
-    assert.deepStrictEqual(getEraAdvanceRequirements(era), golden.eraRules[era].advanceRequirements);
+    if (era === 'IRON_AGE') {
+      assert.equal(golden.eraRules.IRON_AGE.advanceRequirements, null);
+      assert.deepStrictEqual(getEraAdvanceRequirements('IRON_AGE'), {
+        ...ERA_ADVANCE_FEE_DATA.IRON_AGE!,
+        minPlayerLevel: 1,
+        minLandExpansions: 0,
+        buildingRequirements: [],
+        villagerRequirements: [],
+      });
+    } else {
+      assert.deepStrictEqual(getEraAdvanceRequirements(era), golden.eraRules[era].advanceRequirements);
+    }
   }
 
   for (const gb of golden.buildings) {
@@ -246,7 +263,8 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
     }
     assert.deepStrictEqual(def.footprint, gb.footprint);
     assert.equal(def.baseCost, gb.baseCost);
-    assert.equal(def.maxLevel, gb.maxLevel);
+    assert.equal(getEffectiveMaxLevel(def, 'IRON_AGE'), gb.maxLevel);
+    assert.equal(def.maxLevel, gb.maxLevel + (gb.id === 'line_council' ? 1 : 7));
 
     for (const up of gb.upgrades) {
       assert.equal(calculateUpgradeCost(def, up.fromLevel), up.cost, `${gb.id} cost Lv.${up.fromLevel}`);

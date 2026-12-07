@@ -1,0 +1,151 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { getAllBuildingDefinitions, getBuildingDefinition } from '../../src/core/civilization/buildingCatalog.ts';
+import { BuildingInstance } from '../../src/core/civilization/buildingTypes.ts';
+import { ConstructionJob } from '../../src/core/civilization/jobs.ts';
+import {
+  MAX_LIGHT_RADIUS_TILES,
+  isCellIlluminated,
+  resolveActiveBuildingLights,
+} from '../../src/core/visuals/buildingLights.ts';
+
+function makeBuilding(
+  id: string,
+  definitionId: string,
+  x: number,
+  y: number,
+  level = 1
+): BuildingInstance {
+  return {
+    id,
+    definitionId,
+    position: { x, y },
+    level,
+    placedAt: 1000,
+  };
+}
+
+const DEFAULT_CHUNKS = [
+  { id: 'c0', origin: { x: 0, y: 0 }, dimensions: { width: 4, height: 4 } },
+  { id: 'c1', origin: { x: 4, y: 0 }, dimensions: { width: 4, height: 4 } },
+  { id: 'c2', origin: { x: 0, y: 4 }, dimensions: { width: 4, height: 4 } },
+  { id: 'c3', origin: { x: 4, y: 4 }, dimensions: { width: 4, height: 4 } },
+] as const;
+
+test('P8.1 Building Lights Catalog: target lines declare lightSource while non-light lines remain dark', () => {
+  const expectedLit = [
+    'line_hearth',
+    'line_monument',
+    'line_dwelling',
+    'line_workshop',
+    'line_guildhouse',
+    'line_amphitheater',
+    'line_academy',
+  ];
+  for (const id of expectedLit) {
+    const def = getBuildingDefinition(id);
+    assert.ok(def?.lightSource, `${id} must declare lightSource metadata`);
+    assert.ok(def.lightSource.radiusTiles > 0);
+    assert.ok(def.lightSource.intensity > 0 && def.lightSource.intensity <= 1);
+  }
+
+  for (const id of ['line_provisions', 'line_wisdom', 'line_survey', 'line_council', 'line_aqueduct']) {
+    const def = getBuildingDefinition(id);
+    assert.equal(def?.lightSource, undefined, `${id} should not emit building light`);
+  }
+
+  const hearth = getBuildingDefinition('line_hearth')!;
+  const monument = getBuildingDefinition('line_monument')!;
+  assert.ok(
+    hearth.lightSource!.radiusTiles > monument.lightSource!.radiusTiles,
+    'Campfire/hearth should cast the warmest, widest radius in Stone Age'
+  );
+  assert.ok(getAllBuildingDefinitions().length >= 12);
+});
+
+test('P8.1 Building Lights Resolution: respects phase activation, level cap, construction suppression, locked chunks, and residents', () => {
+  const buildings: BuildingInstance[] = [
+    makeBuilding('b-hearth', 'line_hearth', 1, 1, 5),
+    makeBuilding('b-monument', 'line_monument', 6, 1, 1),
+    makeBuilding('b-dwelling', 'line_dwelling', 0, 4, 3),
+    makeBuilding('b-workshop', 'line_workshop', 4, 4, 15),
+    makeBuilding('b-unbuilt-hearth', 'line_hearth', 2, 2, 1),
+    makeBuilding('b-locked-hearth', 'line_hearth', 10, 10, 1),
+  ];
+
+  const jobs: ConstructionJob[] = [
+    {
+      id: 'job-place-1',
+      kind: 'place',
+      status: 'ACTIVE',
+      buildingId: 'b-unbuilt-hearth',
+      definitionId: 'line_hearth',
+      crewRequired: 1,
+      totalSeconds: 600,
+      remainingSeconds: 300,
+      paidCoins: 0,
+      createdAt: 1000,
+    },
+  ];
+
+  // Morning -> 0 lights
+  assert.equal(
+    resolveActiveBuildingLights({
+      buildings,
+      jobs,
+      chunks: DEFAULT_CHUNKS,
+      activeResidentsCount: 2,
+      skyPhase: 'morning',
+      lightFactor: 0,
+    }).length,
+    0
+  );
+
+  // Dusk -> only activeFromPhase === 'dusk' emit (hearth, dwelling, workshop), excluding place-job & locked chunk
+  const duskLights = resolveActiveBuildingLights({
+    buildings,
+    jobs,
+    chunks: DEFAULT_CHUNKS,
+    activeResidentsCount: 2,
+    skyPhase: 'dusk',
+    lightFactor: 0.55,
+  });
+  const duskIds = duskLights.map((l) => l.buildingId).sort();
+  assert.deepEqual(duskIds, ['b-dwelling', 'b-hearth', 'b-workshop']);
+
+  // Night -> monument also turns on; level-15 workshop radius capped <= MAX_LIGHT_RADIUS_TILES
+  const nightLights = resolveActiveBuildingLights({
+    buildings,
+    jobs,
+    chunks: DEFAULT_CHUNKS,
+    activeResidentsCount: 2,
+    skyPhase: 'night',
+    lightFactor: 1,
+  });
+  const nightIds = nightLights.map((l) => l.buildingId).sort();
+  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument', 'b-workshop']);
+
+  for (const light of nightLights) {
+    assert.ok(light.radiusTiles <= MAX_LIGHT_RADIUS_TILES);
+    assert.ok(light.intensity > 0 && light.intensity <= 1);
+  }
+
+  // Dwelling with 0 active residents must stay dark
+  const emptyVillageLights = resolveActiveBuildingLights({
+    buildings,
+    jobs,
+    chunks: DEFAULT_CHUNKS,
+    activeResidentsCount: 0,
+    skyPhase: 'night',
+    lightFactor: 1,
+  });
+  assert.equal(
+    emptyVillageLights.some((l) => l.buildingId === 'b-dwelling'),
+    false,
+    'Dwelling must not glow when 0 residents live in settlement'
+  );
+
+  // Cell illumination helper detects villager inside vs outside light cone
+  assert.equal(isCellIlluminated({ x: 1, y: 1 }, nightLights), true);
+  assert.equal(isCellIlluminated({ x: 7, y: 7 }, nightLights), false);
+});

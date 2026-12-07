@@ -3350,6 +3350,25 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       return { success: true, data: { ...nextSettings } as unknown as T };
     }
 
+    case 'SET_SKY_MODE': {
+      const payload = (message as { payload?: { skyMode?: unknown } }).payload;
+      if (!payload || (payload.skyMode !== 'clock' && payload.skyMode !== 'always_day')) {
+        return {
+          success: false,
+          error: "SET_SKY_MODE requires skyMode ('clock' | 'always_day').",
+          errorCode: 'INVALID_SKY_MODE',
+        };
+      }
+      const nextSettings: UserSettings = {
+        soundEnabled: false,
+        notificationsEnabled: true,
+        ...(mockState.settings ?? {}),
+        skyMode: payload.skyMode,
+      };
+      mockState.settings = nextSettings;
+      return { success: true, data: { ...nextSettings } as unknown as T };
+    }
+
     case 'MUSIC_GET_STATE': {
       syncSimulatedMusicWithSession();
       return makeMusicResponse<T>();

@@ -1,0 +1,100 @@
+# FOCUS QUEST — ROADMAP THEO PHASE DEV CHÍNH
+
+> Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
+> Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
+> Số test mới nhất: **915/915 (153 tệp)**, schema **v10**, civ **v5**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+
+---
+
+## BẢNG TỔNG QUAN 11 PHASE
+
+| Phase | Tên | Nội dung chính | Trạng thái |
+|---|---|---|---|
+| **1–3** | Lõi & chặn web | Timer, state machine, service worker, chặn web (DNR), Pomodoro, khôi phục vòng đời | ✅ |
+| **4** | Popup UI | Popup 400×600, allowlist, thống kê ngày | ✅ |
+| **5** | Kinh tế & Văn minh Stone Age | Kinh tế/thưởng, bản đồ, công trình, dân làng, job, quest, awards, i18n, nhạc, asset | ✅ 🧪 |
+| **6** | Hệ thống Era (Stone → Bronze → Iron) | Chuyển Era, công trình thống nhất đa hiệu ứng, vòng đời dân, retune nhịp | ✅ 🧪 |
+| **7** | Mở rộng Era 4–6 | Classical, Medieval, Renaissance + nâng nhiều cấp | 🔄 |
+| **8** | Không khí & Hình ảnh | Chu kỳ ngày đêm, nguồn sáng, sprite mới, icon | 🔄 |
+| **9** | Cổng Beta | QA lớn, sửa lỗi, kiểm Chrome thật, bật cờ Era, phát hành bản beta | ⏳ |
+| **10** | Era 7–11 | Industrial → Interplanetary | ⏳ |
+| **11** | Bản Windows | Ứng dụng chặn game/app, Tauri | ⏳ |
+
+---
+
+## PHASE 1–3 — LÕI & CHẶN WEB ✅
+Timer Countdown/Stopwatch, service worker là nguồn sự thật (khôi phục bằng mốc thời gian thật), chặn web bằng DNR, Pomodoro (Countdown All-or-Nothing, Stopwatch theo interval), khôi phục khi service worker/trình duyệt khởi động lại. Nền công thức thưởng: Countdown 1,5C/5XP, Stopwatch 1,0C/3XP mỗi phút.
+
+## PHASE 4 — POPUP UI ✅
+Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient`.
+
+## PHASE 5 — KINH TẾ & VĂN MINH STONE AGE ✅🧪
+| Mã chuẩn | Nội dung | Mã cũ |
+|---|---|---|
+| P5.1 | Kinh tế chính xác, CoinBonus, Zero Passive Income | 5A |
+| P5.2 | Lưới bản đồ, catalog, giao dịch nguyên tử | 5B.1–5B.4.3C |
+| P5.3 | Thiết kế lại UI, i18n EN/VI, 5 tab, Stats, Quests | 5B.5 (1a–7) |
+| P5.4 | Đất 8×8, chunk 4×4, mở đất liền kề | 4a-2, 5B.6a/b |
+| P5.5 | Âm nhạc nền & thông báo | LOFI-1/2 |
+| P5.6 | Trải nghiệm bản đồ/timer | UX-1…UX-6, UX-5.1 |
+| P5.7 | Nâng cấp, hoàn tiền, giới hạn xây | 5C-1 |
+| P5.8 | Dân làng Stone, vai trò, buff | Villager V1–V5.2, CLEANUP-1 |
+| P5.9 | Quest pool 19 nhiệm vụ | 5D-1 |
+| P5.10 | Job xây dựng theo giây Focus, Founder, hàng đợi | 5E-1…5E-2b |
+| P5.11 | Awards Stone Age, dân vào hang | 5D-2 + 5E-3 |
+| P5.12 | Tích hợp asset theo Era | 5G |
+
+## PHASE 6 — HỆ THỐNG ERA (STONE → BRONZE → IRON) ✅🧪
+| Mã chuẩn | Nội dung | Mã cũ |
+|---|---|---|
+| P6.1 | Thiết kế/mô phỏng Bronze, engine chuyển Era (cờ tắt) | 5C-2a, 5C-2b |
+| P6.2 | 10 công trình Bronze, dân Bronze | 5C-2c-1…2c-3 |
+| P6.3 | Iron Age, sẵn sàng chuyển Era | 5C-3 |
+| P6.4 | Asset Bronze Cận Đông, dân Stone mới | 5G-2 |
+| P6.5 | Thiết kế lại: 10 dòng công trình thống nhất, đa hiệu ứng | ERA-2, 2b, 2c |
+| P6.6 | Cài đặt công trình thống nhất + chuyển Era bằng phí và phút (Hướng A) | ERA-3 |
+| P6.7 | Sửa lỗi sau QA (phút Give Up, màn tổng kết) | Bản vá QA sau ERA-3 |
+| P6.8 | Vòng đời dân, xây mới theo Era, retune 5/8/14 ngày (schema v9) | ERA-4a, ERA-4b |
+| P6.9 | Tái cấu trúc tài liệu | DOC-1 |
+
+## PHASE 7 — MỞ RỘNG ERA 4–6 🔄
+| Mã chuẩn | Nội dung | Mã cũ | Trạng thái |
+|---|---|---|---|
+| P7.1 | Thiết kế Era 4–6 + khung tới Era 11 | ERA-5a | ✅ |
+| P7.2 | Refactor đa Era (11 Era, dân hợp nhất, schema v10) | ERA-5b | ✅🧪 |
+| P7.3 | **Era 4 Classical (Cổ Đại)** + cân lại giá Lửa trại (B: 6 / ×1,20) | ERA-5c-1 | ✅🧪 |
+| P7.4 | Era 5 Medieval (Trung Cổ, art Tiny Town) | ERA-5c-2 | 🔄 kế tiếp |
+| P7.5 | Era 6 Renaissance (Phục Hưng) | ERA-5c-3 | ⏳ |
+| P7.6 | Nâng nhiều cấp (+N), gợi ý "Hiệu quả thu nhập cao" cho Casual | ERA-5d | ⏳ |
+
+Nhịp mục tiêu (người tối ưu 2 giờ/ngày): Stone 5, Bronze 8, Iron 14, Classical 21–24, Medieval ~30, Renaissance ~40 ngày. Phí: Iron→Classical 12.100C+2.820m; Classical→Medieval 24.500C+5.100m; Medieval→Renaissance 37.500C+8.280m; Renaissance→Industrial 55.000C+12.480m.
+
+## PHASE 8 — KHÔNG KHÍ & HÌNH ẢNH 🔄
+| Mã chuẩn | Nội dung | Ghi chú | Trạng thái |
+|---|---|---|---|
+| P8.1 | Chu kỳ ngày đêm + nguồn sáng công trình | VIS-1; đồng hồ riêng `fq_sky_clock`, 24 phút thực = 1 ngày game, chỉ chạy khi popup mở; thuần hình ảnh | ✅ 🧪 |
+| P8.2 | Sprite: 12 sprite còn nợ (bắt đầu Stone `line_provisions` 2×2), làm lại Iron theo phong cách Cận Đông, icon Awards | Claude vẽ, AI Studio gắn theo đợt | ⏳ |
+| P8.3 | Sprite Era 4–6 thay placeholder, dân làng riêng nếu cần | Sau P7.3–P7.5 | ⏳ |
+
+## PHASE 9 — CỔNG BETA ⏳
+| Mã chuẩn | Nội dung |
+|---|---|
+| P9.1 | QA lớn (OpenCode/Playwright): ERA-4b trở đi, Era 4–6, chặn web, ngày đêm, migration v10 |
+| P9.2 | Gom lỗi, prompt sửa cho AI Studio, QA lại phần bị ảnh hưởng |
+| P9.3 | Kiểm tay trên Chrome thật (phiên Focus, Sleep, toast Windows, đổi giờ, 125%/150%, thẩm mỹ, hiệu năng) |
+| P9.4 | Bật `ERA_ADVANCE_ENABLED`, build production, đóng gói, **phát hành beta cho bạn bè** |
+
+## PHASE 10 — ERA 7–11 ⏳
+Industrial, Cận đại (Electric), Hiện đại, Tương lai (sci-fi), Liên hành tinh (sci-fi). Mỗi Era lặp chu kỳ thiết kế → code → sprite. Cần cân lại chi phí level cao (dòng gốc Stone đạt 110 level ở Era 11), trần CoinBonus Era 7–11 (đang tạm), và ngân sách sprite gộp 2 Era/1 skin.
+
+## PHASE 11 — BẢN WINDOWS ⏳
+Chặn game/ứng dụng gây mất tập trung (đóng/thu nhỏ cửa sổ ngoài allowlist, không dùng desktop riêng), extension vẫn chặn web qua native messaging. Điều kiện bắt đầu: hoàn tất Phase 9 và chủ dự án chốt 3 điều (Rust/Tauri, "Focus Chặt" theo phiên, cách xử lý vi phạm). Chặng: K0 spike → K1 tách lớp `platform` → K2 vỏ Tauri → K3 giám sát cửa sổ → K4 native messaging → K5 bộ cài → K6 QA.
+
+---
+
+## QUY ƯỚC
+1. **Mã chuẩn `P<phase>.<bước>`** dùng cho mọi prompt/báo cáo mới; thêm mã cũ trong ngoặc nếu cần. Ví dụ tiêu đề: `P7.3 — Era 4 Classical (ERA-5c-1)`.
+2. Mỗi milestone chỉ thuộc **một Phase**. Việc nhỏ phát sinh (sửa lỗi, tài liệu) đặt vào Phase đang chạy dưới bước `.x` mới, không tạo mã ngoài bảng này.
+3. Thứ tự bắt buộc: thiết kế → mô phỏng (nếu liên quan số liệu) → duyệt → code → báo cáo → (gom QA ở P9.1).
+4. Báo cáo cũ giữ nguyên tên file trong `docs/reports_archive/`; `docs/MILESTONE_DIGEST.md` thêm cột/nhãn Phase.
+5. Cập nhật file này sau mỗi milestone: trạng thái, số test, schema.

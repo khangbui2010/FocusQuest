@@ -1257,6 +1257,7 @@ export function sanitizeImportedBundle(
       ...(typeof s.musicPlayerExpanded === 'boolean'
         ? { musicPlayerExpanded: s.musicPlayerExpanded }
         : {}),
+      ...(s.skyMode === 'clock' || s.skyMode === 'always_day' ? { skyMode: s.skyMode } : {}),
     };
   }
 

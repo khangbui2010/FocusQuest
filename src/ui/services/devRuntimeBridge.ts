@@ -99,3 +99,50 @@ export function getEraAdvanceOverride(): boolean | null {
   const value = activeEraAdvanceOverrideProvider();
   return typeof value === 'boolean' ? value : null;
 }
+
+export type SkyPreviewAction =
+  | { readonly type: 'SET_PHASE'; readonly phase: string | null }
+  | { readonly type: 'ADVANCE_MS'; readonly deltaMs: number }
+  | { readonly type: 'RESET' };
+
+let activeSkyPreviewPhaseProvider: (() => string | null) | null = null;
+let activeSkyClockActionHandler: ((action: SkyPreviewAction) => void) | null = null;
+const skyPreviewListeners = new Set<() => void>();
+
+export function registerSkyPreviewPhaseProvider(provider: (() => string | null) | null): void {
+  activeSkyPreviewPhaseProvider = provider;
+  notifySkyPreviewListeners();
+}
+
+export function getSkyPreviewPhaseOverride(): string | null {
+  if (!activeSkyPreviewPhaseProvider) {
+    return null;
+  }
+  const value = activeSkyPreviewPhaseProvider();
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+export function registerSkyClockActionHandler(
+  handler: ((action: SkyPreviewAction) => void) | null
+): void {
+  activeSkyClockActionHandler = handler;
+}
+
+export function dispatchSkyClockPreviewAction(action: SkyPreviewAction): void {
+  if (activeSkyClockActionHandler) {
+    activeSkyClockActionHandler(action);
+  }
+}
+
+export function subscribeSkyPreviewChanges(listener: () => void): () => void {
+  skyPreviewListeners.add(listener);
+  return () => {
+    skyPreviewListeners.delete(listener);
+  };
+}
+
+export function notifySkyPreviewListeners(): void {
+  for (const listener of skyPreviewListeners) {
+    listener();
+  }
+}

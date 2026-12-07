@@ -1,42 +1,42 @@
 # MILESTONE DIGEST — LỊCH SỬ QUYẾT ĐỊNH & THÔNG SỐ CHỐT (FOCUS QUEST)
 
 > Tài liệu này lưu toàn bộ lịch sử quyết định kỹ thuật, kinh tế và sản phẩm theo trình tự thời gian thực, tách khỏi `PROJECT_STATUS.md` để `PROJECT_STATUS.md` chỉ giữ ảnh chụp trạng thái hiện tại.
-> Mọi thông tin dưới đây trích trực tiếp từ báo cáo nghiệm thu gốc (đã sắp xếp trong `docs/reports/` và `docs/reports_archive/INDEX.md`). Chi tiết không có trong báo cáo nguồn được ghi rõ là *"không xác định từ nguồn"*.
+> Mọi thông tin dưới đây trích trực tiếp từ báo cáo nghiệm thu gốc (đã sắp xếp trong `docs/reports/` và `docs/reports_archive/INDEX.md`), đồng bộ nhãn Phase `[P<phase>.<bước>]` theo [`docs/ROADMAP.md`](./ROADMAP.md). Chi tiết không có trong báo cáo nguồn được ghi rõ là *"không xác định từ nguồn"*.
 
 ---
 
 ## 1. NỀN TẢNG PHASE 1 – PHASE 5B.4.3C
 
-### Phase 1–3 — Core Timer, State Machine, DNR Blocker & Pomodoro Flow
+### [P1–3] Phase 1–3 — Core Timer, State Machine, DNR Blocker & Pomodoro Flow
 - **Ngày:** không xác định từ nguồn | **Tests:** `67` PASS *(lịch sử)* | **Nguồn:** `PROJECT_STATUS.md` lưu trữ (`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`)
 - **Quyết định & Lý do:** Chọn Background Service Worker làm Single Source of Truth và khôi phục thời gian bằng wall-clock timestamps (`startedAt`, `totalPauseMs`) vì MV3 Service Worker bị Chrome suspend sau ~30s; tách DNR blocking (`main_frame` redirect `/blocked.html`, `FOCUS_BLOCK_RULE_BASE_ID = 20000`) khỏi UI.
 - **Con số chốt:** Pause tối đa `2` lần/phiên, `5` phút (`300,000ms`)/lần tự resume (`src/core/session/`).
 - **Trạng thái / Ràng buộc:** Không giữ timer trong RAM; Allowlist rỗng mặc định cho 2 profile mẫu.
 
-### Phase 4 — Popup UI, Allowlist & Daily Stats
+### [P4] Phase 4 — Popup UI, Allowlist & Daily Stats
 - **Ngày:** không xác định từ nguồn | **Tests:** `72` PASS *(lịch sử)* | **Nguồn:** `docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`
 - **Quyết định & Lý do:** Dùng React 19 + Tailwind CSS cho popup `400×600px`, giao tiếp qua `ExtensionClient` message protocol để UI luôn mỏng và không tự cộng thưởng.
 - **Con số chốt:** Base Countdown `1.5C / 5.0XP` mỗi phút; Stopwatch `1.0C / 3.0XP` mỗi phút (ngưỡng `>= 5` phút); Multiplier `×1.0..×2.5` (`<30m..180m+`); XP bậc `L→L+1` cần `L×100` XP (`src/core/reward/`, `src/core/economy/levelSystem.ts`).
 - **Ràng buộc:** Không có nút mở khóa tạm thời ở `blocked.html`.
 
-### Phase 5A — Economy Foundation & Precision
+### [P5.1] Phase 5A — Economy Foundation & Precision
 - **Ngày:** không xác định từ nguồn | **Tests:** `251` PASS *(lịch sử)* | **Nguồn:** `docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`
 - **Quyết định & Lý do:** Chốt lưu trữ số thực IEEE-754 đầy đủ (không cắt/floor non) để tích lũy chính xác các phiên nhỏ có `%` bonus; `CoinBonus` chỉ nhân Coins, XP độc lập tuyệt đối.
 - **Con số chốt:** `Coins = T × R_c × M(T) × (1 + B)`, `XP = T × R_x × M(T)` (`src/core/reward/rewardEngine.ts`).
 - **Ràng buộc:** **Zero Passive Income** (không sinh Coin/XP thụ động).
 
-### Phase 5B.1 – 5B.3.2 — GridMap, Building Catalog v2 & Atomic Coordinator
+### [P5.2] Phase 5B.1 – 5B.3.2 — GridMap, Building Catalog v2 & Atomic Coordinator
 - **Ngày:** không xác định từ nguồn | **Tests:** không xác định từ nguồn | **Nguồn:** `docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`
 - **Quyết định & Lý do:** Dùng `StorageMutex` + rollback compensation quanh `setMultiple` (`executeCivilizationTransaction`) và synchronous `onCommitted` hook để tránh race condition và sai lệch `cachedBonuses`; mô hình ban đầu `20×20` / chunk `10×10` *(về sau đổi ở 4a-2)*.
 - **Con số chốt:** 3 nhóm công trình (`DECORATIVE`, `FOCUS_SUPPORT`, `ECONOMY_EFFECT`); `STORAGE_KEYS.CIVILIZATION = 'fq_civilization'`.
 - **Ràng buộc:** Không để UI tự ghi storage.
 
-### Phase 5B.4.3B — Lifecycle Recovery & Pomodoro Correctness
+### [P5.2] Phase 5B.4.3B — Lifecycle Recovery & Pomodoro Correctness
 - **Ngày:** không xác định từ nguồn | **Tests:** không xác định từ nguồn | **Nguồn:** `docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`
 - **Quyết định & Lý do:** Phân biệt SW restart vs Browser restart vs Extension reload; áp dụng **All-or-Nothing** cho Pomodoro Countdown (ngắt giữa chừng = `0C / 0XP`) và **Incremental** theo interval hoàn thành trọn vẹn cho Pomodoro Stopwatch (vẫn ghi toàn bộ phút thực tế vào Daily Stats).
 - **Trạng thái / Ràng buộc:** Idempotency guard `rewardProcessed = true`, `notificationSent = true` (`src/background/sessionCoordinator.ts`).
 
-### Milestone 5B.4.3C — Civilization-First UI, Sync Docs & Template Cleanup
+### [P5.2] Milestone 5B.4.3C — Civilization-First UI, Sync Docs & Template Cleanup
 - **Ngày:** `2026-11-12` → `2026-11-14` | **Tests:** `371` → `382` PASS | **Nguồn:** `docs/reports_archive/report_plan_5b43c.md` (kế hoạch + bản trùng `report_plan_5b43c_dup.md`), `report_docs_sync_5b43c.md`, `report_5b43c_final.md`, `report_template_cleanup.md`
 - **Quyết định & Lý do:** Chuẩn hóa build MV3 đa entrypoint (`vite.config.ts` với `import.meta.dirname`), thêm 6 UI civilization (`MapGridView`, `BuildingCatalogPanel`, v.v.), gỡ thư viện template dư (`@google/genai`, `express`, `dotenv`, `motion`), khóa nút Upgrade ghi `"Milestone 5C"`.
 - **Con số chốt:** `382/382` tests sau khi đưa `civilizationView.test.ts` vào suite chuẩn (`package.json`).
@@ -46,72 +46,72 @@
 
 ## 2. MILESTONE 5B.5 — UI REDESIGN, I18N, SPRITES, STATS & QUESTS
 
-### Kế hoạch tổng thể Milestone 5B.5
+### [P5.3] Kế hoạch tổng thể Milestone 5B.5
 - **Ngày:** không xác định từ nguồn *(trước `2026-11-13`)* | **Tests:** nền `382` PASS | **Nguồn:** `docs/reports_archive/report_plan_5b5.md`
 - **Quyết định & Lý do:** Triển khai cải tổ UI/UX, i18n, sprite CC0, Quest & Stats **trước Milestone 5C** (Era progression) với chuỗi điều chỉnh `ĐC-1..ĐC-12`.
 - **Ràng buộc:** Không phá vỡ công thức kinh tế và storage hiện hành.
 
-### 5B.5 — Giai đoạn 1a: Nền tảng i18n lõi & Công tắc chuông (`chimeEnabled`)
+### [P5.3] 5B.5 — Giai đoạn 1a: Nền tảng i18n lõi & Công tắc chuông (`chimeEnabled`)
 - **Ngày:** `2026-11-13` | **Tests:** `390` PASS | **Nguồn:** `docs/reports_archive/report_5b5_1a.md`
 - **Quyết định & Lý do:** Xây `src/i18n/` song ngữ EN/VI (Node test fallback `'en'`); dùng `chimeEnabled?: boolean` (`undefined` = bật) thay cho `soundEnabled` deprecated.
 - **Con số chốt:** Message mới `SET_LANGUAGE`, `SET_CHIME_ENABLED` (`src/types/messages.ts`).
 - **Ràng buộc:** Chưa làm `blocked.html` hay `_locales` (để cho 1b).
 
-### 5B.5 — Giai đoạn 5a: 3 Tab đáy, Header gọn & Home Bản đồ
+### [P5.3] 5B.5 — Giai đoạn 5a: 3 Tab đáy, Header gọn & Home Bản đồ
 - **Ngày:** `2026-11-14` | **Tests:** `396` PASS | **Nguồn:** `docs/reports_archive/report_5b5_5a.md`
 - **Quyết định & Lý do:** Đặt Home mặc định là màn Bản đồ văn minh (`CivilizationScreen`), gom điều hướng xuống thanh đáy (lúc này 3 tab `Quest | Start Focus | Stats`, giữ chỗ `"Coming soon"` cho Quest/Awards).
 - **Con số chốt:** Header 2 hàng gồm Era badge, Coins, `Lv. X`, `?`, `EN|VI`, khiên profile.
 - **Ràng buộc:** Giữ nguyên logic đặt/gỡ công trình.
 
-### 5B.5 — Giai đoạn 5b: Start Focus & `ProfileBottomSheet`
+### [P5.3] 5B.5 — Giai đoạn 5b: Start Focus & `ProfileBottomSheet`
 - **Ngày:** `2026-11-14` | **Tests:** `411` PASS | **Nguồn:** `docs/reports_archive/report_5b5_5b.md`
 - **Quyết định & Lý do:** Thay `ProfileAllowlistView` bằng `ProfileBottomSheet` ngay trên luồng Focus, đổi thuật ngữ thành `Focus Session`, chuyển `package.json` test sang glob `__tests__/ui/*.test.ts`.
 - **Con số chốt:** Preset `15m / 25m / 45m / 60m` (`DurationPresetChips.tsx`), khóa đổi profile khi `RUNNING`/`PAUSED`.
 - **Ràng buộc:** Chưa đổi màn hình đang chạy `STATE 2`.
 
-### 5B.5 — Giai đoạn 5b-2 & 5b-3: Màn hình Đang Tập trung & Vá 3 lỗi
+### [P5.3] 5B.5 — Giai đoạn 5b-2 & 5b-3: Màn hình Đang Tập trung & Vá 3 lỗi
 - **Ngày:** `2026-11-14` | **Tests:** `425` → `433` PASS | **Nguồn:** `docs/reports_archive/report_5b5_5b2.md`, `report_5b5_5b3.md`
 - **Quyết định & Lý do:** Thêm `FocusSceneArea.tsx` + `running-control-card` 3 hàng, tách `src/i18n/locale.ts` để giảm shared chunk xuống `21.97 kB`, tách `sessionActions.ts` sửa `onSkipBreak` và sửa hiển thị thưởng Pomodoro Countdown ở simulator.
 - **Con số chốt:** `<svg>` khung `viewBox="0 0 360 220"` phủ 100% vùng cảnh.
 - **Ràng buộc:** Giữ tương thích tạm `sr-only` cho tới Giai đoạn 6.
 
-### 5B.5 — Giai đoạn 4a & Sync `PROJECT_STATUS`
+### [P5.4] 5B.5 — Giai đoạn 4a & Sync `PROJECT_STATUS`
 - **Ngày:** `2026-11-14` / `2026-11-15 (UTC)` | **Tests:** `445` PASS | **Nguồn:** `docs/reports_archive/report_5b5_4a.md`, `report_status_sync_4a.md`
 - **Quyết định & Lý do:** Giải nén CC0 Kenney Tiny Town & Tiny Dungeon vào `public/assets/sprites/`, dùng SVG `PixelSprite` (gom RLE `<rect>`) và `TileImage` cắt sheet `192×176` thay cho ô màu trơn, mở `#sprites` gallery chỉ ở Web Preview.
 - **Con số chốt:** Bảng màu `26` hex Tiny Town, `6` ma trận công trình Stone Age (`src/ui/components/civilization/spriteData.ts`).
 - **Ràng buộc:** Miễn phí quyền mới, giữ fallback Lucide.
 
-### 5B.5 — Giai đoạn 4a-2 (V1 & V2 ĐC-12): Bản đồ `8×8`, Chunk `4×4` & Tán lá
+### [P5.4] 5B.5 — Giai đoạn 4a-2 (V1 & V2 ĐC-12): Bản đồ `8×8`, Chunk `4×4` & Tán lá
 - **Ngày:** `2026-11-14` / `2026-11-15 (UTC)` | **Tests:** `456` → `455` PASS | **Nguồn:** `docs/reports_archive/report_5b5_4a2_v1.md`, `report_5b5_4a2_v2.md`
 - **Quyết định & Lý do:** Chuyển bản đồ khởi đầu từ `20×20` (`10×10` chunk) xuống **`8×8`** (`2×2` chunk **`4×4`** = `64` ô) cho hợp mật độ công trình Stone; gỡ cây khỏi state game (`TerrainFeature`), đưa 100% cảnh quan & rừng tối sang lớp UI xác định `terrainDecor.ts` (`TERRAIN_DECOR_SEED = 5202402`) để tránh va chạm dữ liệu.
 - **Con số chốt:** `INITIAL_GRID_WIDTH/HEIGHT = 8`, `CHUNK_WIDTH/HEIGHT = 4`, `INITIAL_TOTAL_CELLS = 64`, `CELL_SIZE = 32` (`src/core/civilization/constants.ts`).
 - **Ràng buộc:** State `10×10` cũ bị `sanitizeCivilizationState` seed lại `8×8`.
 
-### Milestone 5B.6a — Kinh tế mở rộng đất & Chọn chunk liền kề
+### [P5.4] Milestone 5B.6a — Kinh tế mở rộng đất & Chọn chunk liền kề
 - **Ngày:** `2026-11-14` / `2026-11-15 (UTC)` | **Tests:** `467` PASS | **Nguồn:** `docs/reports_archive/report_5b6a.md`
 - **Quyết định & Lý do:** Bỏ `ExpansionDirection`, cho mở chunk `4×4` liền kề theo tọa độ `origin` (hỗ trợ âm); dùng công thức tăng giá tích lũy + cổng Player Level để chống mua tràn bản đồ sớm *(về sau công thức chi phí đổi sang cấp số cộng ở 5E-1)*.
 - **Con số chốt:** *(Lúc 5B.6a)* `LAND_EXPANSION_BASE_COST = 60`, `requiredLevel = k + 2` (`src/core/civilization/landExpansion.ts`).
 - **Ràng buộc:** Mở đất độc lập với Multiplier & CoinBonus; không reset khi đổi Era.
 
-### Lô 5 Chặng A → E (4b, 5B.6b, 5-tab Navbar, 1b)
+### [P5.3–5.4] Lô 5 Chặng A → E (4b, 5B.6b, 5-tab Navbar, 1b)
 - **Ngày:** `2026-11-16` *(theo `PROJECT_STATUS.md`)* | **Tests:** `483` PASS | **Nguồn:** `docs/reports_archive/report_batch_a_to_e.md`
 - **Quyết định & Lý do:** Sửa tương thích Node/Windows (`isNodeRuntime`, `fs.rmSync`), chuẩn hóa rừng chunk `4×4` + animation rìu chém `127` + rung `1150ms` (`5B.6b`), mở rộng `Navbar` lên **5 tab** (`Quests | Focus | Map | Awards | Stats`), hoàn thiện cảnh trại `4b` (3 nhân vật Tiny Dungeon `86/88/100`), CSP `blocked.js`, `_locales` và từ điển `352` khóa EN/VI (`1b` — **ĐÃ DUYỆT trên Chrome thật**).
 - **Con số chốt:** `EXPANSION_AXE_TILE_INDEX = 127`, `680ms` lộ đất / `340ms` rung / `1150ms` tổng (`src/ui/components/civilization/expansionReveal.ts`).
 - **Ràng buộc:** Không thêm host/permission mới trong `manifest.json`.
 
-### Milestone 5B.6a-fix & 5B.5 — Giai đoạn 4a-3: Sửa `npm install`, Flaky Test & Rừng 6 mẫu `M1–M6`
+### [P5.4] Milestone 5B.6a-fix & 5B.5 — Giai đoạn 4a-3: Sửa `npm install`, Flaky Test & Rừng 6 mẫu `M1–M6`
 - **Ngày:** `2026-11-16` | **Tests:** `483` → `485` PASS | **Nguồn:** `docs/reports_archive/report_5b6a_fix.md`, `report_5b5_4a3.md`
 - **Quyết định & Lý do:** Nâng `esbuild` lên `^0.28.0` sửa ERESOLVE; đổi assertion `>` thành `>=` ở `pomodoroAlarmValidation.test.ts:268` vì in-memory timestamp trùng ms; sửa `TileImage.tsx` (không xuất song song `relative` + `absolute`), ghép cây rừng vùng khóa theo 6 mẫu `M1–M6` hạ mật độ xuống `~31.6–31.8%` dùng bụi `5` làm filler duy nhất.
 - **Con số chốt:** `LOCKED_FOREST_OVERLAY_OPACITY = 0.44` (`terrainDecor.ts`).
 - **Ràng buộc:** Không chạm logic `GridMap` hay schema.
 
-### Kế hoạch & Milestone LOFI (`LOFI-1`, `LOFI-2` v1 & v2)
+### [P5.5] Kế hoạch & Milestone LOFI (`LOFI-1`, `LOFI-2` v1 & v2)
 - **Ngày:** `2026-11-16` → `2026-11-17` | **Tests:** `490` (nền 4b) → `515` → `527` → `530` PASS | **Nguồn:** `docs/reports_archive/report_plan_music_player.md`, `report_lofi1.md`, `report_lofi2_v1.md`, `report_lofi2.md`
 - **Quyết định & Lý do:** Kế hoạch ban đầu dự kiến đóng gói MP3 cục bộ (`report_plan_music_player.md`), nhưng ở `LOFI-1` **đổi sang stream HTTPS online** từ `FocusQuest-LOFI-archive` qua Chrome Offscreen Document (`Chrome >= 116`) để `dist/` giữ `0` file audio; lưu `positionSec` mỗi `5s` thay cho silent-audio keepalive; đến `LOFI-2` khóa mini-player chỉ hiện khi phiên `RUNNING`/`PAUSED`, bỏ checkbox auto-stop/play-during-break (nhạc dừng hẳn khi kết thúc phiên, không tự phát khi start, Pause/Break không ngắt nhạc), chuyển trời `FocusSceneArea` sang ban ngày sáng.
 - **Con số chốt:** `minimum_chrome_version: "116"`, cache catalog TTL `6h`, `max 200` tracks, SPDX whitelist (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-SA-3.0`, `CC-BY-SA-4.0`).
 - **Trạng thái / Ràng buộc:** `LOFI-1/1b/2` **ĐÃ DUYỆT trên Chrome thật**; gọi LOFI hooks ngoài `StorageMutex`; `0` audio trong `public/` & `dist/`.
 
-### Milestone UX — Giai đoạn `UX-1`, `UX-2`, `UX-3`, `UX-4`
+### [P5.6] Milestone UX — Giai đoạn `UX-1`, `UX-2`, `UX-3`, `UX-4`
 - **Ngày:** `2026-11-17` → `2026-11-18` | **Tests:** `531` (`UX-1`) → `551` (`UX-2`) → `554` (`UX-3`) → `561` (`UX-4`) PASS | **Nguồn:** `docs/reports_archive/report_ux1.md`, `report_ux2.md`, `report_ux3.md`, `report_ux4.md`
 - **Quyết định & Lý do:**
   - `UX-1`: `isInFocusSession` thuần theo snapshot, ẩn `Navbar` khi trong phiên, thay nút kết thúc bằng `Exit`/`Thoát` gọi `RESET_SESSION`, chọn profile 1 chạm.
@@ -120,7 +120,7 @@
   - `UX-4`: Tạo `getSessionRewardPreview` dùng chung cho 4 trạng thái UI, hàm `formatRewardAmount` half-up max 2 chữ số thập phân (chuỗi thuần), tách `notificationFormatter.ts` khỏi `ui/`.
 - **Trạng thái / Ràng buộc:** Toàn bộ `UX-1..UX-4` **ĐÃ DUYỆT trên Chrome thật**; 0 thay đổi công thức `RewardEngine` hay lưu trữ IEEE-754.
 
-### 5B.5 — Giai đoạn 3 (`Stats Engine` & `StatsBarChart`), 2a (`Pure Quest Engine`), `UX-5`, `2b`, `5c`, `6+7` (Đóng 5B.5)
+### [P5.3 / P5.6] 5B.5 — Giai đoạn 3 (`Stats Engine` & `StatsBarChart`), 2a (`Pure Quest Engine`), `UX-5`, `2b`, `5c`, `6+7` (Đóng 5B.5)
 - **Ngày:** `2026-11-18` → `2026-11-19` | **Tests:** `545` (`3`) → `574` (`2a`) → `579` (`UX-5`) → `595` (`2b`) → `604` (`5c`, +bản trùng `report_5b5_5c_dup.md`) → `605` (`6+7`) PASS | **Nguồn:** `docs/reports_archive/report_5b5_3.md`, `report_5b5_2a.md`, `report_ux5.md`, `report_5b5_2b.md`, `report_5b5_5c.md`, `report_5b5_6_7.md`
 - **Quyết định & Lý do:**
   - `Giai đoạn 3`: Số học lịch Gregory thuần (hỗ trợ 29/02, neo ngày địa phương) + `<StatsBarChart>` SVG thuần không cài lib chart.
@@ -130,7 +130,7 @@
 - **Con số chốt:** Cap Quest bất biến: **Daily `40C · 100XP`**, **Weekly `150C · 370XP`** (`src/core/quests/questCatalog.ts`).
 - **Trạng thái:** Toàn bộ **Milestone 5B.5 (`1a..7`) & `UX-5` ĐÃ DUYỆT trên Chrome thật & ĐÓNG CHÍNH THỨC**.
 
-### Milestone `UX-6` & `UX-5.1`
+### [P5.6] Milestone `UX-6` & `UX-5.1`
 - **Ngày:** `2026-11-19` → `2026-11-20` | **Tests:** `609` (`UX-6`) → `614` (`UX-5.1`) PASS | **Nguồn:** `docs/reports_archive/report_ux6.md`, `report_ux51.md`
 - **Quyết định & Lý do:** `UX-6` thêm `finalFocusMinutes?` tùy chọn trên `SessionSnapshot` và `getFrozenSessionFocusMinutes` để đóng băng số phút/thưởng màn kết thúc khi máy sleep trước khi bấm `Exit`; `UX-5.1` giữ nguyên pan/zoom khi vào Expansion Mode, trượt camera mượt `600ms` (`easeInOutCubic`) tới chunk và bù độ lệch world sau mở đất về Tây/Bắc.
 - **Trạng thái / Ràng buộc:** `UX-6` & `UX-5.1` **ĐÃ DUYỆT trên Chrome thật**; 0 thay đổi schema v3 hoặc công thức thưởng.
@@ -139,46 +139,46 @@
 
 ## 3. MILESTONE 5C-1, VILLAGER V1–V5.2, CLEANUP-1, 5D & 5E (CHƯA QA CHROME THẬT)
 
-### Milestone 5C — Giai đoạn 5C-1: Nâng cấp, Hoàn tiền 50% & Build Limit
+### [P5.7] Milestone 5C — Giai đoạn 5C-1: Nâng cấp, Hoàn tiền 50% & Build Limit
 - **Ngày:** `2026-11-20` | **Tests:** `625` PASS | **Nguồn:** `docs/reports_archive/report_5c1.md`
 - **Quyết định & Lý do:** Mở `UPGRADE_BUILDING` (với khóa lạc quan `expectedLevel`) cho nhóm `ECONOMY_EFFECT` (`maxLevel = 5`, Level gate `minPlayerLevel + L`), hoàn tiền phá dỡ `50%`, và giới hạn `MAX_ECONOMY_EFFECT_BUILDINGS = 4` mỗi loại để chặn spam vô hạn.
 - **Con số chốt:** `BUILDING_DEMOLISH_REFUND_RATE = 0.5`, `MAX_ECONOMY_EFFECT_BUILDINGS = 4`, `543` khóa EN/VI, `107` ErrorCodes (`src/core/civilization/constants.ts`, `buildingUpgrade.ts`).
 - **Trạng thái:** Hoàn tất, chưa QA trên Chrome thật.
 
-### Milestone Villager V1–V5 (gồm V2 revert theo V2-E & V3/V4/V5)
+### [P5.8] Milestone Villager V1–V5 (gồm V2 revert theo V2-E & V3/V4/V5)
 - **Ngày:** `2026-11-22` *(V1 revert ngày không xác định từ nguồn)* | **Tests:** `632` (V1/revert) → `650` (V2) → `658` (V3) → `664` (V4) → `683/692` (`107/107` V5) | **Nguồn:** `docs/reports_archive/report_villager_v1.md`, `report_villager_v2.md`, `report_villager_v3.md`, `report_villager_v4.md`, `report_villager_v5.md`
 - **Quyết định & Lý do:** V1 tích hợp 3 sprite `64×64` (`elder`, `crafter`, `woodworker`), V2 từng dừng revert theo nguyên tắc allowlist V2-E rồi triển khai lại hoàn chỉnh với **`stone_age_study_cave` (`3×3`, `48×48`, `MAX_VILLAGE_CAVES = 1`, `Lv.1..5` chứa `2..10` dân, chặn phá khi còn dân `CIV_CAVE_HAS_VILLAGERS`)** + Schema **v4** (`v4_villagersSchema.ts`); V3 thêm đi lại thuần UI trong RAM (`BFS <= 12` bước, interval `700ms`, không ghi storage); V4/V5 triển khai buff vai trò (`Crafter`, `Woodworker`, `Elder`, `Complete Tribe`) & cân bằng lần 1 (`V5`).
 - **Con số chốt:** `CURRENT_SCHEMA_VERSION = 4` (`v4_villagersSchema.ts`). *(Hằng số kinh tế V5 được thay bởi V5.2 ngay sau CLEANUP-1).*
 
-### Milestone CLEANUP-1 — Xanh toàn Repo & Rào chắn Tĩnh i18n
+### [P5.8] Milestone CLEANUP-1 — Xanh toàn Repo & Rào chắn Tĩnh i18n
 - **Ngày:** `2026-11-22` | **Tests:** `693` PASS (`0` fail) | **Nguồn:** `docs/reports_archive/report_cleanup1.md`
 - **Quyết định & Lý do:** Sửa `9` test fail pre-existing + lỗi TS `header.levelShort` + chuỗi hardcode `Lv.{inst.level}` từ 5C-1 + placeholder lặp ở V2; bổ sung **`i18n Static Key-Usage Guard`** (`__tests__/ui/i18nStaticGuard.test.ts`) ép parity EN/VI mọi `t(...)` và đặt kỷ luật `lint = 0`, `test = 100% PASS` cho mọi mốc sau.
 - **Con số chốt:** `582 / 582` khóa EN/VI parity.
 
-### Milestone Villager V5.2 — Tái cân bằng Nhịp độ Stone Age & Điều kiện Bronze
+### [P5.8] Milestone Villager V5.2 — Tái cân bằng Nhịp độ Stone Age & Điều kiện Bronze
 - **Ngày:** `2026-11-23` | **Tests:** `693` PASS | **Nguồn:** `docs/reports_archive/report_villager_v5_2.md`
 - **Quyết định & Lý do:** Hạ ~×0.5 `baseCost` Stone và giá tuyển dân `25 × 1.35^n` để người chơi đạt điều kiện Stone → Bronze trong `~5–7 ngày` (3h/d) hoặc `~2 tuần` (1–2h/d) thay vì quá lâu ở V5; tăng buff để việc tuyển đủ 3 vai trò rút ngắn `1–3` ngày.
 - **Con số chốt (`buildingCatalog.ts`, `constants.ts`, `villagerBuffs.ts`, `eraRules.ts`):** `Campfire 4`, `Totem 8`, `Cave 12 (×1.75)`, `Elder's Hut 20`, `Foraging 15 (×1.6)`, `Granary 30 (×1.8)`; tuyển dân `round(25 × 1.35^n)`; `Crafter +5%/max +40%`, `Elder -6%/max -30%`, `Woodworker -5%/max -40%`, `Complete Tribe +10%` → trần Stone `+150%`; điều kiện Bronze (`chưa bật`): `500m`, `Lv.9`, `500C`, `3` mở đất, đủ `3` vai trò, sàn công trình (`3,907 + 500 = 4,407C`); `entryFloor = 5`.
 - **Trạng thái / Ràng buộc:** `era = 'STONE_AGE'`, giữ nguyên không kích hoạt chuyển Era.
 
-### Milestone 5D-1 — Quest Pool 19 Nhiệm vụ theo 3 Khe & Schema v5
+### [P5.9] Milestone 5D-1 — Quest Pool 19 Nhiệm vụ theo 3 Khe & Schema v5
 - **Ngày:** `2026-11-23` | **Tests:** `698` PASS | **Nguồn:** `docs/reports_archive/report_5d1.md`
 - **Quyết định & Lý do:** Nâng cấp `QuestEngine` lên pool **19 nhiệm vụ** (Daily `9` = 3/khe; Weekly `10` = 3+3+4) chọn xác định bằng FNV-1a + Murmur3 (`0` reroll tay, không lặp kỳ trước); đổi `daily_two_sessions_30` sang `daily_deep_hour` (`>=60m`) để hồ sơ `1×60m`/ngày qua 100% Khe A & B, gắn nhãn `Hard` cho `weekly_tenacity_10`.
 - **Con số chốt:** `CURRENT_SCHEMA_VERSION = 5`, `CURRENT_QUEST_STATE_VERSION = 2` (`v5_questPoolSchema.ts`); `616 / 616` khóa EN/VI; giữ nguyên trần `40C/100XP` Daily & `150C/370XP` Weekly.
 
-### Milestone 5E-1, 5E-1b, 5E-1c — Công việc Xây dựng theo Đội dân làng, Schema v6 & Hàng rào Công trường
+### [P5.10] Milestone 5E-1, 5E-1b, 5E-1c — Công việc Xây dựng theo Đội dân làng, Schema v6 & Hàng rào Công trường
 - **Ngày:** `2026-11-25` | **Tests:** `715` (`5E-1`) → `712` (`5E-1b`) → `715` (`5E-1c`) PASS | **Nguồn:** `docs/reports_archive/report_5e1.md`, `report_5e1b.md`, `report_5e1c.md`
 - **Quyết định & Lý do:**
   - `5E-1`: Đưa xây dựng/nâng cấp/mở đất vào hàng đợi FIFO (`MAX_ACTIVE_CONSTRUCTION_JOBS = 4`) tiến triển **chỉ bằng giây Focus hoàn thành** (`Zero Passive Income`); thêm **Founder Villager** miễn phí (`SELECT_FOUNDER`, 0 chỗ Hang) để giải quyết bế tắc `0` thợ đầu game; đổi mở đất sang **cấp số cộng bậc thang** (`30, 40, ..., k=20 -> 355`); đổi tên hiển thị Cave → **`Rock Shelter` / `Hang trú ẩn`**.
   - `5E-1b & 5E-1c`: Thêm giàn gỗ nâng cấp `.fq-construction-scaffold`, đồng hồ `clock_tiles_16.png`, chiếu `1s` UI (`projectJobs`), và `ConstructionFence` 4 cọc gỗ viền rìa trong suốt để lộ sprite 4 giai đoạn bên trong.
 - **Con số chốt (`jobs.ts`, `v6_constructionJobsSchema.ts`, `landExpansion.ts`):** `CURRENT_SCHEMA_VERSION = 6`; hủy việc hoàn `100%` chưa chạy / `50%` đã chạy (hủy nối tầng upgrade trên cùng công trình); `122` ErrorCodes; `666` khóa EN/VI.
 
-### Milestone 5E-2 & 5E-2b — Dọn Map, Giao việc Trước phiên, Cảnh Focus `1–4` Ô & GOD MODE Dev-Only
+### [P5.10] Milestone 5E-2 & 5E-2b — Dọn Map, Giao việc Trước phiên, Cảnh Focus `1–4` Ô & GOD MODE Dev-Only
 - **Ngày:** `2026-11-25` | **Tests:** `725` (`5E-2`) → `738` (`5E-2b`) PASS | **Nguồn:** `docs/reports_archive/report_5e2.md`, `report_5e2b.md` (cộng bản trùng `report_5e2b_dup.md`)
 - **Quyết định & Lý do:** Gỡ dụng cụ lơ lửng khỏi Map về `FocusSceneArea` (chỉ vung khi đang Focus & không reduced-motion); thêm thẻ `Giao việc` (`assignedJobIds`, `autoContinueJobs`, `validateSessionJobAssignment`) trước phiên để ưu tiên job thay cho FIFO cứng; ở `5E-2b` chuẩn hóa tỉ lệ dân `1` ô = `32px` + cầm công cụ trên tay (`civilizationScale.ts`) và tách toàn bộ `GOD MODE (dev)` vào `src/dev/` để Vite production build strip `100%` (`0 B` trong `dist/`).
 - **Con số chốt:** `128` ErrorCodes (`6` mã `SESSION_*`); `689` khóa EN/VI; `vite.config.ts` ép `NODE_ENV = 'production'` khi build chuẩn.
 
-### Milestone 5D-2 + 5E-3 (Gộp) — Hệ thống `Awards` Thật, Schema v7 & Hoạt ảnh Dân vào Hang
+### [P5.11] Milestone 5D-2 + 5E-3 (Gộp) — Hệ thống `Awards` Thật, Schema v7 & Hoạt ảnh Dân vào Hang
 - **Ngày:** `2026-11-26` | **Tests:** `768` PASS | **Nguồn:** `docs/reports_archive/report_5d2_5e3.md`
 - **Quyết định & Lý do:** Thay `"Coming soon"` tab Awards bằng **`13` thành tựu Stone Age** (nhiều bậc `Lv.1..Lv.5` + `2` đơn bậc `Achieved`, mở khóa một chiều vĩnh viễn, **`0` Coins / `0` XP / `0` thu nhập thụ động**, backfill `seen: true` qua Schema v7); sửa `Builder` chỉ tăng khi xây hoàn thành và chặn spam công trình rẻ bằng cap `Campfire <= 3`, `Totem <= 3`, `Elder's Hut <= 2` (`17` nhà tổng >= ngưỡng `Lv.5 = 15`); `5E-3` thêm hoạt ảnh dân mới tuyển đi vào cửa Hang (`<= 3000ms`, `<= 3` luồng, offscreen guard, `0` ghi storage).
 - **Con số chốt (`awardsCatalog.ts`, `constants.ts`, `v7_awardsSchema.ts`):** `CURRENT_SCHEMA_VERSION = 7`; `MAX_CAMPFIRE_BUILDINGS = 3`, `MAX_TOTEM_BUILDINGS = 3`, `MAX_ELDER_HUT_BUILDINGS = 2`; `player_level` `3/5/10/15/20`, `builder` `1/3/6/10/15`; `131` ErrorCodes; `756` khóa EN/VI.
@@ -188,62 +188,62 @@
 
 ## 4. MILESTONE 5G, 5C-2, 5C-3, 5G-2 & ERA-2 (CHUỖI TÍCH HỢP ERA & ASSET)
 
-### Milestone 5G — Tích hợp Bộ Asset theo Era & Đổi tên Totem
+### [P5.12] Milestone 5G — Tích hợp Bộ Asset theo Era & Đổi tên Totem
 - **Ngày:** `2026-11-26` | **Tests:** `775` PASS | **Nguồn:** `docs/reports_archive/report_5g.md`
 - **Quyết định & Lý do:** Tích hợp asset Era (`tool_skins_16.png` 4×3, 3 dân Bronze `smith`/`merchant`/`mason`, 10 công trình Bronze đầu tiên) ở chế độ **cô lập chỉ xem/hiển thị** mà chưa kích hoạt luật Bronze Age; đổi tên `stone_age_totem` → **`Standing Stone` / `Đá dựng`**.
 - **Con số chốt:** `public/assets/sprites/era/tool_skins_16.png`, `EraToolTileIcon` (`TileImage.tsx`), `0` thay đổi luật chơi/kinh tế/schema `v7`, `civilization.era` vẫn `'STONE_AGE'`.
 
-### Milestone 5C-2b — Thiết kế & Mô phỏng Cân bằng Bronze Age
+### [P6.1] Milestone 5C-2b — Thiết kế & Mô phỏng Cân bằng Bronze Age
 - **Ngày:** `2026-11-27` | **Tests:** `771` *(ghi nhận trong báo cáo; nguyên nhân giảm nhẹ từ `775`: không xác định chi tiết từ nguồn — có thể do cách chạy/đếm trước/sau 5G)* | **Nguồn:** `docs/reports_archive/report_5c2b.md`
 - **Quyết định & Lý do:** Lập đặc tả `docs/BRONZE_AGE_DESIGN.md` & simulator `scripts/simulateBronzeAge.ts` cho 10 công trình Bronze + 3 dân làng Bronze + trần `+250%` trước khi viết code `src/`.
 - **Con số chốt:** Đặt mục tiêu Bronze tổng ~`108` ô, `5` câu hỏi mở để chủ dự án chốt ở `5C-2a`/`5C-2c`.
 
-### Milestone 5C-2a — Engine & UI Chuyển Era `Stone → Bronze` (Công tắc TẮT)
+### [P6.1] Milestone 5C-2a — Engine & UI Chuyển Era `Stone → Bronze` (Công tắc TẮT)
 - **Ngày:** `2026-11-28` | **Tests:** `780` PASS | **Nguồn:** `docs/reports_archive/report_5c2a.md`
 - **Quyết định & Lý do:** Tạo công tắc **`ERA_ADVANCE_ENABLED = false`** khóa mặc định để chuẩn bị cơ chế chuyển Era an toàn cho bản production; giao dịch `ADVANCE_ERA` ghi nguyên tử đúng `['fq_civilization', 'fq_economy']` (`skipAwardsEvaluation: true`) dưới `StorageMutex`.
 - **Con số chốt (`eraRules.ts`, `constants.ts`):** `ERA_ADVANCE_ENABLED = false`, `136` ErrorCodes, `790` khóa EN/VI.
 
-### Milestone 5C-2c-1, 5C-2c-1b, 5C-2c-1c — Tích hợp 10 Công trình Bronze, Hardening & Đối soát Số liệu
+### [P6.2] Milestone 5C-2c-1, 5C-2c-1b, 5C-2c-1c — Tích hợp 10 Công trình Bronze, Hardening & Đối soát Số liệu
 - **Ngày:** `2026-11-28` → `2026-11-30` | **Tests:** `789` (`5C-2c-1`) → `805` (`5C-2c-1b`) → `808` (`5C-2c-1c`) PASS | **Nguồn:** `docs/reports_archive/report_5c2c1.md`, `report_5c2c1b.md`, `docs/reports_archive/report_5c2c1c.md`
 - **Quyết định & Lý do:** Tích hợp 10 công trình Bronze (`2` Decorative + `3` Focus Support incl. `bronze_longhouse`, `bronze_scribe_hall`, `bronze_town_hall` preset `[75,90,120]` + `5` Economy tới `Lv.10`), vá sai số tổng công trình Bronze trong doc (`16 → 17` công trình / `108` ô) và tổng phí tuyển 10 dân Stone (`1,365C` `n=0..9` / `1,843C` có Founder `n=1..10`), đồng bộ `docs/design_numbers.json` bằng test tự động `designNumbersSync5c2c1c.test.ts` và lập `docs/test_inventory.md`.
 - **Con số chốt:** Trần `CoinBonus` theo Era (`+150%` Stone / `+250%` Bronze+ trong `eraRules.ts`); `139` ErrorCodes; `837` khóa EN/VI; `ERA_ADVANCE_ENABLED = false`.
 
-### Milestone 5C-2c-2 — Dân làng Bronze Age & Chốt `entryFloor` Phương án A
+### [P6.2] Milestone 5C-2c-2 — Dân làng Bronze Age & Chốt `entryFloor` Phương án A
 - **Ngày:** `2026-11-30` | **Tests:** `815` PASS | **Nguồn:** `docs/reports_archive/report_5c2c2.md`
 - **Quyết định & Lý do:**
   - Chọn **Phương án A (`A_preserve_actual_level`)** cho `entryFloor`: giữ nguyên cấp thực tế công trình cũ khi sang Era thay vì nâng miễn phí hoặc khóa cứng, để bảo toàn công bằng đầu tư và đơn giản migration.
   - Tách riêng `bronzeVillagers?: readonly BronzeVillager[]` tuyển tại `bronze_longhouse` (`2×Lv`, `120×1.28^n`, max `10`, `maxPerRole = 4`, tổng thợ `21`), buff không chồng lấn (`Smith` `-5%..-20%` `place` cost, `Merchant` `+5%..+20%` `CoinBonus`, `Mason` `-5%..-20%` thời gian `place/upgrade` sàn `60s`, `Bronze Guild +10%`).
 - **Con số chốt:** `144` ErrorCodes, `862` khóa EN/VI, `CURRENT_SCHEMA_VERSION = 7`, `ERA_ADVANCE_ENABLED = false`.
 
-### Milestone 5C-2c-3 — Hoàn thiện Chuyển Era `Stone → Bronze`, Web Preview & Nghiệm thu 5C
+### [P6.2] Milestone 5C-2c-3 — Hoàn thiện Chuyển Era `Stone → Bronze`, Web Preview & Nghiệm thu 5C
 - **Ngày:** `2026-11-30` | **Tests:** `828` PASS | **Nguồn:** `docs/reports_archive/report_5c2c3.md`
 - **Quyết định & Lý do:** Gia cố `LevelSystem.calculateLevel` theo nghiệm đóng O(1); thêm `.fq-era-celebrate` (tôn trọng `prefers-reduced-motion`) và công cụ xem thử `era_ready`, `bronze_started`, `Preview Era Switch` (`DEV_SET_ERA_ADVANCE_OVERRIDE`) cô lập trong `src/dev/` để QA trên Web Preview mà không cần bật cờ thật ở production.
 - **Trạng thái:** `ERA_ADVANCE_ENABLED = false` mặc định; `0 B` dev code trong `dist/` (`34` tệp, `1,432,735 B`).
 
-### Milestone 5C-3 — Era Advance Readiness (B) & Thiết kế/Triển khai Iron Age (C)
+### [P6.3] Milestone 5C-3 — Era Advance Readiness (B) & Thiết kế/Triển khai Iron Age (C)
 - **Ngày:** `2026-12-01` | **Tests:** `843` PASS (`136` tệp) | **Nguồn:** `docs/reports_archive/report_5c3.md`
 - **Quyết định & Lý do:**
   - **Phần B (Readiness):** Gắn biến build-time `__FQ_ERA_ADVANCE_ENABLED__` (`vite.config.ts`) từ `VITE_ERA_ADVANCE === 'true'` (`false` mặc định ở production), chứng minh **"Đường lui"** an toàn (tắt cờ không tụt Era hay hỏng save `BRONZE_AGE`/`IRON_AGE`), phát hành `docs/QA_ERA_ADVANCE.md` & `docs/RELEASE_ERA_ADVANCE.md`.
   - **Phần C (Iron Age):** Bổ sung `10` công trình Iron (`5` Economy tới `Lv.15`, `iron_hall` chứa `10` dân Iron, `iron_chronicle_archive` mở `Iron Mastery`, `iron_senate` preset `60/90m`), `3` dân Iron (`metallurgist` `-5%..-20%` phí tuyển mọi Era, `broker` `+5%..+20%` CoinBonus, `architect` `-5%..-20%` thời gian mở đất sàn `60s`, `Iron Guild +10%`, tuyển `200×1.20^n`, tổng thợ `31`), **`5` thành tựu Iron (`18` tổng)**, chia trần `CoinBonus` theo 3 Era **`+150% / +250% / +350%`** để giữ động lực nâng cấp qua từng kỷ nguyên mà không lạm phát quá mức, và dùng filter `hue-rotate(195deg)` cho dân Iron (`0` PNG mới).
 - **Con số chốt (`design_iron_age.md`, `design_numbers.json`, `eraRules.ts`):** `BRONZE_TO_IRON_ADVANCE_REQUIREMENTS` (`2,000C`, `Lv.27`, `3,600m`, `8` exp, `10` Bronze, `6` roles); `upgradeCap = 15`; `941` khóa EN/VI; `149` ErrorCodes; `ERA_ADVANCE_ENABLED = false`.
 
-### Milestone 5G-2 — Thay Bộ Asset Bronze Age (Cận Đông) & Dân làng Stone Age Đồng bộ Phong cách
+### [P6.4] Milestone 5G-2 — Thay Bộ Asset Bronze Age (Cận Đông) & Dân làng Stone Age Đồng bộ Phong cách
 - **Ngày:** `2026-12-01` | **Tests:** `847` PASS (`137` tệp) | **Nguồn:** `docs/reports_archive/report_5g2.md`
 - **Quyết định & Lý do:** Tích hợp nguyên vẹn gói vẽ tay Cận Đông gạch bùn thay cho bộ nhà trung cổ trong `bronzeSpriteData.ts` (`reusedTiles: []`) + `bronzeConstructionSpriteData.ts`, cập nhật hàng 1 `tool_skins_16.png` (khóa SHA-256 hàng 0 & 2), và thay 6 sheet dân `64×64` (`elder`, `crafter`, `woodworker`, `smith`, `merchant`, `mason`) với góc nhìn nghiêng `walk_right` lật chính xác sang `walk_left`.
 - **Con số chốt:** `eraAssets5g2.test.ts` (`+4` tests); `dist/` `34` tệp (`1,510,733 B`); `ERA_ADVANCE_ENABLED = false`; `0` quyền `manifest.json` mới.
 
-### Milestone ERA-2 — Thiết kế lại Hệ thống Era & Dòng Công trình Thống nhất (Chỉ Thiết kế + Mô phỏng)
+### [P6.5] Milestone ERA-2 — Thiết kế lại Hệ thống Era & Dòng Công trình Thống nhất (Chỉ Thiết kế + Mô phỏng)
 - **Ngày:** `2026-12-02` *(ước theo mtime / phiên nối tiếp; báo cáo không ghi trường ngày)* | **Tests:** `847` PASS *(không đụng `src/`/`__tests__/`)* | **Nguồn:** `docs/reports/report_era2.md`
 - **Quyết định & Lý do:** Trước khi bật `ERA_ADVANCE_ENABLED`, thiết kế gộp `26` công trình rời rạc (trùng `COIN_BONUS`) thành **`10` dòng công trình thống nhất** mỗi dòng 1 hiệu ứng duy nhất, giữ footprint cố định theo Stone (`O2`), hợp nhất `foraging_post + food_cache → line_provisions 2×2` (kèm hoàn tiền 100% khi migrate `v7→v8`), bỏ checklist Era phức tạp sang **2 điều kiện `Coins + minTotalFocusMinutes` (`D1`)**, áp dụng `Level-Band` skin (`D4`), và đặt trần kết hợp Building+Villager theo làn (`O4`).
 - **Con số đề xuất trình duyệt (chưa code):** `107` ô (`10` dòng), 3 phương án nhịp độ `O5` (`SHORT 1,200C/6,000C`, `MEDIUM 1,600C/12,000C`, `LONG 2,000C/20,000C`), các lựa chọn `O3` (dân làng) & `O6` (đặt mới `Lv.1` ở Era sau); xuất bộ PNG tham chiếu Stone tại `docs/assets/stone_buildings/` và simulator `scripts/simulateEra2.ts` *(lưu ý tồn đọng từ ERA-2: `scripts/simulateEra2.ts` có 3 lỗi `TS2367` khi chạy `tsc --noEmit`)*.
 - **Trạng thái:** **DỪNG CHỜ CHỦ DỰ ÁN DUYỆT các điểm mở `O1–O6`**; `src/`, `public/`, `__tests__/`, schema `v7`, `ERA_ADVANCE_ENABLED = false` giữ nguyên 100%.
 
-### Milestone DOC-1 — Tái cấu trúc Tài liệu & Lịch sử Báo cáo (Chỉ Tài liệu)
+### [P6.9] Milestone DOC-1 — Tái cấu trúc Tài liệu & Lịch sử Báo cáo (Chỉ Tài liệu)
 - **Ngày:** `2026-12-02` | **Tests:** `847` PASS *(3 lượt)* · `dist/` `34` tệp (`1,510,800 B`) | **Nguồn:** `docs/reports/report_doc1.md`
 - **Quyết định & Lý do:** Rút gọn `PROJECT_STATUS.md` từ `120,756 B → 8,116 B` thành bản Snapshot, lưu nguyên văn bản đầy đủ vào `docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`, tổng hợp lịch sử vào `docs/MILESTONE_DIGEST.md`, lập quy ước `docs/WORKFLOW.md` (chỉ giữ `1` `/respond.md` ở gốc + tối đa `6` báo cáo gần nhất ở `docs/reports/` + kho lưu trữ `docs/reports_archive/` có `INDEX.md`).
 - **Ràng buộc:** `0` xóa file, `0` sửa mã nguồn (`src/`, `public/`, `__tests__/`, `scripts/`).
 
-### Milestone ERA-2b — Chỉnh lại Thiết kế Era & Simulator (Chỉ Thiết kế + Mô phỏng)
+### [P6.5] Milestone ERA-2b — Chỉnh lại Thiết kế Era & Simulator (Chỉ Thiết kế + Mô phỏng)
 - **Ngày:** `2026-12-02` | **Tests:** `847` PASS · `npm run lint` **`0` lỗi toàn repo** | **Nguồn:** `docs/reports_archive/report_era2b.md`
 - **Quyết định đã chốt từ Chủ dự án (`O1–O6`):** Giữ `O1`, `O2`; chốt **`O3-A`** (3 bể dân dùng chung `line_dwelling`), **`O4`** (trần kết hợp theo làn), **`O5-B (Medium)`**, **`O6-B`** (đặt mới ở `Lv.1` + badge & preview); chốt **`#10 = line_guildhouse (3×3)`** + `line_council` Band 3 tái sử dụng `iron_senate (4×3)` → **`104` ô**, tiết kiệm `1` sprite `64×48` (`12` tái sử dụng + `11` vẽ mới = `23` sprite).
 - **Điều chỉnh kỹ thuật qua kiểm toán B1–B5 (`scripts/simulateEra2.ts`):**
@@ -253,7 +253,7 @@
   - **B5:** Đính chính `"~205C"` (`sum Lv1→6 = 248C`; `Lv5→6 = 67C`; `Lv10→11 = 205C`) và khóa lệch biên `O6-B` bằng hệ số slot (`#5=4×`, `#6=10×`: `15.41` vs `16.33 C/+1%`).
 - **Trạng thái:** Đã được Chủ dự án phản hồi định hướng tiếp sang `ERA-2c` (đa hiệu ứng, đường cong mượt, chủ đề Cận Đông/Iron).
 
-### Milestone ERA-2c — Công trình Nhiều Hiệu ứng, Đường cong Mượt, Chỉnh Chủ đề (Chỉ Thiết kế + Mô phỏng)
+### [P6.5] Milestone ERA-2c — Công trình Nhiều Hiệu ứng, Đường cong Mượt, Chỉnh Chủ đề (Chỉ Thiết kế + Mô phỏng)
 - **Ngày:** `2026-12-03` | **Tests:** `847` PASS · `npm run lint` **`0` lỗi toàn repo** | **Nguồn:** `docs/reports/report_era2c.md` *(đã duyệt & triển khai sang `ERA-3` Hướng A)*
 - **Quyết định & Lý do (`Q1–Q3`, `B1–B5`):**
   - **Đường cong mượt (`Q2`):** Thay đường cong `line_provisions` giật bậc (`10%→2%→3%`) bằng `[6.5, 7.0, 7.0, 7.5, 7.5 | 7.5, 7.5, 8.0, 8.0, 8.0 | 8.0, 8.0, 8.5, 8.5, 8.5]%` (tổng `+116%/cụm`, `maxStep = 1.08×`, `0` tụt bậc) với `baseCost = 8C`, `mult = 1.24`, `placeSeconds = 600` (10m), giữ hệ số slot `O6-B Slot-Scaled` (`#5 = 4×`, `#6 = 10×`). Toàn bộ `18` đường cong hiệu ứng của `10` dòng đều `monotonic = YES`, `zero = NO`, `maxStep = 1.00×..1.25×`.
@@ -262,8 +262,8 @@
   - **Kiểm toán Asset & Chủ đề (`Q1` + `ERA_ASSET_PLAN.md`):** Kiểm toán trực quan bộ Stone thực tế dẫn tới quyết định **không dùng `stone_age_foraging_post` (`1×1`) phóng/căn giả** mà **vẽ mới `Kho Lương Sàn` (`2×2` `32×32`)**; chốt danh sách **`11` tái sử dụng + `12` vẽ mới = `23` sprite hoàn thiện** (`104` ô giữ nguyên).
 - **Trạng thái:** Đã được Chủ dự án duyệt kèm điều chỉnh **Hướng A** (cố định `line_provisions 4/4/4`, bỏ `slotCostMult`) → triển khai ở **Milestone ERA-3**.
 
-### Milestone ERA-3 — Hiện thực hóa Công trình Thống nhất, Đa hiệu ứng & Chuyển Era Mới (Hướng A)
-- **Ngày:** `2026-12-04` | **Tests:** `864 / 864` PASS (`140` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_era3.md`
+### [P6.6] Milestone ERA-3 — Hiện thực hóa Công trình Thống nhất, Đa hiệu ứng & Chuyển Era Mới (Hướng A)
+- **Ngày:** `2026-12-04` | **Tests:** `864 / 864` PASS (`140` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports_archive/report_era3.md`
 - **Quyết định & Lý do (`Hướng A`, Chặng 1→3):**
   - **Chốt Hướng A & Mô phỏng (`scripts/simulateEra2.ts`):** Đặt giới hạn `line_provisions` thành **`4/4/4`** (bỏ hoàn toàn `slotCostMult ×4/×10`, tổng bản đồ `21` công trình / **`96` ô**, `ALL_GROSS = 20,381C`), chấp nhận dư địa thô `+19.2%` Bronze / `+32.6%` Iron bị kẹp tại trần Era `+250%/+350%` kèm cảnh báo UI. Nhịp B1 đạt `23.1% / 28.6% / 25.0%` (`S→B`, đúng mục tiêu **`d5 vs d7` ở `2h/d`**) và `53.8% / 60.5% / 61.9%` (`B→I`).
   - **ERA-3a (Data, Helper Đa Era & Migration `v8`):** Hợp nhất `buildingCatalog.ts` thành `10` dòng (`line_provisions..line_guildhouse`) dùng cấu trúc `EraBandSpec` nhận `(bandEra, levelInBand)` sẵn sàng cho nhiều Era sau; giữ toàn bộ `12` làn sub-cap `O4` + sàn `60s`; nâng `ACTIVE_JOB_SLOTS` lên `4→5→6` qua `line_council`; migration `v7→v8` (`CURRENT_SCHEMA_VERSION = 8`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 3`) gộp công trình cũ + hoàn tiền 100% khi cắt vượt `4` căn `line_provisions` hoặc dòng bỏ; thêm `formatCompactNumber` / `formatCompactCoins` (`K/M/B` cho `>= 10,000`).
@@ -271,7 +271,7 @@
   - **ERA-3c (Era Advance giản lược & QA Docs):** `eraRules.ts` giản lược còn **2 điều kiện** (`Stone→Bronze: 2,200C + 480m`, `Bronze→Iron: 12,000C + 2,100m`, `entryFloor = 1`), cập nhật `devStateHelpers.ts`, `AwardsEngine`, `EraAdvanceModal`, `1,047` khóa EN/VI (`0` lệch parity), `149` ErrorCodes, giữ **`ERA_ADVANCE_ENABLED = false`** mặc định (`dist/`: `34` tệp, `1,591,946 B`, `0` code dev).
 - **Trạng thái:** Đã bổ sung 2 bản vá QA + 2 phòng vệ ở mốc tiếp theo.
 
-### Bản vá QA sau ERA-3 — Sửa lỗi Phút Give Up, Hiển thị CoinBonus lúc Tổng kết & Phòng vệ R1/R2
+### [P6.7] Bản vá QA sau ERA-3 — Sửa lỗi Phút Give Up, Hiển thị CoinBonus lúc Tổng kết & Phòng vệ R1/R2
 - **Ngày:** `2026-12-06` | **Tests:** `870 / 870` PASS (`141` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_qa_era3.md` *(chưa kiểm chứng trên Chrome thật)*
 - **Quyết định & Lý do:**
   - **Lỗi 1 (P1):** Bổ sung `completedFocusMinutes?: number` trên `DailyStatRecord` và `calculateCompletedLifetimeFocusMinutes` (phân tách riêng với `totalFocusMinutes` của StatsView; giữ tương thích bản ghi cũ), chuyển toàn bộ kiểm tra điều kiện mở khóa công trình, tuyển dân, chuyển Era và thành tựu sang chỉ tính phiên hoàn tất (`Give Up` / ngắt quãng ghi `completedFocusMinutes += 0`).
@@ -279,7 +279,7 @@
   - **Phòng vệ R1 & R2:** Ghi chú quy tắc chạy `MigrationRunner` trước sanitizer trong `ARCHITECTURE.md` + test hồi quy `R1`, và thêm `STORAGE_KEYS.CIVILIZATION_BACKUP` (`fq_civilization_backup`) + `console.warn` 1 dòng khi `fq_civilization` bị hỏng.
 - **Bất biến giữ nguyên:** Giá, công thức thưởng, `ERA_ADVANCE_ENABLED = false`, schema `v8` (`civ v3`), `BUILDING_CATALOG`.
 
-### Milestone ERA-4a — Thiết kế Vòng đời Dân làng, Đặt mới Theo Era & Retune Nhịp chơi (`Chỉ Thiết kế + Mô phỏng`)
+### [P6.8] Milestone ERA-4a — Thiết kế Vòng đời Dân làng, Đặt mới Theo Era & Retune Nhịp chơi (`Chỉ Thiết kế + Mô phỏng`)
 - **Ngày:** `2026-12-06` | **Tests:** `870 / 870` PASS *(không sửa `src/`/`__tests__/`)* · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_era4a.md`, `docs/design_era_lifecycle.md`, `scripts/simulateEra4.ts`
 - **Quyết định thiết kế đề xuất (đã duyệt & triển khai ở `ERA-4b`):**
   - **Vòng đời Dân làng:** Dân Era cũ (kể cả Founder ở chặng cuối cùng) bước vào trạng thái `ELDER` ân hạn theo **Phút Focus hoàn tất** (khuyến nghị `STAGGERED_240_420`: `240..420m`, hoặc `FIXED_360`), ngồi ở khu Elder Quarters (`0` chiếm slot Era mới), rồi chạy animation walk-off rời map (`0` PNG mới). Ép `line_dwelling` (`place` + `upgrade`) có **`crewRequired = 0`** để triệt tiêu hoàn toàn nguy cơ kẹt `Pop = 0`, giữ `recruitedHistory[E]` để giá tuyển không tụt lùi, và vá `AwardsEngine` (`tribe`, `tribe_complete`) tránh mất thành tựu.
@@ -287,7 +287,7 @@
   - **Retune Nhịp độ (`2h/ngày Optimal = 5d / 8d / 14d`):** Giữ `Stone→Bronze = 2,200C + 480m`, chỉnh **`Bronze→Iron = 5,500C + 1,380m`**, mốc tham chiếu **`Iron→Era 4 (Medieval) = 12,100C + 2,820m`**, và hạ thang dân Bronze **`60 × 1.24^n`** + Iron **`100 × 1.20^n`**; mô phỏng đạt **`d5 (5.00d) / d13 (+8.00d) / d27 (+14.00d)`** tại `2h/d`, ~`2×` ở `1h/d`, ~`0.5×` ở `4h/d`, nhanh hơn `28.6%–64.1%` vs `NO_INVEST`.
 - **Trạng thái:** Đã được Chủ dự án duyệt chuyển sang triển khai tại **Milestone ERA-4b**.
 
-### Milestone ERA-4b — Cài đặt Vòng đời Dân làng, Đặt mới Theo Era & Retune Nhịp chơi (`ERA_ADVANCE_ENABLED = false`)
+### [P6.8] Milestone ERA-4b — Cài đặt Vòng đời Dân làng, Đặt mới Theo Era & Retune Nhịp chơi (`ERA_ADVANCE_ENABLED = false`)
 - **Ngày:** `2026-12-06` | **Tests:** `881 / 881` PASS (`145` tệp, `+11` ca mới `ERA-4b`) · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_era4b.md`, `docs/ERA4B_PROGRESS.md`, `docs/design_era_lifecycle.md`, `scripts/simulateEra4.ts`
 - **Quyết định & Lý do triển khai (`Chặng 1 → Chặng 3`):**
   - **Vòng đời Dân làng `STAGGERED_240_420` (`villager.ts`, `eraRules.ts`, `civilizationCoordinator.ts`):** `assignStaggeredGraceOnEraAdvance` sắp dân Era cũ theo `(isFounder ? 1 : 0, recruitedAtFocusMinutes ?? recruitedAt, id)` sao cho **Founder nghỉ hưu cuối cùng** (`founderRetired: true`, giữ nguyên `founderRole`), gán `retiresAtFocusMinutes = graceStartedAtFocusMinutes + 240 + min(10, idx) × 20` tính theo `calculateCompletedLifetimeFocusMinutes` (Give Up / gián đoạn `= 0m`). Dân trong **Elder Quarters** giữ nguyên buff suốt thời gian ân hạn, chiếm `0` slot `line_dwelling` Era mới và không chặn phá `line_dwelling`; tuyển lại dân Era cũ bị khóa (`CIV_STONE_VILLAGER_ERA_LOCKED` / `CIV_BRONZE_VILLAGER_ERA_LOCKED`), đồng thời `recruitedHistory` đơn điệu ngăn tụt phí tuyển sau khi dân nghỉ hưu.
@@ -296,18 +296,38 @@
   - **Schema `v9` (`civ v4`), Awards & UI (`v9_eraLifecycleSchema.ts`, `awardsEngine.ts`, `villagerExitAnimation.ts`, `src/dev/`):** Nâng `CURRENT_SCHEMA_VERSION = 9`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 4` (tạo staggered grace + backfill `recruitedHistory` + `AwardCounters`); bổ sung `totalVillagersRecruited` & `everCompletedCohort` chống tụt thành tựu; UI thêm huy hiệu `startLevel`, khu Elder Quarters, walk-off `1.5s` / fade `300ms` kèm chống toast giả lúc mở popup (`seenRetirementIdsRef`), `150` `ErrorCode`s, `1,063` khóa EN/VI parity, và God Mode (`deltaMinutes`, `+240m`/`+420m`, Elder Quarters presets).
 - **Trạng thái:** **`ERA_ADVANCE_ENABLED = false`** mặc định trong production `dist/` (`34` tệp, `1,627,461 B`, `0` code dev); **chưa kiểm chứng thủ công trên Chrome thật**, **DỪNG CHỜ CHỦ DỰ ÁN DUYỆT**.
 
-### Milestone ERA-5a — Thiết kế Era 4–6 (Cổ Đại / Trung Cổ / Phục Hưng) & Khung Mở rộng tới Era 11 (`Chỉ Thiết kế + Mô phỏng`)
+### [P7.1] Milestone ERA-5a — Thiết kế Era 4–6 (Cổ Đại / Trung Cổ / Phục Hưng) & Khung Mở rộng tới Era 11 (`Chỉ Thiết kế + Mô phỏng`)
 - **Ngày:** `2026-12-06` | **Tests:** `881 / 881` PASS *(0 sửa `src/`, `public/`, `__tests__/`)* · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_era5a.md`, `docs/design_era_framework.md`, `docs/design_era_4_6.md`, `docs/ERA_ASSET_PLAN.md`, `docs/design_numbers.json`, `scripts/simulateEra5.ts`
 - **Quyết định & Kết quả thiết kế đề xuất (đã duyệt sang `ERA-5b`):**
   - **Khung `11` Era (`design_era_framework.md`):** Chốt thứ tự `STONE_AGE..INTERPLANETARY` (bổ sung `CLASSICAL`, `RENAISSANCE`, `INDUSTRIAL`; làm rõ `EARLY_MODERN` = Điện khí); dãy bề rộng `[5, 5, 5, 7, 8, 9, 11, 12, 14, 16, 18]` đưa dòng gốc Stone đạt **`110 > 100` cấp** tại Era 11; thuôn `costMultiplier` (`1.09→1.015`) giữ giá nâng `Lv.110` tối đa **`14,515C`** (`6.21e+11×` dưới `MAX_SAFE_INTEGER`), kiểm toán đủ `10` nhóm phụ thuộc `"3 Era"` trong `src/` (gồm tách 3 mảng dân làng, trần thời gian `360m / 480m`, khe `line_council 4→14`, nâng cấp nhiều cấp `+N`, Tier `'T'` ở `formatters.ts`, và phương án gộp `2 Era / 1 skin` từ Era 7–11 giảm `50%` asset).
   - **Era 4–6 & Mô phỏng (`design_era_4_6.md` + `scripts/simulateEra5.ts`):** Thiết kế `6` dòng công trình mới (`line_amphitheater`, `line_academy`, `line_windmill`, `line_keep`, `line_printing_press`, `line_observatory`) → `16` dòng (`24/27/30` công trình, `114/131/148` ô), `9` vai trò dân + `3` Hội phường (`140×1.14^n`, `180×1.12^n`, `230×1.10^n`), trần `CoinBonus` **`+475% / +625% / +800%`**, phí chuyển Era **`I→C 12,100C + 2,820m`**, **`C→M 24,500C + 5,100m`**, **`M→R 37,500C + 8,280m`**, **`R→Ind 55,000C + 12,480m`**. Thực đo `2h/d OPTIMAL_AGGRESSIVE` đạt **`5.0d / +8.0d / +14.0d / +23.0d (d50) / +31.5d (d82) / +40.0d (d122)`**, `Era 4–6 maxStep = 1.25× <= 1.30×`, chặn hoàn toàn anti-skip `5–25m/d`.
 - **Trạng thái:** Đã được Chủ dự án duyệt chuyển sang chặng code đầu tiên (**Milestone ERA-5b**).
 
-### Milestone ERA-5b — Refactor Đa Era (Nền tảng cho Era 4–11; Chưa thêm nội dung Era 4–6)
+### [P7.2] Milestone ERA-5b — Refactor Đa Era (Nền tảng cho Era 4–11; Chưa thêm nội dung Era 4–6)
 - **Ngày:** `2026-12-07` | **Tests:** `890 / 890` PASS (`147` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `/respond.md`, `docs/ERA5B_PROGRESS.md`, `docs/design_era_framework.md`, `scripts/simulateEra4.ts`, `scripts/simulateEra5.ts`
 - **Quyết định & Lý do triển khai (`Chặng 0 → Chặng 3`):**
   - **Golden Snapshot & Không trôi số liệu Era 1–3 (`Chặng 0`):** Đóng băng `__tests__/fixtures/era1to3GoldenBaseline.json` trước khi đụng `src/`; toàn bộ kiểm định `era5bMultiEraFramework.test.ts`, `simulateEra4.ts` (`5d / +8d / +14d`), và `simulateEra5.ts` (`5.0d / +8.0d / +14.0d / +23.0d / +31.5d / +40.0d`) giữ lệch `0%`.
   - **Khung `11` Era Data-Driven (`buildingTypes.ts`, `constants.ts`, `eraRules.ts`, `jobs.ts`, `formatters.ts`):** Mở đủ `11` Era trong `CIVILIZATION_ERAS` (`ERA_BAND_WIDTHS` cộng dồn `110` cấp), gom vào `ERA_CONFIG_TABLE` với `implemented: true` chỉ cho Era 1–3 (chặn Era 4–11 qua `ERA_TARGET_INVALID`), thêm trần thời gian **`360m`** (single upgrade) / **`480m`** (era-matched place) từ Era 4, `line_council` mở động **`4→14`** (`MAX_ACTIVE_CONSTRUCTION_JOBS_CAP = 14`), và hậu tố `'T'` (`10^12`) trong `formatters.ts`.
   - **Gộp 1 mảng `villagers[]` + Migration `v9→v10` (`villager.ts`, `villagerBuffs.ts`, `civilizationState.ts`, `v10_unifiedVillagersSchema.ts`):** Loại bỏ `bronzeVillagers` & `ironVillagers` khỏi state (`CURRENT_SCHEMA_VERSION = 10`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 5`), chuyển `recruitedHistory` sang `Partial<Record<CivilizationEra, number>>`, dùng `VILLAGER_ERA_REGISTRY` + bộ mã lỗi thống nhất (`155` `ErrorCode`s + fallback ánh xạ mã cũ), `1,069` khóa EN/VI parity (`5/5` guard), đồng bộ `src/dev/` đọc động `CIVILIZATION_ERAS`, và cập nhật `docs/design_numbers.json` (`FRAMEWORK_IMPLEMENTED_IN_ERA5B`).
 - **Trạng thái:** **`ERA_ADVANCE_ENABLED = false`** mặc định trong production `dist/` (`34` tệp, `1,627,314 B`, `0` mã `GOD MODE` / `jsxDEV`); sẵn sàng sang **`ERA-5c-1`** (nội dung Era 4 Cổ Đại).
+
+### [P7.3] Milestone ERA-5c-1 — Nội dung Era 4 (`CLASSICAL` / Cổ Đại) + Cân lại Giá Lửa trại (`line_hearth`)
+- **Ngày:** `2026-12-07` | **Tests:** `900 / 900` PASS (`149` tệp) · `npm run lint` **`0` lỗi** | **Nguồn:** `docs/reports/report_era5c1.md`, `docs/design_era_4_6.md`, `docs/design_numbers.json` (`CLASSICAL_IMPLEMENTED_IN_ERA5C1`), `docs/ERA_ASSET_PLAN.md`, `scripts/simulateEra5.ts`
+- **Quyết định & Lý do triển khai:**
+  - **Cân lại `line_hearth` (`buildingCatalog.ts` + `design_numbers.json` + `era1to3GoldenBaseline.json`):** Đổi `baseCost: 2 → 6`, `upgradeCostMultiplier: 1.04 → 1.20` (`Lv.1..15` từ `2..3C` lên `6..30C`, đặt mới `Lv.6` Bronze = `59C / 60m`, `Lv.11` Iron = `192C / 338m`, Stone vẫn `0s`); giữ nguyên toàn bộ thông số Era 1–3 khác trong `era1to3GoldenBaseline.json` (`0%` trôi).
+  - **Mở khóa Era 4 (`CLASSICAL`, `implemented: true`) & Band 4 cho `12` dòng (`eraRules.ts`, `buildingCatalog.ts`):** `IRON_AGE → CLASSICAL` yêu cầu **`12,100C + 2,820m`** (`getEraAdvanceRequirements('IRON_AGE')` trả object thật; `CLASSICAL` giữ `implemented: true`, Era 5–11 giữ `implemented: false`). Mở Band 4 cho `10` dòng kế thừa + thêm `line_amphitheater` (`2×3`, `180C / 180m`, `COIN_BONUS + RECRUIT_COST_DISCOUNT`) và `line_academy` (`3×2`, `150C / 180m`, `UPGRADE_COST_DISCOUNT + EXPAND_TIME_REDUCTION`) → `12` dòng, tối đa `24` công trình / `114` ô, `line_council` Lv.3 mở **`7` slot việc**, trần `CoinBonus = +475%`, `bScale = 1.15`, trần O4 Era 4.
+  - **Dân làng Cổ Đại, Tính năng Focus mới & Thành tựu (`villager.ts`, `villagerBuffs.ts`, `classicalConsistency.ts`, `awardsCatalog.ts`):** Thêm `philosopher` (`+5%/+20% CoinBonus`), `orator` (`-5%/-20% UpgradeCost`), `legion_engineer` (`-5%/-20% AllJobTime`) với thang `140 × 1.14^n` (`max 12` / `4` per role) + Hội Cổ Đại (`+10% CoinBonus`). Xây `line_amphitheater` mở khóa mốc **`90m` Marathon** (`DurationPresetChips.tsx`); xây `line_academy` mở khóa thẻ **Nhịp Tập Trung 28 Ngày** (`StatsView.tsx` + `classicalConsistency.ts`); thêm `2` thành tựu `classical_patron` & `classical_scribe_master` (`20` tổng cộng).
+  - **Asset Beta & Mô phỏng (`spriteRegistry.ts`, `VillagerSprite.tsx`, `scripts/simulateEra5.ts`, `scripts/simulateBronzeAge.ts`):** Nối **`12` placeholder Classical (`24` total)** kèm danh sách đặt vẽ tại `docs/ERA_ASSET_PLAN.md` §5.3 (`0` PNG dân mới, `0` lỗi tải); cập nhật deprecation banner/exit sạch cho `scripts/simulateBronzeAge.ts`; `simulateEra5.ts` đạt `5.0d / +8.0d / +14.5d / +23.0d (d51) / +31.0d (d82) / +41.0d (d123)` (`OPTIMAL_AGGRESSIVE`) và `5.0d / +8.0d / +17.0d / +24.0d (d54)` (`OPTIMAL_BALANCED`) ở `2h/ngày`.
+- **Trạng thái:** **`ERA_ADVANCE_ENABLED = false`** mặc định trong production `dist/` (`34` tệp, `1,685,730 B`, `0` mã `GOD MODE` / `jsxDEV`); **`1,156`** khóa EN/VI (`5/5` guard), **`154`** `ErrorCode`s; sẵn sàng QA trên Chrome thật & bước tiếp sang **`ERA-5c-2` (`MEDIEVAL`)**.
+
+### [P8.1] Milestone P8.1 (VIS-1) — Chu kỳ Ngày Đêm & Nguồn sáng Công trình (`Thuần hình ảnh`)
+- **Ngày:** `2026-12-07` | **Tests:** `915 / 915` PASS (`153` tệp, `+15` ca mới `P8.1`) · `npm run lint` **`0` lỗi** | **Nguồn:** `/respond.md`, `docs/design_day_night.md`
+- **Quyết định & Lý do triển khai:**
+  - **Chu kỳ `24` phút thực & `6` pha (`src/core/visuals/dayNightCycle.ts`):** Khởi đầu từ `morning` (`0ms`, độ tối `0%`) qua `afternoon` (`4.8m`) → `dusk` (`2.4m`) → `evening` (`3.2m`) → `night` (`6.4m`) → `dawn` (`2.4m`) = `1,440,000 ms`, nội suy `smoothstep` `18s` cuối mỗi pha và luôn kẹp trần `MAX_SKY_DARKNESS = 0.60`.
+  - **Đồng hồ `fq_sky_clock` chỉ đếm khi Popup mở & chống đếm kép (`src/core/visuals/skyClock.ts`):** Độc lập hoàn toàn với giờ hệ thống và phiên Focus; chỉ cộng khi `visibilityState === 'visible'` và `skyMode === 'clock'`, dùng thuê bao `SKY_CLOCK_LEASE_TTL_MS = 12_000` (BroadcastChannel + `chrome.storage.onChanged`) tránh đếm kép khi mở `2` popup, ghi throttle `8s`, kẹp bước `<= 15s`, `0` `setInterval` trong Service Worker.
+  - **Nguồn sáng công trình & `<canvas>` tối ưu (`src/core/visuals/buildingLights.ts`, `MapLightingOverlay.tsx`):** Gán `lightSource` cho `7` dòng (`line_hearth`, `line_monument`, `line_dwelling` chỉ sáng khi có dân hoạt động, `line_workshop`, `line_guildhouse`, `line_amphitheater`, `line_academy`); công trình đang `place` hoặc nằm ở chunk khóa không phát sáng; bán kính/cường độ tăng có trần `MAX_LIGHT_RADIUS_TILES = 4.2` (`0.025` / cấp, cap `15`). `MapLightingOverlay` dùng `destination-out` + warm glow alpha `<= 0.42`, lượng tử hóa qua `computeLightingRenderSignature` (`0` rAF vẽ lại mỗi frame; benchmark `0.0353 ms/tick`, `1` lần vẽ suốt `60s` nền ổn định).
+  - **Cài đặt, HUD & Đồng bộ `FocusSceneArea` (`SettingsModal.tsx`, `MapGridView.tsx`, `FocusSceneArea.tsx`, `src/dev/`):** Thêm `UserSettings.skyMode?: 'clock' | 'always_day'` + `SET_SKY_MODE` (`INVALID_SKY_MODE`), HUD góc phải trên `MapGridView`, nút tắt nhanh & `SettingsModal` dùng được cả khi đang chạy phiên Focus, đồng bộ khí quyển `FocusSceneArea` dưới HUD chip (`z-10`), và mục `Sky Preview (P8.1)` cô lập trong `src/dev/`.
+- **Bất biến giữ nguyên:** Thuần hình ảnh `100%`; `CURRENT_SCHEMA_VERSION = 10` (`fq_civilization: v5`), `RewardEngine`, `Quests`, `Awards` (`20`), `ERA_ADVANCE_ENABLED = false` mặc định (`dist/` `33` tệp, `1,720,077 B`, `0` code dev).
+
+
 

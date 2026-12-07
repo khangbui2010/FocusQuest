@@ -165,7 +165,16 @@ test('5C-3 Core: Iron Age unified lines (Aqueduct, Guildhouse), footprints, limi
   assert.equal(getEffectiveMaxLevel(prov, 'IRON_AGE'), 15);
   assert.ok(Math.abs(getBuildingCoinBonusRateAtLevel(prov, 15) - 1.16) < 1e-9);
   assert.ok(calculateUpgradeCost(prov, 14) > calculateUpgradeCost(prov, 1));
-  assert.equal(calculateUpgradeCost(prov, 15), 0);
+  assert.equal(calculateUpgradeCost(prov, prov.maxLevel), 0);
+  const maxedProvIron = evaluateBuildingUpgrade({
+    instance: makeBuilding('pv1', 'line_provisions', 15),
+    definition: prov,
+    currentEra: 'IRON_AGE',
+    playerLevel: 50,
+    playerCoins: 10_000,
+  });
+  assert.equal(maxedProvIron.canUpgrade, false);
+  assert.equal(maxedProvIron.reason, 'BUILDING_MAX_LEVEL');
 
   // Placement limit check blocks 3rd aqueduct & 2nd dwelling/guildhouse
   const twoAqueducts = [makeBuilding('a1', 'line_aqueduct'), makeBuilding('a2', 'line_aqueduct')];

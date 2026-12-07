@@ -24,6 +24,7 @@ export interface UserSettings {
   chimeEnabled?: boolean;           // Web Audio phase transition chimes (undefined means enabled)
   musicEnabled?: boolean;           // Legacy field ignored at runtime; playback state lives in MUSIC_STATE
   musicPlayerExpanded?: boolean;    // Persist MusicPlayerSheet expanded/collapsed state (default false)
+  skyMode?: 'clock' | 'always_day'; // Purely visual Day/Night cycle preference (undefined = 'clock')
 }
 
 export interface StorageSchema {

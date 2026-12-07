@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coins, Award, Shield } from 'lucide-react';
+import { Coins, Award, Shield, Settings } from 'lucide-react';
 import { PlayerEconomy } from '../../types/economy.ts';
 import { FocusProfile } from '../../types/profiles.ts';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
@@ -14,6 +14,7 @@ export interface HeaderProps {
   activeProfile?: FocusProfile | null;
   onOpenProfiles?: () => void;
   onOpenHelp?: () => void;
+  onOpenSettings?: () => void;
   isBlockingActive?: boolean;
   isSessionActive?: boolean;
   era?: CivilizationEra | string;
@@ -57,6 +58,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeProfile,
   onOpenProfiles,
   onOpenHelp,
+  onOpenSettings,
   isBlockingActive = false,
   isSessionActive = false,
   era = 'STONE_AGE',
@@ -149,6 +151,20 @@ export const Header: React.FC<HeaderProps> = ({
               className="w-5 h-5 rounded-full border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400 text-[10px] font-bold flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               ?
+            </button>
+          )}
+
+          {/* Settings button */}
+          {onOpenSettings && (
+            <button
+              type="button"
+              data-testid="settings-btn"
+              aria-label={t('header.settingsAria')}
+              onClick={onOpenSettings}
+              title={t('header.settingsTitle')}
+              className="w-5 h-5 rounded-full border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="w-3 h-3" />
             </button>
           )}
 

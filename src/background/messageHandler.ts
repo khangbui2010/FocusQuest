@@ -625,6 +625,22 @@ export class MessageHandler {
           return { success: true, data: updated };
         }
 
+        case 'SET_SKY_MODE': {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            (msg.payload.skyMode !== 'clock' && msg.payload.skyMode !== 'always_day')
+          ) {
+            return {
+              success: false,
+              error: "SET_SKY_MODE requires skyMode ('clock' | 'always_day').",
+              errorCode: 'INVALID_SKY_MODE',
+            };
+          }
+          const updated = await this.storage.updateSettings({ skyMode: msg.payload.skyMode });
+          return { success: true, data: updated };
+        }
+
         // --- Music Player Actions ---
         case 'MUSIC_GET_STATE': {
           const mc = this.getMusicCoordinator();

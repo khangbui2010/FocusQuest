@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect, useLayoutEffect } from 'react';
-import { ZoomIn, ZoomOut, RotateCcw, MapPin, Plus } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw, MapPin, Plus, Sun, Sunrise, Sunset, Moon } from 'lucide-react';
 import { CivilizationState } from '../../../core/civilization/civilizationState.ts';
 import {
   BuildingDefinition,
@@ -80,6 +80,10 @@ import {
 } from '../../utils/buildingI18n.ts';
 import { MAP_CELL_PX, MAP_RENDER_MULTIPLIER } from './civilizationScale.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
+import { SkyState, resolveSkyState } from '../../../core/visuals/dayNightCycle.ts';
+import { isCellIlluminated, resolveActiveBuildingLights } from '../../../core/visuals/buildingLights.ts';
+import { MapLightingOverlay } from './MapLightingOverlay.tsx';
+import { getSkyHudLabel } from '../../utils/skyI18n.ts';
 
 export {
   EXPANSION_CINEMATIC_MS,
@@ -110,6 +114,7 @@ export interface MapGridViewProps {
   activeVillagerExits?: readonly ActiveVillagerExit[];
   onVillagerExitComplete?: (villagerId: string) => void;
   cameraViewportRef?: React.MutableRefObject<MapCameraViewportState | null>;
+  skyState?: SkyState;
 }
 
 export const CELL_SIZE = MAP_CELL_PX;
@@ -257,9 +262,11 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   activeVillagerExits = EMPTY_VILLAGER_EXITS,
   onVillagerExitComplete,
   cameraViewportRef,
+  skyState,
 }) => {
   const { locale, t } = useTranslation();
   const effectiveJobs = projectedJobs ?? civilizationState.jobs ?? EMPTY_JOBS;
+  const effectiveSkyState = skyState ?? resolveSkyState(0, 'always_day');
 
   const effectiveFlowState: ExpansionFlowState =
     expansionFlowState ?? (isExpansionMode ? 'EXPANSION_SELECTING' : 'NORMAL');
@@ -473,6 +480,26 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
 
   const mapWidthPx = renderBox.width * CELL_SIZE;
   const mapHeightPx = renderBox.height * CELL_SIZE;
+
+  const activeBuildingLights = useMemo(
+    () =>
+      resolveActiveBuildingLights({
+        buildings: civilizationState.buildings,
+        jobs: effectiveJobs,
+        chunks: civilizationState.grid.chunks,
+        activeResidentsCount: displayVillagers.length,
+        skyPhase: effectiveSkyState.phase,
+        lightFactor: effectiveSkyState.lightFactor,
+      }),
+    [
+      civilizationState.buildings,
+      effectiveJobs,
+      civilizationState.grid.chunks,
+      displayVillagers.length,
+      effectiveSkyState.phase,
+      effectiveSkyState.lightFactor,
+    ]
+  );
 
   const [zoom, setZoom] = useState<number>(1.0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -1393,6 +1420,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               const yPx = (v.cell.y - renderBox.minY) * CELL_SIZE;
               const roleLabel = t(`civ.villager.role.${v.role}`);
               const rowZIndex = Math.max(1, v.cell.y - renderBox.minY + 1);
+              const isLit = isCellIlluminated(v.cell, activeBuildingLights);
               return (
                 <div
                   key={v.villagerId}
@@ -1401,6 +1429,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                   data-villager-role={v.role}
                   data-animation={v.animation}
                   data-cell={`${v.cell.x},${v.cell.y}`}
+                  data-lit={isLit ? 'true' : 'false'}
                   title={t('civ.map.villagerTooltip', { role: roleLabel })}
                   style={{
                     left: 0,
@@ -1413,7 +1442,9 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                       : `transform ${VILLAGER_WANDER_TICK_MS}ms linear`,
                     zIndex: rowZIndex,
                   }}
-                  className="absolute pointer-events-none flex items-end justify-center"
+                  className={`absolute pointer-events-none flex items-end justify-center ${
+                    isLit && effectiveSkyState.darkness > 0.2 ? 'brightness-105' : ''
+                  }`}
                 >
                   <VillagerSprite
                     role={v.role}
@@ -1499,6 +1530,18 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           </div>
         )}
 
+        {/* Purely Visual Day/Night & Building Light Overlay */}
+        <MapLightingOverlay
+          skyState={effectiveSkyState}
+          widthPx={mapWidthPx}
+          heightPx={mapHeightPx}
+          cellSize={CELL_SIZE}
+          renderMinX={renderBox.minX}
+          renderMinY={renderBox.minY}
+          lights={activeBuildingLights}
+          reducedMotion={reducedMotion}
+        />
+
         {/* Placement Hover Footprint Preview */}
         {placementDef && hoverCoord && placementValidation && (
           <div
@@ -1550,6 +1593,43 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           })}
         </span>
       </div>
+
+      {/* Purely Visual Time-of-Day Sky HUD */}
+      {(() => {
+        const skyLabel = getSkyHudLabel(effectiveSkyState, t);
+        const SkyPhaseIcon = effectiveSkyState.isAlwaysDay
+          ? Sun
+          : effectiveSkyState.phase === 'dusk'
+          ? Sunset
+          : effectiveSkyState.phase === 'dawn'
+          ? Sunrise
+          : effectiveSkyState.phase === 'evening' || effectiveSkyState.phase === 'night'
+          ? Moon
+          : Sun;
+        const iconColor = effectiveSkyState.isAlwaysDay
+          ? 'text-amber-500'
+          : effectiveSkyState.phase === 'night' || effectiveSkyState.phase === 'evening'
+          ? 'text-indigo-500 dark:text-indigo-300'
+          : effectiveSkyState.phase === 'dusk' || effectiveSkyState.phase === 'dawn'
+          ? 'text-orange-500'
+          : 'text-amber-500';
+        return (
+          <div
+            data-testid="map-sky-hud"
+            data-sky-phase={effectiveSkyState.phase}
+            data-sky-mode={effectiveSkyState.isAlwaysDay ? 'always_day' : 'clock'}
+            aria-label={t('sky.hud.aria', { label: skyLabel })}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute ${
+              isExpansionActive && !placementDef ? 'top-12' : 'top-2'
+            } right-2 z-10 px-2 py-1 rounded-md bg-white/85 dark:bg-slate-900/85 backdrop-blur-sm border border-slate-200/80 dark:border-slate-700/80 text-[10px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 pointer-events-auto transition-[top] duration-150`}
+          >
+            <SkyPhaseIcon className={`w-3 h-3 shrink-0 ${iconColor}`} />
+            <span>{skyLabel}</span>
+          </div>
+        );
+      })()}
 
       {/* Floating Camera Controls Toolbar */}
       <div

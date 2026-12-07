@@ -158,6 +158,22 @@ export interface BuildingDetailsModalProps {
   isSubmitting?: boolean;
 }
 
+function getDefaultDwellingTab(
+  building: BuildingInstance | null | undefined,
+  currentEra: CivilizationEra
+): 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL' {
+  if (
+    building &&
+    currentEra === 'CLASSICAL' &&
+    (building.definitionId === VILLAGE_DWELLING_DEFINITION_ID ||
+      building.definitionId === 'stone_age_study_cave') &&
+    building.level >= 16
+  ) {
+    return 'CLASSICAL';
+  }
+  return 'STONE';
+}
+
 export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   building,
   buildings = [],
@@ -189,7 +205,9 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const [inFlightBuildingId, setInFlightBuildingId] = useState<string | null>(null);
   const inFlightLockRef = useRef<string | null>(null);
   const cancelJobLockRef = useRef<string | null>(null);
-  const [dwellingTab, setDwellingTab] = useState<'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL'>('STONE');
+  const [dwellingTab, setDwellingTab] = useState<'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL'>(() =>
+    getDefaultDwellingTab(building, currentEra)
+  );
   const [selectedRole, setSelectedRole] = useState<VillagerRole>('elder');
   const [selectedBronzeRole, setSelectedBronzeRole] = useState<BronzeVillagerRole>('smith');
   const [selectedIronRole, setSelectedIronRole] = useState<IronVillagerRole>('metallurgist');
@@ -206,7 +224,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     cancelJobLockRef.current = null;
     setInFlightBuildingId(null);
     inFlightLockRef.current = null;
-    setDwellingTab('STONE');
+    setDwellingTab(getDefaultDwellingTab(building, currentEra));
     setPreviewBandId(null);
     setIsRecruitInFlight(false);
     recruitLockRef.current = false;

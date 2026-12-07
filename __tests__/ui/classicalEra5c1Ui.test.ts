@@ -86,8 +86,8 @@ test('5C-1 UI: BuildingCatalogPanel gates CLASSICAL tab until CLASSICAL Era and 
   );
   assert.ok(ironHtml.includes('data-testid="catalog-era-tab-IRON_AGE"'));
   assert.ok(!ironHtml.includes('data-testid="catalog-era-tab-CLASSICAL"'));
-  assert.ok(ironHtml.includes('grid-cols-3'));
-  assert.ok(!ironHtml.includes('grid-cols-4'));
+  assert.ok(ironHtml.includes('data-testid="catalog-era-tabs" class="grid grid-cols-3'));
+  assert.ok(!ironHtml.includes('data-testid="catalog-era-tabs" class="grid grid-cols-4'));
   assertNoRawI18nKeys(ironHtml, 'BuildingCatalogPanel(IRON_AGE)');
 
   for (const locale of ['en', 'vi'] as const) {
@@ -105,12 +105,11 @@ test('5C-1 UI: BuildingCatalogPanel gates CLASSICAL tab until CLASSICAL Era and 
       })
     );
     assert.ok(classicalHtml.includes('data-testid="catalog-era-tab-CLASSICAL"'));
-    assert.ok(classicalHtml.includes('grid-cols-4'));
+    assert.ok(classicalHtml.includes('data-testid="catalog-era-tabs" class="grid grid-cols-4'));
     assert.ok(classicalHtml.includes('data-testid="catalog-card-line_amphitheater"'));
     assert.ok(classicalHtml.includes('data-testid="catalog-card-line_academy"'));
     assert.ok(
-      classicalHtml.includes(locale === 'en' ? '90m Marathon' : 'Marathon 90') ||
-        classicalHtml.includes('90m')
+      classicalHtml.includes(locale === 'en' ? '90m' : '90p')
     );
     assertNoRawI18nKeys(classicalHtml, `BuildingCatalogPanel(CLASSICAL:${locale})`);
   }
@@ -206,7 +205,7 @@ test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), DurationP
         onAdvanceEra: async () => {},
       })
     );
-    assert.ok(ironChecklistHtml.includes('2,820'));
+    assert.ok(ironChecklistHtml.includes('2820') || ironChecklistHtml.includes('2,820'));
     assert.ok(ironChecklistHtml.includes('12.1K') || ironChecklistHtml.includes('12,100') || ironChecklistHtml.includes('12100'));
     assertNoRawI18nKeys(ironChecklistHtml, `EraAdvanceModal(Iron->Classical:${locale})`);
 
@@ -317,7 +316,7 @@ test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), DurationP
       })
     );
     assert.ok(statsUnlocked.includes('data-unlocked="true"'));
-    assert.ok(statsUnlocked.includes('data-testid="stats-classical-consistency-days"'));
+    assert.ok(statsUnlocked.includes('data-testid="stats-classical-consistency-rhythm"'));
     assert.ok(statsUnlocked.includes('data-testid="stats-classical-consistency-best-weekday"'));
     assert.ok(statsUnlocked.includes('data-testid="stats-classical-consistency-weekday-bars"'));
     assert.ok(statsUnlocked.includes('2/28'));
@@ -330,7 +329,7 @@ test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), DurationP
     );
     assert.ok(helpHtml.includes('475%'));
     assert.ok(helpHtml.includes(locale === 'en' ? 'Philosopher' : 'Triết gia'));
-    assert.ok(helpHtml.includes(locale === 'en' ? 'Classical Guild' : 'Hội Cổ Điển'));
+    assert.ok(helpHtml.includes(locale === 'en' ? 'Classical Guild' : 'Hội Cổ Đại'));
     assertNoRawI18nKeys(helpHtml, `RewardHelpModal:${locale}`);
 
     // 7. Classical VillagerSprite placeholder filter & badge
@@ -398,8 +397,8 @@ test('5C-1 DevTools & State Migration: classical_ready, classical_started, DEV_M
     version: 1,
     exportedAt: fixedNow,
     economy: ready.economy,
-    civ: started.civ,
-    questState: started.questState,
+    civilization: started.civ,
+    quests: started.questState,
     dailyStats: started.dailyStats,
   });
   assert.equal(sanitizedClassical.civ.era, 'CLASSICAL');
@@ -408,8 +407,8 @@ test('5C-1 DevTools & State Migration: classical_ready, classical_started, DEV_M
     version: 1,
     exportedAt: fixedNow,
     economy: ready.economy,
-    civ: { ...started.civ, era: 'MEDIEVAL' },
-    questState: started.questState,
+    civilization: { ...started.civ, era: 'MEDIEVAL' },
+    quests: started.questState,
     dailyStats: started.dailyStats,
   });
   assert.equal(sanitizedFuture.civ.era, 'STONE_AGE');

@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (BẢN VÁ QA SAU ERA-3)
+# TEST INVENTORY — FOCUS QUEST (P8.1 — CHU KỲ NGÀY ĐÊM & NGUỒN SÁNG)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`141`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại (`QA Post-ERA-3`):** **`141`** tệp | **`866`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`870`** ca kiểm thử thực thi (`870 PASS / 0 FAIL`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`153`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại (`P8.1`):** **`153`** tệp | **`911`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`915`** ca kiểm thử thực thi (`915 PASS / 0 FAIL`).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `35` | `246` | `250` | `+4` | `250 / 250 PASS` |
-| `__tests__/core/` | `42` | `308` | `308` | `0` | `308 / 308 PASS` |
-| `__tests__/storage/` | `13` | `41` | `41` | `0` | `41 / 41 PASS` |
+| `__tests__/background/` | `36` | `248` | `252` | `+4` | `252 / 252 PASS` |
+| `__tests__/core/` | `48` | `333` | `333` | `0` | `333 / 333 PASS` |
+| `__tests__/storage/` | `15` | `46` | `46` | `0` | `46 / 46 PASS` |
 | `__tests__/integration/` | `2` | `6` | `6` | `0` | `6 / 6 PASS` |
-| `__tests__/ui/` | `49` | `265` | `265` | `0` | `265 / 265 PASS` |
-| **Tổng toàn repo** | **`141`** | **`866`** | **`870`** | **`+4`** | **`870 / 870 PASS`** |
+| `__tests__/ui/` | `52` | `278` | `278` | `0` | `278 / 278 PASS` |
+| **Tổng toàn repo** | **`153`** | **`911`** | **`915`** | **`+4`** | **`915 / 915 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -37,7 +37,11 @@
 | **5C-3** | `136` | `839` | `843` | `843` | Thêm `5` tệp `+15` test (`eraAdvanceHardening5c3` `5`, `ironAgeCoordinator5c3` `2`, `ironAgeCore5c3` `3`, `eraAdvanceReadiness5c3` `2`, `ironAgeUi5c3` `3`) và bổ sung khẳng định Iron Age vào `10` tệp test hiện có (`0` xóa test) → `824 + 15 = 839` tĩnh / `843` runtime |
 | **5G-2** | `137` | `843` | `847` | `847` | Thêm `__tests__/ui/eraAssets5g2.test.ts` (`4` ca) → `839 + 4 = 843` tĩnh / `847` runtime |
 | **ERA-3** | `140` | `860` | `864` | `864` | Thêm `3` tệp `+17` test (`unifiedLinesEra3a.test.ts` `6`, `v8Migration.test.ts` `7`, `era3bUnifiedUi.test.ts` `4`) và cập nhật nhóm `(a)` theo Hướng A → `843 + 17 = 860` tĩnh / `864` runtime |
-| **QA Post-ERA-3 (Hiện tại)** | **`141`** | **`866`** | **`870`** | **`870`** | Thêm `__tests__/background/qaPostEra3Fixes.test.ts` (`+6` ca Chặng 0/hồi quy P1, P2, R1, R2) + chỉnh fixture `5C-3 B4` (`completedFocusMinutes: 600`) → `860 + 6 = 866` tĩnh / `870` runtime |
+| **QA Post-ERA-3** | `141` | `866` | `870` | `870` | Thêm `__tests__/background/qaPostEra3Fixes.test.ts` (`+6` ca) → `866` tĩnh / `870` runtime |
+| **ERA-4b** | `145` | `877` | `881` | `881` | Thêm `eraLifecycleCoordinator4b` (`1`), `eraLifecycle4b` (`3`), `v9Migration` (`2`), `era4bUi` (`4`) + `+1` trong `errorCodesAndTranslator` → `877` tĩnh / `881` runtime |
+| **ERA-5b** | `147` | `886` | `890` | `890` | Thêm `era5bMultiEraFramework` (`6`), `v10Migration` (`3`) → `886` tĩnh / `890` runtime |
+| **ERA-5c-1** | `149` | `896` | `900` | `900` | Thêm `classicalEra5c1` (`5`), `classicalEra5c1Ui` (`5`) → `896` tĩnh / `900` runtime |
+| **P8.1 (Hiện tại)** | **`153`** | **`911`** | **`915`** | **`915`** | Thêm `dayNightCycle` (`5`), `buildingLights` (`2`), `skyClockTracker` (`4`), `dayNightUi` (`4`) → `911` tĩnh / `915` runtime |
 
 ---
 
@@ -364,7 +368,22 @@
   2. VillagerBuffs Integration: Elder discounts ONLY building upgrades (never recruit/place) & Woodworker discounts land expansion (level gate unchanged)
   3. VillagerBuffs Integration: Concurrent Promise.all mutations serialize cleanly & partial failure rolls back cache and state
 
-### 3.2. `__tests__/core/` (42 tệp · 308 tĩnh · 308 thực tế)
+### 3.2. `__tests__/core/` (48 tệp · 333 tĩnh · 333 thực tế) — Bổ sung mới tới `P8.1`
+- **`__tests__/core/dayNightCycle.test.ts`** (5 ca):
+  1. P8.1 Day/Night Config: 6 phases sum to exact 24 real minutes (1,440,000 ms) with capped darkness
+  2. P8.1 getTimeOfDay: starts at morning (bright daytime) and handles edge/corrupt inputs safely
+  3. P8.1 getTimeOfDay: resolves all 6 phase boundaries accurately
+  4. P8.1 getTimeOfDay: smoothly interpolates darkness and lightFactor in last 18s of each phase
+  5. P8.1 resolveSkyState: always_day overrides clock to bright morning while clock preserves phase
+- **`__tests__/core/buildingLights.test.ts`** (2 ca):
+  1. P8.1 Building Lights Catalog: target lines declare lightSource while non-light lines remain dark
+  2. P8.1 Building Lights Resolution: respects phase activation, level cap, construction suppression, locked chunks, and residents
+- **`__tests__/core/skyClockTracker.test.ts`** (4 ca):
+  1. P8.1 SkyClock: initializes at morning (0ms) and recovers safely from corrupt records
+  2. P8.1 SkyClock: counts ONLY while popup is visible, pauses when hidden, and never adds offline close time
+  3. P8.1 SkyClock: two concurrently open popups do NOT double-count elapsed time
+  4. P8.1 MV3 Compliance: background service worker has zero setInterval timers for sky clock
+- *(Các tệp mới ở `ERA-4b / 5b / 5c-1` đã PASS: `eraLifecycleCoordinator4b.test.ts` (1), `eraLifecycle4b.test.ts` (3), `era5bMultiEraFramework.test.ts` (6), `classicalEra5c1.test.ts` (5), `v9Migration.test.ts` (2), `v10Migration.test.ts` (3), `era4bUi.test.ts` (4), `classicalEra5c1Ui.test.ts` (5).)*
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|
@@ -842,7 +861,12 @@
   3. Integration: Concurrent completion requests guarantee exactly-once reward processing
   4. Integration: Full end-to-end flow via MessageHandler
 
-### 3.5. `__tests__/ui/` (49 tệp · 265 tĩnh · 265 thực tế)
+### 3.5. `__tests__/ui/` (52 tệp · 278 tĩnh · 278 thực tế) — Bổ sung mới tới `P8.1`
+- **`__tests__/ui/dayNightUi.test.ts`** (4 ca):
+  1. P8.1 Persistence: SET_SKY_MODE persists skyMode without bumping schemaVersion (defaults clock)
+  2. P8.1 MapGridView: renders localized Sky HUD, non-blocking lighting overlay, and lit villager attribute
+  3. P8.1 Lighting Redraw Signature: stays stable inside plateau and ignores flicker animation frames
+  4. P8.1 FocusSceneArea & PopupShell: synchronizes night atmosphere and settings controls cleanly
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|

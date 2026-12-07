@@ -27,6 +27,7 @@ import {
   FullSessionStateResponse,
 } from '../../../types/messages.ts';
 import { SessionSnapshot } from '../../../types/session.ts';
+import { SkyState } from '../../../core/visuals/dayNightCycle.ts';
 import {
   getCivilizationStateClient,
   placeBuildingClient,
@@ -103,6 +104,7 @@ export interface CivilizationScreenProps {
   initialCivState?: CivilizationState | null;
   refreshTrigger?: number;
   onStateMutated?: () => void | Promise<void>;
+  skyState?: SkyState;
 }
 
 const DEFAULT_ECONOMY: PlayerEconomy = {
@@ -117,6 +119,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   initialCivState,
   refreshTrigger = 0,
   onStateMutated,
+  skyState,
 }) => {
   const { locale, t } = useTranslation();
   const [civState, setCivState] = useState<CivilizationState | null>(initialCivState ?? null);
@@ -1314,6 +1317,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           activeVillagerExits={activeVillagerExits}
           onVillagerExitComplete={handleVillagerExitComplete}
           cameraViewportRef={mapCameraStateRef}
+          skyState={skyState}
         />
       )}
 

@@ -18,6 +18,12 @@ import {
 } from '../ui/components/civilization/spriteRegistry.ts';
 import { sendExtensionMessage } from '../ui/services/extensionClient.ts';
 import { ExtensionMessage, MessageResponse } from '../types/messages.ts';
+import { SKY_PHASE_ORDER, SkyPhaseId } from '../core/visuals/dayNightCycle.ts';
+import {
+  dispatchSkyClockPreviewAction,
+  getSkyPreviewPhaseOverride,
+  registerSkyPreviewPhaseProvider,
+} from '../ui/services/devRuntimeBridge.ts';
 import {
   DEV_TIME_SPEED_OPTIONS,
   DevActionLogEntry,
@@ -162,6 +168,16 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
     bundle: DevExportBundle;
   } | null>(null);
   const logSeqRef = useRef(0);
+  const [skyPreviewPhase, setSkyPreviewPhase] = useState<SkyPhaseId | null>(() => {
+    const raw = getSkyPreviewPhaseOverride();
+    return raw && (SKY_PHASE_ORDER as readonly string[]).includes(raw) ? (raw as SkyPhaseId) : null;
+  });
+
+  const handleSelectSkyPreviewPhase = (nextPhase: SkyPhaseId | null) => {
+    setSkyPreviewPhase(nextPhase);
+    registerSkyPreviewPhaseProvider(nextPhase ? () => nextPhase : null);
+    dispatchSkyClockPreviewAction({ type: 'SET_PHASE', phase: nextPhase });
+  };
 
   const catalogDefs = getAllBuildingDefinitions();
 
@@ -1004,6 +1020,82 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-medium cursor-pointer"
               >
                 New Weekly Quests
+              </button>
+            </div>
+          </section>
+
+          {/* 6b. Sky & Day/Night Preview (Purely Visual, Dev-Only) */}
+          <section className="space-y-1.5 rounded-xl bg-slate-900/70 border border-slate-800 p-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-[11px] text-slate-300 uppercase tracking-wider">
+                Sky Preview (P8.1)
+              </span>
+              <span className="text-[10px] font-mono text-indigo-300">
+                {skyPreviewPhase ?? 'Natural Clock'}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              <button
+                type="button"
+                data-testid="dev-sky-natural"
+                onClick={() => handleSelectSkyPreviewPhase(null)}
+                className={`rounded py-1 text-[10px] font-semibold cursor-pointer ${
+                  skyPreviewPhase === null
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                }`}
+              >
+                Clock
+              </button>
+              {SKY_PHASE_ORDER.map((phaseId) => (
+                <button
+                  key={phaseId}
+                  type="button"
+                  data-testid={`dev-sky-phase-${phaseId}`}
+                  onClick={() => handleSelectSkyPreviewPhase(phaseId)}
+                  className={`rounded py-1 text-[10px] font-semibold capitalize cursor-pointer ${
+                    skyPreviewPhase === phaseId
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                  }`}
+                >
+                  {phaseId}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1 pt-0.5">
+              <button
+                type="button"
+                data-testid="dev-sky-advance-2m"
+                onClick={() => {
+                  handleSelectSkyPreviewPhase(null);
+                  dispatchSkyClockPreviewAction({ type: 'ADVANCE_MS', deltaMs: 2 * 60 * 1000 });
+                }}
+                className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-medium cursor-pointer"
+              >
+                +2m Sky
+              </button>
+              <button
+                type="button"
+                data-testid="dev-sky-advance-6m"
+                onClick={() => {
+                  handleSelectSkyPreviewPhase(null);
+                  dispatchSkyClockPreviewAction({ type: 'ADVANCE_MS', deltaMs: 6 * 60 * 1000 });
+                }}
+                className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-medium cursor-pointer"
+              >
+                +6m Sky
+              </button>
+              <button
+                type="button"
+                data-testid="dev-sky-reset"
+                onClick={() => {
+                  handleSelectSkyPreviewPhase(null);
+                  dispatchSkyClockPreviewAction({ type: 'RESET' });
+                }}
+                className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-medium text-amber-200 cursor-pointer"
+              >
+                Reset 0m
               </button>
             </div>
           </section>

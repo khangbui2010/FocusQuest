@@ -1,11 +1,13 @@
 /**
- * Milestone 5C-2b — Bronze Age Balance & Progression Simulator
+ * [DEPRECATED SINCE ERA-3] Milestone 5C-2b — Legacy Pre-Unified Bronze/Iron Simulator
  *
- * Strictly CLI / design-validation tool (lives outside src/, public/, __tests__/, dist/).
- * Imports pure functions directly from src/core/ without duplicating formulas.
+ * Superseded by the unified multi-era simulators:
+ *   - `npx tsx scripts/simulateEra2.ts` (Era 1-3 unified buildings & curves)
+ *   - `npx tsx scripts/simulateEra4.ts` (Era 1-3 + villager lifecycle)
+ *   - `npx tsx scripts/simulateEra5.ts` (Era 1-6 + Era 1-11 scaling, active in ERA-5c-1)
  *
- * Usage:
- *   npx tsx scripts/simulateBronzeAge.ts
+ * Kept only for historical typecheck/reference; exits cleanly on CLI invocation
+ * because legacy IDs (`bronze_longhouse`, etc.) were migrated in ERA-3.
  */
 
 import {
@@ -129,6 +131,14 @@ import {
   VillagerRole,
 } from '../src/ui/components/civilization/spriteRegistry.ts';
 import { getLocalizedBuildingName } from '../src/ui/utils/buildingI18n.ts';
+
+if (!process.argv.includes('--legacy-force')) {
+  console.warn(
+    '[DEPRECATED] scripts/simulateBronzeAge.ts targets pre-ERA-3 legacy building IDs (bronze_longhouse, etc.).\n' +
+      'Use `npx tsx scripts/simulateEra2.ts`, `npx tsx scripts/simulateEra4.ts`, or `npx tsx scripts/simulateEra5.ts` instead.'
+  );
+  process.exit(0);
+}
 
 // ---------------------------------------------------------------------------
 // Bronze Age Catalog & Rules (Imported directly from src/core/)

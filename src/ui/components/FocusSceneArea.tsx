@@ -3,6 +3,7 @@ import { Bell, BellOff } from 'lucide-react';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import { SessionSnapshot } from '../../types/session.ts';
+import { SkyState, resolveSkyState } from '../../core/visuals/dayNightCycle.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
 import { REUSED_TINY_TOWN_TILES } from './civilization/spriteData.ts';
@@ -109,6 +110,7 @@ export interface FocusSceneAreaProps {
   session?: SessionSnapshot | null;
   liveFocusSeconds?: number;
   alreadyProjected?: boolean;
+  skyState?: SkyState;
 }
 
 export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
@@ -124,8 +126,10 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
   session = null,
   liveFocusSeconds = 0,
   alreadyProjected = false,
+  skyState,
 }) => {
   const { locale, t } = useTranslation();
+  const effectiveSky = skyState ?? resolveSkyState(0, 'always_day');
   const palette = getFocusSceneConfig(era);
   const resolvedEra = palette.era;
   const toolEra = civilizationState?.era ?? era ?? 'STONE_AGE';
@@ -213,6 +217,10 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
   const hillBackFill = isPaused ? '#94a3b8' : isResting ? '#86efac' : palette.hillBack;
   const hillFrontFill = isPaused ? '#64748b' : isResting ? '#4ade80' : palette.hillFront;
 
+  const applyDynamicSky =
+    !effectiveSky.isAlwaysDay &&
+    (effectiveSky.darkness > 0.01 || effectiveSky.lightFactor > 0.01);
+
   return (
     <div
       role="region"
@@ -220,11 +228,37 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
       data-testid="focus-scene-area"
       data-scene-state={sceneState}
       data-era={resolvedEra}
+      data-sky-phase={effectiveSky.phase}
+      data-sky-mode={effectiveSky.isAlwaysDay ? 'always_day' : 'clock'}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-scene-empty={!hasWorkScenes && sceneModel.isEmpty ? 'true' : 'false'}
       data-work-scenes={hasWorkScenes ? workSubScenes.length : 0}
       className={`relative w-full flex-1 min-h-[160px] flex flex-col rounded-xl overflow-hidden border border-sky-200/80 dark:border-slate-700/80 bg-gradient-to-b ${skyGradient} select-none`}
     >
+      {/* Synced Day/Night Sky Gradient Backdrop (pure CSS inline tint, keeps LOFI-2 chips crisp at z-10) */}
+      {applyDynamicSky && (
+        <div
+          aria-hidden="true"
+          data-testid="focus-scene-sky-backdrop"
+          className="absolute inset-0 pointer-events-none z-0"
+          style={{
+            background: `linear-gradient(to bottom, ${effectiveSky.skyGradientTop}, ${effectiveSky.skyGradientBottom})`,
+            opacity: isPaused
+              ? Math.min(0.65, effectiveSky.darkness * 0.85 + 0.15)
+              : Math.min(0.92, effectiveSky.darkness * 1.15 + 0.2),
+          }}
+        />
+      )}
+      {applyDynamicSky && effectiveSky.darkness > 0.02 && (
+        <div
+          aria-hidden="true"
+          data-testid="focus-scene-sky-scrim"
+          className="absolute inset-0 pointer-events-none z-[6]"
+          style={{
+            backgroundColor: `rgba(11, 19, 43, ${Math.min(0.46, effectiveSky.darkness * 0.72).toFixed(3)})`,
+          }}
+        />
+      )}
       {/* Top Corner Overlay Chips: Left = Status, Right = Chime Toggle */}
       <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between pointer-events-none">
         <div
@@ -715,7 +749,14 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                   {/* Campfire Warm Ember Glow (only when Campfire exists and not paused) */}
                   {sceneModel.hasCampfire && !isPaused && (
                     <div
-                      className={`absolute left-[146px] bottom-[6px] w-[48px] h-[36px] rounded-full bg-amber-400/35 blur-[5px] z-[3] ${
+                      style={
+                        effectiveSky.lightFactor > 0.15
+                          ? {
+                              boxShadow: `0 0 26px 10px rgba(255, 146, 56, ${(0.25 + effectiveSky.lightFactor * 0.35).toFixed(2)})`,
+                            }
+                          : undefined
+                      }
+                      className={`absolute left-[146px] bottom-[6px] w-[48px] h-[36px] rounded-full bg-amber-400/35 blur-[5px] z-[7] ${
                         allowAnimation
                           ? isResting
                             ? 'fq-scene-glow-rest'

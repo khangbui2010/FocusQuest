@@ -1,9 +1,9 @@
 # QUY ƯỚC QUẢN LÝ TÀI LIỆU & BÁO CÁO (FOCUS QUEST)
 
-Từ **Milestone DOC-1** trở đi, toàn bộ repo tuân theo quy ước gọn sạch sau (không còn tạo chuỗi `respond_*_prev.md` ở thư mục gốc):
+Từ **Milestone DOC-1** trở đi (và chuẩn hóa nhãn Phase theo [`docs/ROADMAP.md`](./ROADMAP.md)), toàn bộ repo tuân theo quy ước gọn sạch sau (không còn tạo chuỗi `respond_*_prev.md` ở thư mục gốc):
 
 1. **Thư mục gốc chỉ giữ đúng `1` báo cáo hiện tại:**
-   - `/respond.md` luôn là báo cáo của **mốc vừa hoàn thành gần nhất**. Không giữ bất kỳ tệp `respond_*_prev.md` nào ở thư mục gốc.
+   - `/respond.md` luôn là báo cáo của **mốc vừa hoàn thành gần nhất** (tiêu đề dùng mã chuẩn `P<phase>.<bước>` + mã cũ trong ngoặc nếu cần, kèm cập nhật `docs/ROADMAP.md` sau mỗi milestone). Không giữ bất kỳ tệp `respond_*_prev.md` nào ở thư mục gốc.
 
 2. **`docs/reports/` chỉ giữ tối đa `6` báo cáo gần nhất (ngoài `/respond.md`):**
    - Đặt tên theo **nội dung mốc thật** dạng `report_<mã mốc>.md` (ví dụ `report_5c3.md`, `report_5g2.md`, `report_era2.md`).
