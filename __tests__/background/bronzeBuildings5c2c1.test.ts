@@ -158,7 +158,7 @@ test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED stays false, VILLAGER_ROLES 
 test('5C-2c-1 Catalog, Specs, Placement Limits & Upgrade Rules: exact match with unified ERA-3a spec (4/4/4)', () => {
   const expectedSpecs = [
     { id: 'line_provisions', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 8, mult: 1.24, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_PROVISIONS_BUILDINGS, crew: 1, sec: 600, upgradeable: true },
-    { id: 'line_dwelling', era: 'STONE_AGE' as const, w: 3, h: 3, cost: 12, mult: 1.32, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_DWELLING_BUILDINGS, crew: 1, sec: 3600, upgradeable: true },
+    { id: 'line_dwelling', era: 'STONE_AGE' as const, w: 3, h: 3, cost: 12, mult: 1.32, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_DWELLING_BUILDINGS, crew: 0, sec: 3600, upgradeable: true },
     { id: 'line_wisdom', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 22, mult: 1.24, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_WISDOM_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
     { id: 'line_hearth', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 2, mult: 1.04, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_HEARTH_BUILDINGS, crew: 0, sec: 0, upgradeable: true },
     { id: 'line_monument', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 10, mult: 1.18, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_MONUMENT_BUILDINGS, crew: 1, sec: 900, upgradeable: true },

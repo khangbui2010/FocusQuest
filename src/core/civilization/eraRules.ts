@@ -12,7 +12,7 @@ import {
   isEraUnlocked,
 } from './buildingTypes.ts';
 import { getBuildingDefinition } from './buildingCatalog.ts';
-import { BronzeVillager, IronVillager, Villager } from './villager.ts';
+import { BronzeVillager, IronVillager, Villager, assignStaggeredGraceOnEraAdvance } from './villager.ts';
 import {
   getBronzeVillagerRoleCounts,
   getIronVillagerRoleCounts,
@@ -30,6 +30,8 @@ import type { CivilizationState } from './civilizationState.ts';
 import { AppError } from '../../types/errors.ts';
 import {
   BRONZE_AGE_COIN_BONUS_CAP,
+  BRONZE_TO_IRON_ADVANCE_COINS,
+  BRONZE_TO_IRON_ADVANCE_MINUTES,
   IRON_AGE_COIN_BONUS_CAP,
   STONE_AGE_COIN_BONUS_CAP,
 } from './constants.ts';
@@ -94,9 +96,9 @@ export const BRONZE_TO_IRON_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Objec
   fromEra: 'BRONZE_AGE',
   nextEra: 'IRON_AGE',
   minPlayerLevel: 1,
-  minTotalFocusMinutes: 2100,
+  minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_MINUTES,
   minLandExpansions: 0,
-  feeCoins: 12000,
+  feeCoins: BRONZE_TO_IRON_ADVANCE_COINS,
   buildingRequirements: Object.freeze([]),
   villagerRequirements: Object.freeze([]),
 });
@@ -129,6 +131,7 @@ export interface EvaluateEraAdvanceInput {
   readonly ironVillagers?: readonly IronVillager[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
+  readonly founderRetired?: boolean | null;
   readonly landExpansions?: number;
   readonly playerLevel: number;
   readonly totalFocusMinutes: number;
@@ -309,7 +312,7 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
   const validEra = input.era as CivilizationEra;
   const safeBuildings = Array.isArray(input.buildings) ? input.buildings : [];
   const safeJobs = Array.isArray(input.jobs) ? input.jobs : null;
-  const roleCounts = getVillagerRoleCounts(input.villagers, input.founderRole);
+  const roleCounts = getVillagerRoleCounts(input.villagers, input.founderRole, input.founderRetired);
   const bronzeRoleCounts = getBronzeVillagerRoleCounts(input.bronzeVillagers);
   const ironRoleCounts = getIronVillagerRoleCounts(input.ironVillagers);
   const safeLandExpansions = Math.floor(toNonNegativeFinite(input.landExpansions ?? 0));
@@ -418,14 +421,14 @@ function getEraIndex(era: CivilizationEra | unknown): number {
 /**
  * Pure, deterministic Era transition helper for CivilizationState.
  * Validates sequential fromEra -> targetEra transition and current state.era,
- * returning a shallow-copied CivilizationState with ONLY `era` updated.
- * Never mutates inputs, never touches buildings/grid/villagers/jobs/founderRole/lastUpdated,
- * and never calls Date.now() or Math.random().
+ * updates `era` and `eraAdvancedAtMinutes[targetEra]`, and transitions all active prior-Era
+ * villagers (and Founder) into staggered Elder grace anchored at `completedFocusMinutes`.
  */
 export function applyEraAdvance(
   state: CivilizationState,
   fromEra: CivilizationEra,
-  targetEra: CivilizationEra
+  targetEra: CivilizationEra,
+  completedFocusMinutes: number = 0
 ): CivilizationState {
   if (!isValidEraLocal(fromEra)) {
     throw new AppError('ERA_FROM_MISMATCH', `Invalid source Era ("${String(fromEra)}").`, {
@@ -464,8 +467,10 @@ export function applyEraAdvance(
     );
   }
 
-  return {
+  const nextState: CivilizationState = {
     ...state,
     era: targetEra,
   };
+  return assignStaggeredGraceOnEraAdvance(nextState, targetEra, completedFocusMinutes);
 }
+

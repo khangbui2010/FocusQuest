@@ -364,6 +364,8 @@ test('Awards Engine: all 13 Stone Age awards reach max level cleanly under real 
       perfectDaysCount: 60,
       perfectDayDateKeys: [],
       totalBuildingsBuilt: 15,
+      totalVillagersRecruited: 10,
+      everCompletedCohort: true,
     },
   };
 

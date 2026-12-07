@@ -157,18 +157,18 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
     [STORAGE_KEYS.DAILY_STATS]: seed.dailyStats,
   });
 
-  // 1. Advance BRONZE_AGE -> IRON_AGE deducts 12000 Coins
+  // 1. Advance BRONZE_AGE -> IRON_AGE deducts 5500 Coins
   const advRes = await handler.handleMessage({
     action: 'ADVANCE_ERA',
     payload: { fromEra: 'BRONZE_AGE', targetEra: 'IRON_AGE' },
   });
   assert.equal(advRes.success, true, advRes.error);
   const afterAdvEcon = await storage.getEconomy();
-  assert.equal(afterAdvEcon.focusCoins, 8_000);
+  assert.equal(afterAdvEcon.focusCoins, 14_500);
   const afterAdvCiv = await storage.getCivilizationState();
   assert.equal(afterAdvCiv?.era, 'IRON_AGE');
 
-  // 2. Elevate unified Dwelling to Lv.15 (Iron Hall tier) so Stone/Bronze/Iron discounts & demolish guard test cleanly
+  // 2. Elevate unified Dwelling to Lv.15 (Iron Hall tier) so Iron recruitment & demolish guard test cleanly
   const dwellingInst = afterAdvCiv!.buildings.find((b) => b.definitionId === 'line_dwelling')!;
   const updatedCiv = {
     ...afterAdvCiv!,
@@ -179,37 +179,35 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
   };
   await adapter.set(STORAGE_KEYS.CIVILIZATION, updatedCiv);
 
-  // 3. Recruit 1 Metallurgist (cost 200), then verify discount reduces Iron (240 -> 228), Bronze, and Stone recruit costs!
+  // 3. Recruit 1 Metallurgist (cost 100), then verify discount reduces Iron (120 -> 114), while Stone & Bronze recruits are Era-locked in IRON_AGE!
   const recMet = await handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'metallurgist' },
   });
   assert.equal(recMet.success, true, recMet.error);
-  assert.equal((recMet.data as { cost: number }).cost, 200);
+  assert.equal((recMet.data as { cost: number }).cost, 100);
 
-  // 2nd Iron recruit has base 240, 5% Metallurgist discount -> 228 Coins
+  // 2nd Iron recruit has base 120, 5% Metallurgist discount -> 114 Coins
   const recArch = await handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'architect' },
   });
   assert.equal(recArch.success, true, recArch.error);
-  assert.equal((recArch.data as { cost: number }).cost, 228);
+  assert.equal((recArch.data as { cost: number }).cost, 114);
 
-  // Stone recruit with Founder + 2 paid villagers (totalForCost=3 -> base round(25*1.35^3)=62, 5% off -> 59)
   const recStone = await handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'crafter' },
   });
-  assert.equal(recStone.success, true, recStone.error);
-  assert.equal((recStone.data as { cost: number }).cost, 59);
+  assert.equal(recStone.success, false);
+  assert.equal(recStone.errorCode, 'CIV_STONE_VILLAGER_ERA_LOCKED');
 
-  // Bronze recruit with 3 existing (base round(120*1.28^3)=252, 5% off -> 239)
   const recBronze = await handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'merchant' },
   });
-  assert.equal(recBronze.success, true, recBronze.error);
-  assert.equal((recBronze.data as { cost: number }).cost, 239);
+  assert.equal(recBronze.success, false);
+  assert.equal(recBronze.errorCode, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
 
   // 4. Architect (1 recruited -> -5% expand time) reduces expand job totalSeconds 3600 -> 3420
   const postRecCiv = (await storage.getCivilizationState())!;
@@ -222,13 +220,13 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
   const expJob = (expRes.data as { job: { totalSeconds: number } }).job;
   assert.equal(expJob.totalSeconds, 3420);
 
-  // 5. Demolishing unified Dwelling checks Stone -> Bronze -> Iron villagers; clearing Stone+Bronze tests CIV_IRON_HALL_HAS_VILLAGERS cleanly
-  const demolishWithStone = await handler.handleMessage({
+  // 5. ERA-4b Elder Quarters: demolishing unified Dwelling in IRON_AGE ignores Stone/Bronze elders and checks Iron villagers (CIV_IRON_HALL_HAS_VILLAGERS)
+  const demolishWithPriorEras = await handler.handleMessage({
     action: 'REMOVE_BUILDING',
     payload: { buildingInstanceId: dwellingInst.id },
   });
-  assert.equal(demolishWithStone.success, false);
-  assert.equal(demolishWithStone.errorCode, 'CIV_CAVE_HAS_VILLAGERS');
+  assert.equal(demolishWithPriorEras.success, false);
+  assert.equal(demolishWithPriorEras.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
 
   const preGuardCiv = (await storage.getCivilizationState())!;
   await adapter.set(STORAGE_KEYS.CIVILIZATION, {

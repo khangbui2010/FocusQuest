@@ -1,7 +1,7 @@
 {
   "schema": {
-    "appSchemaVersion": 8,
-    "civilizationSchemaVersion": 3,
+    "appSchemaVersion": 9,
+    "civilizationSchemaVersion": 4,
     "eraAdvanceEnabled": false
   },
   "unifiedModel": {
@@ -88,12 +88,12 @@
     "dwellingBronzeSlotsPerLevel": 2,
     "dwellingBronzeMaxSlots": 10,
     "villagerRecruitment": {
-      "baseCost": 120,
-      "costRatio": 1.28,
+      "baseCost": 60,
+      "costRatio": 1.24,
       "maxPaidVillagers": 10,
       "maxPerRole": 4,
-      "costs_n0to9": [120, 154, 197, 252, 322, 412, 528, 676, 865, 1107],
-      "total_n0to9": 4633
+      "costs_n0to9": [60, 74, 92, 114, 142, 176, 218, 270, 335, 416],
+      "total_n0to9": 1897
     },
     "villagerBuffs": {
       "smithPlaceDiscountRate": 0.05,
@@ -131,17 +131,17 @@
     "dwellingIronSlotsPerLevel": 2,
     "dwellingIronMaxSlots": 10,
     "advanceRequirementsFromBronze": {
-      "feeCoins": 12000,
-      "minTotalFocusMinutes": 2100
+      "feeCoins": 5500,
+      "minTotalFocusMinutes": 1380
     },
     "villagerRecruitment": {
-      "baseCost": 200,
+      "baseCost": 100,
       "costRatio": 1.2,
       "maxPaidVillagers": 10,
       "maxPerRole": 4,
-      "costs_n0to9": [200, 240, 288, 346, 415, 498, 597, 717, 860, 1032],
-      "total_n0to9": 5193,
-      "totalNetAtMetallurgist20_n0to9": 4155
+      "costs_n0to9": [100, 120, 144, 173, 207, 249, 299, 358, 430, 516],
+      "total_n0to9": 2596,
+      "totalNetAtMetallurgist20_n0to9": 2076
     },
     "villagerBuffs": {
       "metallurgistRecruitDiscountRate": 0.05,
@@ -155,7 +155,7 @@
     }
   },
   "era4aProposed": {
-    "status": "PROPOSED_DESIGN_NOT_YET_IN_SRC",
+    "status": "IMPLEMENTED_IN_ERA4B",
     "gracePolicy": {
       "recommendedMode": "STAGGERED_240_420",
       "staggeredBaseMinutes": 240,
@@ -174,8 +174,8 @@
       "bronze": {
         "baseCost": 60,
         "costRatio": 1.24,
-        "costs_n0to9": [60, 74, 92, 114, 142, 176, 218, 270, 335, 415],
-        "total_n0to9": 1896
+        "costs_n0to9": [60, 74, 92, 114, 142, 176, 218, 270, 335, 416],
+        "total_n0to9": 1897
       },
       "iron": {
         "baseCost": 100,

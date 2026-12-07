@@ -46,7 +46,7 @@ function makeJob(overrides: Partial<ConstructionJob> & { id: string; kind: Const
 test('Stage A Design Table: getPlaceJobSpec, getUpgradeJobSpec, EXPAND_JOB_SPEC match unified ERA-3a values', () => {
   assert.deepEqual(getPlaceJobSpec('line_hearth'), { crew: 0, durationSeconds: 0 });
   assert.deepEqual(getPlaceJobSpec('line_monument'), { crew: 1, durationSeconds: 900 });
-  assert.deepEqual(getPlaceJobSpec('line_dwelling'), { crew: 1, durationSeconds: 3600 });
+  assert.deepEqual(getPlaceJobSpec('line_dwelling'), { crew: 0, durationSeconds: 3600 });
   assert.deepEqual(getPlaceJobSpec('line_provisions'), { crew: 1, durationSeconds: 600 });
   assert.deepEqual(getPlaceJobSpec('line_wisdom'), { crew: 2, durationSeconds: 7200 });
   assert.deepEqual(getPlaceJobSpec('line_survey'), { crew: 2, durationSeconds: 5400 });

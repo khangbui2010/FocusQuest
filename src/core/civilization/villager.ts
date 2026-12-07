@@ -16,6 +16,9 @@ import {
   IRON_VILLAGER_BASE_RECRUIT_COST,
   IRON_VILLAGER_MAX_PER_ROLE,
   IRON_VILLAGER_RECRUIT_COST_RATIO,
+  STAGGERED_GRACE_BASE_MINUTES,
+  STAGGERED_GRACE_READVANCE_CAP_MINUTES,
+  STAGGERED_GRACE_STEP_MINUTES,
   VILLAGER_BASE_RECRUIT_COST,
   VILLAGER_RECRUIT_COST_RATIO,
   VILLAGER_CAPACITY_PER_CAVE_LEVEL,
@@ -47,19 +50,39 @@ export const LEGACY_STONE_CAVE_ID = 'stone_age_study_cave';
 export const LEGACY_BRONZE_LONGHOUSE_ID = 'bronze_longhouse';
 export const LEGACY_IRON_HALL_ID = 'iron_hall';
 
-export interface Villager {
+export interface VillagerLifecycleTimestamps {
+  readonly recruitedAtFocusMinutes?: number;
+  readonly graceStartedAtFocusMinutes?: number | null;
+  readonly retiresAtFocusMinutes?: number | null;
+}
+
+export interface RecruitedHistory {
+  readonly stone: number;
+  readonly bronze: number;
+  readonly iron: number;
+}
+
+export interface RetiredVillagerRecord {
+  readonly id: string;
+  readonly role: AnyVillagerRole;
+  readonly era: CivilizationEra;
+  readonly isFounder?: boolean;
+  readonly retiredAtFocusMinutes: number;
+}
+
+export interface Villager extends VillagerLifecycleTimestamps {
   readonly id: string;
   readonly role: VillagerRole;
   readonly recruitedAt: number;
 }
 
-export interface BronzeVillager {
+export interface BronzeVillager extends VillagerLifecycleTimestamps {
   readonly id: string;
   readonly role: BronzeVillagerRole;
   readonly recruitedAt: number;
 }
 
-export interface IronVillager {
+export interface IronVillager extends VillagerLifecycleTimestamps {
   readonly id: string;
   readonly role: IronVillagerRole;
   readonly recruitedAt: number;
@@ -68,14 +91,16 @@ export interface IronVillager {
 export type AnyVillager = Villager | BronzeVillager | IronVillager;
 
 /**
- * Pure helper returning Stone Age + Bronze Age + Iron Age villagers including the free Founder Villager (if selected),
+ * Pure helper returning Stone Age + Bronze Age + Iron Age villagers including the active Founder Villager (if selected and not retired),
  * used for rendering on MapGridView and FocusSceneArea.
  */
 export function getEffectiveVillagersForDisplay(
   villagers: readonly Villager[] | null | undefined,
   founderRole?: VillagerRole | null,
   bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null
+  ironVillagers?: readonly IronVillager[] | null,
+  founderRetired?: boolean | null,
+  founderLifecycle?: VillagerLifecycleTimestamps | null
 ): readonly AnyVillager[] {
   const stoneBase: readonly Villager[] = Array.isArray(villagers) ? villagers : [];
   const bronzeBase: readonly BronzeVillager[] = Array.isArray(bronzeVillagers)
@@ -85,8 +110,19 @@ export function getEffectiveVillagersForDisplay(
     ? ironVillagers
     : [];
   const withFounder: readonly AnyVillager[] =
-    founderRole && isVillagerRole(founderRole) && !stoneBase.some((v) => v.id === FOUNDER_VILLAGER_ID)
-      ? [{ id: FOUNDER_VILLAGER_ID, role: founderRole, recruitedAt: 0 }, ...stoneBase]
+    !founderRetired &&
+    founderRole &&
+    isVillagerRole(founderRole) &&
+    !stoneBase.some((v) => v.id === FOUNDER_VILLAGER_ID)
+      ? [
+          {
+            id: FOUNDER_VILLAGER_ID,
+            role: founderRole,
+            recruitedAt: 0,
+            ...(founderLifecycle ? founderLifecycle : {}),
+          },
+          ...stoneBase,
+        ]
       : stoneBase;
   if (bronzeBase.length === 0 && ironBase.length === 0) {
     return withFounder;
@@ -96,6 +132,7 @@ export function getEffectiveVillagersForDisplay(
 
 export type RecruitFailureReason =
   | 'CIV_INVALID_VILLAGER_ROLE'
+  | 'CIV_STONE_VILLAGER_ERA_LOCKED'
   | 'CIV_NO_VILLAGE_CAVE'
   | 'CIV_VILLAGER_CAPACITY_REACHED'
   | 'CIV_VILLAGER_INSUFFICIENT_COINS';
@@ -146,6 +183,7 @@ export interface EvaluateBronzeRecruitmentInput {
   readonly role: unknown;
   readonly era?: CivilizationEra;
   readonly recruitDiscountRate?: number;
+  readonly lifetimeRecruitedCount?: number;
 }
 
 export type IronRecruitFailureReason =
@@ -177,15 +215,19 @@ export interface EvaluateIronRecruitmentInput {
   readonly role: unknown;
   readonly era?: CivilizationEra;
   readonly recruitDiscountRate?: number;
+  readonly lifetimeRecruitedCount?: number;
 }
 
 export interface EvaluateRecruitmentInput {
   readonly caveBuilding?: BuildingInstance;
   readonly villagers?: readonly Villager[];
   readonly founderRole?: VillagerRole | null;
+  readonly founderRetired?: boolean;
   readonly playerCoins: number;
   readonly role: unknown;
+  readonly era?: CivilizationEra;
   readonly recruitDiscountRate?: number;
+  readonly lifetimeRecruitedCount?: number;
 }
 
 function applyLocalRecruitDiscount(baseCost: number, discountRate?: number): number {
@@ -268,9 +310,26 @@ export function getVillagerRecruitCost(currentVillagerCount: number): number {
  * Founder villager consumes 0 Dwelling slots, but counts toward recruitment cost curve.
  */
 export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEvaluationResult {
-  const { caveBuilding, villagers = [], founderRole, playerCoins, role, recruitDiscountRate = 0 } = input;
-  const currentCount = villagers.length;
-  const totalForCost = currentCount + (founderRole && isVillagerRole(founderRole) ? 1 : 0);
+  const {
+    caveBuilding,
+    villagers = [],
+    founderRole,
+    playerCoins,
+    role,
+    era,
+    recruitDiscountRate = 0,
+    lifetimeRecruitedCount,
+  } = input;
+  const currentCount = Array.isArray(villagers) ? villagers.length : 0;
+  const paidForCost = Math.max(
+    currentCount,
+    typeof lifetimeRecruitedCount === 'number' &&
+      Number.isFinite(lifetimeRecruitedCount) &&
+      lifetimeRecruitedCount >= 0
+      ? Math.floor(lifetimeRecruitedCount)
+      : currentCount
+  );
+  const totalForCost = paidForCost + (founderRole && isVillagerRole(founderRole) ? 1 : 0);
   const capacity = getVillagerCapacity(caveBuilding);
   const baseCost = getVillagerRecruitCost(totalForCost);
   const safeDiscount =
@@ -287,6 +346,18 @@ export function evaluateRecruitment(input: EvaluateRecruitmentInput): RecruitEva
       discountRate: safeDiscount,
       cost,
       capacity,
+      currentCount,
+    };
+  }
+
+  if (era !== undefined && era !== 'STONE_AGE') {
+    return {
+      canRecruit: false,
+      reason: 'CIV_STONE_VILLAGER_ERA_LOCKED',
+      baseCost,
+      discountRate: safeDiscount,
+      cost,
+      capacity: caveBuilding ? capacity : 0,
       currentCount,
     };
   }
@@ -421,10 +492,19 @@ export function evaluateBronzeRecruitment(
     role,
     era,
     recruitDiscountRate = 0,
+    lifetimeRecruitedCount,
   } = input;
   const currentCount = Array.isArray(bronzeVillagers) ? bronzeVillagers.length : 0;
+  const paidForCost = Math.max(
+    currentCount,
+    typeof lifetimeRecruitedCount === 'number' &&
+      Number.isFinite(lifetimeRecruitedCount) &&
+      lifetimeRecruitedCount >= 0
+      ? Math.floor(lifetimeRecruitedCount)
+      : currentCount
+  );
   const capacity = getBronzeVillagerCapacity(longhouseBuilding);
-  const baseCost = getBronzeVillagerRecruitCost(currentCount);
+  const baseCost = getBronzeVillagerRecruitCost(paidForCost);
   const safeDiscount =
     typeof recruitDiscountRate === 'number' && Number.isFinite(recruitDiscountRate)
       ? Math.min(1, Math.max(0, recruitDiscountRate))
@@ -447,7 +527,7 @@ export function evaluateBronzeRecruitment(
     ? bronzeVillagers.filter((v) => v && v.role === role).length
     : 0;
 
-  if (era !== undefined && !isEraUnlocked(era, 'BRONZE_AGE')) {
+  if (era !== undefined && era !== 'BRONZE_AGE') {
     return {
       canRecruit: false,
       reason: 'CIV_BRONZE_VILLAGER_ERA_LOCKED',
@@ -614,10 +694,19 @@ export function evaluateIronRecruitment(
     role,
     era,
     recruitDiscountRate = 0,
+    lifetimeRecruitedCount,
   } = input;
   const currentCount = Array.isArray(ironVillagers) ? ironVillagers.length : 0;
+  const paidForCost = Math.max(
+    currentCount,
+    typeof lifetimeRecruitedCount === 'number' &&
+      Number.isFinite(lifetimeRecruitedCount) &&
+      lifetimeRecruitedCount >= 0
+      ? Math.floor(lifetimeRecruitedCount)
+      : currentCount
+  );
   const capacity = getIronVillagerCapacity(ironHallBuilding);
-  const baseCost = getIronVillagerRecruitCost(currentCount);
+  const baseCost = getIronVillagerRecruitCost(paidForCost);
   const safeDiscount =
     typeof recruitDiscountRate === 'number' && Number.isFinite(recruitDiscountRate)
       ? Math.min(1, Math.max(0, recruitDiscountRate))
@@ -640,7 +729,7 @@ export function evaluateIronRecruitment(
     ? ironVillagers.filter((v) => v && v.role === role).length
     : 0;
 
-  if (era !== undefined && !isEraUnlocked(era, 'IRON_AGE')) {
+  if (era !== undefined && era !== 'IRON_AGE') {
     return {
       canRecruit: false,
       reason: 'CIV_IRON_VILLAGER_ERA_LOCKED',
@@ -832,3 +921,319 @@ export function getVillagerIdleSpots(
 
   return assignedSpots;
 }
+
+export interface VillagerLifecycleHost {
+  readonly era: CivilizationEra;
+  readonly villagers?: readonly Villager[];
+  readonly bronzeVillagers?: readonly BronzeVillager[];
+  readonly ironVillagers?: readonly IronVillager[];
+  readonly founderRole?: VillagerRole | null;
+  readonly founderRetired?: boolean;
+  readonly founderLifecycle?: VillagerLifecycleTimestamps | null;
+  readonly recruitedHistory?: RecruitedHistory;
+  readonly eraAdvancedAtMinutes?: Partial<Record<CivilizationEra, number>>;
+  readonly recentRetirements?: readonly RetiredVillagerRecord[];
+}
+
+export function normalizeCompletedFocusMinutes(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : 0;
+}
+
+export function computeStaggeredRetireAtFocusMinutes(
+  graceStartedAtFocusMinutes: number,
+  index: number
+): number {
+  const safeStart = normalizeCompletedFocusMinutes(graceStartedAtFocusMinutes);
+  const safeIdx =
+    typeof index === 'number' && Number.isFinite(index) && index >= 0
+      ? Math.min(10, Math.floor(index))
+      : 0;
+  return safeStart + STAGGERED_GRACE_BASE_MINUTES + safeIdx * STAGGERED_GRACE_STEP_MINUTES;
+}
+
+interface PriorEraVillagerRef {
+  readonly kind: 'stone' | 'bronze' | 'iron' | 'founder';
+  readonly index: number;
+  readonly id: string;
+  readonly sortMinutes: number;
+  readonly recruitedAt: number;
+  readonly graceStartedAtFocusMinutes: number | null;
+  readonly retiresAtFocusMinutes: number | null;
+}
+
+/**
+ * Transitions all prior-Era active villagers (and active Founder when targetEra !== STONE_AGE)
+ * into Elder staggered grace (`STAGGERED_240_420`), ensuring Founder always sorts LAST.
+ */
+export function assignStaggeredGraceOnEraAdvance<T extends VillagerLifecycleHost>(
+  state: T,
+  targetEra: CivilizationEra,
+  completedFocusMinutes: number
+): T {
+  const nowMinutes = normalizeCompletedFocusMinutes(completedFocusMinutes);
+  const priorRefs: PriorEraVillagerRef[] = [];
+
+  const stoneList = Array.isArray(state.villagers) ? state.villagers : [];
+  const bronzeList = Array.isArray(state.bronzeVillagers) ? state.bronzeVillagers : [];
+  const ironList = Array.isArray(state.ironVillagers) ? state.ironVillagers : [];
+
+  if (targetEra !== 'STONE_AGE') {
+    stoneList.forEach((v, idx) => {
+      priorRefs.push({
+        kind: 'stone',
+        index: idx,
+        id: v.id,
+        sortMinutes: v.recruitedAtFocusMinutes ?? v.recruitedAt ?? 0,
+        recruitedAt: v.recruitedAt ?? 0,
+        graceStartedAtFocusMinutes: v.graceStartedAtFocusMinutes ?? null,
+        retiresAtFocusMinutes: v.retiresAtFocusMinutes ?? null,
+      });
+    });
+
+    if (!state.founderRetired && state.founderRole && isVillagerRole(state.founderRole)) {
+      priorRefs.push({
+        kind: 'founder',
+        index: -1,
+        id: FOUNDER_VILLAGER_ID,
+        sortMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+        recruitedAt: 0,
+        graceStartedAtFocusMinutes: state.founderLifecycle?.graceStartedAtFocusMinutes ?? null,
+        retiresAtFocusMinutes: state.founderLifecycle?.retiresAtFocusMinutes ?? null,
+      });
+    }
+  }
+
+  if (targetEra !== 'BRONZE_AGE' && isEraUnlocked(targetEra, 'BRONZE_AGE')) {
+    bronzeList.forEach((v, idx) => {
+      priorRefs.push({
+        kind: 'bronze',
+        index: idx,
+        id: v.id,
+        sortMinutes: v.recruitedAtFocusMinutes ?? v.recruitedAt ?? 0,
+        recruitedAt: v.recruitedAt ?? 0,
+        graceStartedAtFocusMinutes: v.graceStartedAtFocusMinutes ?? null,
+        retiresAtFocusMinutes: v.retiresAtFocusMinutes ?? null,
+      });
+    });
+  }
+
+  if (targetEra !== 'IRON_AGE' && isEraUnlocked(targetEra, 'IRON_AGE')) {
+    ironList.forEach((v, idx) => {
+      priorRefs.push({
+        kind: 'iron',
+        index: idx,
+        id: v.id,
+        sortMinutes: v.recruitedAtFocusMinutes ?? v.recruitedAt ?? 0,
+        recruitedAt: v.recruitedAt ?? 0,
+        graceStartedAtFocusMinutes: v.graceStartedAtFocusMinutes ?? null,
+        retiresAtFocusMinutes: v.retiresAtFocusMinutes ?? null,
+      });
+    });
+  }
+
+  priorRefs.sort((a, b) => {
+    const aFounder = a.kind === 'founder';
+    const bFounder = b.kind === 'founder';
+    if (aFounder !== bFounder) {
+      return aFounder ? 1 : -1; // Founder ALWAYS last
+    }
+    if (a.sortMinutes !== b.sortMinutes) {
+      return a.sortMinutes - b.sortMinutes;
+    }
+    if (a.recruitedAt !== b.recruitedAt) {
+      return a.recruitedAt - b.recruitedAt;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  const nextStone = stoneList.map((v) => ({ ...v }));
+  const nextBronze = bronzeList.map((v) => ({ ...v }));
+  const nextIron = ironList.map((v) => ({ ...v }));
+  let nextFounderLifecycle = state.founderLifecycle ? { ...state.founderLifecycle } : null;
+
+  priorRefs.forEach((entry, sortedIdx) => {
+    const grace =
+      STAGGERED_GRACE_BASE_MINUTES + Math.min(10, sortedIdx) * STAGGERED_GRACE_STEP_MINUTES;
+    const targetRetire = nowMinutes + grace;
+    const nextGraceStart =
+      entry.graceStartedAtFocusMinutes !== null && entry.graceStartedAtFocusMinutes !== undefined
+        ? entry.graceStartedAtFocusMinutes
+        : nowMinutes;
+    const nextRetireAt =
+      entry.graceStartedAtFocusMinutes !== null && entry.graceStartedAtFocusMinutes !== undefined
+        ? Math.min(
+            entry.retiresAtFocusMinutes ?? targetRetire,
+            nowMinutes + Math.min(STAGGERED_GRACE_READVANCE_CAP_MINUTES, grace)
+          )
+        : targetRetire;
+
+    if (entry.kind === 'stone') {
+      nextStone[entry.index] = {
+        ...nextStone[entry.index],
+        graceStartedAtFocusMinutes: nextGraceStart,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    } else if (entry.kind === 'bronze') {
+      nextBronze[entry.index] = {
+        ...nextBronze[entry.index],
+        graceStartedAtFocusMinutes: nextGraceStart,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    } else if (entry.kind === 'iron') {
+      nextIron[entry.index] = {
+        ...nextIron[entry.index],
+        graceStartedAtFocusMinutes: nextGraceStart,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    } else if (entry.kind === 'founder') {
+      nextFounderLifecycle = {
+        recruitedAtFocusMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+        graceStartedAtFocusMinutes: nextGraceStart,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    }
+  });
+
+  const existingHistory = state.recruitedHistory;
+  const recruitedHistory: RecruitedHistory = {
+    stone: Math.max(existingHistory?.stone ?? 0, nextStone.length),
+    bronze: Math.max(existingHistory?.bronze ?? 0, nextBronze.length),
+    iron: Math.max(existingHistory?.iron ?? 0, nextIron.length),
+  };
+
+  const eraAdvancedAtMinutes: Partial<Record<CivilizationEra, number>> = {
+    ...(state.eraAdvancedAtMinutes ?? {}),
+    [targetEra]: nowMinutes,
+  };
+
+  return {
+    ...state,
+    villagers: nextStone,
+    bronzeVillagers: nextBronze,
+    ironVillagers: nextIron,
+    founderRetired: Boolean(state.founderRetired),
+    founderLifecycle: nextFounderLifecycle,
+    recruitedHistory,
+    eraAdvancedAtMinutes,
+  };
+}
+
+export interface SettleRetirementsResult<T extends VillagerLifecycleHost> {
+  readonly state: T;
+  readonly retired: readonly RetiredVillagerRecord[];
+}
+
+const MAX_RECENT_RETIREMENTS = 20;
+
+/**
+ * Pure retirement settlement using completed lifetime Focus minutes (`completedFocusMinutes >= retiresAtFocusMinutes`).
+ * Preserves `founderRole` (blocking re-selection) while setting `founderRetired: true` when Founder retires.
+ */
+export function settleVillagerRetirements<T extends VillagerLifecycleHost>(
+  state: T,
+  completedFocusMinutes: number
+): SettleRetirementsResult<T> {
+  const safeMinutes = normalizeCompletedFocusMinutes(completedFocusMinutes);
+  const retired: RetiredVillagerRecord[] = [];
+
+  const isExpired = (v: VillagerLifecycleTimestamps | null | undefined): boolean =>
+    Boolean(
+      v &&
+        typeof v.retiresAtFocusMinutes === 'number' &&
+        Number.isFinite(v.retiresAtFocusMinutes) &&
+        safeMinutes >= v.retiresAtFocusMinutes
+    );
+
+  const stoneList = Array.isArray(state.villagers) ? state.villagers : [];
+  const nextStone: Villager[] = [];
+  for (const v of stoneList) {
+    if (isExpired(v)) {
+      retired.push({
+        id: v.id,
+        role: v.role,
+        era: 'STONE_AGE',
+        retiredAtFocusMinutes: safeMinutes,
+      });
+    } else {
+      nextStone.push(v);
+    }
+  }
+
+  const bronzeList = Array.isArray(state.bronzeVillagers) ? state.bronzeVillagers : [];
+  const nextBronze: BronzeVillager[] = [];
+  for (const v of bronzeList) {
+    if (isExpired(v)) {
+      retired.push({
+        id: v.id,
+        role: v.role,
+        era: 'BRONZE_AGE',
+        retiredAtFocusMinutes: safeMinutes,
+      });
+    } else {
+      nextBronze.push(v);
+    }
+  }
+
+  const ironList = Array.isArray(state.ironVillagers) ? state.ironVillagers : [];
+  const nextIron: IronVillager[] = [];
+  for (const v of ironList) {
+    if (isExpired(v)) {
+      retired.push({
+        id: v.id,
+        role: v.role,
+        era: 'IRON_AGE',
+        retiredAtFocusMinutes: safeMinutes,
+      });
+    } else {
+      nextIron.push(v);
+    }
+  }
+
+  let nextFounderRetired = Boolean(state.founderRetired);
+  if (
+    !nextFounderRetired &&
+    state.founderRole &&
+    isVillagerRole(state.founderRole) &&
+    isExpired(state.founderLifecycle)
+  ) {
+    nextFounderRetired = true;
+    retired.push({
+      id: FOUNDER_VILLAGER_ID,
+      role: state.founderRole,
+      era: 'STONE_AGE',
+      isFounder: true,
+      retiredAtFocusMinutes: safeMinutes,
+    });
+  }
+
+  if (retired.length === 0) {
+    return { state, retired: [] };
+  }
+
+  const existingHistory = state.recruitedHistory;
+  const recruitedHistory: RecruitedHistory = {
+    stone: Math.max(existingHistory?.stone ?? 0, stoneList.length),
+    bronze: Math.max(existingHistory?.bronze ?? 0, bronzeList.length),
+    iron: Math.max(existingHistory?.iron ?? 0, ironList.length),
+  };
+
+  const mergedRecent = [...(state.recentRetirements ?? []), ...retired].slice(
+    -MAX_RECENT_RETIREMENTS
+  );
+
+  return {
+    state: {
+      ...state,
+      villagers: nextStone,
+      bronzeVillagers: nextBronze,
+      ironVillagers: nextIron,
+      founderRetired: nextFounderRetired,
+      recruitedHistory,
+      recentRetirements: mergedRecent,
+    },
+    retired,
+  };
+}
+

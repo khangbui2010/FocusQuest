@@ -9,8 +9,9 @@ import { v5_questPoolSchema } from './v5_questPoolSchema.ts';
 import { v6_constructionJobsSchema } from './v6_constructionJobsSchema.ts';
 import { v7_awardsSchema } from './v7_awardsSchema.ts';
 import { v8_unifiedBuildingsSchema } from './v8_unifiedBuildingsSchema.ts';
+import { v9_eraLifecycleSchema } from './v9_eraLifecycleSchema.ts';
 
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 export const ALL_MIGRATIONS: Migration[] = [
   v1_initialSchema,
@@ -21,6 +22,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   v6_constructionJobsSchema,
   v7_awardsSchema,
   v8_unifiedBuildingsSchema,
+  v9_eraLifecycleSchema,
 ];
 
 export class MigrationRunner {

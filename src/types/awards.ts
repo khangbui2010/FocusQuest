@@ -90,6 +90,8 @@ export interface AwardCounters {
   readonly perfectDaysCount: number;
   readonly perfectDayDateKeys: readonly string[];
   readonly totalBuildingsBuilt: number;
+  readonly totalVillagersRecruited: number;
+  readonly everCompletedCohort: boolean;
 }
 
 export interface AwardState {

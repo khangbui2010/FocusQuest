@@ -367,7 +367,9 @@ export function buildFocusSceneModel(
     rawVillagers,
     civilizationState?.founderRole,
     rawBronzeVillagers,
-    rawIronVillagers
+    rawIronVillagers,
+    civilizationState?.founderRetired,
+    civilizationState?.founderLifecycle
   );
   const validVillagers = effectiveVillagers
     .filter(isValidVillagerInstance)

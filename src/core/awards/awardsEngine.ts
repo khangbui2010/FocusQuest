@@ -126,11 +126,13 @@ export function computeAwardMetrics(
     context.civilization.villagers,
     context.civilization.founderRole,
     context.civilization.bronzeVillagers,
-    context.civilization.ironVillagers
+    context.civilization.ironVillagers,
+    context.civilization.founderRetired
   );
   const roleCounts = getVillagerRoleCounts(
     context.civilization.villagers,
-    context.civilization.founderRole
+    context.civilization.founderRole,
+    context.civilization.founderRetired
   );
   const allThreeRoles =
     roleCounts.elder >= 1 && roleCounts.crafter >= 1 && roleCounts.woodworker >= 1 ? 1 : 0;
@@ -143,6 +145,7 @@ export function computeAwardMetrics(
     ironVillagers: context.civilization.ironVillagers,
     jobs: context.civilization.jobs,
     founderRole: context.civilization.founderRole,
+    founderRetired: context.civilization.founderRetired,
     landExpansions,
     playerLevel,
     totalFocusMinutes: lifetimeMinutes,
@@ -176,6 +179,21 @@ export function computeAwardMetrics(
       completedIronBuildings.some((b) => b.definitionId === 'line_guildhouse' && b.level >= 5)) ||
     totalUnifiedIronLinesLevel >= 15;
 
+  const historyRecruitedTotal =
+    Math.max(
+      context.civilization.recruitedHistory?.stone ?? 0,
+      context.civilization.villagers?.length ?? 0
+    ) +
+    Math.max(
+      context.civilization.recruitedHistory?.bronze ?? 0,
+      context.civilization.bronzeVillagers?.length ?? 0
+    ) +
+    Math.max(
+      context.civilization.recruitedHistory?.iron ?? 0,
+      context.civilization.ironVillagers?.length ?? 0
+    ) +
+    (context.civilization.founderRole ? 1 : 0);
+
   const metrics: Record<string, number> = {
     focus_hours: lifetimeMinutes,
     focus_sessions: completedSessions,
@@ -187,8 +205,8 @@ export function computeAwardMetrics(
     builder: counters.totalBuildingsBuilt,
     master_builder: countMaxedBuildings(context.civilization),
     land_clearer: landExpansions,
-    tribe: totalVillagers,
-    tribe_complete: allThreeRoles,
+    tribe: Math.max(totalVillagers, counters.totalVillagersRecruited, historyRecruitedTotal),
+    tribe_complete: allThreeRoles === 1 || counters.everCompletedCohort ? 1 : 0,
     era_ready: eraEval.eligible ? 1 : 0,
     iron_pioneer: isEraUnlocked(context.civilization.era, 'IRON_AGE') ? 1 : 0,
     iron_hall_architect: hasMaxedIronHall ? 1 : 0,
@@ -324,6 +342,46 @@ export function evaluateAwards(
     countersChanged = true;
   }
 
+  const minRecruitedTotal =
+    Math.max(
+      context.civilization.recruitedHistory?.stone ?? 0,
+      context.civilization.villagers?.length ?? 0
+    ) +
+    Math.max(
+      context.civilization.recruitedHistory?.bronze ?? 0,
+      context.civilization.bronzeVillagers?.length ?? 0
+    ) +
+    Math.max(
+      context.civilization.recruitedHistory?.iron ?? 0,
+      context.civilization.ironVillagers?.length ?? 0
+    ) +
+    (context.civilization.founderRole ? 1 : 0);
+  if (minRecruitedTotal > counters.totalVillagersRecruited) {
+    counters = {
+      ...counters,
+      totalVillagersRecruited: minRecruitedTotal,
+    };
+    countersChanged = true;
+  }
+
+  const evalRoleCounts = getVillagerRoleCounts(
+    context.civilization.villagers,
+    context.civilization.founderRole,
+    context.civilization.founderRetired
+  );
+  if (
+    !counters.everCompletedCohort &&
+    evalRoleCounts.elder >= 1 &&
+    evalRoleCounts.crafter >= 1 &&
+    evalRoleCounts.woodworker >= 1
+  ) {
+    counters = {
+      ...counters,
+      everCompletedCohort: true,
+    };
+    countersChanged = true;
+  }
+
   const metrics = computeAwardMetrics(context, counters, options?.metricOverrides);
   const era = context.civilization.era;
 
@@ -437,6 +495,44 @@ export function backfillAwardsFromHistory(
 
   if (areAllActiveDailyQuestsClaimed(context.quests)) {
     counters = recordPerfectDayInCounters(counters, context.quests.dailyDateKey);
+  }
+
+  const historyRecruitedTotal =
+    Math.max(
+      context.civilization.recruitedHistory?.stone ?? 0,
+      context.civilization.villagers?.length ?? 0
+    ) +
+    Math.max(
+      context.civilization.recruitedHistory?.bronze ?? 0,
+      context.civilization.bronzeVillagers?.length ?? 0
+    ) +
+    Math.max(
+      context.civilization.recruitedHistory?.iron ?? 0,
+      context.civilization.ironVillagers?.length ?? 0
+    ) +
+    (context.civilization.founderRole ? 1 : 0);
+  if (historyRecruitedTotal > counters.totalVillagersRecruited) {
+    counters = {
+      ...counters,
+      totalVillagersRecruited: historyRecruitedTotal,
+    };
+  }
+
+  const backfillRoleCounts = getVillagerRoleCounts(
+    context.civilization.villagers,
+    context.civilization.founderRole,
+    context.civilization.founderRetired
+  );
+  if (
+    !counters.everCompletedCohort &&
+    backfillRoleCounts.elder >= 1 &&
+    backfillRoleCounts.crafter >= 1 &&
+    backfillRoleCounts.woodworker >= 1
+  ) {
+    counters = {
+      ...counters,
+      everCompletedCohort: true,
+    };
   }
 
   const hydratedState: AwardState = {

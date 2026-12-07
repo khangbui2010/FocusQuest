@@ -133,7 +133,7 @@ test('v8 Migration: migrates Stone Age 6->5 lines, shrinks food_cache 2x3->2x2, 
 
   assert.equal(storage.data[STORAGE_KEYS.SCHEMA_VERSION], 8);
   const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
-  assert.equal(civ.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
+  assert.equal(civ.schemaVersion, 3);
   assert.equal(civ.buildings.length, 8);
 
   const provs = civ.buildings.filter((b) => b.definitionId === 'line_provisions');
@@ -284,7 +284,7 @@ test('v8 Migration: MigrationRunner runs v2..v8 chain cleanly and relocates bron
   const runner = new MigrationRunner(storage);
   await runner.runMigrations();
   assert.equal(storage.data[STORAGE_KEYS.SCHEMA_VERSION], CURRENT_SCHEMA_VERSION);
-  assert.equal(CURRENT_SCHEMA_VERSION, 8);
+  assert.equal(CURRENT_SCHEMA_VERSION, 9);
 
   const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
   const dw = civ.buildings.find((b) => b.definitionId === 'line_dwelling')!;

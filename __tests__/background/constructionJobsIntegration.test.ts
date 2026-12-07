@@ -125,10 +125,10 @@ test('Stage A Integration: Campfire instant (0 crew, 0s), crew gating, Focus set
   assert.equal((campRes.data as PlaceBuildingResponseData).job, undefined);
   assert.equal((await h.storage.getCivilizationState()).jobs?.length, 0);
 
-  // Dwelling requires 1 crew, 3600s -> rejected with CIV_NOT_ENOUGH_VILLAGERS
+  // Provisions requires 1 crew, 600s -> rejected with CIV_NOT_ENOUGH_VILLAGERS when crew=0 (Dwelling is 0 crew anti-softlock)
   const noCrewRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 2, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 2, y: 0 } },
   });
   assert.equal(noCrewRes.success, false);
   assert.equal(noCrewRes.errorCode, 'CIV_NOT_ENOUGH_VILLAGERS');

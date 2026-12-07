@@ -100,7 +100,7 @@ test('Migration v2: upgrades schema v1 to v2 while preserving 100% of player dat
   // Verify Civilization state is seeded with pristine initial 8x8 grid
   const civ = await storage.get<CivilizationState>(STORAGE_KEYS.CIVILIZATION);
   assert.ok(civ);
-  assert.strictEqual(civ!.schemaVersion, 3);
+  assert.strictEqual(civ!.schemaVersion, 4);
   assert.strictEqual(civ!.era, 'STONE_AGE');
   assert.strictEqual(civ!.buildings.length, 0);
 
@@ -183,7 +183,7 @@ test('StorageManager: civilization accessors integrate cleanly with StorageMutex
 
   // 1. getCivilizationState on empty storage returns initial state without crashing
   const initial = await manager.getCivilizationState();
-  assert.strictEqual(initial.schemaVersion, 3);
+  assert.strictEqual(initial.schemaVersion, 4);
   assert.strictEqual(initial.era, 'STONE_AGE');
   assert.strictEqual(initial.buildings.length, 0);
 

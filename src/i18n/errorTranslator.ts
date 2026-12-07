@@ -139,6 +139,7 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_VILLAGER_INSUFFICIENT_COINS',
   'CIV_CAVE_HAS_VILLAGERS',
   'CIV_VILLAGE_CAVE_LIMIT_REACHED',
+  'CIV_STONE_VILLAGER_ERA_LOCKED',
   'CIV_NO_BRONZE_LONGHOUSE',
   'CIV_BRONZE_VILLAGER_ERA_LOCKED',
   'CIV_BRONZE_VILLAGER_CAPACITY_REACHED',
@@ -1000,6 +1001,14 @@ function translateByErrorCode(
           ? `Only ${limit} "${bName}" may be built on the map (${current}/${limit} placed).`
           : `Only ${limit} Rock Shelter may be built on the map (${current}/${limit} placed).`;
     }
+    case 'CIV_STONE_VILLAGER_ERA_LOCKED': {
+      const curEra = str('currentEra')
+        ? getLocalizedEraName(locale, str('currentEra'))
+        : getLocalizedEraName(locale, 'BRONZE_AGE');
+      return isVi
+        ? `Đã khóa tuyển dân Đồ Đá sau khi sang Thời đại tiếp theo (hiện tại: ${curEra}).`
+        : `Recruiting Stone villagers is locked after advancing past Stone Age (current: ${curEra}).`;
+    }
     case 'CIV_NO_BRONZE_LONGHOUSE':
       return isVi
         ? 'Bạn cần hoàn thành Nhà Dài Đồng trước khi tuyển dân làng Đồ Đồng.'
@@ -1433,6 +1442,16 @@ function translateRawVietnamese(locale: SupportedLocale, trimmed: string): strin
   const removalFailedMatch = trimmed.match(/^Building removal failed: (.+)$/);
   if (removalFailedMatch) {
     return `Phá dỡ công trình thất bại: ${removalFailedMatch[1]}.`;
+  }
+
+  const stoneRecruitLockedMatch = trimmed.match(
+    /^Recruiting Stone villagers is locked after advancing past STONE_AGE \(current: ([A-Z_]+)\)\.$/
+  );
+  if (stoneRecruitLockedMatch) {
+    return `Đã khóa tuyển dân Đồ Đá sau khi sang Thời đại tiếp theo (hiện tại: ${getLocalizedEraName(
+      locale,
+      stoneRecruitLockedMatch[1]
+    )}).`;
   }
 
   // Land expansion errors

@@ -585,7 +585,7 @@ export function evaluateBuildingUpgrade(
   if (
     typeof totalVillagers === 'number' &&
     Number.isFinite(totalVillagers) &&
-    totalVillagers < getUpgradeJobSpec(fromLevel).crew
+    totalVillagers < getUpgradeJobSpec(fromLevel, definition).crew
   ) {
     return {
       canUpgrade: false,
@@ -666,6 +666,7 @@ export interface EvaluateBuildingUnlockInput {
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly villagers?: readonly { readonly role: string }[] | null;
   readonly founderRole?: string | null;
+  readonly founderRetired?: boolean | null;
   readonly bronzeVillagers?: readonly { readonly role: string }[] | null;
   readonly ironVillagers?: readonly { readonly role: string }[] | null;
 }
@@ -700,6 +701,7 @@ export function evaluateBuildingUnlockRequirements(
     jobs,
     villagers,
     founderRole,
+    founderRetired,
     bronzeVillagers,
     ironVillagers,
   } = input;
@@ -712,9 +714,11 @@ export function evaluateBuildingUnlockRequirements(
   const validVillagers = Array.isArray(villagers) ? villagers : [];
   const validBronzeVillagers = Array.isArray(bronzeVillagers) ? bronzeVillagers : [];
   const validIronVillagers = Array.isArray(ironVillagers) ? ironVillagers : [];
+  const hasActiveFounder =
+    !founderRetired && typeof founderRole === 'string' && founderRole.length > 0;
   const totalVillagers =
     validVillagers.length +
-    (typeof founderRole === 'string' && founderRole.length > 0 ? 1 : 0) +
+    (hasActiveFounder ? 1 : 0) +
     validBronzeVillagers.length +
     validIronVillagers.length;
   const requiredVillagers =
@@ -739,8 +743,8 @@ export function evaluateBuildingUnlockRequirements(
       presentRoles.add(v.role);
     }
   }
-  if (typeof founderRole === 'string' && founderRole.length > 0) {
-    presentRoles.add(founderRole);
+  if (hasActiveFounder) {
+    presentRoles.add(founderRole!);
   }
   const missingRoles = Array.isArray(req.requiredRoles)
     ? req.requiredRoles.filter((r) => !presentRoles.has(r))

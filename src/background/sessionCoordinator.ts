@@ -464,6 +464,7 @@ export class SessionCoordinator {
           buildings: civState.buildings,
           villagers: civState.villagers,
           founderRole: civState.founderRole,
+          founderRetired: civState.founderRetired,
           bronzeVillagers: civState.bronzeVillagers,
           ironVillagers: civState.ironVillagers,
           assignedJobIds: jobOptions.assignedJobIds,
@@ -2692,7 +2693,7 @@ export class SessionCoordinator {
             : undefined,
         };
 
-        await this.storage.commitSessionOutcomeInternal({
+        const commitResult = await this.storage.commitSessionOutcomeInternal({
           session: updated,
           economyDelta:
             coinsEarned > 0 || xpEarned > 0
@@ -2714,6 +2715,7 @@ export class SessionCoordinator {
                 }
               : undefined,
         });
+        await this.triggerCivilizationAdvancedHookInternal(commitResult.civilizationState);
 
         await this.alarms.clearAll();
         await this.blockingCoordinator.syncBlocking(false, null);

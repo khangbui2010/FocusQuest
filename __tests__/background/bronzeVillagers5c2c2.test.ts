@@ -168,13 +168,13 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
   // Finish Dwelling Lv.5 -> Lv.6 (30m)
   await h.runFocusMinutes(profile.id, 30);
 
-  // Recruit 2 Bronze villagers -> cost [120, 154] independent of 3 Stone + 1 Founder
+  // Recruit 2 Bronze villagers -> cost [60, 74] independent of 3 Stone + 1 Founder
   const b1 = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'smith' } });
   const b2 = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'merchant' } });
   assert.equal(b1.success, true);
   assert.equal(b2.success, true);
-  assert.equal((b1.data as RecruitVillagerResponseData).cost, 120);
-  assert.equal((b2.data as RecruitVillagerResponseData).cost, 154);
+  assert.equal((b1.data as RecruitVillagerResponseData).cost, 60);
+  assert.equal((b2.data as RecruitVillagerResponseData).cost, 74);
 
   // 3rd blocked at Lv.6 Bronze capacity (2/2)
   const capRes = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'mason' } });
@@ -272,13 +272,16 @@ test('5C-2c-2 Background: Smith place discount, Mason time discount, Guild+Merch
   assert.equal((cancelPlace.data as CancelConstructionJobResponseData).refundedCoins, 23);
   assert.equal((await h.storage.getEconomy()).focusCoins, coinsBeforePlace);
 
-  // Hearth remains 0s instant even with Mason
+  // Hearth placed in BRONZE_AGE starts Era-matched at Lv.6 (gross 12C, -10% Smith -> 11C; base 3600s, -5% Mason -> 3420s)
   const placeHearth = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: { buildingDefinitionId: 'line_hearth', position: { x: 4, y: 0 } },
   });
   assert.equal(placeHearth.success, true);
-  assert.equal((placeHearth.data as PlaceBuildingResponseData).job, undefined);
+  const hearthData = placeHearth.data as PlaceBuildingResponseData;
+  assert.equal(hearthData.building.level, 6);
+  assert.equal(hearthData.job?.paidCoins, 11);
+  assert.equal(hearthData.job?.totalSeconds, 3420);
 
   // Expand land stays 3600s (Mason does NOT shorten expand; Smith does NOT discount expand — only 2 Woodworkers = -10% cost applies!)
   const expandRes = await h.handler.handleMessage({
@@ -482,7 +485,7 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
   const questsBefore = structuredClone(await h.storage.getQuests());
   const awardsBefore = structuredClone(await h.storage.getAwards());
 
-  // Concurrent race on the 2nd (final) Lv.6 Bronze slot: exactly 1 succeeds (paying 154), 1 fails cleanly with CIV_BRONZE_VILLAGER_CAPACITY_REACHED
+  // Concurrent race on the 2nd (final) Lv.6 Bronze slot: exactly 1 succeeds (paying 74), 1 fails cleanly with CIV_BRONZE_VILLAGER_CAPACITY_REACHED
   const [raceA, raceB] = await Promise.all([
     h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'merchant' } }),
     h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'mason' } }),
@@ -492,19 +495,21 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
   const failures = raceResults.filter((r) => !r.success);
   assert.equal(successes.length, 1);
   assert.equal(failures.length, 1);
-  assert.equal((successes[0].data as RecruitVillagerResponseData).cost, 154);
+  assert.equal((successes[0].data as RecruitVillagerResponseData).cost, 74);
   assert.equal(failures[0].errorCode, 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED');
 
   const ecoAfter = await h.storage.getEconomy();
-  assert.equal(ecoAfter.focusCoins, ecoBefore.focusCoins - 154);
+  assert.equal(ecoAfter.focusCoins, ecoBefore.focusCoins - 74);
   assert.equal(ecoAfter.totalXP, ecoBefore.totalXP);
   assert.equal(ecoAfter.level, ecoBefore.level);
   assert.equal((await h.storage.getCivilizationState()).bronzeVillagers?.length, 2);
 
-  // Strict non-mutation of DailyStats, Quests, and Awards
+  // Strict non-mutation of DailyStats, Quests, and unlocked Awards (only monotonic totalVillagersRecruited increments by 1)
   assert.deepStrictEqual(await h.storage.getDailyStats(), statsBefore);
   assert.deepStrictEqual(await h.storage.getQuests(), questsBefore);
-  assert.deepStrictEqual(await h.storage.getAwards(), awardsBefore);
+  const awardsAfter = await h.storage.getAwards();
+  assert.deepStrictEqual(awardsAfter.unlocked, awardsBefore.unlocked);
+  assert.equal(awardsAfter.counters.totalVillagersRecruited, awardsBefore.counters.totalVillagersRecruited + 1);
 
   // Concurrent race on the 4th (final) per-role slot for smith when Dwelling is Lv.10 (Bronze capacity = 10)
   const preRoleRace = await h.storage.getCivilizationState();

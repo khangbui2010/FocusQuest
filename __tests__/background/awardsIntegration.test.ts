@@ -269,9 +269,9 @@ test('Awards Integration (Builder): unstarted ACTIVE and PENDING place jobs do N
     fakeNow += 60 * 60 * 1000;
     await sessionCoordinator.completeCountdown();
 
-    // 1. Place async building #1 (ACTIVE, 3600s) -> Builder stays 0; place async building #2 (PENDING, 600s) -> Builder stays 0
+    // 1. Place async building #1 (ACTIVE, 600s, 1 crew) -> Builder stays 0; place async building #2 (PENDING, 600s, 1 crew) -> Builder stays 0
     const firstPlace = await civCoordinator.placeBuilding({
-      buildingDefinitionId: 'line_dwelling',
+      buildingDefinitionId: 'line_provisions',
       position: { x: 0, y: 0 },
     });
     assert.equal(firstPlace.job?.status, 'ACTIVE');

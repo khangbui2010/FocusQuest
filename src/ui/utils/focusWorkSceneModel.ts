@@ -126,7 +126,13 @@ export function buildWorkSubSceneModels(
   const ironVillagers = Array.isArray(civState.ironVillagers)
     ? civState.ironVillagers
     : [];
-  const totalCrew = getTotalVillagerCount(villagers, civState.founderRole, bronzeVillagers, ironVillagers);
+  const totalCrew = getTotalVillagerCount(
+    villagers,
+    civState.founderRole,
+    bronzeVillagers,
+    ironVillagers,
+    civState.founderRetired
+  );
 
   let effectiveJobs: readonly ConstructionJob[];
   let effectiveBuildings = buildings;
@@ -145,6 +151,7 @@ export function buildWorkSubSceneModels(
         ironVillagers,
         jobs: civState.jobs,
         founderRole: civState.founderRole,
+        founderRetired: civState.founderRetired,
         lastUpdated: civState.lastUpdated ?? 0,
       },
       options?.liveFocusSeconds ?? 0,
@@ -166,6 +173,7 @@ export function buildWorkSubSceneModels(
         ironVillagers,
         jobs: civState.jobs,
         founderRole: civState.founderRole,
+        founderRetired: civState.founderRetired,
         lastUpdated: civState.lastUpdated ?? 0,
       },
       options?.liveFocusSeconds ?? 0,
@@ -187,7 +195,8 @@ export function buildWorkSubSceneModels(
     civState.founderRole,
     bronzeVillagers,
     ironVillagers,
-    effectiveMaxActiveJobs
+    effectiveMaxActiveJobs,
+    civState.founderRetired
   );
 
   const activeSubScenes: WorkSubSceneModel[] = assignments

@@ -195,8 +195,15 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
     assert.equal(recRes.success, true, `Recruit #${i + 3} failed: ${recRes.error}`);
     const recData = recRes.data as RecruitVillagerResponseData;
     assert.equal(recData.cost, remainingCosts[i]);
-    // Villager object must never store x/y coordinates
-    assert.deepEqual(Object.keys(recData.villager).sort(), ['id', 'recruitedAt', 'role']);
+    // Villager object stores lifecycle timestamps only and must never store x/y coordinates
+    assert.deepEqual(Object.keys(recData.villager).sort(), [
+      'graceStartedAtFocusMinutes',
+      'id',
+      'recruitedAt',
+      'recruitedAtFocusMinutes',
+      'retiresAtFocusMinutes',
+      'role',
+    ]);
   }
 
   // 11th villager hits Lv.5 max capacity (10/10)

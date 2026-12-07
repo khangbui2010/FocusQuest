@@ -40,6 +40,8 @@ export function createInitialAwardCounters(): AwardCounters {
     perfectDaysCount: 0,
     perfectDayDateKeys: [],
     totalBuildingsBuilt: 0,
+    totalVillagersRecruited: 0,
+    everCompletedCohort: false,
   };
 }
 
@@ -65,6 +67,8 @@ export function normalizeAwardCounters(raw: unknown): AwardCounters {
     perfectDaysCount: Math.max(rawPerfectDays, perfectDayDateKeys.length),
     perfectDayDateKeys,
     totalBuildingsBuilt: toNonNegativeInt(rec.totalBuildingsBuilt),
+    totalVillagersRecruited: toNonNegativeInt(rec.totalVillagersRecruited),
+    everCompletedCohort: Boolean(rec.everCompletedCohort),
   };
 }
 

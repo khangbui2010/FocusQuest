@@ -12,11 +12,13 @@ import {
   sanitizeCivilizationState,
 } from '../core/civilization/civilizationState.ts';
 import { advanceJobs } from '../core/civilization/jobs.ts';
+import { RetiredVillagerRecord, settleVillagerRetirements } from '../core/civilization/villager.ts';
 import { GridMap } from '../core/civilization/gridMap.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
 import { CachedMusicCatalog, MusicPlayerState } from '../types/music.ts';
 import { QuestOutcomeDelta, QuestState } from '../types/quests.ts';
 import {
+  calculateCompletedLifetimeFocusMinutes,
   isValidDateKey,
   resolveRecordCompletedFocusMinutes,
 } from '../core/stats/statsAggregator.ts';
@@ -226,6 +228,7 @@ export class StorageManager {
     dailyStats: Record<string, DailyStatRecord>;
     questState?: QuestState;
     civilizationState?: CivilizationState;
+    retiredVillagers?: readonly RetiredVillagerRecord[];
     awardState?: AwardState;
     newlyUnlockedAwards?: readonly AwardUnlockEvent[];
   }> {
@@ -326,41 +329,71 @@ export class StorageManager {
 
     let finalCivilizationState: CivilizationState | undefined;
     let completedPlaceBuilds = 0;
+    let retiredVillagers: readonly RetiredVillagerRecord[] = [];
     const validJobSeconds =
       typeof params.advanceCivilizationJobsSeconds === 'number' &&
       Number.isFinite(params.advanceCivilizationJobsSeconds) &&
       params.advanceCivilizationJobsSeconds > 0
         ? Math.floor(params.advanceCivilizationJobsSeconds)
         : 0;
+    const completedMinutesDelta = params.dailyStatDelta
+      ? typeof params.dailyStatDelta.completedFocusMinutes === 'number' &&
+        Number.isFinite(params.dailyStatDelta.completedFocusMinutes)
+        ? Math.max(0, params.dailyStatDelta.completedFocusMinutes)
+        : params.dailyStatDelta.isCompleted
+          ? Math.max(0, params.dailyStatDelta.focusMinutes)
+          : 0
+      : 0;
 
-    if (validJobSeconds > 0) {
+    if (validJobSeconds > 0 || completedMinutesDelta > 0) {
       const rawCiv = await this.getCivilizationStateInternal();
       const sanitizedCiv = sanitizeCivilizationState(rawCiv);
-      if (sanitizedCiv && Array.isArray(sanitizedCiv.jobs) && sanitizedCiv.jobs.length > 0) {
-        const prePlaceIds = new Set(
-          sanitizedCiv.jobs.filter((j) => j.kind === 'place').map((j) => j.id)
-        );
-        const scheduleOptions =
-          params.session.assignedJobIds !== undefined ||
-          params.session.autoContinueJobs !== undefined
-            ? {
-                priorityJobIds: params.session.assignedJobIds,
-                autoContinue: params.session.autoContinueJobs,
-              }
-            : undefined;
-        const advancedCiv = advanceJobs(sanitizedCiv, validJobSeconds, scheduleOptions);
-        const validation = validateCivilizationState(advancedCiv);
-        if (validation.isValid) {
-          const postPlaceIds = new Set(
-            (advancedCiv.jobs ?? []).filter((j) => j.kind === 'place').map((j) => j.id)
+      if (sanitizedCiv) {
+        let workingCiv: CivilizationState = sanitizedCiv;
+        let civMutated = false;
+
+        if (validJobSeconds > 0 && Array.isArray(workingCiv.jobs) && workingCiv.jobs.length > 0) {
+          const prePlaceIds = new Set(
+            workingCiv.jobs.filter((j) => j.kind === 'place').map((j) => j.id)
           );
-          for (const id of prePlaceIds) {
-            if (!postPlaceIds.has(id)) {
-              completedPlaceBuilds += 1;
+          const scheduleOptions =
+            params.session.assignedJobIds !== undefined ||
+            params.session.autoContinueJobs !== undefined
+              ? {
+                  priorityJobIds: params.session.assignedJobIds,
+                  autoContinue: params.session.autoContinueJobs,
+                }
+              : undefined;
+          const advancedCiv = advanceJobs(workingCiv, validJobSeconds, scheduleOptions);
+          const validation = validateCivilizationState(advancedCiv);
+          if (validation.isValid) {
+            const postPlaceIds = new Set(
+              (advancedCiv.jobs ?? []).filter((j) => j.kind === 'place').map((j) => j.id)
+            );
+            for (const id of prePlaceIds) {
+              if (!postPlaceIds.has(id)) {
+                completedPlaceBuilds += 1;
+              }
             }
+            workingCiv = advancedCiv;
+            civMutated = true;
           }
+        }
+
+        const completedLifetimeMinutes = calculateCompletedLifetimeFocusMinutes(finalDailyStats);
+        const retireRes = settleVillagerRetirements(workingCiv, completedLifetimeMinutes);
+        if (retireRes.retired.length > 0) {
+          const retireValidation = validateCivilizationState(retireRes.state);
+          if (retireValidation.isValid) {
+            workingCiv = retireRes.state;
+            retiredVillagers = retireRes.retired;
+            civMutated = true;
+          }
+        }
+
+        if (civMutated) {
           finalCivilizationState = {
-            ...advancedCiv,
+            ...workingCiv,
             lastUpdated:
               typeof params.session.completedAt === 'number' &&
               Number.isFinite(params.session.completedAt)
@@ -483,6 +516,7 @@ export class StorageManager {
       dailyStats: finalDailyStats,
       questState: finalQuestState,
       civilizationState: finalCivilizationState,
+      ...(retiredVillagers.length > 0 ? { retiredVillagers } : {}),
       awardState: finalAwardState,
       newlyUnlockedAwards,
     };
@@ -500,6 +534,7 @@ export class StorageManager {
     dailyStats: Record<string, DailyStatRecord>;
     questState?: QuestState;
     civilizationState?: CivilizationState;
+    retiredVillagers?: readonly RetiredVillagerRecord[];
     awardState?: AwardState;
     newlyUnlockedAwards?: readonly AwardUnlockEvent[];
   }> {
@@ -744,6 +779,26 @@ export class StorageManager {
             counters = {
               ...counters,
               totalBuildingsBuilt: counters.totalBuildingsBuilt + Math.floor(buildingsBuiltDelta),
+            };
+            countersChanged = true;
+          }
+          const villagersRecruitedDelta = outcome.awardCountersDelta?.villagersRecruited;
+          if (
+            typeof villagersRecruitedDelta === 'number' &&
+            Number.isFinite(villagersRecruitedDelta) &&
+            villagersRecruitedDelta > 0
+          ) {
+            counters = {
+              ...counters,
+              totalVillagersRecruited:
+                counters.totalVillagersRecruited + Math.floor(villagersRecruitedDelta),
+            };
+            countersChanged = true;
+          }
+          if (outcome.awardCountersDelta?.everCompletedCohort && !counters.everCompletedCohort) {
+            counters = {
+              ...counters,
+              everCompletedCohort: true,
             };
             countersChanged = true;
           }
@@ -999,6 +1054,8 @@ export interface CivilizationTransactionOutcome<T> {
   readonly refundCoins?: number;
   readonly awardCountersDelta?: {
     readonly buildingsBuilt?: number;
+    readonly villagersRecruited?: number;
+    readonly everCompletedCohort?: boolean;
   };
   readonly skipAwardsEvaluation?: boolean;
   readonly onCommitted?: (committedCivilization: CivilizationState, committedEconomy: PlayerEconomy) => void;

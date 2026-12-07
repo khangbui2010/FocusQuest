@@ -109,13 +109,14 @@ function roundRate(value: number): number {
  */
 export function getVillagerRoleCounts(
   villagers: readonly Villager[] | null | undefined,
-  founderRole?: VillagerRole | null
+  founderRole?: VillagerRole | null,
+  founderRetired?: boolean | null
 ): VillagerRoleCounts {
   let elder = 0;
   let crafter = 0;
   let woodworker = 0;
 
-  if (founderRole && isVillagerRole(founderRole)) {
+  if (!founderRetired && founderRole && isVillagerRole(founderRole)) {
     if (founderRole === 'elder') {
       elder += 1;
     } else if (founderRole === 'crafter') {
@@ -228,9 +229,10 @@ export function getIronVillagerRoleCounts(
  */
 export function hasCompleteTribeSynergy(
   villagers: readonly Villager[] | null | undefined,
-  founderRole?: VillagerRole | null
+  founderRole?: VillagerRole | null,
+  founderRetired?: boolean | null
 ): boolean {
-  const counts = getVillagerRoleCounts(villagers, founderRole);
+  const counts = getVillagerRoleCounts(villagers, founderRole, founderRetired);
   return counts.elder >= 1 && counts.crafter >= 1 && counts.woodworker >= 1;
 }
 
@@ -262,9 +264,10 @@ export function getVillagerBuffSummary(
   villagers: readonly Villager[] | null | undefined,
   founderRole?: VillagerRole | null,
   bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null
+  ironVillagers?: readonly IronVillager[] | null,
+  founderRetired?: boolean | null
 ): VillagerBuffSummary {
-  const counts = getVillagerRoleCounts(villagers, founderRole);
+  const counts = getVillagerRoleCounts(villagers, founderRole, founderRetired);
   const bronzeCounts = getBronzeVillagerRoleCounts(bronzeVillagers);
   const ironCounts = getIronVillagerRoleCounts(ironVillagers);
 
@@ -367,9 +370,16 @@ export function extractVillagerCoinBonuses(
   villagers: readonly Villager[] | null | undefined,
   founderRole?: VillagerRole | null,
   bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null
+  ironVillagers?: readonly IronVillager[] | null,
+  founderRetired?: boolean | null
 ): readonly CoinBonus[] {
-  const summary = getVillagerBuffSummary(villagers, founderRole, bronzeVillagers, ironVillagers);
+  const summary = getVillagerBuffSummary(
+    villagers,
+    founderRole,
+    bronzeVillagers,
+    ironVillagers,
+    founderRetired
+  );
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {

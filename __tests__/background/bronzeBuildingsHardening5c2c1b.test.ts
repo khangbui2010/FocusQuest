@@ -61,7 +61,7 @@ test('5C-2c-1b Background Migration v8 + Persistence: migrates legacy Bronze bui
   const runner = new MigrationRunner(adapter);
   const migRes = await runner.runMigrations();
   assert.equal(migRes.currentVersion, CURRENT_SCHEMA_VERSION);
-  assert.equal(CURRENT_SCHEMA_VERSION, 8);
+  assert.equal(CURRENT_SCHEMA_VERSION, 9);
 
   const storage = new StorageManager(adapter);
   const coord = new CivilizationCoordinator(storage);

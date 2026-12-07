@@ -44,7 +44,6 @@ import {
   getTotalVillagerCount,
 } from '../../core/civilization/jobs.ts';
 import {
-  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
   createInitialCivilizationState,
   isValidEra,
@@ -594,7 +593,7 @@ export const v8_unifiedBuildingsSchema: Migration = {
       const finalBuildings = Array.from(placedMapById.values());
 
       nextCiv = {
-        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        schemaVersion: 3,
         era,
         grid: baseGridMap.toSnapshot(),
         buildings: finalBuildings,
@@ -609,7 +608,10 @@ export const v8_unifiedBuildingsSchema: Migration = {
             : nowMs,
       };
     } else {
-      nextCiv = createInitialCivilizationState();
+      nextCiv = {
+        ...createInitialCivilizationState(),
+        schemaVersion: 3,
+      };
     }
 
     const totalXP =

@@ -11,9 +11,10 @@ import {
   BuildingCategory,
   CivilizationEra,
   EffectLane,
-  LineEffectDefinition,
   SkinBandId,
   SkinBandSpec,
+  LineEffectDefinition,
+  isEraUnlocked,
 } from './buildingTypes.ts';
 import type { BuildingInstance } from './buildingTypes.ts';
 import type { ConstructionJob } from './jobs.ts';
@@ -185,7 +186,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     maxLevel: 15,
     buildLimitByEra: Object.freeze({ STONE_AGE: 1, BRONZE_AGE: 1, IRON_AGE: 1 }),
     maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 }),
-    placeJob: Object.freeze({ crew: 1, durationSeconds: 3600 }),
+    placeJob: Object.freeze({ crew: 0, durationSeconds: 3600 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
       minTotalFocusMinutes: 50,
@@ -1258,6 +1259,50 @@ export function calculateUpgradeCostForBand(
   }
   return Math.round(rawCost);
 }
+
+/**
+ * Resolves the Era-matched starting level for placing a NEW building instance in `currentEra`
+ * (e.g., Stone lines start at Lv.1 in Stone, Lv.6 in Bronze, Lv.11 in Iron).
+ */
+export function getPlacementStartLevel(
+  definition: Pick<BuildingDefinition, 'unlockEra' | 'era' | 'maxLevel' | 'skinBands'>,
+  currentEra: CivilizationEra
+): number {
+  const unlockEra = definition.unlockEra ?? definition.era;
+  if (!isEraUnlocked(currentEra, unlockEra)) {
+    return 1;
+  }
+  const byEra = getBuildingBandByEra(definition, currentEra);
+  if (byEra) {
+    return Math.max(1, Math.min(definition.maxLevel, byEra.band.minLevel));
+  }
+  const bands = definition.skinBands;
+  if (Array.isArray(bands) && bands.length > 0) {
+    const last = bands[bands.length - 1];
+    return Math.max(1, Math.min(definition.maxLevel, last.minLevel));
+  }
+  return 1;
+}
+
+/**
+ * Computes gross Coins required to place a new building directly at `startLevel`
+ * (`baseCost + sum(upgradeCost Lv.1 .. startLevel - 1)`).
+ */
+export function calculateGrossPlacementCost(
+  definition: BuildingDefinition,
+  startLevel: number
+): number {
+  const safeStart =
+    typeof startLevel === 'number' && Number.isInteger(startLevel) && startLevel >= 1
+      ? Math.min(startLevel, Math.max(1, definition.maxLevel))
+      : 1;
+  let total = definition.baseCost;
+  for (let lv = 1; lv < safeStart; lv += 1) {
+    total += calculateUpgradeCost(definition, lv);
+  }
+  return total;
+}
+
 
 /**
  * Pure calculation of the Coins required to upgrade a building from currentLevel to (currentLevel + 1).

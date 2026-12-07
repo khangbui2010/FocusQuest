@@ -173,11 +173,18 @@ export function extractCivilizationCoinBonuses(
   jobs?: readonly ConstructionJob[] | null,
   founderRole?: VillagerRole | null,
   bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null
+  ironVillagers?: readonly IronVillager[] | null,
+  founderRetired?: boolean | null
 ): readonly CoinBonus[] {
   return [
     ...extractBuildingCoinBonuses(buildings, jobs),
-    ...extractVillagerCoinBonuses(villagers, founderRole, bronzeVillagers, ironVillagers),
+    ...extractVillagerCoinBonuses(
+      villagers,
+      founderRole,
+      bronzeVillagers,
+      ironVillagers,
+      founderRetired
+    ),
   ];
 }
 
@@ -192,7 +199,8 @@ export function extractCappedCivilizationCoinBonuses(
   founderRole?: VillagerRole | null,
   era?: CivilizationEra | unknown,
   bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null
+  ironVillagers?: readonly IronVillager[] | null,
+  founderRetired?: boolean | null
 ): readonly CoinBonus[] {
   return capCoinBonuses(
     extractCivilizationCoinBonuses(
@@ -201,7 +209,8 @@ export function extractCappedCivilizationCoinBonuses(
       jobs,
       founderRole,
       bronzeVillagers,
-      ironVillagers
+      ironVillagers,
+      founderRetired
     ),
     getEraCoinBonusCap(era)
   );
@@ -218,6 +227,7 @@ export function getCappedCivilizationCoinBonusRate(state: {
   readonly ironVillagers?: readonly IronVillager[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
+  readonly founderRetired?: boolean | null;
 }): number {
   return aggregateCoinBonus(
     extractCivilizationCoinBonuses(
@@ -226,7 +236,8 @@ export function getCappedCivilizationCoinBonusRate(state: {
       state.jobs,
       state.founderRole,
       state.bronzeVillagers,
-      state.ironVillagers
+      state.ironVillagers,
+      state.founderRetired
     ),
     getEraCoinBonusCap(state.era)
   );
@@ -244,6 +255,7 @@ export function getCivilizationEffectSummary(state: {
   readonly ironVillagers?: readonly IronVillager[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
+  readonly founderRetired?: boolean | null;
 }): CivilizationEffectSummary {
   const era = getSafeEra(state.era);
   const buildings = Array.isArray(state.buildings) ? state.buildings : [];
@@ -290,7 +302,8 @@ export function getCivilizationEffectSummary(state: {
     state.villagers,
     state.founderRole,
     state.bronzeVillagers,
-    state.ironVillagers
+    state.ironVillagers,
+    state.founderRetired
   );
 
   // 1. COIN_BONUS

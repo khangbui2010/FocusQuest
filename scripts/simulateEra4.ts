@@ -24,7 +24,58 @@ import {
 } from '../src/core/quests/questEngine.ts';
 import { applyCostDiscount } from '../src/core/civilization/villagerBuffs.ts';
 import { getExpansionCost, getExpansionRequiredLevel } from '../src/core/civilization/landExpansion.ts';
-import { INITIAL_CHUNK_COUNT } from '../src/core/civilization/constants.ts';
+import {
+  BRONZE_AGE_COIN_BONUS_CAP,
+  BRONZE_VILLAGER_BASE_RECRUIT_COST,
+  BRONZE_VILLAGER_RECRUIT_COST_RATIO,
+  BUILDING_BUILD_COST_DISCOUNT_CAP,
+  BUILDING_BUILD_TIME_REDUCTION_CAP,
+  BUILDING_EXPAND_TIME_REDUCTION_CAP,
+  BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP,
+  BUILDING_LAND_COST_DISCOUNT_CAP,
+  BUILDING_RECRUIT_COST_DISCOUNT_CAP,
+  BUILDING_UPGRADE_COST_DISCOUNT_CAP,
+  BUILDING_UPGRADE_TIME_REDUCTION_CAP,
+  COMBINED_BUILD_COST_DISCOUNT_CAP,
+  COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP,
+  COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP,
+  COMBINED_JOB_TIME_REDUCTION_CAP,
+  COMBINED_LAND_COST_DISCOUNT_CAP,
+  COMBINED_RECRUIT_COST_DISCOUNT_CAP,
+  COMBINED_UPGRADE_COST_DISCOUNT_CAP,
+  INITIAL_CHUNK_COUNT,
+  IRON_AGE_COIN_BONUS_CAP,
+  IRON_VILLAGER_BASE_RECRUIT_COST,
+  IRON_VILLAGER_RECRUIT_COST_RATIO,
+  MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
+  STONE_AGE_COIN_BONUS_CAP,
+  VILLAGER_BASE_RECRUIT_COST,
+  VILLAGER_RECRUIT_COST_RATIO,
+} from '../src/core/civilization/constants.ts';
+import {
+  UNIFIED_BUILDING_LINES,
+  calculateGrossPlacementCost,
+  calculateUpgradeCost,
+  getBuildingDefinition,
+  getLineEffectRateAtLevel,
+  getPlacementStartLevel,
+} from '../src/core/civilization/buildingCatalog.ts';
+import { getBuildingPlacementLimit } from '../src/core/civilization/buildingUpgrade.ts';
+import {
+  BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
+  STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
+  getEffectiveMaxLevel,
+} from '../src/core/civilization/eraRules.ts';
+import {
+  getEraMatchedPlaceJobSpec,
+  getPlaceJobSpec,
+  getUpgradeJobSpec,
+} from '../src/core/civilization/jobs.ts';
+import {
+  getBronzeVillagerRecruitCost,
+  getIronVillagerRecruitCost,
+  getVillagerRecruitCost,
+} from '../src/core/civilization/villager.ts';
 import type { QuestState } from '../src/types/quests.ts';
 import type { SessionMode } from '../src/types/session.ts';
 
@@ -150,6 +201,46 @@ export function buildEra4Lines(opts?: {
   guildhouseBase?: number;
   guildhouseMult?: number;
 }): readonly Era4LineSpec[] {
+  if (!opts || Object.keys(opts).length === 0) {
+    return UNIFIED_BUILDING_LINES.map((def) => {
+      const placeJob = getPlaceJobSpec(def.id);
+      const lineEffects = def.lineEffects ?? [];
+      const skinBands = def.skinBands ?? [];
+      const primaryLane = (lineEffects[0]?.lane ?? 'COIN_BONUS') as EffectLane;
+      return {
+        lineId: def.id,
+        nameVi: def.name,
+        unlockEra: (def.unlockEra ?? def.era) as 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE',
+        footprint: def.footprint,
+        baseCost: def.baseCost,
+        bandCosts: skinBands.map((band) => ({
+          era: band.era as 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE',
+          minLevel: band.minLevel,
+          maxLevel: band.maxLevel,
+          costMultiplier: band.costMultiplier,
+        })),
+        buildLimitByEra: {
+          STONE_AGE: getBuildingPlacementLimit(def, 'STONE_AGE') ?? 0,
+          BRONZE_AGE: getBuildingPlacementLimit(def, 'BRONZE_AGE') ?? 0,
+          IRON_AGE: getBuildingPlacementLimit(def, 'IRON_AGE') ?? 0,
+        },
+        maxLevelByEra: {
+          STONE_AGE: getEffectiveMaxLevel(def, 'STONE_AGE'),
+          BRONZE_AGE: getEffectiveMaxLevel(def, 'BRONZE_AGE'),
+          IRON_AGE: getEffectiveMaxLevel(def, 'IRON_AGE'),
+        },
+        placeCrew: placeJob.crew,
+        placeSeconds: placeJob.durationSeconds,
+        effectLane: primaryLane,
+        effects: lineEffects.map((eff) => ({
+          lane: eff.lane as EffectLane,
+          isPrimary: eff.isPrimary,
+          rateAtLevel: (lv: number) => getLineEffectRateAtLevel(eff, lv),
+        })),
+      };
+    });
+  }
+
   const pm = opts?.provisionsMults ?? [1.24, 1.24, 1.24];
   const dm = opts?.dwellingMults ?? [1.32, 1.32, 1.32];
   const wm = opts?.wisdomMults ?? [1.24, 1.24, 1.24];
@@ -394,6 +485,10 @@ const UPGRADE_BAND_RULES: Record<'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE', { base
 };
 
 function getUpgradeCostForLevel(spec: Era4LineSpec, currentLevel: number): number {
+  const realDef = getBuildingDefinition(spec.lineId);
+  if (realDef && realDef.baseCost === spec.baseCost) {
+    return calculateUpgradeCost(realDef, currentLevel);
+  }
   let running = spec.baseCost;
   for (const band of spec.bandCosts) {
     if (currentLevel < band.maxLevel) {
@@ -407,6 +502,10 @@ function getUpgradeCostForLevel(spec: Era4LineSpec, currentLevel: number): numbe
 }
 
 function getUpgradeDurationForTarget(spec: Era4LineSpec, targetLevel: number): number {
+  const realDef = getBuildingDefinition(spec.lineId);
+  if (realDef) {
+    return getUpgradeJobSpec(targetLevel - 1, realDef).durationSeconds;
+  }
   const band =
     spec.bandCosts.find((b) => targetLevel >= b.minLevel && targetLevel <= b.maxLevel) ??
     spec.bandCosts[spec.bandCosts.length - 1];
@@ -417,6 +516,10 @@ function getUpgradeDurationForTarget(spec: Era4LineSpec, targetLevel: number): n
 }
 
 function getStartLevelForEra(spec: Era4LineSpec, era: EraStage): number {
+  const realDef = getBuildingDefinition(spec.lineId);
+  if (realDef && era !== 'MEDIEVAL') {
+    return getPlacementStartLevel(realDef, era);
+  }
   if (era === 'MEDIEVAL') {
     return spec.bandCosts[spec.bandCosts.length - 1].minLevel;
   }
@@ -426,6 +529,10 @@ function getStartLevelForEra(spec: Era4LineSpec, era: EraStage): number {
 }
 
 function getGrossPlaceCostAtStartLevel(spec: Era4LineSpec, startLevel: number): number {
+  const realDef = getBuildingDefinition(spec.lineId);
+  if (realDef && realDef.baseCost === spec.baseCost) {
+    return calculateGrossPlacementCost(realDef, startLevel);
+  }
   let total = spec.baseCost;
   for (let lv = 1; lv < startLevel; lv += 1) {
     total += getUpgradeCostForLevel(spec, lv);
@@ -434,6 +541,18 @@ function getGrossPlaceCostAtStartLevel(spec: Era4LineSpec, startLevel: number): 
 }
 
 function getBasePlaceDurationAtStartLevel(spec: Era4LineSpec, startLevel: number): number {
+  const realDef = getBuildingDefinition(spec.lineId);
+  if (realDef) {
+    const eraForLv =
+      startLevel >= 11 || realDef.unlockEra === 'IRON_AGE'
+        ? 'IRON_AGE'
+        : startLevel >= 6 || realDef.unlockEra === 'BRONZE_AGE'
+        ? 'BRONZE_AGE'
+        : 'STONE_AGE';
+    if (getPlacementStartLevel(realDef, eraForLv) === startLevel) {
+      return getEraMatchedPlaceJobSpec(realDef, eraForLv).durationSeconds;
+    }
+  }
   if (startLevel <= 1) return spec.placeSeconds;
   let totalSec = spec.placeSeconds;
   for (let lv = 2; lv <= startLevel; lv += 1) {
@@ -443,17 +562,50 @@ function getBasePlaceDurationAtStartLevel(spec: Era4LineSpec, startLevel: number
 }
 
 const LANE_CAPS = {
-  COIN_BONUS: { STONE_AGE: 1.5, BRONZE_AGE: 2.5, IRON_AGE: 3.5, MEDIEVAL: 4.5 },
-  UPGRADE_COST_DISCOUNT: { building: 0.25, villager: 0.3, combined: 0.45 },
-  BUILD_COST_DISCOUNT: { building: 0.2, villager: 0.2, combined: 0.35 },
-  LAND_COST_DISCOUNT: { building: 0.25, villager: 0.4, combined: 0.45 },
-  RECRUIT_COST_DISCOUNT: { building: 0.2, villager: 0.2, combined: 0.35 },
-  BUILD_TIME_REDUCTION: { building: 0.25, villager: 0.2, combined: 0.4 },
-  UPGRADE_TIME_REDUCTION: { building: 0.25, villager: 0.2, combined: 0.4 },
-  EXPAND_TIME_REDUCTION: { building: 0.25, villager: 0.2, combined: 0.4 },
-  ALL_TIME_COMBINED_IRON_CAP: 0.5,
-  UPGRADE_COST_COMBINED_IRON_CAP: 0.5,
-  ACTIVE_JOB_SLOTS_MAX: 6,
+  COIN_BONUS: {
+    STONE_AGE: STONE_AGE_COIN_BONUS_CAP,
+    BRONZE_AGE: BRONZE_AGE_COIN_BONUS_CAP,
+    IRON_AGE: IRON_AGE_COIN_BONUS_CAP,
+    MEDIEVAL: 4.5,
+  },
+  UPGRADE_COST_DISCOUNT: {
+    building: BUILDING_UPGRADE_COST_DISCOUNT_CAP,
+    villager: 0.3,
+    combined: COMBINED_UPGRADE_COST_DISCOUNT_CAP,
+  },
+  BUILD_COST_DISCOUNT: {
+    building: BUILDING_BUILD_COST_DISCOUNT_CAP,
+    villager: 0.2,
+    combined: COMBINED_BUILD_COST_DISCOUNT_CAP,
+  },
+  LAND_COST_DISCOUNT: {
+    building: BUILDING_LAND_COST_DISCOUNT_CAP,
+    villager: 0.4,
+    combined: COMBINED_LAND_COST_DISCOUNT_CAP,
+  },
+  RECRUIT_COST_DISCOUNT: {
+    building: BUILDING_RECRUIT_COST_DISCOUNT_CAP,
+    villager: 0.2,
+    combined: COMBINED_RECRUIT_COST_DISCOUNT_CAP,
+  },
+  BUILD_TIME_REDUCTION: {
+    building: BUILDING_BUILD_TIME_REDUCTION_CAP,
+    villager: 0.2,
+    combined: COMBINED_JOB_TIME_REDUCTION_CAP,
+  },
+  UPGRADE_TIME_REDUCTION: {
+    building: BUILDING_UPGRADE_TIME_REDUCTION_CAP,
+    villager: 0.2,
+    combined: COMBINED_JOB_TIME_REDUCTION_CAP,
+  },
+  EXPAND_TIME_REDUCTION: {
+    building: BUILDING_EXPAND_TIME_REDUCTION_CAP,
+    villager: 0.2,
+    combined: COMBINED_JOB_TIME_REDUCTION_CAP,
+  },
+  ALL_TIME_COMBINED_IRON_CAP: COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP,
+  UPGRADE_COST_COMBINED_IRON_CAP: COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP,
+  ACTIVE_JOB_SLOTS_MAX: MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
 };
 
 interface ActiveSimVillager {
@@ -1034,7 +1186,10 @@ export function runEra4Simulation(params: {
     const curEraRecruited = recruitedCountByEra[eraKey];
     if (curEraCount < curEraCap && curEraRecruited < 10) {
       if (eraKey === 'STONE_AGE') {
-        const gross = Math.round(vScale.stoneBase * Math.pow(vScale.stoneRatio, curEraRecruited + 1));
+        const gross =
+          vScale.stoneBase === VILLAGER_BASE_RECRUIT_COST && vScale.stoneRatio === VILLAGER_RECRUIT_COST_RATIO
+            ? getVillagerRecruitCost(curEraRecruited)
+            : Math.round(vScale.stoneBase * Math.pow(vScale.stoneRatio, curEraRecruited + 1));
         const rc = applyCostDiscount(gross, lanes.recruitCostDisc);
         if (rc <= simState.coins) {
           const cCnt = activeVillagers.filter((v) => v.role === 'crafter').length;
@@ -1079,7 +1234,11 @@ export function runEra4Simulation(params: {
           });
         }
       } else if (eraKey === 'BRONZE_AGE') {
-        const gross = Math.round(vScale.bronzeBase * Math.pow(vScale.bronzeRatio, curEraRecruited));
+        const gross =
+          vScale.bronzeBase === BRONZE_VILLAGER_BASE_RECRUIT_COST &&
+          vScale.bronzeRatio === BRONZE_VILLAGER_RECRUIT_COST_RATIO
+            ? getBronzeVillagerRecruitCost(curEraRecruited)
+            : Math.round(vScale.bronzeBase * Math.pow(vScale.bronzeRatio, curEraRecruited));
         const rc = applyCostDiscount(gross, lanes.recruitCostDisc);
         if (rc <= simState.coins) {
           const mCnt = activeVillagers.filter((v) => v.role === 'merchant').length;
@@ -1128,7 +1287,11 @@ export function runEra4Simulation(params: {
           });
         }
       } else if (eraKey === 'IRON_AGE') {
-        const gross = Math.round(vScale.ironBase * Math.pow(vScale.ironRatio, curEraRecruited));
+        const gross =
+          vScale.ironBase === IRON_VILLAGER_BASE_RECRUIT_COST &&
+          vScale.ironRatio === IRON_VILLAGER_RECRUIT_COST_RATIO
+            ? getIronVillagerRecruitCost(curEraRecruited)
+            : Math.round(vScale.ironBase * Math.pow(vScale.ironRatio, curEraRecruited));
         const rc = applyCostDiscount(gross, lanes.recruitCostDisc);
         if (rc <= simState.coins) {
           const bCnt = activeVillagers.filter((v) => v.role === 'broker').length;
@@ -1516,20 +1679,26 @@ function main() {
   const candidates: { label: string; preset: Era4PacingPreset; lines: readonly Era4LineSpec[] }[] = [
     {
       label:
-        'PROPOSED ERA-4A (S->B 2200/480, B->I 5500/1380, I->E4 12100/2820 | Bronze V=60*1.24^n, Iron V=100*1.20^n)',
+        'LIVE SRC ERA-4B (S->B 2200/480, B->I 5500/1380, I->E4 12100/2820 | Bronze V=60*1.24^n, Iron V=100*1.20^n)',
       preset: {
         id: 'ERA4A_FINAL',
         label: 'ERA4A_FINAL',
-        stoneToBronze: { feeCoins: 2200, minTotalFocusMinutes: 480 },
-        bronzeToIron: { feeCoins: 5500, minTotalFocusMinutes: 1380 },
+        stoneToBronze: {
+          feeCoins: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins,
+          minTotalFocusMinutes: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes,
+        },
+        bronzeToIron: {
+          feeCoins: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins,
+          minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minTotalFocusMinutes,
+        },
         ironToEra4: { feeCoins: 12100, minTotalFocusMinutes: 2820 },
         villagerCostScale: {
-          stoneBase: 25,
-          stoneRatio: 1.35,
-          bronzeBase: 60,
-          bronzeRatio: 1.24,
-          ironBase: 100,
-          ironRatio: 1.20,
+          stoneBase: VILLAGER_BASE_RECRUIT_COST,
+          stoneRatio: VILLAGER_RECRUIT_COST_RATIO,
+          bronzeBase: BRONZE_VILLAGER_BASE_RECRUIT_COST,
+          bronzeRatio: BRONZE_VILLAGER_RECRUIT_COST_RATIO,
+          ironBase: IRON_VILLAGER_BASE_RECRUIT_COST,
+          ironRatio: IRON_VILLAGER_RECRUIT_COST_RATIO,
         },
       },
       lines: buildEra4Lines(),

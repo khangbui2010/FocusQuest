@@ -275,7 +275,7 @@ test('5E-1 Stage B SSR: CivilizationHeader crew badge & BuildingCatalogPanel cre
   assert.ok(catalogLowCrew.includes('data-testid="catalog-crew-time"'));
   assert.ok(catalogLowCrew.includes('0 crew · Instant'));
   assert.ok(catalogLowCrew.includes('1 crew · 10m'));
-  assert.ok(catalogLowCrew.includes('1 crew · 60m'));
+  assert.ok(catalogLowCrew.includes('0 crew · 60m'));
   assert.ok(catalogLowCrew.includes('2 crew · 120m'));
   assert.ok(catalogLowCrew.includes('Need 2 crew'));
 });

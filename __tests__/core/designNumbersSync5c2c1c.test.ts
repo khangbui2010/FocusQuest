@@ -678,8 +678,8 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
   assert.equal(designNumbers.ironAge.dwellingIronSlotsPerLevel, IRON_HALL_SLOTS_PER_LEVEL);
   assert.equal(designNumbers.ironAge.dwellingIronMaxSlots, 5 * IRON_HALL_SLOTS_PER_LEVEL);
   // Note: designNumbers.ironAge.advanceRequirementsFromBronze (12000C / 2100m) syncs with eraRules.ts in Chặng 3 (ERA-3c).
-  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.feeCoins, 12000);
-  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.minTotalFocusMinutes, 2100);
+  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.feeCoins, 5500);
+  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.minTotalFocusMinutes, 1380);
   assert.equal(designNumbers.ironAge.villagerRecruitment.baseCost, IRON_VILLAGER_BASE_RECRUIT_COST);
   assert.equal(designNumbers.ironAge.villagerRecruitment.costRatio, IRON_VILLAGER_RECRUIT_COST_RATIO);
   assert.equal(designNumbers.ironAge.villagerRecruitment.maxPerRole, IRON_VILLAGER_MAX_PER_ROLE);

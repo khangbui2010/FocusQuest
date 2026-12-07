@@ -13,6 +13,7 @@ import {
   CivilizationEra,
   BuildingInstance,
   CIVILIZATION_ERAS,
+  isEraUnlocked,
 } from './buildingTypes.ts';
 import { getBuildingDefinition } from './buildingCatalog.ts';
 import { getEffectiveMaxLevel } from './eraRules.ts';
@@ -20,7 +21,10 @@ import {
   BronzeVillager,
   FOUNDER_VILLAGER_ID,
   IronVillager,
+  RecruitedHistory,
+  RetiredVillagerRecord,
   Villager,
+  VillagerLifecycleTimestamps,
   findBronzeLonghouse,
   findIronHall,
   findVillageCave,
@@ -46,7 +50,7 @@ import {
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 
-export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 3;
+export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 4;
 
 /**
  * Top-level state of the player's civilization stored in persistent storage.
@@ -61,6 +65,11 @@ export interface CivilizationState {
   readonly ironVillagers?: readonly IronVillager[];
   readonly jobs?: readonly ConstructionJob[];
   readonly founderRole?: VillagerRole | null;
+  readonly founderRetired?: boolean;
+  readonly founderLifecycle?: VillagerLifecycleTimestamps | null;
+  readonly recruitedHistory?: RecruitedHistory;
+  readonly eraAdvancedAtMinutes?: Partial<Record<CivilizationEra, number>>;
+  readonly recentRetirements?: readonly RetiredVillagerRecord[];
   readonly lastUpdated: number;
 }
 
@@ -90,6 +99,11 @@ export function createInitialCivilizationState(): CivilizationState {
     ironVillagers: [],
     jobs: [],
     founderRole: null,
+    founderRetired: false,
+    founderLifecycle: null,
+    recruitedHistory: { stone: 0, bronze: 0, iron: 0 },
+    eraAdvancedAtMinutes: {},
+    recentRetirements: [],
     lastUpdated: Date.now(),
   };
 }
@@ -232,9 +246,61 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
     );
   }
 
-  // 6. Optional founderRole validation
+  // 6. Optional founderRole & lifecycle validation
   if (s.founderRole !== undefined && s.founderRole !== null && !isVillagerRole(s.founderRole)) {
     errors.push(`Invalid founderRole: "${String(s.founderRole)}"`);
+  }
+  if (s.founderRetired !== undefined && typeof s.founderRetired !== 'boolean') {
+    errors.push('founderRetired must be a boolean when defined');
+  }
+  const validateLifecycleTimestamps = (
+    label: string,
+    ts: VillagerLifecycleTimestamps | null | undefined
+  ) => {
+    if (ts === undefined || ts === null) return;
+    if (typeof ts !== 'object') {
+      errors.push(`${label} lifecycle must be an object`);
+      return;
+    }
+    if (
+      ts.recruitedAtFocusMinutes !== undefined &&
+      (typeof ts.recruitedAtFocusMinutes !== 'number' ||
+        !Number.isFinite(ts.recruitedAtFocusMinutes) ||
+        ts.recruitedAtFocusMinutes < 0)
+    ) {
+      errors.push(`${label} has invalid recruitedAtFocusMinutes`);
+    }
+    if (
+      ts.graceStartedAtFocusMinutes !== undefined &&
+      ts.graceStartedAtFocusMinutes !== null &&
+      (typeof ts.graceStartedAtFocusMinutes !== 'number' ||
+        !Number.isFinite(ts.graceStartedAtFocusMinutes) ||
+        ts.graceStartedAtFocusMinutes < 0)
+    ) {
+      errors.push(`${label} has invalid graceStartedAtFocusMinutes`);
+    }
+    if (
+      ts.retiresAtFocusMinutes !== undefined &&
+      ts.retiresAtFocusMinutes !== null &&
+      (typeof ts.retiresAtFocusMinutes !== 'number' ||
+        !Number.isFinite(ts.retiresAtFocusMinutes) ||
+        ts.retiresAtFocusMinutes < 0)
+    ) {
+      errors.push(`${label} has invalid retiresAtFocusMinutes`);
+    }
+  };
+  validateLifecycleTimestamps('founderLifecycle', s.founderLifecycle);
+  if (s.recruitedHistory !== undefined) {
+    if (!s.recruitedHistory || typeof s.recruitedHistory !== 'object') {
+      errors.push('recruitedHistory must be an object when defined');
+    } else {
+      for (const key of ['stone', 'bronze', 'iron'] as const) {
+        const val = s.recruitedHistory[key];
+        if (typeof val !== 'number' || !Number.isInteger(val) || val < 0) {
+          errors.push(`recruitedHistory.${key} must be a non-negative integer`);
+        }
+      }
+    }
   }
 
   // 7. Jobs validation (if present)
@@ -308,8 +374,10 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
             errors.push(`Place job "${String(job.id)}" references missing building "${String(job.buildingId)}"`);
           } else {
             const b = buildingById.get(job.buildingId)!;
-            if (b.level !== 1) {
-              errors.push(`Under-construction building "${b.id}" must be at level 1`);
+            const placeDef = getBuildingDefinition(b.definitionId);
+            const placeMax = getEffectiveMaxLevel(placeDef, isValidEra(s.era) ? s.era : 'STONE_AGE');
+            if (!Number.isInteger(b.level) || b.level < 1 || b.level > placeMax) {
+              errors.push(`Under-construction building "${b.id}" level ${String(b.level)} is invalid`);
             }
             if (placeBuildingIds.has(job.buildingId)) {
               errors.push(`Duplicate place job for building "${job.buildingId}"`);
@@ -385,24 +453,13 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
       if (activeCount > effectiveMaxActiveJobs) {
         errors.push(`Active job count (${activeCount}) exceeds limit (${effectiveMaxActiveJobs})`);
       }
-
-      const validVillagers = Array.isArray(s.villagers) ? s.villagers : [];
-      const validBronzeVillagers = Array.isArray(s.bronzeVillagers) ? s.bronzeVillagers : [];
-      const validIronVillagers = Array.isArray(s.ironVillagers) ? s.ironVillagers : [];
-      const validFounder = isVillagerRole(s.founderRole) ? s.founderRole : null;
-      const totalCrew = getTotalVillagerCount(
-        validVillagers,
-        validFounder,
-        validBronzeVillagers,
-        validIronVillagers
-      );
-      if (busyCrew > totalCrew) {
-        errors.push(`Busy crew (${busyCrew}) exceeds total villagers (${totalCrew})`);
-      }
+      // Note: Already-ACTIVE jobs are allowed to finish even if retiring elders reduce totalCrew mid-job.
     }
   }
 
   const seenAllVillagerIds = new Set<string>([FOUNDER_VILLAGER_ID]);
+
+  const eraSafe: CivilizationEra = isValidEra(s.era) ? s.era : 'STONE_AGE';
 
   // 8. Villagers invariant validation (if present; undefined remains valid for pre-v4 compatibility)
   if (s.villagers !== undefined) {
@@ -436,16 +493,20 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
             `Villager "${String(v.id)}" has invalid recruitedAt: ${String(v.recruitedAt)}`
           );
         }
+        validateLifecycleTimestamps(`Villager "${String(v.id)}"`, v);
       }
 
-      const cave = findVillageCave(s.buildings, safeJobs);
-      const capacity = getVillagerCapacity(cave);
-      if (s.villagers.length > 0 && !cave) {
-        errors.push('Villagers cannot exist without an active Meditation Cave on the map');
-      } else if (s.villagers.length > capacity) {
-        errors.push(
-          `Villager count (${s.villagers.length}) exceeds Cave capacity (${capacity})`
-        );
+      // Elder Quarters: after advancing beyond STONE_AGE, lingering Stone villagers occupy 0 Dwelling slots.
+      if (eraSafe === 'STONE_AGE') {
+        const cave = findVillageCave(s.buildings, safeJobs);
+        const capacity = getVillagerCapacity(cave);
+        if (s.villagers.length > 0 && !cave) {
+          errors.push('Villagers cannot exist without an active Meditation Cave on the map');
+        } else if (s.villagers.length > capacity) {
+          errors.push(
+            `Villager count (${s.villagers.length}) exceeds Cave capacity (${capacity})`
+          );
+        }
       }
     }
   }
@@ -487,6 +548,7 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
             `BronzeVillager "${String(bv.id)}" has invalid recruitedAt: ${String(bv.recruitedAt)}`
           );
         }
+        validateLifecycleTimestamps(`BronzeVillager "${String(bv.id)}"`, bv);
       }
 
       for (const [roleKey, roleCount] of Object.entries(bronzeRoleCounts)) {
@@ -497,14 +559,17 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
         }
       }
 
-      const longhouse = findBronzeLonghouse(s.buildings, safeJobs);
-      const bronzeCapacity = getBronzeVillagerCapacity(longhouse);
-      if (s.bronzeVillagers.length > 0 && !longhouse) {
-        errors.push('Bronze villagers cannot exist without an active Bronze Longhouse on the map');
-      } else if (s.bronzeVillagers.length > bronzeCapacity) {
-        errors.push(
-          `Bronze villager count (${s.bronzeVillagers.length}) exceeds Longhouse capacity (${bronzeCapacity})`
-        );
+      // Elder Quarters: once IRON_AGE+ is reached, lingering Bronze villagers occupy 0 Dwelling slots.
+      if (!isEraUnlocked(eraSafe, 'IRON_AGE')) {
+        const longhouse = findBronzeLonghouse(s.buildings, safeJobs);
+        const bronzeCapacity = getBronzeVillagerCapacity(longhouse);
+        if (s.bronzeVillagers.length > 0 && !longhouse) {
+          errors.push('Bronze villagers cannot exist without an active Bronze Longhouse on the map');
+        } else if (s.bronzeVillagers.length > bronzeCapacity) {
+          errors.push(
+            `Bronze villager count (${s.bronzeVillagers.length}) exceeds Longhouse capacity (${bronzeCapacity})`
+          );
+        }
       }
     }
   }
@@ -546,6 +611,7 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
             `IronVillager "${String(iv.id)}" has invalid recruitedAt: ${String(iv.recruitedAt)}`
           );
         }
+        validateLifecycleTimestamps(`IronVillager "${String(iv.id)}"`, iv);
       }
 
       for (const [roleKey, roleCount] of Object.entries(ironRoleCounts)) {

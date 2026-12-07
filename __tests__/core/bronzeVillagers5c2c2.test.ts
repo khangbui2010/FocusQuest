@@ -151,19 +151,19 @@ test('5C-2c-2 Core Invariants: ERA_ADVANCE_ENABLED stays false, Stone VILLAGER_R
   assert.strictEqual(stoneEvalWithFounder.capacity, 2);
 });
 
-test('5C-2c-2 Bronze Recruitment: Longhouse capacity (2*Lv), cost curve [120..1107] (total 4,633), independent of Stone/Founder, failure priority', () => {
+test('5C-2c-2 Bronze Recruitment: Longhouse capacity (2*Lv), cost curve [60..416] (total 1,897), independent of Stone/Founder, failure priority', () => {
   assert.strictEqual(BRONZE_LONGHOUSE_SLOTS_PER_LEVEL, 2);
-  assert.strictEqual(BRONZE_VILLAGER_BASE_RECRUIT_COST, 120);
-  assert.strictEqual(BRONZE_VILLAGER_RECRUIT_COST_RATIO, 1.28);
+  assert.strictEqual(BRONZE_VILLAGER_BASE_RECRUIT_COST, 60);
+  assert.strictEqual(BRONZE_VILLAGER_RECRUIT_COST_RATIO, 1.24);
 
-  const expectedCosts = [120, 154, 197, 252, 322, 412, 528, 676, 865, 1107];
+  const expectedCosts = [60, 74, 92, 114, 142, 176, 218, 270, 335, 416];
   let totalCost = 0;
   for (let n = 0; n < expectedCosts.length; n += 1) {
     const cost = getBronzeVillagerRecruitCost(n);
     assert.strictEqual(cost, expectedCosts[n], `Mismatch at slot ${n}`);
     totalCost += cost;
   }
-  assert.strictEqual(totalCost, 4633);
+  assert.strictEqual(totalCost, 1897);
 
   for (let lv = 1; lv <= 5; lv += 1) {
     assert.strictEqual(getBronzeVillagerCapacity(makeLonghouse(lv)), lv * 2);
@@ -178,7 +178,7 @@ test('5C-2c-2 Bronze Recruitment: Longhouse capacity (2*Lv), cost curve [120..11
     status: 'ACTIVE',
     definitionId: 'line_dwelling',
     buildingId: 'lh_wip',
-    crewRequired: 1,
+    crewRequired: 0,
     totalSeconds: 3600,
     remainingSeconds: 100,
     paidCoins: 12,
@@ -220,23 +220,23 @@ test('5C-2c-2 Bronze Recruitment: Longhouse capacity (2*Lv), cost curve [120..11
   const poorRes = evaluateBronzeRecruitment({
     longhouseBuilding: makeLonghouse(2),
     bronzeVillagers: makeBronzeVillagers({ smith: 1 }),
-    playerCoins: 100,
+    playerCoins: 50,
     role: 'merchant',
   });
   assert.strictEqual(poorRes.canRecruit, false);
   assert.strictEqual(poorRes.reason, 'CIV_VILLAGER_INSUFFICIENT_COINS');
-  assert.strictEqual(poorRes.cost, 154);
-  assert.strictEqual(poorRes.shortfallCoins, 54);
+  assert.strictEqual(poorRes.cost, 74);
+  assert.strictEqual(poorRes.shortfallCoins, 24);
 
   const okRes = evaluateBronzeRecruitment({
     longhouseBuilding: makeLonghouse(2),
     bronzeVillagers: makeBronzeVillagers({ smith: 1 }),
-    playerCoins: 154,
+    playerCoins: 74,
     role: 'mason',
     era: 'BRONZE_AGE',
   });
   assert.strictEqual(okRes.canRecruit, true);
-  assert.strictEqual(okRes.cost, 154);
+  assert.strictEqual(okRes.cost, 74);
 
   // Era lock check when caller provides STONE_AGE
   const stoneLocked = evaluateBronzeRecruitment({

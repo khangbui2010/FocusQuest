@@ -93,10 +93,10 @@ test('Chặng D Backend: SELECT_FOUNDER persists role once, unlocks 1-crew build
     },
   });
 
-  // Before selecting Founder: Rock Shelter placement fails with CIV_NOT_ENOUGH_VILLAGERS
+  // Before selecting Founder: Provisions placement (1 crew) fails with CIV_NOT_ENOUGH_VILLAGERS
   const prePlace = await handler.handleMessage({
     action: 'PLACE_BUILDING',
-    payload: { buildingDefinitionId: 'line_dwelling', position: { x: 0, y: 0 } },
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 0, y: 0 } },
   });
   assert.equal(prePlace.success, false);
   assert.equal(prePlace.errorCode, 'CIV_NOT_ENOUGH_VILLAGERS');

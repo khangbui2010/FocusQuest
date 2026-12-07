@@ -212,12 +212,12 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(noHall.canRecruit, false);
   assert.equal(noHall.reason, 'CIV_NO_IRON_HALL');
 
-  // Cost curve 200 * 1.2^n & per-role cap 4
-  assert.equal(IRON_VILLAGER_BASE_RECRUIT_COST, 200);
+  // Cost curve 100 * 1.2^n & per-role cap 4
+  assert.equal(IRON_VILLAGER_BASE_RECRUIT_COST, 100);
   assert.equal(IRON_VILLAGER_RECRUIT_COST_RATIO, 1.2);
-  assert.equal(getIronVillagerRecruitCost(0), 200);
-  assert.equal(getIronVillagerRecruitCost(1), 240);
-  assert.equal(getIronVillagerRecruitCost(9), 1032);
+  assert.equal(getIronVillagerRecruitCost(0), 100);
+  assert.equal(getIronVillagerRecruitCost(1), 120);
+  assert.equal(getIronVillagerRecruitCost(9), 516);
 
   const fourMetallurgists = Array.from({ length: 4 }, (_, i) => ({
     id: `m_${i}`,
@@ -250,7 +250,7 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   const poorEval = evaluateIronRecruitment({
     ironHallBuilding: ironHallLv5,
     ironVillagers: [],
-    playerCoins: 199,
+    playerCoins: 99,
     role: 'architect',
     era: 'IRON_AGE',
   });
@@ -290,7 +290,7 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(stoneDisc.baseCost, getVillagerRecruitCost(0));
   assert.equal(stoneDisc.cost, 20);
 
-  // Bronze-tier Dwelling recruit gets 20% off (120 -> 96)
+  // Bronze-tier Dwelling recruit gets 20% off (60 -> 48)
   const bronzeDisc = evaluateBronzeRecruitment({
     longhouseBuilding: makeBuilding('lh1', 'line_dwelling', 10),
     bronzeVillagers: [],
@@ -299,12 +299,12 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
     era: 'IRON_AGE',
     recruitDiscountRate: buffSummary.recruitDiscountRate,
   });
-  assert.equal(bronzeDisc.cost, 96);
+  assert.equal(bronzeDisc.cost, 48);
 
   // Iron-tier Dwelling recruit gets 20% off and never drops below 1 Coin
   const ironDisc = evaluateIronRecruitment({
     ironHallBuilding: ironHallLv5,
-    ironVillagers: fourMetallurgists.slice(0, 1), // n=1 -> 240 base
+    ironVillagers: fourMetallurgists.slice(0, 1), // n=1 -> 120 base
     playerCoins: 500,
     role: 'broker',
     era: 'IRON_AGE',
@@ -370,7 +370,7 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   });
   assert.equal(evalOk.eligible, true);
   assert.equal(evalOk.nextEra, 'IRON_AGE');
-  assert.equal(evalOk.feeCoins, 12000);
+  assert.equal(evalOk.feeCoins, 5500);
   assert.deepStrictEqual(
     evalOk.checks.map((c) => c.id),
     ['total_focus_minutes', 'fee_coins']
@@ -415,7 +415,9 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   const ironState = applyEraAdvance(bronzeState, 'BRONZE_AGE', 'IRON_AGE');
   assert.equal(ironState.era, 'IRON_AGE');
   assert.deepStrictEqual(ironState.buildings, bronzeState.buildings);
-  assert.deepStrictEqual(ironState.bronzeVillagers, bronzeState.bronzeVillagers);
+  assert.equal(ironState.bronzeVillagers?.length, bronzeState.bronzeVillagers.length);
+  assert.equal(ironState.bronzeVillagers?.[0].graceStartedAtFocusMinutes, 0);
+  assert.equal(ironState.bronzeVillagers?.[0].retiresAtFocusMinutes, 300);
 
   assert.equal(getEraAdvanceRequirements('IRON_AGE'), null);
   assert.equal(

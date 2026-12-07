@@ -102,11 +102,11 @@ test('Migration v5: upgrades v4 legacy fq_quests preserving active quests, progr
   await storage.set(STORAGE_KEYS.ECONOMY, economy);
   await storage.set(STORAGE_KEYS.CIVILIZATION, civ);
 
-  assert.strictEqual(CURRENT_SCHEMA_VERSION, 8);
+  assert.strictEqual(CURRENT_SCHEMA_VERSION, 9);
   const res = await new MigrationRunner(storage).runMigrations();
   assert.strictEqual(res.previousVersion, 4);
-  assert.strictEqual(res.currentVersion, 8);
-  assert.strictEqual(await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION), 8);
+  assert.strictEqual(res.currentVersion, 9);
+  assert.strictEqual(await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION), 9);
 
   const migrated = await storage.get<QuestState>(STORAGE_KEYS.QUESTS);
   assert.ok(migrated);

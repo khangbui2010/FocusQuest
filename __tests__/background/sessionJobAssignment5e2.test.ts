@@ -115,6 +115,11 @@ test('5E-2 Integration: START_SESSION rejects invalid assignedJobIds atomically 
     payload: { buildingDefinitionId: 'line_provisions', position: { x: 3, y: 0 } },
   });
   const f1JobId = (f1Res.data as PlaceBuildingResponseData).job!.id;
+  const f2Res = await h.handler.handleMessage({
+    action: 'PLACE_BUILDING',
+    payload: { buildingDefinitionId: 'line_provisions', position: { x: 5, y: 0 } },
+  });
+  const f2JobId = (f2Res.data as PlaceBuildingResponseData).job!.id;
   const up2Res = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: caveId, expectedLevel: 1 },
@@ -161,12 +166,12 @@ test('5E-2 Integration: START_SESSION rejects invalid assignedJobIds atomically 
   );
   // Insufficient crew (1 crew available, selecting 2 jobs needing 2 crew)
   await expectRejected(
-    { mode: 'COUNTDOWN', targetMinutes: 25, profileId: otherProfile.id, assignedJobIds: [f1JobId, up2JobId] },
+    { mode: 'COUNTDOWN', targetMinutes: 25, profileId: otherProfile.id, assignedJobIds: [f1JobId, f2JobId] },
     'SESSION_JOB_INSUFFICIENT_CREW'
   );
   // Upgrade out of order (up3 before up2)
   await expectRejected(
-    { mode: 'COUNTDOWN', targetMinutes: 25, profileId: otherProfile.id, assignedJobIds: [up3JobId] },
+    { mode: 'COUNTDOWN', targetMinutes: 25, profileId: otherProfile.id, assignedJobIds: [up2JobId, up3JobId].slice(1) },
     'SESSION_JOB_UPGRADE_ORDER'
   );
   // Too many (>4)
