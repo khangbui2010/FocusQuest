@@ -202,5 +202,131 @@
       "ironDurationDays": 14,
       "cumulativeDaysToEra4": 27
     }
+  },
+  "era5aProposed": {
+    "status": "DESIGN_AND_SIMULATION_PENDING_APPROVAL",
+    "canonical11ErasOrder": [
+      "STONE_AGE",
+      "BRONZE_AGE",
+      "IRON_AGE",
+      "CLASSICAL",
+      "MEDIEVAL",
+      "RENAISSANCE",
+      "INDUSTRIAL",
+      "EARLY_MODERN",
+      "MODERN",
+      "FUTURISTIC",
+      "INTERPLANETARY"
+    ],
+    "bandWidthsEra1To11": [5, 5, 5, 7, 8, 9, 11, 12, 14, 16, 18],
+    "stoneTotalLevelsAtEra11": 110,
+    "overflowSanityAtLv110": {
+      "lineProvisionsUpgradeCoins": 4858,
+      "lineDwellingUpgradeCoins": 14515,
+      "jsMaxSafeInteger": 9007199254740991
+    },
+    "jobDurationCapsMinutes": {
+      "maxSingleUpgradeGrossMinutes": 360,
+      "maxEraMatchedPlaceGrossMinutes": 480
+    },
+    "councilActiveJobSlotsProgression": {
+      "noCouncil": 4,
+      "BRONZE_AGE_Lv1": 5,
+      "IRON_AGE_Lv2": 6,
+      "CLASSICAL_Lv3": 7,
+      "MEDIEVAL_Lv4": 8,
+      "RENAISSANCE_Lv5": 9,
+      "INTERPLANETARY_Lv10": 14
+    },
+    "settlementTotalsEra4To6": {
+      "CLASSICAL": { "buildingLines": 12, "maxBuildings": 24, "maxCells": 114, "recommendedChunks": 10 },
+      "MEDIEVAL": { "buildingLines": 14, "maxBuildings": 27, "maxCells": 131, "recommendedChunks": 11 },
+      "RENAISSANCE": { "buildingLines": 16, "maxBuildings": 30, "maxCells": 148, "recommendedChunks": 12 }
+    },
+    "o4CombinedCapsEra4To11": {
+      "COIN_BONUS": {
+        "CLASSICAL": 4.75,
+        "MEDIEVAL": 6.25,
+        "RENAISSANCE": 8.0,
+        "INDUSTRIAL": 10.0,
+        "EARLY_MODERN": 12.5,
+        "MODERN": 15.5,
+        "FUTURISTIC": 19.0,
+        "INTERPLANETARY": 23.0
+      },
+      "CLASSICAL": {
+        "upgradeCost": 0.5,
+        "ironHeavyUpgrade": 0.55,
+        "buildCost": 0.4,
+        "landCost": 0.5,
+        "recruitCost": 0.4,
+        "jobTimeReduction": 0.55
+      },
+      "MEDIEVAL": {
+        "upgradeCost": 0.55,
+        "ironHeavyUpgrade": 0.6,
+        "buildCost": 0.45,
+        "landCost": 0.55,
+        "recruitCost": 0.45,
+        "jobTimeReduction": 0.6
+      },
+      "RENAISSANCE": {
+        "upgradeCost": 0.6,
+        "ironHeavyUpgrade": 0.65,
+        "buildCost": 0.5,
+        "landCost": 0.6,
+        "recruitCost": 0.5,
+        "jobTimeReduction": 0.65
+      }
+    },
+    "advanceRequirementsEra4To6": {
+      "ironToClassical": { "feeCoins": 12100, "minTotalFocusMinutes": 2820 },
+      "classicalToMedieval": { "feeCoins": 24500, "minTotalFocusMinutes": 5100 },
+      "medievalToRenaissance": { "feeCoins": 37500, "minTotalFocusMinutes": 8280 },
+      "renaissanceToIndustrial": { "feeCoins": 55000, "minTotalFocusMinutes": 12480 }
+    },
+    "villagerSpecsEra4To6": {
+      "CLASSICAL": {
+        "baseCost": 140,
+        "costRatio": 1.14,
+        "maxPaid": 10,
+        "maxPerRole": 4,
+        "roles": ["philosopher", "orator", "legion_engineer"],
+        "guildCoinBonus": 0.15
+      },
+      "MEDIEVAL": {
+        "baseCost": 180,
+        "costRatio": 1.12,
+        "maxPaid": 10,
+        "maxPerRole": 4,
+        "roles": ["knight", "scribe", "master_carpenter"],
+        "guildCoinBonus": 0.15
+      },
+      "RENAISSANCE": {
+        "baseCost": 230,
+        "costRatio": 1.1,
+        "maxPaid": 10,
+        "maxPerRole": 4,
+        "roles": ["banker", "humanist", "inventor"],
+        "guildCoinBonus": 0.2
+      }
+    },
+    "newBuildingLinesEra4To6": [
+      { "lineId": "line_amphitheater", "unlockEra": "CLASSICAL", "footprint": [2, 3], "limit": 1, "baseCost": 180, "placeMinutes": 180, "primaryLane": "COIN_BONUS" },
+      { "lineId": "line_academy", "unlockEra": "CLASSICAL", "footprint": [3, 2], "limit": 2, "baseCost": 150, "placeMinutes": 180, "primaryLane": "UPGRADE_COST_DISCOUNT" },
+      { "lineId": "line_windmill", "unlockEra": "MEDIEVAL", "footprint": [2, 2], "limit": 2, "baseCost": 220, "placeMinutes": 240, "primaryLane": "COIN_BONUS" },
+      { "lineId": "line_keep", "unlockEra": "MEDIEVAL", "footprint": [3, 3], "limit": 1, "baseCost": 280, "placeMinutes": 240, "primaryLane": "ALL_JOB_TIME_REDUCTION" },
+      { "lineId": "line_printing_press", "unlockEra": "RENAISSANCE", "footprint": [2, 2], "limit": 2, "baseCost": 280, "placeMinutes": 280, "primaryLane": "COIN_BONUS" },
+      { "lineId": "line_observatory", "unlockEra": "RENAISSANCE", "footprint": [3, 3], "limit": 1, "baseCost": 340, "placeMinutes": 300, "primaryLane": "COIN_BONUS" }
+    ],
+    "pacing2hPerDayOptimalAggressiveDays": {
+      "stoneToBronze": 5.0,
+      "bronzeDuration": 8.0,
+      "ironDuration": 14.0,
+      "classicalDuration": 23.0,
+      "medievalDuration": 31.5,
+      "renaissanceDuration": 40.0,
+      "cumulativeToIndustrial": 121.5
+    }
   }
 }

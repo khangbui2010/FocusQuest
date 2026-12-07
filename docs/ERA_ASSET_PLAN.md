@@ -86,3 +86,35 @@
    - Dân trong thời gian ân hạn vẫn sử dụng nguyên `6` sheet `64×64` hiện hành (`elder`, `crafter`, `woodworker`, `smith`, `merchant`, `mason` + filter `hue-rotate(195deg)` cho Iron). Trạng thái Elder chỉ gắn badge/progress UI trên `VillagerSprite.tsx` / `VillagerPanel`.
    - Khi hết hạn ân hạn sau phiên Focus, UI phát animation **walk-off `1.5s`** bằng chính hàng **`walk_left` / `walk_right`** (`row 2 / row 3`, `4 frames × 150ms`) hướng về rìa bản đồ kết hợp `opacity: 1 → 0` (`prefers-reduced-motion`: fade trực tiếp `300ms`).
   - **Trạng thái `ERA-4b` (đã ghép code):** `villagerExitAnimation.ts` + `MapGridView.tsx` + `src/index.css` (`.fq-villager-exit-sprite`) tái sử dụng 100% khung hình có sẵn mà **không cần bất kỳ tệp PNG mới nào**.
+
+---
+
+## 5. MỞ RỘNG ASSET CHO ERA 4–6 & KHUNG ERA 7–11 (`MILESTONE ERA-5a`)
+
+> Thiết kế đầy đủ kinh tế & lối chơi nằm tại [`docs/design_era_4_6.md`](./design_era_4_6.md) và [`docs/design_era_framework.md`](./design_era_framework.md). Tách `skinBandId` khỏi `economyBands` giúp tái sử dụng thông minh mà giữ nguyên tổng dung lượng nhẹ cho Chrome MV3.
+
+### 5.1. Danh mục Sprite Công trình Era 4–6 (`6` dòng mới + `10` dòng tiến hóa)
+
+1. **`6` dòng công trình mới (`6` sprite gốc ngay ở Band mở khóa + `1` sprite tiến hóa mỗi Era kế tiếp):**
+   - **Era 4 (`CLASSICAL` — Đá cẩm thạch Hy–La & mái ngói đất nung):**
+     - `line_amphitheater` (`2×3` / `32×48`) — *Đấu Trường Cổ / Giảng Đài*: vẽ mới 1 bộ (`CLASSICAL`), rồi tiến hóa ở `MEDIEVAL` (`Sân Đấu Kỵ Sĩ`) & `RENAISSANCE` (`Nhà Hát Lớn`).
+     - `line_academy` (`3×2` / `48×32`) — *Học Viện Cổ Điển*: vẽ mới 1 bộ (`CLASSICAL`), tiến hóa ở `MEDIEVAL` (`Tu Viện Thư Viện`) & `RENAISSANCE` (`Viện Hàn Lâm`).
+   - **Era 5 (`MEDIEVAL` — Lợi thế Tái sử dụng Kenney Tiny Town 100%):**
+     - `line_windmill` (`2×2` / `32×32`) — *Cối Xay Gió*: **Tái sử dụng/ghép từ bộ tile Tiny Town sẵn có** hoặc vẽ 1 sprite `2×2` cánh gỗ đồng bộ palette `26` màu, tiến hóa lên `RENAISSANCE`.
+     - `line_keep` (`3×3` / `48×48`) — *Thành Trì Trung Cổ*: **Tái sử dụng/ghép từ bộ tile thành quách Tiny Town** (hoặc 1 sprite `3×3` tháp đá vòm), tiến hóa lên `RENAISSANCE` (*Pháo Đài Sao*).
+   - **Era 6 (`RENAISSANCE` — Mái vòm đồng, khung gạch-đá & mái đỏ Phục Hưng):**
+     - `line_printing_press` (`2×2` / `32×32`) — *Nhà In Phục Hưng*: vẽ mới `1` sprite `32×32`.
+     - `line_observatory` (`3×3` / `48×48`) — *Đài Thiên Văn Phục Hưng*: vẽ mới `1` sprite `48×48` (mái vòm đồng + kính thiên văn).
+2. **`10` dòng cũ (`line_provisions..line_guildhouse`) tại Band 4–6:**
+   - **Phương án A (Đủ 3 Era skin — `34` sprite mới cho Era 4–6):** Giữ mỗi Era một diện mạo riêng biệt (`10` Classical + `8–10` Medieval tái dùng Tiny Town một phần + `12` Renaissance; trừ dòng `line_provisions`, `line_hearth`, `line_monument`, `line_survey`, `line_wisdom` nếu chọn biến thể tái sử dụng Tiny Town ở `MEDIEVAL` giúp giảm **~6–8 sprite vẽ tay**).
+   - **Phương án B (Gộp `skinBand` từ Era 7–11):** Với Era 7–11 (`INDUSTRIAL + EARLY_MODERN`, `MODERN + FUTURISTIC`, `INTERPLANETARY`), áp dụng mô hình **`2 Era dùng chung 1 bộ skin hiển thị`** (tách `economyBands` theo từng Era khỏi `skinBandId`) → giảm **`50%`** số lượng PNG & công vẽ (~`105` bộ skin thay vì `~210`, ước tính `0.9–1.7 MB` cho toàn bộ 11 Era).
+3. **Các giai đoạn thi công `0..3`:** Mọi skin mới ở Era 4–6 **sinh tự động 100%** bằng `gen_bronze_construction.py` (`0` khung vẽ tay bổ sung cho stage `0..3`).
+
+### 5.2. Dân làng (`9` Vai trò mới Era 4–6), Thành tựu & Ngân sách
+
+| Hạng mục | Phương án Khuyến nghị (Tiết kiệm dung lượng) | Phương án Đầy đủ (Nếu đặt vẽ riêng) |
+|---|---|---|
+| **Dân làng Era 4–6 (`9` vai trò)** | Tái sử dụng 3 bộ khung base `64×64` (`coin`, `disc`, `time`) kết hợp CSS/palette tint chuẩn từng Era (giống cơ chế `hue-rotate(195deg)` đang dùng cho Iron Age trong `VillagerSprite.tsx`) + badge nhận diện vai trò → **`0` PNG sheet mới** (`~0 KB`). | Vẽ `3` bộ trang phục/tấm sheet `64×64` cho Cổ Đại, Trung Cổ, Phục Hưng (`9` file PNG `~45–90 KB` tổng). Khuyến nghị nâng cấp dần sau khi chạy ổn định. |
+| **Biểu tượng Thành tựu (`6` dòng mới)** | Tái sử dụng chỉ mục tile trong `tiny-town` / `tiny-dungeon` & icon đồng hồ sẵn có (tương tự `STONE_AGE_AWARDS_CATALOG` tại `awardsCatalog.ts:30,64,81`) → **`0` PNG mới**. | Vẽ `6` huy hiệu SVG/pixel `16×16` riêng (`~6 KB`). |
+| **Âm thanh / Nhạc nền** | Giữ nguyên stream HTTPS (`FocusQuest-LOFI-archive`) → **`0` MP3 đóng gói**. | Không đóng gói audio cục bộ. |
+

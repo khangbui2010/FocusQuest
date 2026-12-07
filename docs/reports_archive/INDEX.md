@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **63 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **64 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 63 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 64 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -72,16 +72,17 @@
 | 61 | *(xoay vòng từ `docs/reports/`)* | `report_5c3.md` | Milestone 5C-3 (`2026-12-01`) | Era Advance Readiness & Iron Age, `843` tests |
 | 62 | *(xoay vòng từ `docs/reports/`)* | `report_5g2.md` | Milestone 5G-2 (`2026-12-01`) | Bộ asset Bronze Cận Đông & 6 dân làng Stone, `847` tests |
 | 63 | *(xoay vòng từ `docs/reports/`)* | `report_era2.md` | Milestone ERA-2 (`2026-12-02`) | Thiết kế `10` dòng thống nhất & `simulateEra2.ts`, `847` tests |
+| 64 | *(xoay vòng từ `docs/reports/`)* | `report_doc1.md` | Milestone DOC-1 (`2026-12-02`) | Tái cấu trúc tài liệu & `WORKFLOW.md`, `847` tests |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của ERA-4b):**
-  1. [`docs/reports/report_doc1.md`](../reports/report_doc1.md) (`DOC-1`, `847` tests)
-  2. [`docs/reports/report_era2b.md`](../reports/report_era2b.md) (`ERA-2b`, `847` tests)
-  3. [`docs/reports/report_era2c.md`](../reports/report_era2c.md) (`ERA-2c`, `847` tests)
-  4. [`docs/reports/report_era3.md`](../reports/report_era3.md) (`ERA-3`, `864` tests)
-  5. [`docs/reports/report_qa_era3.md`](../reports/report_qa_era3.md) (`Bản vá QA sau ERA-3`, `870` tests)
-  6. [`docs/reports/report_era4a.md`](../reports/report_era4a.md) (`ERA-4a`, `870` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của ERA-5a):**
+  1. [`docs/reports/report_era2b.md`](../reports/report_era2b.md) (`ERA-2b`, `847` tests)
+  2. [`docs/reports/report_era2c.md`](../reports/report_era2c.md) (`ERA-2c`, `847` tests)
+  3. [`docs/reports/report_era3.md`](../reports/report_era3.md) (`ERA-3`, `864` tests)
+  4. [`docs/reports/report_qa_era3.md`](../reports/report_qa_era3.md) (`Bản vá QA sau ERA-3`, `870` tests)
+  5. [`docs/reports/report_era4a.md`](../reports/report_era4a.md) (`ERA-4a`, `870` tests)
+  6. [`docs/reports/report_era4b.md`](../reports/report_era4b.md) (`ERA-4b`, `881` tests)
