@@ -32,7 +32,11 @@ import {
   CivilizationEra,
   isEraUnlocked,
 } from '../../../core/civilization/buildingTypes.ts';
-import { getLineTotalEffectAtLevel, getAllBuildingDefinitions } from '../../../core/civilization/buildingCatalog.ts';
+import {
+  calculateGrossPlacementCost,
+  getAllBuildingDefinitions,
+  getLineTotalEffectAtLevel,
+} from '../../../core/civilization/buildingCatalog.ts';
 import {
   canPlaceAnotherBuildingOfCategory,
   evaluateBuildingUnlockRequirements,
@@ -41,7 +45,7 @@ import {
 import { MIN_CONSTRUCTION_DURATION_SECONDS } from '../../../core/civilization/constants.ts';
 import { LaneCapDetail, getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
-import { ConstructionJob, getPlaceJobSpec } from '../../../core/civilization/jobs.ts';
+import { ConstructionJob, getEraMatchedPlaceJobSpec } from '../../../core/civilization/jobs.ts';
 import {
   BronzeVillager,
   IronVillager,
@@ -85,7 +89,9 @@ export interface BuildingCatalogPanelProps {
   bronzeVillagers?: readonly BronzeVillager[];
   ironVillagers?: readonly IronVillager[];
   founderRole?: string | null;
+  founderRetired?: boolean | null;
   totalCrew?: number;
+  initialEraTab?: CatalogEraTab;
   onSelectBuilding: (def: BuildingDefinition) => void;
 }
 
@@ -154,26 +160,27 @@ export function renderBuildingIcon(iconIdentifier: string, className = 'w-4 h-4'
 function getEffectSummary(
   def: BuildingDefinition,
   locale: SupportedLocale,
-  t: ReturnType<typeof useTranslation>['t']
+  t: ReturnType<typeof useTranslation>['t'],
+  level = 1
 ): string {
   if (Array.isArray(def.lineEffects) && def.lineEffects.length > 0) {
     const laneParts = def.lineEffects.map((eff) => {
-      const lv1Val = getLineTotalEffectAtLevel(eff, 1);
+      const lvVal = getLineTotalEffectAtLevel(eff, level);
       const label = getLocalizedEffectLabel(locale, eff.labelKey);
       if (eff.lane === 'VILLAGER_CAPACITY') {
-        return `${label} +${Math.round(lv1Val)}`;
+        return `${label} +${Math.round(lvVal)}`;
       }
       if (eff.lane === 'ACTIVE_JOB_SLOTS') {
-        return `${label} +${Math.round(lv1Val)}`;
+        return `${label} +${Math.round(lvVal)}`;
       }
       if (eff.lane === 'COIN_BONUS') {
-        return `${label} +${formatRewardAmount(lv1Val * 100)}%`;
+        return `${label} +${formatRewardAmount(lvVal * 100)}%`;
       }
-      return `${label} -${formatRewardAmount(lv1Val * 100)}%`;
+      return `${label} -${formatRewardAmount(lvVal * 100)}%`;
     });
     if (Array.isArray(def.functionalUnlocks) && def.functionalUnlocks.length > 0) {
       for (const unlock of def.functionalUnlocks) {
-        if (unlock.level <= 1) {
+        if (unlock.level <= level) {
           if (unlock.unlockId === BRONZE_COUNCIL_PRESET_FEATURE_ID) {
             laneParts.push(t('civ.catalog.effect.bronzeCouncil'));
           } else if (unlock.unlockId === IRON_DEEP_PRESET_FEATURE_ID) {
@@ -242,7 +249,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   bronzeVillagers = [],
   ironVillagers = [],
   founderRole = null,
+  founderRetired = false,
   totalCrew,
+  initialEraTab,
   onSelectBuilding,
 }) => {
   const { locale, t } = useTranslation();
@@ -250,7 +259,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const isIronUnlocked = isEraUnlocked(currentEra, 'IRON_AGE');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
-    isIronUnlocked ? 'IRON_AGE' : isBronzeUnlocked ? 'BRONZE_AGE' : 'STONE_AGE'
+    initialEraTab ?? (isIronUnlocked ? 'IRON_AGE' : isBronzeUnlocked ? 'BRONZE_AGE' : 'STONE_AGE')
   );
   const prevBronzeUnlockedRef = useRef<boolean>(isBronzeUnlocked);
   const prevIronUnlockedRef = useRef<boolean>(isIronUnlocked);
@@ -279,6 +288,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
     ironVillagers,
     jobs: placedJobs,
     founderRole: founderRole as VillagerRole | null | undefined,
+    founderRetired: Boolean(founderRetired),
   });
   const effectiveEraTab: CatalogEraTab = !isBronzeUnlocked
     ? 'STONE_AGE'
@@ -398,6 +408,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               bronzeVillagers,
               ironVillagers,
               founderRole,
+              founderRetired: Boolean(founderRetired),
             });
             const limitCheck = canPlaceAnotherBuildingOfCategory(
               def,
@@ -405,13 +416,15 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               currentEra
             );
             const capReached = !limitCheck.allowed;
-            const placeSpec = getPlaceJobSpec(def.id);
+            const placeSpec = getEraMatchedPlaceJobSpec(def, currentEra);
+            const startLevel = placeSpec.startLevel;
+            const grossPlaceCost = calculateGrossPlacementCost(def, startLevel);
             const effectivePlaceCost = applyCostDiscount(
-              def.baseCost,
+              grossPlaceCost,
               effectSummary.buildCostDiscount
             );
             const hasSmithDiscount =
-              effectSummary.buildCostDiscount > 0 && effectivePlaceCost < def.baseCost;
+              effectSummary.buildCostDiscount > 0 && effectivePlaceCost < grossPlaceCost;
             const effectiveDurationSeconds = applyDurationDiscount(
               placeSpec.durationSeconds,
               effectSummary.buildTimeReduction,
@@ -422,7 +435,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               placeSpec.durationSeconds > 0 &&
               effectiveDurationSeconds < placeSpec.durationSeconds;
             const crewShort =
-              totalCrew !== undefined && placeSpec.crew > 0 && totalCrew < placeSpec.crew;
+              totalCrew !== undefined &&
+              placeSpec.crewRequired > 0 &&
+              totalCrew < placeSpec.crewRequired;
             const insufficientCoins = playerCoins < effectivePlaceCost;
             const isLocked = !unlockEval.unlocked;
             const canBuild = !isLocked && !capReached && !crewShort && !insufficientCoins;
@@ -459,7 +474,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                 max: limitCheck.limit,
               });
             } else if (crewShort) {
-              actionLabel = t('civ.catalog.needCrew', { crew: placeSpec.crew });
+              actionLabel = t('civ.catalog.needCrew', { crew: placeSpec.crewRequired });
             } else if (insufficientCoins) {
               actionLabel = t('civ.catalog.needCoins', { cost: effectiveCostFormatted });
             }
@@ -472,19 +487,19 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                 ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/60'
                 : 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800/60';
 
-            const sprite = getBuildingSprite(def.id, 1);
+            const sprite = getBuildingSprite(def.id, startLevel);
             const thumbScale = sprite
               ? sprite.width === 16 && sprite.height === 16
                 ? 2
                 : Math.min(1, 36 / sprite.width, 36 / sprite.height)
               : 1;
 
-            const localizedName = getLocalizedBuildingName(locale, def, def.name, 1);
+            const localizedName = getLocalizedBuildingName(locale, def, def.name, startLevel);
             const localizedDescription = getLocalizedBuildingDescription(
               locale,
               def,
               def.description,
-              1
+              startLevel
             );
 
             const prereqIds = def.unlockRequirements.prerequisiteBuildingIds ?? [];
@@ -522,9 +537,19 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                        {localizedName}
-                      </h3>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {localizedName}
+                        </h3>
+                        {startLevel > 1 && (
+                          <span
+                            data-testid={`catalog-start-level-${def.id}`}
+                            className="px-1 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/70 text-[9px] font-bold text-indigo-700 dark:text-indigo-300 tabular-nums shrink-0"
+                          >
+                            {t('civ.catalog.startLevelBadge', { level: startLevel })}
+                          </span>
+                        )}
+                      </div>
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
                         <Coins className="w-3 h-3 text-amber-500 shrink-0" />
                         {hasSmithDiscount && (
@@ -532,7 +557,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                             data-testid={`catalog-base-cost-strike-${def.id}`}
                             className="line-through text-[10px] font-normal text-slate-400 dark:text-slate-500"
                           >
-                            {formatCompactCoins(def.baseCost)}
+                            {formatCompactCoins(grossPlaceCost)}
                           </span>
                         )}
                         <span>{effectiveCostFormatted}</span>
@@ -569,7 +594,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                           {placeSpec.durationSeconds === 0
                             ? t('civ.catalog.instantBuild')
                             : t('civ.catalog.crewAndTime', {
-                                crew: placeSpec.crew,
+                                crew: placeSpec.crewRequired,
                                 minutes: placeDurationMinutes,
                               })}
                         </span>
@@ -665,14 +690,14 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                         className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px]"
                       >
                         {def.lineEffects.map((eff) => {
-                          const lv1Val = getLineTotalEffectAtLevel(eff, 1);
+                          const startEffVal = getLineTotalEffectAtLevel(eff, startLevel);
                           const label = getLocalizedEffectLabel(locale, eff.labelKey);
                           const valText =
                             eff.lane === 'VILLAGER_CAPACITY' || eff.lane === 'ACTIVE_JOB_SLOTS'
-                              ? `+${Math.round(lv1Val)}`
+                              ? `+${Math.round(startEffVal)}`
                               : eff.lane === 'COIN_BONUS'
-                              ? `+${formatRewardAmount(lv1Val * 100)}%`
-                              : `-${formatRewardAmount(lv1Val * 100)}%`;
+                              ? `+${formatRewardAmount(startEffVal * 100)}%`
+                              : `-${formatRewardAmount(startEffVal * 100)}%`;
                           return (
                             <span
                               key={eff.lane}
@@ -750,7 +775,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        {getEffectSummary(def, locale, t)}
+                        {getEffectSummary(def, locale, t, startLevel)}
                       </span>
 
                       <button

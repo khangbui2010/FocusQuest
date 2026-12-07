@@ -11,6 +11,7 @@ import {
 import {
   BuildingInstance,
   CivilizationEra,
+  isEraUnlocked,
 } from '../../../core/civilization/buildingTypes.ts';
 import {
   getBuildingDefinition,
@@ -67,15 +68,19 @@ import {
 } from '../../../core/civilization/jobs.ts';
 import {
   BronzeVillager,
+  FOUNDER_VILLAGER_ID,
   IronVillager,
   LEGACY_BRONZE_LONGHOUSE_ID,
   LEGACY_IRON_HALL_ID,
+  RecruitedHistory,
   VILLAGE_DWELLING_DEFINITION_ID,
   Villager,
+  VillagerLifecycleTimestamps,
   evaluateBronzeRecruitment,
   evaluateIronRecruitment,
   evaluateRecruitment,
   getBronzeVillagerCapacity,
+  getEffectiveVillagersForDisplay,
   getIronVillagerCapacity,
   getVillagerCapacity,
 } from '../../../core/civilization/villager.ts';
@@ -132,6 +137,10 @@ export interface BuildingDetailsModalProps {
   bronzeVillagers?: readonly BronzeVillager[];
   ironVillagers?: readonly IronVillager[];
   founderRole?: VillagerRole | null;
+  founderRetired?: boolean | null;
+  founderLifecycle?: VillagerLifecycleTimestamps | null;
+  lifetimeFocusMinutes?: number;
+  recruitedHistory?: RecruitedHistory;
   playerLevel?: number;
   playerCoins?: number;
   currentEra?: CivilizationEra;
@@ -155,6 +164,10 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   bronzeVillagers = [],
   ironVillagers = [],
   founderRole = null,
+  founderRetired = false,
+  founderLifecycle = null,
+  lifetimeFocusMinutes = 0,
+  recruitedHistory,
   playerLevel = 1,
   playerCoins = 0,
   currentEra = 'STONE_AGE',
@@ -245,18 +258,21 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     ironVillagers,
     jobs,
     founderRole,
+    founderRetired: Boolean(founderRetired),
   });
   const buffSummary = getVillagerBuffSummary(
     villagers,
     founderRole,
     bronzeVillagers,
-    ironVillagers
+    ironVillagers,
+    Boolean(founderRetired)
   );
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
     bronzeVillagers,
-    ironVillagers
+    ironVillagers,
+    Boolean(founderRetired)
   );
   const upgradeEval = evaluateBuildingUpgrade({
     instance: building,
@@ -269,7 +285,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     jobs,
     totalVillagers: totalCrew,
   });
-  const nextUpgradeSpec = getUpgradeJobSpec(upgradeEval.currentLevel);
+  const nextUpgradeSpec = getUpgradeJobSpec(upgradeEval.currentLevel, def);
   const effectiveUpgradeDurationSeconds = applyDurationDiscount(
     nextUpgradeSpec.durationSeconds,
     effectSummary.upgradeTimeReduction,
@@ -284,6 +300,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const isCave = isUnifiedDwelling || def?.id === 'stone_age_study_cave';
   const isLonghouse = isUnifiedDwelling || def?.id === LEGACY_BRONZE_LONGHOUSE_ID;
   const isIronHall = isUnifiedDwelling || def?.id === LEGACY_IRON_HALL_ID;
+  const isLegacyLonghouse = def?.id === LEGACY_BRONZE_LONGHOUSE_ID;
+  const isLegacyIronHall = def?.id === LEGACY_IRON_HALL_ID;
   const longhouseSlots = isLonghouse ? getBronzeVillagerCapacity(building) : 0;
   const ironHallSlots = isIronHall ? getIronVillagerCapacity(building) : 0;
   const caveCapacity = isCave ? getVillagerCapacity(building) : 0;
@@ -298,21 +316,56 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     placeJob,
     upgradeJobs,
   });
-  const canDemolish =
-    !(isCave && currentVillagerCount > 0) &&
-    !(isLonghouse && currentBronzeCount > 0) &&
-    !(isIronHall && currentIronCount > 0);
+  const stoneBlocksDemolish = isCave && currentEra === 'STONE_AGE' && currentVillagerCount > 0;
+  const bronzeBlocksDemolish =
+    isLonghouse &&
+    (isUnifiedDwelling
+      ? currentEra === 'BRONZE_AGE' && currentBronzeCount > 0
+      : isLegacyLonghouse && !isEraUnlocked(currentEra, 'IRON_AGE') && currentBronzeCount > 0);
+  const ironBlocksDemolish =
+    isIronHall &&
+    (isUnifiedDwelling
+      ? currentEra === 'IRON_AGE' && currentIronCount > 0
+      : isLegacyIronHall && currentIronCount > 0);
+  const blockingVillagerCountForDemolish =
+    (stoneBlocksDemolish ? currentVillagerCount : 0) +
+    (bronzeBlocksDemolish ? currentBronzeCount : 0) +
+    (ironBlocksDemolish ? currentIronCount : 0);
+  const canDemolish = blockingVillagerCountForDemolish === 0;
   const reducedMotion = prefersReducedMotion();
   const showUpgradeSuccess = upgradeSuccessLevel === building.level;
+
+  const elderResidents =
+    isUnifiedDwelling || isCave || isLonghouse || isIronHall
+      ? getEffectiveVillagersForDisplay(
+          villagers,
+          founderRole,
+          bronzeVillagers,
+          ironVillagers,
+          founderRetired,
+          founderLifecycle
+        ).filter(
+          (v) =>
+            typeof v.retiresAtFocusMinutes === 'number' &&
+            Number.isFinite(v.retiresAtFocusMinutes)
+        )
+      : [];
+  const showElderQuarters =
+    (isUnifiedDwelling || isCave || isLonghouse || isIronHall) &&
+    !placeJob &&
+    (elderResidents.length > 0 || (Boolean(founderRetired) && Boolean(founderRole)));
 
   const recruitEval = isCave
     ? evaluateRecruitment({
         caveBuilding: placeJob ? undefined : building,
         villagers,
         founderRole,
+        founderRetired: Boolean(founderRetired),
         playerCoins,
         role: selectedRole,
+        era: currentEra,
         recruitDiscountRate: effectSummary.recruitCostDiscount,
+        lifetimeRecruitedCount: recruitedHistory?.stone,
       })
     : null;
   const bronzeRecruitEval = isLonghouse
@@ -324,6 +377,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         role: selectedBronzeRole,
         era: currentEra,
         recruitDiscountRate: effectSummary.recruitCostDiscount,
+        lifetimeRecruitedCount: recruitedHistory?.bronze,
       })
     : null;
   const ironRecruitEval = isIronHall
@@ -335,6 +389,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         role: selectedIronRole,
         era: currentEra,
         recruitDiscountRate: effectSummary.recruitCostDiscount,
+        lifetimeRecruitedCount: recruitedHistory?.iron,
       })
     : null;
   const selectedBronzeRoleLabel = getLocalizedVillagerRoleName(locale, selectedBronzeRole);
@@ -1045,7 +1100,16 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <div className="min-w-0 text-[10px]">
-                  {recruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED' ? (
+                  {recruitEval.reason === 'CIV_STONE_VILLAGER_ERA_LOCKED' ? (
+                    <span
+                      data-testid="recruit-stone-era-locked-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.caveEraLockedHint', {
+                        era: getLocalizedEraName(locale, currentEra),
+                      })}
+                    </span>
+                  ) : recruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED' ? (
                     <span
                       data-testid="recruit-capacity-full-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
@@ -1105,6 +1169,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   <span>
                     {isRecruitInFlight
                       ? t('civ.details.recruitingBtn')
+                      : recruitEval.reason === 'CIV_STONE_VILLAGER_ERA_LOCKED'
+                      ? t('civ.details.stoneEraLockedBtn')
                       : recruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED'
                       ? t('civ.details.recruitFullBtn')
                       : t('civ.details.recruitBtn', {
@@ -1891,6 +1957,65 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             </div>
           )}
 
+          {/* Elder Quarters (Prior-Era Retirees Grace Countdown, 0 Current-Era Slots) */}
+          {showElderQuarters && (
+            <div
+              data-testid="elder-quarters-section"
+              className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                  {t('civ.details.activeVillagersHeading', { count: elderResidents.length })}
+                </span>
+                <span className="text-[10px] font-medium text-amber-800 dark:text-amber-300">
+                  {t('civ.details.elderQuartersNote')}
+                </span>
+              </div>
+
+              {elderResidents.length > 0 && (
+                <div className="space-y-1">
+                  {elderResidents.map((resident) => {
+                    const remainingMinutes = Math.max(
+                      0,
+                      Math.ceil((resident.retiresAtFocusMinutes ?? 0) - lifetimeFocusMinutes)
+                    );
+                    const isFounder = resident.id === FOUNDER_VILLAGER_ID;
+                    return (
+                      <div
+                        key={resident.id}
+                        data-testid={`elder-resident-${resident.id}`}
+                        className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/60 border border-amber-200/70 dark:border-amber-800/50 text-[10px]"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                            {getLocalizedVillagerRoleName(locale, resident.role)}
+                          </span>
+                          <span className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[9px] font-semibold shrink-0">
+                            {isFounder ? t('civ.details.founderTag') : t('civ.details.elderTag')}
+                          </span>
+                        </div>
+                        <span className="font-mono font-medium text-amber-700 dark:text-amber-300 tabular-nums shrink-0">
+                          {t('civ.details.elderRetiresInFocus', { minutes: remainingMinutes })}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {Boolean(founderRetired) && founderRole && (
+                <div
+                  data-testid="elder-founder-retired-note"
+                  className="text-[10px] text-slate-600 dark:text-slate-300"
+                >
+                  {t('civ.details.founderRetiredNote', {
+                    role: getLocalizedVillagerRoleName(locale, founderRole),
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Queued Upgrades (Milestone 5E-1) */}
           {upgradeJobs.length > 0 && (
             <div
@@ -2287,17 +2412,17 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             <div className="pt-1 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
               {isUnifiedDwelling &&
                 !canDemolish &&
-                currentVillagerCount + currentBronzeCount + currentIronCount > 0 && (
+                blockingVillagerCountForDemolish > 0 && (
                   <div
                     data-testid="demolish-blocked-dwelling-hint"
                     className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
                   >
                     {t('civ.details.demolishBlockedDwellingAll', {
-                      count: currentVillagerCount + currentBronzeCount + currentIronCount,
+                      count: blockingVillagerCountForDemolish,
                     })}
                   </div>
                 )}
-              {isCave && currentVillagerCount > 0 && (
+              {stoneBlocksDemolish && (
                 <div
                   data-testid="demolish-blocked-villagers-hint"
                   className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
@@ -2305,7 +2430,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   {t('civ.details.demolishBlockedVillagers', { count: currentVillagerCount })}
                 </div>
               )}
-              {isLonghouse && currentBronzeCount > 0 && (
+              {bronzeBlocksDemolish && (
                 <div
                   data-testid="demolish-blocked-bronze-villagers-hint"
                   className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
@@ -2313,7 +2438,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   {t('civ.details.demolishBlockedLonghouse', { count: currentBronzeCount })}
                 </div>
               )}
-              {isIronHall && currentIronCount > 0 && (
+              {ironBlocksDemolish && (
                 <div
                   data-testid="demolish-blocked-iron-villagers-hint"
                   className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"

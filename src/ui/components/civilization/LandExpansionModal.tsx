@@ -42,6 +42,7 @@ export interface LandExpansionModalProps {
   bronzeVillagers?: readonly BronzeVillager[];
   ironVillagers?: readonly IronVillager[];
   founderRole?: VillagerRole | null;
+  founderRetired?: boolean | null;
   onConfirm: (origin: GridCoordinate) => Promise<void>;
   onClose: () => void;
   isSubmitting?: boolean;
@@ -59,6 +60,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   bronzeVillagers = [],
   ironVillagers = [],
   founderRole = null,
+  founderRetired = false,
   onConfirm,
   onClose,
   isSubmitting = false,
@@ -75,12 +77,14 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
     ironVillagers,
     jobs: [],
     founderRole,
+    founderRetired: Boolean(founderRetired),
   });
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
     bronzeVillagers,
-    ironVillagers
+    ironVillagers,
+    Boolean(founderRetired)
   );
   const evaluation = evaluateExpansion({
     chunkCount: chunksCount,

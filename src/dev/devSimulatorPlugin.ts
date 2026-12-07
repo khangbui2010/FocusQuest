@@ -17,12 +17,14 @@ import {
 } from '../core/stats/statsAggregator.ts';
 import { getLocalDateKey } from '../core/utils/dateUtils.ts';
 import { createInitialCivilizationState } from '../core/civilization/civilizationState.ts';
+import { settleVillagerRetirements } from '../core/civilization/villager.ts';
 import { createInitialQuestState } from '../core/quests/questEngine.ts';
 import { backfillAwardsFromHistory } from '../core/awards/awardsEngine.ts';
 import { createInitialAwardState } from '../core/awards/awardsState.ts';
 import { isAnyVillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
 import { DevExportBundle, DevSnapshotData, DevTimeSpeed } from './devTypes.ts';
 import {
+  applyDevAddCompletedFocusMinutes,
   applyDevCompleteAllJobs,
   applyDevCompleteAllQuests,
   applyDevFastForwardDays,
@@ -285,18 +287,31 @@ export function handleSimDevMessage(message: {
 
       case 'DEV_SET_FOCUS_MINUTES': {
         const minutes = (payload as { minutes?: unknown } | undefined)?.minutes;
-        if (!isStrictFiniteNumber(minutes) || minutes < 0) {
+        const deltaMinutes = (payload as { deltaMinutes?: unknown } | undefined)?.deltaMinutes;
+        const useDelta = deltaMinutes !== undefined;
+        if (useDelta) {
+          if (!isStrictFiniteNumber(deltaMinutes) || deltaMinutes < 0) {
+            return { success: false, error: 'Invalid focus minutes delta.' };
+          }
+        } else if (!isStrictFiniteNumber(minutes) || minutes < 0) {
           return { success: false, error: 'Invalid focus minutes.' };
         }
         const baseStats = resolveEffectiveDailyStats(adapter, nowMs);
-        const updatedStats = applyDevSetTodayFocusMinutes(baseStats, minutes, nowMs);
+        const updatedStats = useDelta
+          ? applyDevAddCompletedFocusMinutes(baseStats, deltaMinutes as number, nowMs)
+          : applyDevSetTodayFocusMinutes(baseStats, minutes as number, nowMs);
         const todayKey = getLocalDateKey(nowMs);
         adapter.setCustomDailyStats(updatedStats);
+        const lifetime = calculateCompletedLifetimeFocusMinutes(updatedStats);
+        const settled = settleVillagerRetirements(adapter.getCivState(), lifetime);
+        if (settled.retired.length > 0) {
+          adapter.setCivState(settled.state);
+        }
         const st = adapter.getFullState();
         adapter.setFullState({
           ...st,
           todayStats: updatedStats[todayKey],
-          lifetimeFocusMinutes: calculateCompletedLifetimeFocusMinutes(updatedStats),
+          lifetimeFocusMinutes: lifetime,
         });
         return { success: true, data: buildSimSnapshot(adapter, nowMs) };
       }

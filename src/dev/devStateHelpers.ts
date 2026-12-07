@@ -5,7 +5,7 @@ import {
   sanitizeCivilizationState,
 } from '../core/civilization/civilizationState.ts';
 import { GridMap } from '../core/civilization/gridMap.ts';
-import { getBuildingDefinition } from '../core/civilization/buildingCatalog.ts';
+import { getBuildingDefinition, getPlacementStartLevel } from '../core/civilization/buildingCatalog.ts';
 import { BuildingInstance, CivilizationEra } from '../core/civilization/buildingTypes.ts';
 import { canPlaceAnotherBuildingOfCategory } from '../core/civilization/buildingUpgrade.ts';
 import {
@@ -34,6 +34,7 @@ import {
   IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
+  assignStaggeredGraceOnEraAdvance,
   findBronzeLonghouse,
   findIronHall,
   findVillageCave,
@@ -157,6 +158,49 @@ export function applyDevSetTodayFocusMinutes(
         safeMinutes > 0 ? Math.max(1, existing.completedSessions) : existing.completedSessions,
     },
   };
+}
+
+export function applyDevAddCompletedFocusMinutes(
+  dailyStats: Record<string, DailyStatRecord>,
+  deltaMinutes: number,
+  nowMs: number = Date.now()
+): Record<string, DailyStatRecord> {
+  if (!isStrictFiniteNumber(deltaMinutes) || deltaMinutes < 0) {
+    throw new Error('Invalid focus minutes delta: expected finite non-negative number.');
+  }
+  const safeNow = isStrictFiniteNumber(nowMs) ? nowMs : Date.now();
+  const todayKey = getLocalDateKey(safeNow);
+  let remaining = Math.floor(deltaMinutes);
+  const nextStats: Record<string, DailyStatRecord> = { ...dailyStats };
+
+  for (let offset = 0; remaining > 0 && offset < 365; offset += 1) {
+    const targetKey = offset === 0 ? todayKey : addDaysToDateKey(todayKey, -offset);
+    if (!targetKey) break;
+    const existing = nextStats[targetKey] ?? {
+      date: targetKey,
+      totalFocusMinutes: 0,
+      completedFocusMinutes: 0,
+      completedSessions: 0,
+      abandonedSessions: 0,
+      coinsEarned: 0,
+      xpEarned: 0,
+    };
+    const existingCompleted = resolveRecordCompletedFocusMinutes(existing);
+    const headroom = Math.max(0, 1440 - existingCompleted);
+    if (headroom <= 0) continue;
+    const addHere = Math.min(remaining, headroom);
+    const nextCompleted = existingCompleted + addHere;
+    nextStats[targetKey] = {
+      ...existing,
+      date: targetKey,
+      totalFocusMinutes: Math.min(1440, Math.max(existing.totalFocusMinutes, nextCompleted)),
+      completedFocusMinutes: nextCompleted,
+      completedSessions: Math.max(1, existing.completedSessions),
+    };
+    remaining -= addHere;
+  }
+
+  return nextStats;
 }
 
 export function findFirstFreeFootprintSlot(
@@ -364,13 +408,14 @@ export function applyDevPlaceFreeBuilding(
     throw new Error(`Failed to place ${def.name}: ${placed.reason ?? 'unknown error'}`);
   }
 
+  const startLevel = getPlacementStartLevel(def, civState.era);
   const nextBuildings: BuildingInstance[] = [
     ...civState.buildings.map((b) => ({ ...b })),
     {
       id: buildingId,
       definitionId: def.id,
       position: slot,
-      level: 1,
+      level: startLevel,
       placedAt: nowMs,
     },
   ];
@@ -536,8 +581,17 @@ export function applyDevRecruitFree(
       },
     ];
 
+    const prevHistory = prepared.recruitedHistory ?? { stone: 0, bronze: 0, iron: 0 };
+    const nextCivWithHistory: CivilizationState = {
+      ...prepared,
+      recruitedHistory: {
+        ...prevHistory,
+        stone: Math.max(prevHistory.stone, nextVillagers.length),
+      },
+    };
+
     return finalizeBuildingsAndJobs(
-      prepared,
+      nextCivWithHistory,
       GridMap.fromSnapshot(prepared.grid),
       prepared.buildings.map((b) => ({ ...b })),
       prepared.jobs ?? [],
@@ -587,8 +641,17 @@ export function applyDevRecruitFree(
       },
     ];
 
+    const prevHistory = prepared.recruitedHistory ?? { stone: 0, bronze: 0, iron: 0 };
+    const nextCivWithHistory: CivilizationState = {
+      ...prepared,
+      recruitedHistory: {
+        ...prevHistory,
+        bronze: Math.max(prevHistory.bronze, nextBronze.length),
+      },
+    };
+
     return finalizeBuildingsAndJobs(
-      prepared,
+      nextCivWithHistory,
       GridMap.fromSnapshot(prepared.grid),
       prepared.buildings.map((b) => ({ ...b })),
       prepared.jobs ?? [],
@@ -638,8 +701,17 @@ export function applyDevRecruitFree(
       },
     ];
 
+    const prevHistory = prepared.recruitedHistory ?? { stone: 0, bronze: 0, iron: 0 };
+    const nextCivWithHistory: CivilizationState = {
+      ...prepared,
+      recruitedHistory: {
+        ...prevHistory,
+        iron: Math.max(prevHistory.iron, nextIron.length),
+      },
+    };
+
     return finalizeBuildingsAndJobs(
-      prepared,
+      nextCivWithHistory,
       GridMap.fromSnapshot(prepared.grid),
       prepared.buildings.map((b) => ({ ...b })),
       prepared.jobs ?? [],
@@ -1346,6 +1418,7 @@ function buildDailyStatsSeries(
     dailyStats[key] = {
       date: key,
       totalFocusMinutes: mins,
+      completedFocusMinutes: mins,
       completedSessions: Math.max(1, Math.floor(mins / 25)),
       abandonedSessions: 0,
       coinsEarned: Math.round(mins * 2),
@@ -1478,12 +1551,23 @@ export function buildDevPresetState(
   }
 
   if (presetId === 'bronze_started') {
+    const dailyStats = buildDailyStatsSeries(safeNow, 20, (offset) =>
+      offset === 0 ? 100 : 65 + (Math.abs(offset) % 3) * 15
+    );
+    const lifetimeFocusMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
+    const graceAnchorMinutes = Math.max(0, lifetimeFocusMinutes - 180);
+
     let civ: CivilizationState = {
       ...createInitialCivilizationState(),
-      era: 'BRONZE_AGE',
+      era: 'STONE_AGE',
     };
     civ = applyDevUnlockLand(civ, 4, safeNow);
-    civ = { ...civ, founderRole: 'crafter' };
+    civ = {
+      ...civ,
+      founderRole: 'crafter',
+      founderRetired: false,
+      founderLifecycle: { recruitedAtFocusMinutes: 0 },
+    };
     civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
     const stoneRoles: VillagerRole[] = ['elder', 'woodworker', 'crafter', 'elder'];
     for (let i = 0; i < stoneRoles.length; i += 1) {
@@ -1493,6 +1577,14 @@ export function buildDevPresetState(
     civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow + 11);
     civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 12);
     civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 13);
+
+    // Advance cleanly into BRONZE_AGE so Stone cohort + Founder sit in Elder Quarters (60..140m left)
+    civ = assignStaggeredGraceOnEraAdvance(
+      { ...civ, era: 'BRONZE_AGE' },
+      'BRONZE_AGE',
+      graceAnchorMinutes
+    );
+
     civ = applyDevPlaceFreeBuilding(civ, 'line_survey', safeNow + 14);
     civ = applyDevPlaceFreeBuilding(civ, 'line_workshop', safeNow + 15);
 
@@ -1511,15 +1603,20 @@ export function buildDevPresetState(
     });
 
     const bronzeVillagers: BronzeVillager[] = [
-      { id: `bv_dev_smith_${safeNow}`, role: 'smith', recruitedAt: safeNow + 20 },
-      { id: `bv_dev_merchant_${safeNow}`, role: 'merchant', recruitedAt: safeNow + 21 },
-      { id: `bv_dev_mason_${safeNow}`, role: 'mason', recruitedAt: safeNow + 22 },
+      { id: `bv_dev_smith_${safeNow}`, role: 'smith', recruitedAt: safeNow + 20, recruitedAtFocusMinutes: graceAnchorMinutes + 30 },
+      { id: `bv_dev_merchant_${safeNow}`, role: 'merchant', recruitedAt: safeNow + 21, recruitedAtFocusMinutes: graceAnchorMinutes + 60 },
+      { id: `bv_dev_mason_${safeNow}`, role: 'mason', recruitedAt: safeNow + 22, recruitedAtFocusMinutes: graceAnchorMinutes + 90 },
     ];
 
     const withBronze: CivilizationState = {
       ...civ,
       era: 'BRONZE_AGE',
       bronzeVillagers,
+      recruitedHistory: {
+        stone: stoneRoles.length,
+        bronze: bronzeVillagers.length,
+        iron: 0,
+      },
     };
 
     const finalized = finalizeBuildingsAndJobs(
@@ -1529,13 +1626,12 @@ export function buildDevPresetState(
       [],
       withBronze.villagers ?? [],
       withBronze.founderRole,
-      safeNow
+      safeNow,
+      withBronze.bronzeVillagers,
+      withBronze.ironVillagers
     );
 
     const totalXP = getMinimumXpForLevel(15);
-    const dailyStats = buildDailyStatsSeries(safeNow, 20, (offset) =>
-      offset === 0 ? 100 : 65 + (Math.abs(offset) % 3) * 15
-    );
     return {
       economy: { focusCoins: 3500, totalXP, level: calculatePlayerLevel(totalXP) },
       civ: finalized,
@@ -1552,11 +1648,28 @@ export function buildDevPresetState(
       ...createInitialCivilizationState(),
       era: 'BRONZE_AGE',
       founderRole: 'crafter',
+      founderRetired: true,
+      founderLifecycle: {
+        recruitedAtFocusMinutes: 0,
+        graceStartedAtFocusMinutes: 480,
+        retiresAtFocusMinutes: 900,
+      },
+      recruitedHistory: { stone: 4, bronze: 3, iron: 0 },
+      eraAdvancedAtMinutes: { BRONZE_AGE: 480 },
     };
     baseCiv = applyDevUnlockLand(baseCiv, 3, safeNow);
     baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_dwelling', safeNow);
+    baseCiv = {
+      ...baseCiv,
+      buildings: baseCiv.buildings.map((b) =>
+        b.definitionId === 'line_dwelling' ? { ...b, level: 7 } : b
+      ),
+    };
     baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_provisions', safeNow + 1);
     baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_workshop', safeNow + 2);
+    for (let i = 0; i < BRONZE_VILLAGER_ROLES.length; i += 1) {
+      baseCiv = applyDevRecruitFree(baseCiv, BRONZE_VILLAGER_ROLES[i], safeNow + 10 + i);
+    }
     const eraResult = applyDevMeetEraRequirements({
       civ: baseCiv,
       economy: {
@@ -1578,17 +1691,26 @@ export function buildDevPresetState(
   }
 
   if (presetId === 'iron_started') {
+    const dailyStats = buildDailyStatsSeries(safeNow, 30, (offset) =>
+      offset === 0 ? 150 : 120 + (Math.abs(offset) % 3) * 15
+    );
+    const lifetimeFocusMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
+    const ironGraceAnchor = Math.max(0, lifetimeFocusMinutes - 180);
+
     let civ: CivilizationState = {
       ...createInitialCivilizationState(),
-      era: 'IRON_AGE',
+      era: 'BRONZE_AGE',
       founderRole: 'crafter',
+      founderRetired: true,
+      founderLifecycle: {
+        recruitedAtFocusMinutes: 0,
+        graceStartedAtFocusMinutes: 480,
+        retiresAtFocusMinutes: 900,
+      },
+      eraAdvancedAtMinutes: { BRONZE_AGE: 480 },
     };
     civ = applyDevUnlockLand(civ, 10, safeNow);
     civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
-    const stoneRoles: VillagerRole[] = ['elder', 'woodworker', 'crafter'];
-    for (let i = 0; i < stoneRoles.length; i += 1) {
-      civ = applyDevRecruitFree(civ, stoneRoles[i], safeNow + i);
-    }
     civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow + 10);
     civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow + 11);
     civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 12);
@@ -1597,11 +1719,11 @@ export function buildDevPresetState(
     civ = applyDevPlaceFreeBuilding(civ, 'line_council', safeNow + 16);
     civ = applyDevPlaceFreeBuilding(civ, 'line_workshop', safeNow + 17);
 
-    // Elevate line_dwelling to Lv.12 before recruiting Bronze/Iron villagers so both tiers fit cleanly
+    // Elevate line_dwelling to Lv.10 (max Bronze Age) so all 3 Bronze villagers fit cleanly before advancing to IRON_AGE
     civ = {
       ...civ,
       buildings: civ.buildings.map((b) =>
-        b.definitionId === 'line_dwelling' ? { ...b, level: 12 } : b
+        b.definitionId === 'line_dwelling' ? { ...b, level: 10 } : b
       ),
     };
 
@@ -1609,6 +1731,13 @@ export function buildDevPresetState(
     for (let i = 0; i < bronzeRoles.length; i += 1) {
       civ = applyDevRecruitFree(civ, bronzeRoles[i], safeNow + 20 + i);
     }
+
+    // Advance cleanly into IRON_AGE so Bronze cohort sits in Elder Quarters (60..100m left)
+    civ = assignStaggeredGraceOnEraAdvance(
+      { ...civ, era: 'IRON_AGE' },
+      'IRON_AGE',
+      ironGraceAnchor
+    );
 
     civ = applyDevPlaceFreeBuilding(civ, 'line_aqueduct', safeNow + 32);
     civ = applyDevPlaceFreeBuilding(civ, 'line_guildhouse', safeNow + 33);
@@ -1621,6 +1750,9 @@ export function buildDevPresetState(
       if (b.definitionId === 'line_provisions') {
         return { ...b, level: 11 };
       }
+      if (b.definitionId === 'line_wisdom') {
+        return { ...b, level: 11 };
+      }
       if (b.definitionId === 'line_council') {
         return { ...b, level: 2 };
       }
@@ -1631,15 +1763,20 @@ export function buildDevPresetState(
     });
 
     const ironVillagers: IronVillager[] = [
-      { id: `iv_dev_metallurgist_${safeNow}`, role: 'metallurgist', recruitedAt: safeNow + 40 },
-      { id: `iv_dev_broker_${safeNow}`, role: 'broker', recruitedAt: safeNow + 41 },
-      { id: `iv_dev_architect_${safeNow}`, role: 'architect', recruitedAt: safeNow + 42 },
+      { id: `iv_dev_metallurgist_${safeNow}`, role: 'metallurgist', recruitedAt: safeNow + 40, recruitedAtFocusMinutes: ironGraceAnchor + 30 },
+      { id: `iv_dev_broker_${safeNow}`, role: 'broker', recruitedAt: safeNow + 41, recruitedAtFocusMinutes: ironGraceAnchor + 60 },
+      { id: `iv_dev_architect_${safeNow}`, role: 'architect', recruitedAt: safeNow + 42, recruitedAtFocusMinutes: ironGraceAnchor + 90 },
     ];
 
     const withIron: CivilizationState = {
       ...civ,
       era: 'IRON_AGE',
       ironVillagers,
+      recruitedHistory: {
+        stone: 4,
+        bronze: bronzeRoles.length,
+        iron: ironVillagers.length,
+      },
     };
 
     const finalized = finalizeBuildingsAndJobs(
@@ -1655,9 +1792,6 @@ export function buildDevPresetState(
     );
 
     const totalXP = getMinimumXpForLevel(32);
-    const dailyStats = buildDailyStatsSeries(safeNow, 30, (offset) =>
-      offset === 0 ? 150 : 120 + (Math.abs(offset) % 3) * 15
-    );
     return {
       economy: { focusCoins: 14000, totalXP, level: calculatePlayerLevel(totalXP) },
       civ: finalized,

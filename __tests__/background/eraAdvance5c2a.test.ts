@@ -389,7 +389,7 @@ test('5C-2a MessageHandler & extensionClient simulator parity', async () => {
       const postStatus = await getEraAdvanceStatusClient();
       assert.equal(postStatus.data?.currentEra, 'BRONZE_AGE');
       assert.equal(postStatus.data?.nextEra, 'IRON_AGE');
-      assert.equal(postStatus.data?.feeCoins, 12000);
+      assert.equal(postStatus.data?.feeCoins, 5500);
     } finally {
       Date.now = realDateNow;
     }

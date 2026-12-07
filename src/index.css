@@ -391,6 +391,11 @@
   will-change: transform, opacity;
 }
 
+/* ERA-4b: Villager retirement edge-exit visual sprite */
+.fq-villager-exit-sprite {
+  will-change: transform, opacity;
+}
+
 /* Milestone 5C-2c-3: Subtle Era advancement celebration animation */
 @keyframes fq-era-celebrate {
   0% {
@@ -439,6 +444,7 @@
   .fq-fence-ribbon-sway-side,
   .fq-work-subscene-enter,
   .fq-villager-entry-sprite,
+  .fq-villager-exit-sprite,
   .fq-era-celebrate {
     animation: none !important;
     transition: none !important;

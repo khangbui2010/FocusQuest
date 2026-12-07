@@ -104,7 +104,7 @@ export interface DevPayloadByAction {
   DEV_GET_SNAPSHOT: undefined;
   DEV_SET_COINS: { amount: number };
   DEV_SET_LEVEL: { level: number };
-  DEV_SET_FOCUS_MINUTES: { minutes: number };
+  DEV_SET_FOCUS_MINUTES: { minutes?: number; deltaMinutes?: number };
   DEV_SET_TIME_SPEED: { speed: DevTimeSpeed };
   DEV_ADVANCE_ACTIVE_SESSION_MS: { deltaMs: number };
   DEV_SKIP_FOCUS_WAIT: undefined;

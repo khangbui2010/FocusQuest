@@ -342,19 +342,19 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
     3000
   );
 
-  // Recruit smith (120) + mason (154) via client simulator
+  // Recruit smith (60) + mason (74) via client simulator
   const recSmith = await recruitVillagerClient({ role: 'smith' });
   assert.equal(recSmith.success, true);
-  assert.equal(recSmith.data?.cost, 120);
+  assert.equal(recSmith.data?.cost, 60);
 
   const recMason = await recruitVillagerClient({ role: 'mason' });
   assert.equal(recMason.success, true);
-  assert.equal(recMason.data?.cost, 154);
+  assert.equal(recMason.data?.cost, 74);
 
-  // Demolish occupied Dwelling blocked in simulator too
+  // Demolish occupied Dwelling in BRONZE_AGE ignores Stone elders and blocks on Bronze villagers
   const simDemolish = await removeBuildingClient({ buildingInstanceId: 'sim_dw' });
   assert.equal(simDemolish.success, false);
-  assert.equal(simDemolish.errorCode, 'CIV_CAVE_HAS_VILLAGERS');
+  assert.equal(simDemolish.errorCode, 'CIV_LONGHOUSE_HAS_VILLAGERS');
 
   // Place Workshop (line_workshop: baseCost 55, -5% Smith -> round(52.25)=52 Coins; baseDuration 9000s, -5% Mason -> 8550s)
   const placeWs = await placeBuildingClient({

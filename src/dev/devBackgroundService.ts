@@ -17,6 +17,7 @@ import {
   CivilizationState,
   createInitialCivilizationState,
 } from '../core/civilization/civilizationState.ts';
+import { settleVillagerRetirements } from '../core/civilization/villager.ts';
 import { createInitialQuestState } from '../core/quests/questEngine.ts';
 import { backfillAwardsFromHistory } from '../core/awards/awardsEngine.ts';
 import { createInitialAwardState } from '../core/awards/awardsState.ts';
@@ -27,6 +28,7 @@ import {
   DevTimeSpeed,
 } from './devTypes.ts';
 import {
+  applyDevAddCompletedFocusMinutes,
   applyDevCompleteAllJobs,
   applyDevCompleteAllQuests,
   applyDevFastForwardDays,
@@ -356,13 +358,28 @@ export function createDevBackgroundController(
 
         case 'DEV_SET_FOCUS_MINUTES': {
           const minutes = (payload as { minutes?: unknown } | undefined)?.minutes;
-          if (!isStrictFiniteNumber(minutes) || minutes < 0) {
+          const deltaMinutes = (payload as { deltaMinutes?: unknown } | undefined)?.deltaMinutes;
+          const useDelta = deltaMinutes !== undefined;
+          if (useDelta) {
+            if (!isStrictFiniteNumber(deltaMinutes) || deltaMinutes < 0) {
+              return { success: false, error: 'Invalid focus minutes delta.' };
+            }
+          } else if (!isStrictFiniteNumber(minutes) || minutes < 0) {
             return { success: false, error: 'Invalid focus minutes.' };
           }
           await deps.storageManager.runExclusive(async () => {
             const stats = await deps.storageManager.getDailyStats();
-            const updated = applyDevSetTodayFocusMinutes(stats, minutes, nowMs);
+            const updated = useDelta
+              ? applyDevAddCompletedFocusMinutes(stats, deltaMinutes as number, nowMs)
+              : applyDevSetTodayFocusMinutes(stats, minutes as number, nowMs);
             await deps.storageManager.setDailyStats(updated);
+            const civ = await deps.civilizationCoordinator.getCivilizationState();
+            const lifetime = calculateCompletedLifetimeFocusMinutes(updated);
+            const settled = settleVillagerRetirements(civ, lifetime);
+            if (settled.retired.length > 0) {
+              await deps.storageManager.setCivilizationState(settled.state);
+              deps.civilizationCoordinator.refreshCachedBonuses(settled.state);
+            }
           });
           return { success: true, data: await readSnapshot(nowMs) };
         }

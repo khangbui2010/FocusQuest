@@ -319,7 +319,7 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     assert.equal(advSim.success, true, advSim.error);
     assert.equal(advSim.data?.previousEra, 'BRONZE_AGE');
     assert.equal(advSim.data?.newEra, 'IRON_AGE');
-    assert.equal(advSim.data?.cost, 12000);
+    assert.equal(advSim.data?.cost, 5500);
 
     const status = await getEraAdvanceStatusClient();
     assert.equal(status.data?.currentEra, 'IRON_AGE');
@@ -344,11 +344,11 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
 
     const recMet = await recruitVillagerClient({ role: 'metallurgist' });
     assert.equal(recMet.success, true, recMet.error);
-    assert.equal(recMet.data?.cost, 200);
+    assert.equal(recMet.data?.cost, 100);
 
     const recArch = await recruitVillagerClient({ role: 'architect' });
     assert.equal(recArch.success, true, recArch.error);
-    assert.equal(recArch.data?.cost, 228);
+    assert.equal(recArch.data?.cost, 114);
 
     // With completed Aqueduct Lv.1 (-1.5% ALL_JOB_TIME_REDUCTION) + 1 Architect (-5% EXPAND_TIME_REDUCTION) -> -6.5% = 3366s
     const expandSlot = GridMap.fromSnapshot(recArch.data!.civilizationState.grid).getAvailableExpansionSlots()[0];

@@ -302,7 +302,7 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
     villagers.length +
     bronzeVillagers.length +
     ironVillagers.length +
-    (snapshot?.civ.founderRole ? 1 : 0);
+    (snapshot?.civ.founderRole && !snapshot?.civ.founderRetired ? 1 : 0);
   const cave = snapshot ? findVillageCave(snapshot.civ.buildings, snapshot.civ.jobs) : undefined;
   const villagerCap = getVillagerCapacity(cave);
   const allJobs = snapshot?.civ.jobs ?? [];
@@ -569,7 +569,7 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <input
                 type="number"
                 aria-label="Today focus minutes"
@@ -577,7 +577,7 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 max={1440}
                 value={focusMinsInput}
                 onChange={(e) => setFocusMinsInput(e.target.value)}
-                className="w-20 rounded bg-slate-800 border border-slate-700 px-1.5 py-1 text-[11px] font-mono text-white"
+                className="w-16 rounded bg-slate-800 border border-slate-700 px-1.5 py-1 text-[11px] font-mono text-white"
               />
               <button
                 type="button"
@@ -596,7 +596,7 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 disabled={busyAction !== null}
                 onClick={() =>
                   void runAction('+60m', 'DEV_SET_FOCUS_MINUTES', {
-                    minutes: (snapshot?.todayFocusMinutes ?? 0) + 60,
+                    deltaMinutes: 60,
                   })
                 }
                 className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-1 text-[10px] cursor-pointer"
@@ -605,10 +605,38 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
               </button>
               <button
                 type="button"
+                data-testid="dev-add-240m"
+                title="Add 240m completed Focus (starts staggered Elder retirements)"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  void runAction('+240m Retire Tick', 'DEV_SET_FOCUS_MINUTES', {
+                    deltaMinutes: 240,
+                  })
+                }
+                className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-1 text-[10px] cursor-pointer"
+              >
+                +240m
+              </button>
+              <button
+                type="button"
+                data-testid="dev-add-420m"
+                title="Add 420m completed Focus (finishes full staggered grace)"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  void runAction('+420m Full Grace', 'DEV_SET_FOCUS_MINUTES', {
+                    deltaMinutes: 420,
+                  })
+                }
+                className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-1 text-[10px] cursor-pointer"
+              >
+                +420m
+              </button>
+              <button
+                type="button"
                 disabled={busyAction !== null}
                 onClick={() =>
                   void runAction('+500m', 'DEV_SET_FOCUS_MINUTES', {
-                    minutes: (snapshot?.todayFocusMinutes ?? 0) + 500,
+                    deltaMinutes: 500,
                   })
                 }
                 className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-1 text-[10px] cursor-pointer"

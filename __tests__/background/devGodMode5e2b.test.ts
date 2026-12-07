@@ -410,3 +410,61 @@ test('5C-2c-3 Dev Tools: bronze_started preset & Web Preview Era switch override
     registerSimStateAdapter(null);
   }
 });
+
+test('ERA-4b Dev Tools: bronze_started/iron_started carry Elder Quarters grace, +240m delta settles retirements & founderRetired, and free placement spawns Era-matched startLevel', async () => {
+  const { devController } = await createDevHarness();
+
+  const applyBronze = await devController.handleMessage({
+    action: 'DEV_APPLY_PRESET',
+    payload: { presetId: 'bronze_started' },
+  });
+  assert.strictEqual(applyBronze?.success, true);
+  let snap = applyBronze?.data as DevSnapshotData;
+  assert.strictEqual(snap.civ.era, 'BRONZE_AGE');
+  assert.strictEqual(snap.civ.founderRetired, false);
+  assert.ok((snap.civ.villagers?.length ?? 0) === 4);
+  assert.ok(snap.civ.villagers!.every((v) => typeof v.retiresAtFocusMinutes === 'number'));
+  assert.ok(
+    snap.civ.founderLifecycle &&
+      typeof snap.civ.founderLifecycle.retiresAtFocusMinutes === 'number' &&
+      snap.civ.founderLifecycle.retiresAtFocusMinutes >
+        Math.max(...snap.civ.villagers!.map((v) => v.retiresAtFocusMinutes!))
+  );
+
+  // Add +240m completed Focus -> all 4 Stone villagers + Founder finish 60..140m remaining grace
+  const retireRes = await devController.handleMessage({
+    action: 'DEV_SET_FOCUS_MINUTES',
+    payload: { deltaMinutes: 240 },
+  });
+  assert.strictEqual(retireRes?.success, true);
+  snap = retireRes?.data as DevSnapshotData;
+  assert.strictEqual(snap.civ.villagers?.length ?? 0, 0);
+  assert.strictEqual(snap.civ.founderRetired, true);
+  assert.strictEqual(snap.civ.bronzeVillagers?.length, 3);
+  assert.ok((snap.civ.recentRetirements?.length ?? 0) === 5);
+  assert.strictEqual(validateCivilizationState(snap.civ).isValid, true);
+
+  // Apply iron_started -> Bronze villagers sit in Elder Quarters; placing line_provisions starts at Lv.11
+  const applyIron = await devController.handleMessage({
+    action: 'DEV_APPLY_PRESET',
+    payload: { presetId: 'iron_started' },
+  });
+  assert.strictEqual(applyIron?.success, true);
+  snap = applyIron?.data as DevSnapshotData;
+  assert.strictEqual(snap.civ.era, 'IRON_AGE');
+  assert.strictEqual(snap.civ.founderRetired, true);
+  assert.strictEqual(snap.civ.bronzeVillagers?.length, 3);
+  assert.ok(snap.civ.bronzeVillagers!.every((bv) => typeof bv.retiresAtFocusMinutes === 'number'));
+
+  const placeIronProv = await devController.handleMessage({
+    action: 'DEV_PLACE_FREE_BUILDING',
+    payload: { definitionId: 'line_provisions' },
+  });
+  assert.strictEqual(placeIronProv?.success, true);
+  const ironSnap = placeIronProv?.data as DevSnapshotData;
+  const provLevels = ironSnap.civ.buildings
+    .filter((b) => b.definitionId === 'line_provisions')
+    .map((b) => b.level);
+  assert.ok(provLevels.length >= 3 && provLevels.every((lv) => lv === 11));
+});
+

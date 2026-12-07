@@ -16,6 +16,7 @@ import {
 } from '../../../core/civilization/jobs.ts';
 import {
   AnyVillager,
+  RetiredVillagerRecord,
   VILLAGE_DWELLING_DEFINITION_ID,
   findBronzeLonghouse,
   findIronHall,
@@ -86,6 +87,12 @@ import {
   isBuildingVisibleInViewport,
   isCaveVisibleInViewport,
 } from './villagerEntryAnimation.ts';
+import {
+  ActiveVillagerExit,
+  MAX_CONCURRENT_VILLAGER_EXITS,
+  computeVillagerExitPlan,
+} from './villagerExitAnimation.ts';
+import { getLocalizedVillagerRoleName } from '../../utils/buildingI18n.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import {
   localizeErrorMessage,
@@ -153,6 +160,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [activeVillagerEntries, setActiveVillagerEntries] = useState<
     readonly ActiveVillagerEntry[]
   >([]);
+  const [activeVillagerExits, setActiveVillagerExits] = useState<
+    readonly ActiveVillagerExit[]
+  >([]);
+  const [retirementBannerRecords, setRetirementBannerRecords] = useState<
+    readonly RetiredVillagerRecord[]
+  >([]);
 
   const isMountedRef = useRef<boolean>(true);
   const flowStateRef = useRef<ExpansionFlowState>('NORMAL');
@@ -161,10 +174,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const isConfirmInFlightRef = useRef<boolean>(false);
   const isEraAdvanceInFlightRef = useRef<boolean>(false);
   const knownChunkOriginsRef = useRef<GridCoordinate[] | null>(null);
+  const seenRetirementIdsRef = useRef<Set<string> | null>(null);
   const revealSequenceIdRef = useRef<number>(0);
   const impactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const villagerEntryTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const villagerExitTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const mapCameraStateRef = useRef<MapCameraViewportState | null>(null);
 
   const updateFlowState = useCallback((next: ExpansionFlowState) => {
@@ -192,6 +207,13 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     villagerEntryTimersRef.current.clear();
   }, []);
 
+  const clearVillagerExitTimers = useCallback(() => {
+    for (const timer of villagerExitTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    villagerExitTimersRef.current.clear();
+  }, []);
+
   const handleVillagerEntryComplete = useCallback((villagerId: string) => {
     const existingTimer = villagerEntryTimersRef.current.get(villagerId);
     if (existingTimer !== undefined) {
@@ -200,6 +222,16 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     }
     if (!isMountedRef.current) return;
     setActiveVillagerEntries((prev) => prev.filter((e) => e.villager.id !== villagerId));
+  }, []);
+
+  const handleVillagerExitComplete = useCallback((villagerId: string) => {
+    const existingTimer = villagerExitTimersRef.current.get(villagerId);
+    if (existingTimer !== undefined) {
+      clearTimeout(existingTimer);
+      villagerExitTimersRef.current.delete(villagerId);
+    }
+    if (!isMountedRef.current) return;
+    setActiveVillagerExits((prev) => prev.filter((e) => e.record.id !== villagerId));
   }, []);
 
   const enqueueVillagerCaveEntry = useCallback(
@@ -309,28 +341,114 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     []
   );
 
+  const enqueueVillagerExit = useCallback(
+    (record: RetiredVillagerRecord, nextCivState: CivilizationState) => {
+      if (prefersReducedMotion()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+
+      const gridMap = GridMap.fromSnapshot(nextCivState.grid);
+      const dwelling =
+        findIronHall(nextCivState.buildings, nextCivState.jobs) ??
+        findBronzeLonghouse(nextCivState.buildings, nextCivState.jobs) ??
+        findVillageCave(nextCivState.buildings, nextCivState.jobs);
+      const preferredStart = dwelling
+        ? { x: dwelling.position.x + 1, y: dwelling.position.y + 3 }
+        : null;
+      const plan = computeVillagerExitPlan({
+        record,
+        startCell: preferredStart,
+        buildings: nextCivState.buildings,
+        gridMap,
+      });
+
+      const prevTimer = villagerExitTimersRef.current.get(record.id);
+      if (prevTimer !== undefined) {
+        clearTimeout(prevTimer);
+        villagerExitTimersRef.current.delete(record.id);
+      }
+
+      const exitItem: ActiveVillagerExit = {
+        record,
+        plan,
+        startedAt: Date.now(),
+      };
+
+      setActiveVillagerExits((prev) => {
+        const filtered = prev.filter((e) => e.record.id !== record.id);
+        const appended = [...filtered, exitItem];
+        if (appended.length <= MAX_CONCURRENT_VILLAGER_EXITS) {
+          return appended;
+        }
+        const overflow = appended.length - MAX_CONCURRENT_VILLAGER_EXITS;
+        const dropped = appended.slice(0, overflow);
+        for (const item of dropped) {
+          const tId = villagerExitTimersRef.current.get(item.record.id);
+          if (tId !== undefined) {
+            clearTimeout(tId);
+            villagerExitTimersRef.current.delete(item.record.id);
+          }
+        }
+        return appended.slice(overflow);
+      });
+
+      const timer = setTimeout(() => {
+        villagerExitTimersRef.current.delete(record.id);
+        if (!isMountedRef.current) return;
+        setActiveVillagerExits((prev) => prev.filter((e) => e.record.id !== record.id));
+      }, plan.totalDurationMs + 32);
+
+      villagerExitTimersRef.current.set(record.id, timer);
+    },
+    []
+  );
+
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       clearRevealTimers();
       clearVillagerEntryTimers();
+      clearVillagerExitTimers();
     };
-  }, [clearRevealTimers, clearVillagerEntryTimers]);
+  }, [clearRevealTimers, clearVillagerEntryTimers, clearVillagerExitTimers]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const handleVisibility = () => {
       if (document.hidden) {
         clearVillagerEntryTimers();
+        clearVillagerExitTimers();
         setActiveVillagerEntries([]);
+        setActiveVillagerExits([]);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [clearVillagerEntryTimers]);
+  }, [clearVillagerEntryTimers, clearVillagerExitTimers]);
+
+  // Post-commit retirement diff detector: never triggers toast/exit animations on initial hydrate
+  useEffect(() => {
+    if (!civState) return;
+    const records = civState.recentRetirements ?? [];
+    if (seenRetirementIdsRef.current === null) {
+      seenRetirementIdsRef.current = new Set(
+        records.map((r) => `${r.id}:${r.retiredAtFocusMinutes}`)
+      );
+      return;
+    }
+
+    const unseen = records.filter(
+      (r) => !seenRetirementIdsRef.current!.has(`${r.id}:${r.retiredAtFocusMinutes}`)
+    );
+    if (unseen.length === 0) return;
+    for (const r of unseen) {
+      seenRetirementIdsRef.current.add(`${r.id}:${r.retiredAtFocusMinutes}`);
+      enqueueVillagerExit(r, civState);
+    }
+    setRetirementBannerRecords((prev) => [...prev, ...unseen].slice(-6));
+  }, [civState, enqueueVillagerExit]);
 
   // Post-commit chunk-set diff detector: never fires on initial hydrate, drives CHOPPING -> TERRAIN_UPDATING -> CAMERA_RETURNING
   useEffect(() => {
@@ -597,7 +715,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         civState?.villagers,
         civState?.founderRole,
         civState?.bronzeVillagers,
-        civState?.ironVillagers
+        civState?.ironVillagers,
+        civState?.founderRetired
       ),
     [projectedCivState, civState]
   );
@@ -1096,6 +1215,39 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         </div>
       )}
 
+      {retirementBannerRecords.length > 0 && (
+        <div
+          role="status"
+          data-testid="villager-retirement-toast"
+          className="px-3 py-1.5 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-100 text-[11px] flex items-center justify-between gap-2 shrink-0"
+        >
+          <div className="min-w-0 leading-snug">
+            <span className="font-semibold mr-1">{t('civ.retirement.toastTitle')}:</span>
+            <span>
+              {t('civ.retirement.toastBody', {
+                names: retirementBannerRecords
+                  .map((rec) => {
+                    const roleName = getLocalizedVillagerRoleName(locale, rec.role);
+                    return rec.isFounder
+                      ? `${roleName} (${t('civ.retirement.founderSuffix')})`
+                      : roleName;
+                  })
+                  .join(', '),
+              })}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="dismiss-retirement-toast-btn"
+            aria-label={t('civ.retirement.dismissAria')}
+            onClick={() => setRetirementBannerRecords([])}
+            className="p-0.5 rounded hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 shrink-0 cursor-pointer"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+
       {isLoading || !civState ? (
         <div className="flex-1 flex items-center justify-center p-6 text-xs text-slate-500 dark:text-slate-400">
           {t('civ.map.loading')}
@@ -1137,6 +1289,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           onCameraReturnArrived={handleCameraReturnArrived}
           activeVillagerEntries={activeVillagerEntries}
           onVillagerEntryComplete={handleVillagerEntryComplete}
+          activeVillagerExits={activeVillagerExits}
+          onVillagerExitComplete={handleVillagerExitComplete}
           cameraViewportRef={mapCameraStateRef}
         />
       )}
@@ -1162,6 +1316,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         bronzeVillagers={civState?.bronzeVillagers ?? []}
         ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
+        founderRetired={civState?.founderRetired ?? false}
         totalCrew={crewSummary.totalCrew}
         onSelectBuilding={handleSelectBuildingForPlacement}
       />
@@ -1185,6 +1340,10 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         bronzeVillagers={civState?.bronzeVillagers ?? []}
         ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
+        founderRetired={civState?.founderRetired ?? false}
+        founderLifecycle={civState?.founderLifecycle ?? null}
+        lifetimeFocusMinutes={effectiveLifetimeFocusMinutes}
+        recruitedHistory={civState?.recruitedHistory}
         playerLevel={playerLevel}
         playerCoins={economy.focusCoins}
         currentEra={civState?.era ?? 'STONE_AGE'}
@@ -1215,6 +1374,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         bronzeVillagers={civState?.bronzeVillagers ?? []}
         ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
+        founderRetired={civState?.founderRetired ?? false}
         onConfirm={handleConfirmExpandLand}
         onClose={handleCloseExpansionModal}
         isSubmitting={isSubmitting}

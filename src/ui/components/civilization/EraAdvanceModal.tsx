@@ -39,6 +39,7 @@ export interface EraAdvanceModalProps {
   error?: UiErrorPayload | null;
   successEra?: CivilizationEra | null;
   paidFeeCoins?: number | null;
+  initialConfirmOpen?: boolean;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -54,9 +55,10 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   error = null,
   successEra = null,
   paidFeeCoins = null,
+  initialConfirmOpen = false,
 }) => {
   const { locale, t } = useTranslation();
-  const [isConfirmStep, setIsConfirmStep] = useState<boolean>(false);
+  const [isConfirmStep, setIsConfirmStep] = useState<boolean>(Boolean(initialConfirmOpen));
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
   const isConfirmInFlightRef = useRef<boolean>(false);
 
@@ -466,6 +468,12 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                           targetEra: nextEraLabel,
                           cost: formatCompactCoins(feeCoins),
                         })}
+                      </p>
+                      <p
+                        data-testid="era-confirm-grace-note"
+                        className="text-[10px] text-amber-800/90 dark:text-amber-200/85 mt-1 leading-snug"
+                      >
+                        {t('civ.era.confirmGraceNote')}
                       </p>
                     </div>
                   </div>

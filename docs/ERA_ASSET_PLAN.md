@@ -85,4 +85,4 @@
 2. **Dân làng Trạng thái Ân hạn (`ELDER`) & Hiệu ứng Rời Map (`0` PNG mới):**
    - Dân trong thời gian ân hạn vẫn sử dụng nguyên `6` sheet `64×64` hiện hành (`elder`, `crafter`, `woodworker`, `smith`, `merchant`, `mason` + filter `hue-rotate(195deg)` cho Iron). Trạng thái Elder chỉ gắn badge/progress UI trên `VillagerSprite.tsx` / `VillagerPanel`.
    - Khi hết hạn ân hạn sau phiên Focus, UI phát animation **walk-off `1.5s`** bằng chính hàng **`walk_left` / `walk_right`** (`row 2 / row 3`, `4 frames × 150ms`) hướng về rìa bản đồ kết hợp `opacity: 1 → 0` (`prefers-reduced-motion`: fade trực tiếp `300ms`).
-
+  - **Trạng thái `ERA-4b` (đã ghép code):** `villagerExitAnimation.ts` + `MapGridView.tsx` + `src/index.css` (`.fq-villager-exit-sprite`) tái sử dụng 100% khung hình có sẵn mà **không cần bất kỳ tệp PNG mới nào**.

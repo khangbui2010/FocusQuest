@@ -42,6 +42,10 @@ import {
   MapCameraViewportState,
   sampleVillagerEntryFrame,
 } from './villagerEntryAnimation.ts';
+import {
+  ActiveVillagerExit,
+  sampleVillagerExitFrame,
+} from './villagerExitAnimation.ts';
 import { TERRAIN_DECOR_SEED } from './terrainDecor.ts';
 import { TerrainBitmapCanvas } from './TerrainBitmapCanvas.tsx';
 import { ConstructionFence } from './ConstructionFence.tsx';
@@ -103,6 +107,8 @@ export interface MapGridViewProps {
   onCameraReturnArrived?: () => void;
   activeVillagerEntries?: readonly ActiveVillagerEntry[];
   onVillagerEntryComplete?: (villagerId: string) => void;
+  activeVillagerExits?: readonly ActiveVillagerExit[];
+  onVillagerExitComplete?: (villagerId: string) => void;
   cameraViewportRef?: React.MutableRefObject<MapCameraViewportState | null>;
 }
 
@@ -120,6 +126,7 @@ const DRAG_THRESHOLD_PX = 4;
 const EMPTY_VILLAGERS: readonly Villager[] = [];
 const EMPTY_JOBS: readonly ConstructionJob[] = [];
 const EMPTY_VILLAGER_ENTRIES: readonly ActiveVillagerEntry[] = [];
+const EMPTY_VILLAGER_EXITS: readonly ActiveVillagerExit[] = [];
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set<string>();
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -247,6 +254,8 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   onCameraReturnArrived,
   activeVillagerEntries = EMPTY_VILLAGER_ENTRIES,
   onVillagerEntryComplete,
+  activeVillagerExits = EMPTY_VILLAGER_EXITS,
+  onVillagerExitComplete,
   cameraViewportRef,
 }) => {
   const { locale, t } = useTranslation();
@@ -342,19 +351,102 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     });
   }, [reducedMotion, activeVillagerEntries, entryNowMs]);
 
+  const [exitNowMs, setExitNowMs] = useState<number>(() => Date.now());
+  const onVillagerExitCompleteRef = useRef(onVillagerExitComplete);
+  onVillagerExitCompleteRef.current = onVillagerExitComplete;
+
+  useEffect(() => {
+    if (activeVillagerExits.length === 0) return;
+    if (reducedMotion) {
+      for (const exit of activeVillagerExits) {
+        onVillagerExitCompleteRef.current?.(exit.record.id);
+      }
+      return;
+    }
+
+    let rafId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const tick = () => {
+      if (cancelled) return;
+      const now = Date.now();
+      setExitNowMs(now);
+      let anyRemaining = false;
+      for (const exit of activeVillagerExits) {
+        const elapsed = exit.previewElapsedMs ?? Math.max(0, now - exit.startedAt);
+        if (elapsed >= exit.plan.totalDurationMs) {
+          onVillagerExitCompleteRef.current?.(exit.record.id);
+        } else {
+          anyRemaining = true;
+        }
+      }
+      if (!anyRemaining) return;
+      if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        timerId = setTimeout(tick, 50);
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      timerId = setTimeout(tick, 50);
+    }
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
+    };
+  }, [activeVillagerExits, reducedMotion]);
+
+  const visibleExitFrames = useMemo(() => {
+    if (reducedMotion || activeVillagerExits.length === 0) {
+      return [];
+    }
+    return activeVillagerExits.map((exit) => {
+      const elapsed = exit.previewElapsedMs ?? Math.max(0, exitNowMs - exit.startedAt);
+      return {
+        exit,
+        frame: sampleVillagerExitFrame(exit.plan, elapsed),
+      };
+    });
+  }, [reducedMotion, activeVillagerExits, exitNowMs]);
+
+  const suppressedVillagerIds = useMemo(() => {
+    if (reducedMotion || (activeEntryIds.size === 0 && activeVillagerExits.length === 0)) {
+      return EMPTY_STRING_SET;
+    }
+    const merged = new Set<string>(activeEntryIds);
+    for (const exit of activeVillagerExits) {
+      merged.add(exit.record.id);
+    }
+    return merged;
+  }, [reducedMotion, activeEntryIds, activeVillagerExits]);
+
   const displayVillagers = useMemo(
     () =>
       getEffectiveVillagersForDisplay(
         civilizationState.villagers ?? EMPTY_VILLAGERS,
         civilizationState.founderRole,
         civilizationState.bronzeVillagers,
-        civilizationState.ironVillagers
+        civilizationState.ironVillagers,
+        civilizationState.founderRetired,
+        civilizationState.founderLifecycle
       ),
     [
       civilizationState.villagers,
       civilizationState.founderRole,
       civilizationState.bronzeVillagers,
       civilizationState.ironVillagers,
+      civilizationState.founderRetired,
+      civilizationState.founderLifecycle,
     ]
   );
 
@@ -364,7 +456,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     gridMap,
     isPaused: isExpansionActive || cameraLocked,
     reducedMotion,
-    suppressedVillagerIds: activeEntryIds,
+    suppressedVillagerIds,
   });
 
   const boundingBox = useMemo(() => gridMap.getBoundingBox(), [gridMap]);
@@ -1292,8 +1384,10 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           );
         })}
 
-        {/* Wandering & Arriving Villagers Layer (UI-only memory positions, zero storage writes) */}
-        {(villagerWanderStates.length > 0 || visibleEntryFrames.length > 0) && (
+        {/* Wandering, Arriving & Retiring Villagers Layer (UI-only memory positions, zero storage writes) */}
+        {(villagerWanderStates.length > 0 ||
+          visibleEntryFrames.length > 0 ||
+          visibleExitFrames.length > 0) && (
           <div
             data-testid="map-villagers-layer"
             className="absolute inset-0 z-[11] pointer-events-none"
@@ -1363,6 +1457,42 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                 >
                   <VillagerSprite
                     role={entry.villager.role}
+                    animation={frame.animation}
+                    scale={MAP_RENDER_MULTIPLIER}
+                    reducedMotion={reducedMotion}
+                  />
+                </div>
+              );
+            })}
+            {visibleExitFrames.map(({ exit, frame }) => {
+              const xPx = (frame.x - renderBox.minX) * CELL_SIZE;
+              const yPx = (frame.y - renderBox.minY) * CELL_SIZE;
+              const roleLabel = getLocalizedVillagerRoleName(locale, exit.record.role);
+              const rowZIndex = Math.max(1, Math.round(frame.y) - renderBox.minY + 1);
+              return (
+                <div
+                  key={`exit-${exit.record.id}`}
+                  data-testid={`map-villager-exit-${exit.record.id}`}
+                  data-villager-id={exit.record.id}
+                  data-villager-role={exit.record.role}
+                  data-exit-mode={exit.plan.mode}
+                  data-animation={frame.animation}
+                  data-direction={frame.direction}
+                  data-cell={`${frame.cell.x},${frame.cell.y}`}
+                  title={t('civ.map.villagerTooltip', { role: roleLabel })}
+                  style={{
+                    left: 0,
+                    top: 0,
+                    width: CELL_SIZE,
+                    height: CELL_SIZE,
+                    transform: `translate(${xPx}px, ${yPx}px)`,
+                    opacity: frame.opacity,
+                    zIndex: rowZIndex,
+                  }}
+                  className="fq-villager-exit-sprite absolute pointer-events-none flex items-end justify-center"
+                >
+                  <VillagerSprite
+                    role={exit.record.role}
                     animation={frame.animation}
                     scale={MAP_RENDER_MULTIPLIER}
                     reducedMotion={reducedMotion}

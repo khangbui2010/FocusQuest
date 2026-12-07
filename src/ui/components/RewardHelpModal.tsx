@@ -316,6 +316,12 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
                   iron: Math.round(IRON_AGE_COIN_BONUS_CAP * 100),
                 })}
               </p>
+              <p data-testid="help-era-matched-placement-rule">
+                • {t('help.eraMatchedPlacementRule')}
+              </p>
+              <p data-testid="help-villager-lifecycle-rule">
+                • {t('help.villagerLifecycleRule')}
+              </p>
             </div>
           </section>
 

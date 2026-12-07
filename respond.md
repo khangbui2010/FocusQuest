@@ -1,56 +1,71 @@
-# BÁO CÁO THIẾT KẾ & MÔ PHỎNG — MILESTONE ERA-4a
+# BÁO CÁO NGHIỆM THU — MILESTONE ERA-4b: VÒNG ĐỜI DÂN LÀNG (`STAGGERED_240_420`), ĐẶT MỚI CÔNG TRÌNH THEO ERA (`startLevel`), & RETUNE NHỊP CHƠI (`5d / 8d / 14d`)
 
-> **TRẠNG THÁI:** **HOÀN TẤT THIẾT KẾ + MÔ PHỎNG — DỪNG CHỜ CHỦ DỰ ÁN DUYỆT TRƯỚC KHI CODE (`ERA-4b`).**
-> - **Phạm vi tuân thủ `100%`:** Không sửa bất kỳ tệp nào trong `src/`, `public/`, `__tests__/`, `ERA_ADVANCE_ENABLED = false` và schema `v8` / `civ v3` giữ nguyên.
-> - **Kiểm định thực tế:** `npx tsx scripts/simulateEra4.ts` (**PASS**) · `npm run lint` (**`0` lỗi toàn repo**) · `npm test` (**`870 / 870` PASS** trên `141` tệp).
-> - **Xoay vòng báo cáo (`docs/WORKFLOW.md`):** Chuyển `docs/reports/report_5g2.md` → `docs/reports_archive/report_5g2.md` (`62` tệp lưu trữ), chuyển báo cáo bản vá QA sau ERA-3 → `docs/reports/report_qa_era3.md` (`6` báo cáo tại `docs/reports/`).
-
----
-
-## 1. CHẶNG 0 — XÁC NHẬN HIỆN TRẠNG (`src/` HIỆN HÀNH)
-
-1. **Dân làng & Sức chứa:** Lưu trong 3 mảng tách biệt (`villagers / bronzeVillagers / ironVillagers`, `civilizationState.ts:59-63`) + `founderRole` (`0` slot nhưng tính `+1` vào công thức giá `25×1.35^n`, `villager.ts:273`). Tổng 9 vai trò (`crafter/elder/woodworker`, `smith/merchant/mason`, `metallurgist/broker/architect` + `Complete Tribe / Bronze Guild / Iron Guild`, `villagerBuffs.ts:1-160`). `line_dwelling` cấp `Lv.1–5` Stone, `Lv.6–10` Bronze, `Lv.11–15` Iron (`+2` slot/cấp mỗi bể, max `31` dân, `villager.ts:236-587`).
-2. **Phút Focus cho Mở khóa & Chuyển Era:** Dùng `calculateCompletedLifetimeFocusMinutes` (`statsAggregator.ts:238-249`), tích lũy từ đầu game và **chỉ tính phiên `COMPLETED`** (`Give Up = 0m`), nối với `eraRules.ts:82-102` (`480m + 2,200C`, `2,100m + 12,000C`), `buildingUpgrade.ts:691-709` và `awardsEngine.ts:115`.
-3. **Đặt mới `Lv.1` & Lỗ hổng chuẩn bị `ERA-4b`:** `10` dòng dùng `baseCost` `2C..180C` (`0s..14,400s`, `buildingCatalog.ts:96-912`). Khi kiểm toán để lên thiết kế Mục 2, ghi nhận sẵn 2 điểm cần vá trong code ở `ERA-4b`: `civilizationState.ts:311` đang chặn `b.level !== 1` với job `'place'`, và `jobs.ts:125-146` (`resolveUpgradeJobBand`) đang suy Band thời gian từ `currentLevel` thay vì tra `skinBands` (khiến `line_aqueduct`/`line_survey Lv.1..5` bị nhận thời gian Stone).
+> **Xoay vòng báo cáo (`docs/WORKFLOW.md`):**
+> - Báo cáo **Milestone ERA-4a** trước đó tại `/respond.md` đã được di chuyển nguyên văn sang [`docs/reports/report_era4a.md`](./docs/reports/report_era4a.md).
+> - Báo cáo cũ nhất trong `docs/reports/` là [`report_era2.md`](./docs/reports_archive/report_era2.md) (đã có tóm tắt trong [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md)) đã được chuyển sang `docs/reports_archive/report_era2.md` và cập nhật [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) (**`63`** báo cáo lưu trữ; `docs/reports/` giữ đúng **`6`** báo cáo gần nhất: `report_doc1.md`, `report_era2b.md`, `report_era2c.md`, `report_era3.md`, `report_qa_era3.md`, `report_era4a.md`).
+>
+> **Trạng thái công tắc Era:** **`ERA_ADVANCE_ENABLED = false`** (`src/core/civilization/constants.ts:99`) **VẪN TẮT MẶC ĐỊNH** trong mã nguồn và bản build production `dist/`; hỗ trợ build QA opt-in qua `VITE_ERA_ADVANCE=true npm run build`.
+>
+> **Trạng thái kiểm định:** Toàn bộ `Chặng 1 → Chặng 3` đã hoàn tất; `npx tsx scripts/simulateEra4.ts` **EXIT 0 (`0%` lệch)**, `npm run lint` (`tsc --noEmit`) **`0` lỗi**, `VITE_ERA_ADVANCE=true npm run build` **PASS**, `npm run clean && npm run build` (`ERA_ADVANCE_ENABLED = false`) **PASS** (**`34` tệp / `1,627,461 B`**, `0 B` dev code qua `devGodModeBuildIsolation5e2b.test.ts`), `npm test` **`881 / 881` PASS (`145` tệp, `0` fail, `0` skipped)**, `compile_applet` & `lint_applet` **PASS**. *Lưu ý: Kiểm thử thủ công trên Chrome Extension (`>= 116`) unpacked popup thật **chưa được thực hiện**.*
 
 ---
 
-## 2. TÓM TẮT 3 HẠNG MỤC THIẾT KẾ (`docs/design_era_lifecycle.md`)
+## 1. TỔNG HỢP CÁC QUYẾT ĐỊNH ĐÃ TRIỂN KHAI & ĐỐI SOÁT
 
-### Hạng mục 1 — Vòng đời Dân làng (`Villager Lifecycle`)
-- **Quy tắc tuổi thọ:** Dùng `retiresAtFocusMinutes` & `graceStartedAtFocusMinutes` đo theo **Phút Focus hoàn tất** (giữ `Zero Passive Income`, `Give Up` không trừ tuổi thọ). Giữ `recruitedHistory[E]` để giá tuyển không thụt lùi khi dân nghỉ hưu. **Founder** thuộc nhóm Stone, ở lại qua Stone Age và nghỉ hưu **cuối cùng** trong đợt dân Stone (`founderRetired: true`).
-- **So sánh Grace Mode (`simulateEra4.ts`):**
-  - `FIXED_240` → `5d / +8d / +14d` (`DipS = -25%`, hơi gấp).
-  - `FIXED_360` → `5d / +8d / +14d` (**`DipS = -4%`**, đơn giản nhưng toàn bộ dân cũ biến mất cùng 1 phiên).
-  - `FIXED_480` → `5d / +8d / +14d` (`DipS = -4%`, sống quá nửa Bronze Age).
-  - **`STAGGERED_240_420` (Đề xuất):** `240 + min(10, idx) × 20m` (Founder cuối cùng) → **`5d / +8d / +14d` (`DipS = -15%`, `DipB = -20%`)**, dịu tâm lý (mỗi ngày chỉ `1–2` lão làng chia tay).
-- **Chống Softlock `Pop = 0` (phát hiện qua mô phỏng):** Nếu dân Stone nghỉ hưu hết khi `line_dwelling < Lv.6`, `Pop = 0` sẽ kẹt cứng mọi job `crew >= 1`. **Giải pháp bắt buộc:** `line_dwelling` (`place` & `upgrade` mọi cấp `Lv.1..15`) có **`crewRequired = 0`**; đồng thời dân trong grace ngồi tại **Elder Quarters (`0` chiếm slot Era mới)**.
-- **UI, Settlement & `Awards` (`0` PNG mới):** Gắn badge `ELDER / Nghỉ hưu sau X phút Focus`, animation walk-off `1.5s` bằng `walk_left`/`walk_right` có sẵn + toast; chốt `coinBonusRateApplied` và `advanceJobs` **trước** khi gọi `settleVillagerRetirements`; nâng cấp `tribe` (cumulative) & `tribe_complete` (mở cho `Complete Tribe / Bronze Guild / Iron Guild`) để không mất thành tựu; cập nhật `docs/QA_ERA_ADVANCE.md`.
-
-### Hạng mục 2 — Công trình Xây mới Đồng bộ Era (`Era-Matched Placement`)
-- **Sinh cấp theo Era (`startLevel = band.minLevel`):** Tại `BRONZE_AGE`, 5 dòng gốc Stone đặt mới ở **`Lv.6`** (skin Bronze); tại `IRON_AGE`, 5 dòng gốc Stone đặt mới ở **`Lv.11`** (skin Iron), `line_survey/workshop` ở **`Lv.6`**, `line_council` ở **`Lv.2`**. Công trình có sẵn vẫn nâng cấp xuyên Era (`entryFloor = 1`).
-- **Giá & Thời gian Anti-Exploit:** `grossPlaceCost = baseCost + sum(Lv.1..startLevel-1)` (áp dụng `BUILD_COST_DISCOUNT`) — **bằng 100% tổng phí tự nâng**, hoàn tiền phá dỡ 50% từ `calculateTotalBuildingCoinsSpent(def, startLevel)` không tạo chênh lệch kiếm lời (`netPaid >= 65% > 50%`); thời gian thi công = `roundToMin((placeSec + sum(upSec)) × 0.75)` (`60m..428m`), `crew >= 2` (`Lv.6..10`) / `crew >= 3` (`Lv.11..15`, trừ `line_dwelling = 0`).
-- **Asset (`docs/ERA_ASSET_PLAN.md` Mục 4):** Không cần vẽ tay thêm sprite nào ngoài `12` sprite đã chốt; toàn bộ stage `0..3` của Band 2/3 (`kể cả line_hearth_bronze/iron`) sinh tự động từ `gen_bronze_construction.py` qua `getConstructionSprite(..., level)`.
-
-### Hạng mục 3 — Tái cân bằng Nhịp độ (`5d / 8d / 14d` @ `2h/ngày Tối ưu`)
-- **Điều chỉnh đề xuất (`docs/design_numbers.json` → `era4aProposed`, chưa sửa `src/`):**
-  - `Stone → Bronze`: giữ nguyên **`2,200C + 480m`**.
-  - `Bronze → Iron`: chỉnh **`12,000C + 2,100m` → `5,500C + 1,380m`**.
-  - `Iron → Era 4 (Medieval dự kiến)`: **`12,100C + 2,820m`**.
-  - Dân làng Bronze **`120×1.28^n → 60×1.24^n`**; Iron **`200×1.20^n → 100×1.20^n`** (để thời gian hoàn vốn `4.7d < 8d` và `7.9d < 14d`, tránh tối ưu bỏ qua dân mới).
-- **Kết quả chạy thực tế `npx tsx scripts/simulateEra4.ts`:**
-  - `2h/d OPTIMAL_AGGRESSIVE`: **`S→B = d5 (5.00d, 600m)`**, **`B→I = d13 (+8.00d, 1,560m)`**, **`I→E4 = d27 (+14.00d, 3,240m)`** — nhanh hơn `NO_INVEST` (`d7 / +18d / +39d`) **`28.6% / 55.6% / 64.1%`** (`>= 20%` PASS).
-  - `1h/d OPTIMAL_AGGRESSIVE`: **`d10 (10.00d) / +15.00d / +29.00d`** (~`2.0×`, nhanh hơn `NO_INVEST` `23.1% / 51.6% / 58.0%`).
-  - `4h/d OPTIMAL_AGGRESSIVE`: **`d3 (2.50d) / +4.00d / +6.50d`** (~`0.5×`, nhanh hơn `NO_INVEST` `33.3% / 59.0% / 70.1%`).
-  - `Casual 1h/d [30,30, nghỉ 1/7]`: `d20 / +31d / +57d`; `Casual 2h/d`: `d11 / +16d / +30.25d`; `Pomodoro [25×5]`: `d6 / +10.2d / +18.4d`.
-  - `DISCOUNT_ONLY_EXPLOIT (2h/d)`: `d15 / +32.5d / +76d`; `Anti-Skip (5/10/15/25m/d)`: bị `minTotalFocusMinutes` khóa cứng (`5m/d` → `d123` chỉ riêng `S→B`, `>365d` cho Bronze/Iron); `18/18` đường cong Q2 giữ `monotonic = YES`.
+1. **Vòng đời dân làng `STAGGERED_240_420` (chỉ tính phút Focus hoàn tất):**
+   - Khi chuyển Era qua `applyEraAdvance` (`src/core/civilization/eraRules.ts:474`) hoặc khi migrate save cũ sang Schema `v9` (`src/storage/migrations/v9_eraLifecycleSchema.ts:166`), `assignStaggeredGraceOnEraAdvance` (`src/core/civilization/villager.ts:970`) gán lịch nghỉ hưu theo công thức `retiresAtFocusMinutes = graceStartedAtFocusMinutes + 240 + min(10, idx) × 20`, sắp xếp theo `(isFounder ? 1 : 0, recruitedAtFocusMinutes ?? recruitedAt, id)` để **Founder luôn nghỉ hưu cuối cùng** trong đợt Stone (`founderRetired: true`, giữ nguyên `founderRole` để khóa chọn lại).
+   - Toàn bộ quá trình rút tuổi thọ (`settleVillagerRetirements`, `src/core/civilization/villager.ts:1134`) đọc `calculateCompletedLifetimeFocusMinutes` (chỉ tính phiên hoàn tất; Give Up / gián đoạn `= 0m` trừ `POMODORO_STOPWATCH` ngắt khi `completedCount > 0`).
+   - Dân trong **Elder Quarters** giữ nguyên buff suốt thời gian ân hạn, chiếm **`0` slot** `line_dwelling` Era mới, và **không chặn** phá `line_dwelling` (chỉ dân thuộc Era hiện tại mới chặn phá `line_dwelling`).
+   - Tuyển lại dân Era cũ sau khi đã qua Era bị chặn với mã lỗi **`CIV_STONE_VILLAGER_ERA_LOCKED`** / **`CIV_BRONZE_VILLAGER_ERA_LOCKED`**, đồng thời `recruitedHistory: { stone, bronze, iron }` tăng đơn điệu để không tụt giá tuyển khi dân nghỉ hưu.
+2. **Đặt mới công trình đồng bộ Era (`startLevel`) & Chống softlock `Pop = 0` (`line_dwelling crew = 0`):**
+   - Công trình đặt mới ở Era `E` khởi tạo trực tiếp tại `startLevel = band.minLevel` qua `getPlacementStartLevel` (`src/core/civilization/buildingCatalog.ts:1267`) và `getEraMatchedPlaceJobSpec` (`src/core/civilization/jobs.ts:248`).
+   - `calculateGrossPlacementCost` (`src/core/civilization/buildingCatalog.ts:1291`) thu đủ tổng chi phí cộng dồn `Lv.1..startLevel` (`0` exploit phá-xây); thời gian thi công bằng `75%` tổng thời gian cộng dồn (trừ `line_hearth` `place = 0s`); phá công trình hoàn `50%` trên tổng Coins thực chi (`calculateTotalBuildingCoinsSpent`, `src/core/civilization/buildingUpgrade.ts:303`).
+   - `line_dwelling` ép **`crew = 0`** cho cả đặt mới và mọi cấp nâng cấp `Lv.1..14` để bảo đảm người chơi không bao giờ kẹt `Pop = 0`.
+3. **Retune nhịp độ (`2h/ngày Optimal = 5d / 8d / 14d`) & Đối soát số học:**
+   - `BRONZE_TO_IRON_ADVANCE_COINS = 5500` và `BRONZE_TO_IRON_ADVANCE_MINUTES = 1380` (`src/core/civilization/constants.ts:155–156`, `src/core/civilization/eraRules.ts:95–108`); giữ nguyên `Stone → Bronze = 2,200C + 480m`.
+   - Thang tuyển dân Bronze `60 × 1.24^n` (tổng `1,897C`), Iron `100 × 1.20^n` (tổng `2,596C`). *Đối soát:* chỉnh lỗi chính tả số học cũ `415 / 1896` trong `docs/design_numbers.json` (`bronzeAge.villagerRecruitment`) thành **`416 / 1,897`** khớp với `Math.round(60 × 1.24^9)` và bảng `era4aProposed`.
+4. **Awards không tụt lùi & Schema `v9` (`civ v4`):**
+   - `CURRENT_SCHEMA_VERSION = 9` (`src/storage/migrations/migrationRunner.ts:14`) & `CURRENT_CIVILIZATION_SCHEMA_VERSION = 4` (`src/core/civilization/civilizationState.ts:53`).
+   - Bổ sung `totalVillagersRecruited` và `everCompletedCohort` trong `AwardCounters` để giữ vĩnh viễn thành tựu `tribe` / `tribe_complete` khi dân Era cũ nghỉ hưu.
 
 ---
 
-## 3. RỦI RO CHÚ Ý & CÂU HỎI CẦN DUYỆT TRƯỚC `ERA-4b`
+## 2. TỔNG HỢP THAY ĐỔI THEO 3 CHẶNG
 
-- **Rủi ro chính khi triển khai `ERA-4b`:** (1) Bắt buộc đi kèm `line_dwelling crewRequired = 0` và `Elder Quarters` để tránh `Pop = 0`; (2) Migration `v8 → v9` cho save đã ở Bronze/Iron phải gán grace từ thời điểm mở app (`currentCompleted + grace`), không xóa dân ngay lập tức; (3) Cần vá đồng thời `civilizationState.ts:311` (`place` level check) và `jobs.ts:125` (`resolveUpgradeJobBand`).
-- **3 điểm chờ Chủ dự án chốt:**
-  1. Chọn **`STAGGERED_240_420`** (mượt `240..420m`, Founder đi sau cùng) hay **`FIXED_360`** (cả đợt về hưu sau `360m`, `DipS = 4%`)?
-  2. Duyệt mức retune **`Bronze → Iron = 5,500C + 1,380m`**, `Bronze V = 60×1.24^n`, `Iron V = 100×1.20^n` để đạt chuẩn `5d / 8d / 14d` tại `2h/ngày`?
-  3. Chốt giữ ngưỡng tham chiếu **`Iron → Era 4 = 12,100C + 2,820m`** trong `docs/design_numbers.json` làm chuẩn cân bằng cho Era 4 sau này?
+### Chặng 1 — Core, Awards, Migrations, Storage, Background & Simulator
+- **Core Civilization:** Cập nhật `constants.ts`, `eraRules.ts`, `civilizationState.ts`, `villager.ts`, `buildingCatalog.ts`, `buildingUpgrade.ts`, `jobs.ts` (vòng đời `STAGGERED_240_420`, Elder Quarters, `recruitedHistory`, khóa tuyển Era cũ, `startLevel`, `line_dwelling crew=0`, retune Bronze→Iron `5500C / 1380m` & `60×1.24^n`, `schemaVersion = 4`).
+- **Awards & Storage Migration:** Cập nhật `src/types/awards.ts`, `src/core/awards/awardsState.ts`, `awardsEngine.ts`; thêm `src/storage/migrations/v9_eraLifecycleSchema.ts` và đăng ký tại `migrationRunner.ts`; tích hợp `settleVillagerRetirements(workingCiv, completedLifetimeMinutes)` trong `src/storage/storageManager.ts:384`.
+- **Background & Errors:** Cập nhật `src/background/civilizationCoordinator.ts` (đặt mới `startLevel`, `calculateGrossPlacementCost`, `settleVillagerRetirements`, khóa tuyển Stone `CIV_STONE_VILLAGER_ERA_LOCKED`) & `sessionCoordinator.ts`; cập nhật `src/types/errors.ts` lên **`150` `ErrorCode`s**.
+- **Simulator & Tests Chặng 1:** Nối `scripts/simulateEra4.ts` nhập trực tiếp catalog/cost/grace/requirements từ `src/core/civilization/`; thêm `__tests__/core/eraLifecycle4b.test.ts`, `__tests__/storage/v9Migration.test.ts`, `__tests__/background/eraLifecycleCoordinator4b.test.ts` và cập nhật các bài test hiện hữu chịu tác động trực tiếp của `line_dwelling crew=0`, schema `v9`, và retune (chi tiết từng tệp ghi trong [`docs/ERA4B_PROGRESS.md`](./docs/ERA4B_PROGRESS.md)).
+
+### Chặng 2 — UI, Animations, i18n, Web Client & Error Translator
+- **Catalog, Chi tiết Công trình & Elder Quarters:** `BuildingCatalogPanel.tsx` (`startLevel`, hiệu ứng band `Lv.6`/`Lv.11`, `grossPlaceCost` kèm giảm giá `Smith`), `BuildingDetailsModal.tsx` (`0 crew` trên `line_dwelling`, mục `elder-quarters-section` hiển thị đếm ngược Focus + lưu ý Founder nghỉ hưu, khóa tuyển Era cũ, chặn phá `line_dwelling` chỉ theo dân Era hiện tại), `LandExpansionModal.tsx`.
+- **Animation Walk-Off & Chống Toast Giả:** Thêm `src/ui/components/civilization/villagerExitAnimation.ts` + cập nhật `MapGridView.tsx`, `CivilizationScreen.tsx` & `src/index.css` (`1.5s` edge walk-off tái dùng `walk_left`/`walk_right`, `0` PNG mới; fallback fade `300ms` khi `prefers-reduced-motion`; `seenRetirementIdsRef` ở `CivilizationScreen.tsx:447` chặn hiện toast giả với các lượt nghỉ hưu đã có từ trước khi mở popup).
+- **Modal, Help, Client & Song ngữ:** Cập nhật `EraAdvanceModal.tsx` (`era-confirm-grace-note`), `RewardHelpModal.tsx` (mục `help-era-matched-placement-rule` & `help-villager-lifecycle-rule`), `src/ui/services/extensionClient.ts` (`startLevel`, `calculateGrossPlacementCost`, `settleVillagerRetirements`), `src/i18n/errorTranslator.ts`, và **`1,063` khóa EN/VI** (`100%` parity); thêm `__tests__/ui/era4bUi.test.ts`.
+
+### Chặng 3 — Dev God Mode, Tài liệu, Xoay vòng Báo cáo & Nghiệm thu
+- **GOD MODE Cô lập (`src/dev/`):** Cập nhật `devTypes.ts`, `devStateHelpers.ts`, `devBackgroundService.ts`, `devSimulatorPlugin.ts`, `DevGodModePanel.tsx`:
+  - `applyDevPlaceFreeBuilding` (`src/dev/devStateHelpers.ts:411`) sinh công trình tại `getPlacementStartLevel(def, civState.era)`.
+  - `applyDevRecruitFree` cập nhật `recruitedHistory`; `bronze_started` & `iron_started` tạo Elder Quarters grace chuẩn `STAGGERED_240_420` (trong `iron_started` nâng `line_dwelling` lên `Lv.10` ở pha Bronze trước khi chuyển sang Iron nâng `Lv.12`).
+  - `DEV_SET_FOCUS_MINUTES` hỗ trợ `deltaMinutes` (tái dùng action hiện có, `0` chuỗi `DEV_*` mới), chạy `settleVillagerRetirements`, cộng spill >1440m qua các ngày trước, kèm nút nhanh `+240m` / `+420m` trên `DevGodModePanel.tsx`; kiểm chứng bằng `__tests__/background/devGodMode5e2b.test.ts` (cộng ca ERA-4b) và `devGodModeBuildIsolation5e2b.test.ts`.
+- **Tài liệu & Xoay vòng (`docs/WORKFLOW.md`):** Cập nhật [`PROJECT_STATUS.md`](./PROJECT_STATUS.md), [`ARCHITECTURE.md`](./ARCHITECTURE.md) (`v1.25.0`), [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) (`v1.20.0-synced`), [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md), [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (Ca 3 `1.380m + 5.500C` & Ca 4 checklist `ERA-4b`), [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md) (`0` PNG mới cho walk-off), [`docs/ERA4B_PROGRESS.md`](./docs/ERA4B_PROGRESS.md), và [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md).
+
+---
+
+## 3. BẰNG CHỨNG KIỂM ĐỊNH THỰC TẾ
+
+| Lệnh / Kiểm tra | Kết quả | Chi tiết đo được |
+|---|---|---|
+| `npx tsx scripts/simulateEra4.ts` | **EXIT 0 (`0%` lệch)** | `1h/d OPTIMAL_AGGRESSIVE`: `d10 / +15d / +29d`; **`2h/d OPTIMAL_AGGRESSIVE`: `d5 (5.00d) / +8d (d13, 1560m) / +14d (d27, 3240m)`** (`DipS=15% DipB=20%`); `4h/d`: `d3 (2.50d) / +4d (d7) / +6.5d (d13)`; `All curves strictly non-decreasing: YES` |
+| `npm run lint` (`tsc --noEmit`) | **PASS (`0` lỗi)** | Sạch `0` lỗi TS trên toàn bộ `src/`, `__tests__/`, `scripts/` |
+| `VITE_ERA_ADVANCE=true npm run build` | **PASS** | Đóng gói bản QA có bật `ERA_ADVANCE_ENABLED = true` sạch lỗi |
+| `npm run clean && npm run build` *(bản cuối trên đĩa)* | **PASS (`ERA_ADVANCE_ENABLED=false`)** | **`34` tệp** trong `dist/`, tổng **`1,627,461 B`** (`0` mã dev/GOD MODE/`jsxDEV`, `0` file audio) |
+| `npm test` | **PASS (`881 / 881`)** | **`145` tệp** (`0` fail, `0` skipped); gồm `devGodModeBuildIsolation5e2b.test.ts` (`3/3`), `i18nStaticGuard.test.ts` (`5/5` — **`1,063` EN / `1,063` VI**), `eraLifecycle4b`, `v9Migration`, `eraLifecycleCoordinator4b`, `era4bUi`, `devGodMode5e2b` |
+| `compile_applet` + `lint_applet` | **PASS** | Cả hai công cụ xác nhận biên dịch và lint thành công *(sau đó đã chạy lại `npm run clean && npm run build` để `dist/` giữ bản production sạch `1,627,461 B`)* |
+
+---
+
+## 4. GIỚI HẠN & BƯỚC CHỜ DUYỆT
+
+- **Chưa kiểm chứng trên Chrome thật:** Toàn bộ luồng từ `5C-1 → ERA-4b` đã xanh 100% trên unit/coordinator/SSR/migration/simulator/build isolation tests, nhưng chưa mở tải giải nén (`dist/` hoặc bản QA `VITE_ERA_ADVANCE=true`) trực tiếp trên trình duyệt Chrome (`>= 116`). Chủ dự án có thể dùng danh sách kiểm tra Ca 1–4 tại [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) khi test tay.
+- **Công tắc phát hành:** `ERA_ADVANCE_ENABLED` giữ nguyên **`false`** theo đúng quy ước cho đến khi chủ dự án duyệt và quyết định bật cờ phát hành.
