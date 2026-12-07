@@ -94,7 +94,7 @@ function createAuditHarness(initialCoins = 500, initialLevel = 3, initialMinutes
             placedAt: 1,
           },
         ],
-        villagers: [{ id: 'v_audit_seed', role: 'woodworker', recruitedAt: 1 }],
+        villagers: [{ id: 'v_audit_seed', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 1 }],
         founderRole: 'woodworker',
       });
     }
@@ -342,14 +342,14 @@ test('Audit 6: Concurrent mutation arriving while prior transaction is handling 
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'line_hearth', // costs 2
+        buildingDefinitionId: 'line_hearth', // costs 6
         position: { x: 0, y: 0 },
       },
     }),
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'line_hearth', // costs 2
+        buildingDefinitionId: 'line_hearth', // costs 6
         position: { x: 5, y: 5 },
       },
     }),
@@ -365,13 +365,13 @@ test('Audit 6: Concurrent mutation arriving while prior transaction is handling 
   assert.strictEqual(succCount, 1, 'Second mutation must succeed after first rollback finishes');
   assert.strictEqual(failCount, 1, 'First mutation must report failure');
 
-  // Storage must contain exactly 1 building at (5, 5) and deducted 2 coins
+  // Storage must contain exactly 1 building at (5, 5) and deducted 6 coins
   const civ = await h.storage.getCivilizationState();
   assert.strictEqual(civ.buildings.length, 1);
   assert.strictEqual(civ.buildings[0].position.x, 5);
 
   const econ = await h.storage.getEconomy();
-  assert.strictEqual(econ.focusCoins, 298);
+  assert.strictEqual(econ.focusCoins, 294);
 });
 
 // -----------------------------------------------------------------------------
@@ -398,7 +398,7 @@ test('Audit 7: Settlement occurring concurrently with Campfire placement or comp
   const coinsBefore = (await h.storage.getEconomy()).focusCoins;
   const xpBefore = (await h.storage.getEconomy()).totalXP;
 
-  // Next 20-minute Countdown session runs concurrently with Hearth placement (2 Coins, 0% CoinBonus)
+  // Next 20-minute Countdown session runs concurrently with Hearth placement (6 Coins, 0% CoinBonus)
   await h.sessionCoordinator.startSession('COUNTDOWN', 20, profile.id);
   const [campResp, compResp] = await Promise.all([
     h.handler.handleMessage({
@@ -414,11 +414,11 @@ test('Audit 7: Settlement occurring concurrently with Campfire placement or comp
   assert.strictEqual(campResp.success, true);
   assert.ok(compResp);
 
-  // 20 * 1.5 * 1.065 = 31.95 earned, -2 Hearth cost => coinsBefore + 29.95
+  // 20 * 1.5 * 1.065 = 31.95 earned, -6 Hearth cost => coinsBefore + 25.95
   const finalEcon = await h.storage.getEconomy();
   assert.ok(
-    Math.abs(finalEcon.focusCoins - (coinsBefore + 29.95)) < EPSILON,
-    `Final balance ${finalEcon.focusCoins} expected ${coinsBefore + 29.95}`
+    Math.abs(finalEcon.focusCoins - (coinsBefore + 25.95)) < EPSILON,
+    `Final balance ${finalEcon.focusCoins} expected ${coinsBefore + 25.95}`
   );
   assert.strictEqual(finalEcon.totalXP, xpBefore + 100);
 });
@@ -541,7 +541,7 @@ test('Audit 10: Corrupt CivilizationState re-initializes cleanly via executeCivi
 
   // getCivilizationState() must detect the corruption and reset state cleanly under mutex
   const recoveredState = await h.civilizationCoordinator.getCivilizationState();
-  assert.strictEqual(recoveredState.schemaVersion, 4);
+  assert.strictEqual(recoveredState.schemaVersion, 5);
   assert.strictEqual(recoveredState.era, 'STONE_AGE');
   assert.strictEqual(recoveredState.buildings.length, 0);
 
@@ -617,12 +617,12 @@ test('Audit 12: Corrupt storage data does NOT deadlock when concurrent mutation 
 
   // Both operations must succeed
   assert.ok(getStateRes);
-  assert.strictEqual(getStateRes.schemaVersion, 4);
+  assert.strictEqual(getStateRes.schemaVersion, 5);
   assert.strictEqual(placeRes.success, true, `Placement failed: ${placeRes.error}`);
 
   // Storage must now be fully healed and contain the new building
   const finalCiv = await h.storage.getCivilizationState();
-  assert.strictEqual(finalCiv.schemaVersion, 4);
+  assert.strictEqual(finalCiv.schemaVersion, 5);
   assert.strictEqual(finalCiv.buildings.length, 1);
   assert.strictEqual(finalCiv.buildings[0].definitionId, 'line_hearth');
 });

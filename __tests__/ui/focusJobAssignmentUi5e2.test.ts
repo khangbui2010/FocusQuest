@@ -162,8 +162,8 @@ test('5E-2 UI Pre-Session: TimerView IDLE renders Giao việc card in EN/VI with
         ...baseCiv,
         founderRole: 'woodworker',
         villagers: [
-          { id: 'v1', role: 'crafter', recruitedAt: 10 },
-          { id: 'v2', role: 'elder', recruitedAt: 20 },
+          { id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 10 },
+          { id: 'v2', era: 'STONE_AGE', role: 'elder', recruitedAt: 20 },
         ], // 3 crew total
         jobs,
       },
@@ -194,7 +194,7 @@ test('5E-2 UI Pre-Session: TimerView IDLE renders Giao việc card in EN/VI with
       civilizationState: {
         ...baseCiv,
         founderRole: 'woodworker',
-        villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }], // 2 crew
+        villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 10 }], // 2 crew
         jobs,
       },
       autoMode: false,
@@ -225,11 +225,11 @@ test('5E-2 UI Pre-Session: TimerView IDLE renders Giao việc card in EN/VI with
 test('5E-2 UI FocusSceneArea: 0 jobs keeps single campsite SVG; 1..4 jobs render equal grid with distinct villagers & state-gated tools', () => {
   const baseCiv = createInitialCivilizationState();
   const villagers = [
-    { id: 'v1', role: 'crafter' as const, recruitedAt: 10 },
-    { id: 'v2', role: 'elder' as const, recruitedAt: 20 },
-    { id: 'v3', role: 'woodworker' as const, recruitedAt: 30 },
-    { id: 'v4', role: 'crafter' as const, recruitedAt: 40 },
-    { id: 'v5', role: 'elder' as const, recruitedAt: 50 },
+    { id: 'v1', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 10 },
+    { id: 'v2', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 20 },
+    { id: 'v3', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 30 },
+    { id: 'v4', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 40 },
+    { id: 'v5', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 50 },
   ];
 
   // Grid class invariants

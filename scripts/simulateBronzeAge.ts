@@ -92,8 +92,6 @@ import {
 } from '../src/core/civilization/landExpansion.ts';
 import { GridCoordinate } from '../src/core/civilization/types.ts';
 import {
-  BronzeVillager,
-  IronVillager,
   Villager,
   evaluateBronzeRecruitment,
   evaluateIronRecruitment,
@@ -105,6 +103,7 @@ import {
   getBronzeVillagerRecruitCost,
   getIronVillagerCapacity,
   getIronVillagerRecruitCost,
+  getVillagersForEra,
 } from '../src/core/civilization/villager.ts';
 import {
   applyCostDiscount,
@@ -425,8 +424,6 @@ function runProfileSimulation(
     grid: new GridMap().toSnapshot(),
     buildings: [],
     villagers: [],
-    bronzeVillagers: [],
-    ironVillagers: [],
     jobs: [],
     founderRole,
     lastUpdated: 0,
@@ -435,23 +432,27 @@ function runProfileSimulation(
   const startUtcMs = Date.UTC(2026, 0, 5, 12, 0, 0);
   let questState = createInitialQuestState(startUtcMs);
 
+  const getStoneVillagers = (): readonly Villager[] =>
+    getVillagersForEra(civState.villagers, 'STONE_AGE') as readonly Villager[];
+
+  const getBronzeVillagers = (): readonly Villager[] =>
+    getVillagersForEra(civState.villagers, 'BRONZE_AGE') as readonly Villager[];
+
+  const getIronVillagers = (): readonly Villager[] =>
+    getVillagersForEra(civState.villagers, 'IRON_AGE') as readonly Villager[];
+
   const countStoneRole = (role: VillagerRole): number =>
     (civState.founderRole === role ? 1 : 0) +
-    (civState.villagers ?? []).filter((v) => v.role === role).length;
+    getStoneVillagers().filter((v) => v.role === role).length;
 
   const countBronzeRole = (role: BronzeVillagerRole): number =>
-    (civState.bronzeVillagers ?? []).filter((v) => v.role === role).length;
+    getBronzeVillagers().filter((v) => v.role === role).length;
 
   const countIronRole = (role: IronVillagerRole): number =>
-    (civState.ironVillagers ?? []).filter((v) => v.role === role).length;
+    getIronVillagers().filter((v) => v.role === role).length;
 
   const getTotalCrew = (): number =>
-    getTotalVillagerCount(
-      civState.villagers,
-      civState.founderRole,
-      civState.bronzeVillagers,
-      civState.ironVillagers
-    );
+    getTotalVillagerCount(civState.villagers, civState.founderRole, false);
 
   const getAllCoinBonuses = (): readonly CoinBonus[] =>
     extractCivilizationCoinBonuses(
@@ -459,8 +460,7 @@ function runProfileSimulation(
       civState.villagers,
       civState.jobs ?? [],
       civState.founderRole,
-      civState.bronzeVillagers,
-      civState.ironVillagers
+      false
     );
 
   const getTotalCoinBonusRate = (): number => {
@@ -499,7 +499,7 @@ function runProfileSimulation(
       if (matching.length < spec.buildLimit) return false;
     }
     return (
-      (civState.bronzeVillagers?.length ?? 0) >= MAX_BRONZE_VILLAGERS && activeJobs.length === 0
+      getBronzeVillagers().length >= MAX_BRONZE_VILLAGERS && activeJobs.length === 0
     );
   };
 
@@ -534,7 +534,7 @@ function runProfileSimulation(
       if (matching.length < spec.buildLimit) return false;
     }
     return (
-      (civState.ironVillagers?.length ?? 0) >= MAX_IRON_VILLAGERS && activeJobs.length === 0
+      getIronVillagers().length >= MAX_IRON_VILLAGERS && activeJobs.length === 0
     );
   };
 
@@ -652,7 +652,7 @@ function runProfileSimulation(
             buffSummary.upgradeDiscountRate
           );
           const needCap =
-            (civState.villagers?.length ?? 0) >= effLv * VILLAGER_CAPACITY_PER_CAVE_LEVEL;
+            getStoneVillagers().length >= effLv * VILLAGER_CAPACITY_PER_CAVE_LEVEL;
           cands.push({
             roi: (needCap ? 0.05 : 0.00002) / upCost,
             cost: upCost,
@@ -664,7 +664,7 @@ function runProfileSimulation(
       // Stone villagers: strategy targets 2 elders, 2 crafters, 1 woodworker for fast Bronze advance
       if (
         caveReady &&
-        (civState.villagers?.length ?? 0) < caveReady.level * VILLAGER_CAPACITY_PER_CAVE_LEVEL
+        getStoneVillagers().length < caveReady.level * VILLAGER_CAPACITY_PER_CAVE_LEVEL
       ) {
         const targets: Array<[VillagerRole, number]> = [
           ['elder', 2],
@@ -675,7 +675,7 @@ function runProfileSimulation(
           if (countStoneRole(role) >= cap) continue;
           const ev = evaluateRecruitment({
             caveBuilding: caveReady,
-            villagers: civState.villagers,
+            villagers: getStoneVillagers(),
             founderRole: civState.founderRole,
             playerCoins: Number.MAX_SAFE_INTEGER,
             role,
@@ -697,9 +697,9 @@ function runProfileSimulation(
             roi: (unlockTwo + val + tribe) / ev.cost,
             cost: ev.cost,
             apply: () => {
-              const nv: Villager = { id: `v_${nextId++}`, role, recruitedAt: dayMs };
+              const nv: Villager = { id: `v_${nextId++}`, era: 'STONE_AGE', role, recruitedAt: dayMs };
               const nextV = [...(civState.villagers ?? []), nv];
-              const nextCrew = getTotalVillagerCount(nextV, civState.founderRole);
+              const nextCrew = getTotalVillagerCount(nextV, civState.founderRole, false);
               civState = {
                 ...civState,
                 villagers: nextV,
@@ -849,8 +849,7 @@ function runProfileSimulation(
       const buffSummary = getVillagerBuffSummary(
         civState.villagers,
         civState.founderRole,
-        civState.bronzeVillagers,
-        civState.ironVillagers
+        false
       );
       const activeJobs = civState.jobs ?? [];
       const totalCrew = getTotalCrew();
@@ -936,7 +935,7 @@ function runProfileSimulation(
       const caveReady = findVillageCave(civState.buildings, activeJobs);
       if (
         caveReady &&
-        (civState.villagers?.length ?? 0) < caveReady.level * VILLAGER_CAPACITY_PER_CAVE_LEVEL
+        getStoneVillagers().length < caveReady.level * VILLAGER_CAPACITY_PER_CAVE_LEVEL
       ) {
         const maxElderForCap = Math.round(
           VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP / VILLAGER_ELDER_UPGRADE_DISCOUNT_RATE
@@ -956,7 +955,7 @@ function runProfileSimulation(
           if (countStoneRole(role) >= cap) continue;
           const ev = evaluateRecruitment({
             caveBuilding: caveReady,
-            villagers: civState.villagers,
+            villagers: getStoneVillagers(),
             founderRole: civState.founderRole,
             playerCoins: Number.MAX_SAFE_INTEGER,
             role,
@@ -968,7 +967,7 @@ function runProfileSimulation(
             roi: val / ev.cost,
             cost: ev.cost,
             apply: () => {
-              const nv: Villager = { id: `v_${nextId++}`, role, recruitedAt: dayMs };
+              const nv: Villager = { id: `v_${nextId++}`, era: 'STONE_AGE', role, recruitedAt: dayMs };
               const nextV = [...(civState.villagers ?? []), nv];
               civState = {
                 ...civState,
@@ -995,7 +994,7 @@ function runProfileSimulation(
             calculateUpgradeCost(LONGHOUSE_SPEC.def, eff),
             buffSummary.upgradeDiscountRate
           );
-          const currentBronzeCount = civState.bronzeVillagers?.length ?? 0;
+          const currentBronzeCount = getBronzeVillagers().length;
           const needMoreBronzeSlots =
             currentBronzeCount >= eff * BRONZE_LONGHOUSE_SLOTS_PER_LEVEL &&
             currentBronzeCount < MAX_BRONZE_VILLAGERS;
@@ -1010,7 +1009,7 @@ function runProfileSimulation(
       // C. Recruit Bronze Villagers (4 merchants cap, 3 smiths, 3 masons = 10)
       if (
         longhouseReady &&
-        (civState.bronzeVillagers?.length ?? 0) < getBronzeVillagerCapacity(longhouseReady)
+        getBronzeVillagers().length < getBronzeVillagerCapacity(longhouseReady)
       ) {
         const maxMerchantsForCap = Math.min(
           BRONZE_VILLAGER_MAX_PER_ROLE,
@@ -1026,7 +1025,7 @@ function runProfileSimulation(
           const ev = evaluateBronzeRecruitment({
             era: 'BRONZE_AGE',
             longhouseBuilding: longhouseReady,
-            bronzeVillagers: civState.bronzeVillagers,
+            bronzeVillagers: getBronzeVillagers(),
             playerCoins: Number.MAX_SAFE_INTEGER,
             role,
           });
@@ -1042,16 +1041,16 @@ function runProfileSimulation(
             roi: (roleScore + completesGuild) / ev.cost,
             cost: ev.cost,
             apply: () => {
-              const nbv: BronzeVillager = { id: `bv_${nextId++}`, role, recruitedAt: dayMs };
-              const nextBronze = [...(civState.bronzeVillagers ?? []), nbv];
+              const nbv: Villager = { id: `bv_${nextId++}`, era: 'BRONZE_AGE', role, recruitedAt: dayMs };
+              const nextVillagers = [...(civState.villagers ?? []), nbv];
               const nextCrew = getTotalVillagerCount(
-                civState.villagers,
+                nextVillagers,
                 civState.founderRole,
-                nextBronze
+                false
               );
               civState = {
                 ...civState,
-                bronzeVillagers: nextBronze,
+                villagers: nextVillagers,
                 jobs: assignJobsFifo(activeJobs, nextCrew).jobs,
                 lastUpdated: dayMs,
               };
@@ -1199,8 +1198,7 @@ function runProfileSimulation(
       const buffSummary = getVillagerBuffSummary(
         civState.villagers,
         civState.founderRole,
-        civState.bronzeVillagers,
-        civState.ironVillagers
+        false
       );
       const activeJobs = civState.jobs ?? [];
       const totalCrew = getTotalCrew();
@@ -1296,7 +1294,7 @@ function runProfileSimulation(
             calculateUpgradeCost(IRON_HALL_SPEC.def, eff),
             buffSummary.upgradeDiscountRate
           );
-          const currentIronCount = civState.ironVillagers?.length ?? 0;
+          const currentIronCount = getIronVillagers().length;
           const needMoreIronSlots =
             currentIronCount >= eff * IRON_HALL_SLOTS_PER_LEVEL &&
             currentIronCount < MAX_IRON_VILLAGERS;
@@ -1311,7 +1309,7 @@ function runProfileSimulation(
       // B. Recruit Iron Villagers (4 brokers, 3 metallurgists, 3 architects = 10)
       if (
         ironHallReady &&
-        (civState.ironVillagers?.length ?? 0) < getIronVillagerCapacity(ironHallReady)
+        getIronVillagers().length < getIronVillagerCapacity(ironHallReady)
       ) {
         const maxBrokersForCap = Math.min(
           IRON_VILLAGER_MAX_PER_ROLE,
@@ -1327,7 +1325,7 @@ function runProfileSimulation(
           const ev = evaluateIronRecruitment({
             era: 'IRON_AGE',
             ironHallBuilding: ironHallReady,
-            ironVillagers: civState.ironVillagers,
+            ironVillagers: getIronVillagers(),
             playerCoins: Number.MAX_SAFE_INTEGER,
             role,
             recruitDiscountRate: buffSummary.recruitDiscountRate,
@@ -1344,17 +1342,16 @@ function runProfileSimulation(
             roi: (roleScore + completesGuild) / ev.cost,
             cost: ev.cost,
             apply: () => {
-              const niv: IronVillager = { id: `iv_${nextId++}`, role, recruitedAt: dayMs };
-              const nextIron = [...(civState.ironVillagers ?? []), niv];
+              const niv: Villager = { id: `iv_${nextId++}`, era: 'IRON_AGE', role, recruitedAt: dayMs };
+              const nextVillagers = [...(civState.villagers ?? []), niv];
               const nextCrew = getTotalVillagerCount(
-                civState.villagers,
+                nextVillagers,
                 civState.founderRole,
-                civState.bronzeVillagers,
-                nextIron
+                false
               );
               civState = {
                 ...civState,
-                ironVillagers: nextIron,
+                villagers: nextVillagers,
                 jobs: assignJobsFifo(activeJobs, nextCrew).jobs,
                 lastUpdated: dayMs,
               };
@@ -1651,8 +1648,8 @@ function runProfileSimulation(
             stoneJobSeconds,
             landExpansionsAtMax: bronzeLandExpSnapshot,
             landExpansionsAtIronMax: bronzeLandExpSnapshot,
-            stoneVillagersAtMax: getTotalVillagerCount(civState.villagers, civState.founderRole),
-            bronzeVillagersAtMax: civState.bronzeVillagers?.length ?? 0,
+            stoneVillagersAtMax: getTotalVillagerCount(getStoneVillagers(), civState.founderRole, false),
+            bronzeVillagersAtMax: getBronzeVillagers().length,
             ironVillagersAtMax: 0,
             finalCoins: coins,
           };
@@ -1670,8 +1667,6 @@ function runProfileSimulation(
           era: 'BRONZE_AGE',
           buildings: activeBuildingsOnly,
           villagers: civState.villagers ?? [],
-          bronzeVillagers: civState.bronzeVillagers ?? [],
-          ironVillagers: civState.ironVillagers ?? [],
           founderRole: civState.founderRole,
           landExpansions: completedExpansions,
           playerLevel,
@@ -1736,9 +1731,9 @@ function runProfileSimulation(
           stoneJobSeconds,
           landExpansionsAtMax: bronzeLandExpSnapshot,
           landExpansionsAtIronMax: Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
-          stoneVillagersAtMax: getTotalVillagerCount(civState.villagers, civState.founderRole),
-          bronzeVillagersAtMax: civState.bronzeVillagers?.length ?? 0,
-          ironVillagersAtMax: civState.ironVillagers?.length ?? 0,
+          stoneVillagersAtMax: getTotalVillagerCount(getStoneVillagers(), civState.founderRole, false),
+          bronzeVillagersAtMax: getBronzeVillagers().length,
+          ironVillagersAtMax: getIronVillagers().length,
           finalCoins: coins,
         };
       }
@@ -1785,9 +1780,9 @@ function runProfileSimulation(
     stoneJobSeconds,
     landExpansionsAtMax: bronzeLandExpSnapshot || Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
     landExpansionsAtIronMax: Math.max(0, civState.grid.chunks.length - INITIAL_CHUNK_COUNT),
-    stoneVillagersAtMax: getTotalVillagerCount(civState.villagers, civState.founderRole),
-    bronzeVillagersAtMax: civState.bronzeVillagers?.length ?? 0,
-    ironVillagersAtMax: civState.ironVillagers?.length ?? 0,
+    stoneVillagersAtMax: getTotalVillagerCount(getStoneVillagers(), civState.founderRole, false),
+    bronzeVillagersAtMax: getBronzeVillagers().length,
+    ironVillagersAtMax: getIronVillagers().length,
     finalCoins: coins,
   };
 }
@@ -2076,6 +2071,7 @@ function main(): void {
       buildings: [],
       villagers: Array.from({ length: Math.max(0, crewCount - 1) }, (_, i) => ({
         id: `sim_v_${i}`,
+        era: 'STONE_AGE' as const,
         role: 'crafter' as VillagerRole,
         recruitedAt: 0,
       })),

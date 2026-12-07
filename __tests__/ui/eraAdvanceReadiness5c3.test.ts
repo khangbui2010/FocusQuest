@@ -108,7 +108,6 @@ test('5C-3 B4 UI ("Duong lui"): Bronze Age player keeps Bronze catalog tab even 
       placedBuildings: bronzeCiv.buildings,
       placedJobs: [],
       villagers: bronzeCiv.villagers,
-      bronzeVillagers: [],
       founderRole: 'crafter',
       totalCrew: 1,
       onSelectBuilding: () => {},

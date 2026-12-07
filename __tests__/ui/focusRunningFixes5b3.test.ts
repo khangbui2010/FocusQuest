@@ -292,7 +292,7 @@ test('5b-3 Bug 3: FocusSceneArea renders full-bleed absolute inset-0 SVG reachin
               placedAt: 100,
             },
           ],
-          villagers: [{ id: 'v-crafter', role: 'crafter', recruitedAt: 200 }],
+          villagers: [{ id: 'v-crafter', era: 'STONE_AGE', role: 'crafter', recruitedAt: 200 }],
         },
       })
     );

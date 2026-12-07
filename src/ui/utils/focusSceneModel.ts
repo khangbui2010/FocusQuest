@@ -310,12 +310,6 @@ export function buildFocusSceneModel(
   const rawVillagers = Array.isArray(civilizationState?.villagers)
     ? civilizationState!.villagers
     : [];
-  const rawBronzeVillagers = Array.isArray(civilizationState?.bronzeVillagers)
-    ? civilizationState!.bronzeVillagers
-    : [];
-  const rawIronVillagers = Array.isArray(civilizationState?.ironVillagers)
-    ? civilizationState!.ironVillagers
-    : [];
 
   const rawJobs = Array.isArray(civilizationState?.jobs)
     ? civilizationState!.jobs
@@ -362,12 +356,10 @@ export function buildFocusSceneModel(
 
   const builtIds = new Set(buildings.map((b) => b.definitionId));
 
-  // Include Founder Villager (if selected), Bronze Age, and Iron Age specialists, deterministically sorted & capped at 6
+  // Include Founder Villager (if selected) and unified Era villagers, deterministically sorted & capped at 6
   const effectiveVillagers = getEffectiveVillagersForDisplay(
     rawVillagers,
     civilizationState?.founderRole,
-    rawBronzeVillagers,
-    rawIronVillagers,
     civilizationState?.founderRetired,
     civilizationState?.founderLifecycle
   );

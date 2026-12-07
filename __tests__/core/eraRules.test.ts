@@ -150,7 +150,7 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
   const sampleBuildings: BuildingInstance[] = [
     { id: 'c1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
   ];
-  const sampleVillagers: Villager[] = [{ id: 'v1', role: 'crafter', recruitedAt: 1 }];
+  const sampleVillagers: Villager[] = [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 }];
   const frozenBuildings = Object.freeze(sampleBuildings.map((b) => Object.freeze(b)));
   const frozenVillagers = Object.freeze(sampleVillagers.map((v) => Object.freeze(v)));
   assert.strictEqual(

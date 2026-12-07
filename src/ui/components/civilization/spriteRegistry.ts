@@ -1,5 +1,9 @@
 import React from 'react';
 import {
+  CIVILIZATION_ERAS,
+  CivilizationEra,
+} from '../../../core/civilization/buildingTypes.ts';
+import {
   PixelSpriteMatrix,
   REUSED_TINY_TOWN_TILES,
   STONE_AGE_SPRITE_DATA,
@@ -180,12 +184,102 @@ export const ALL_VILLAGER_ROLES = [
 ] as const;
 export type AnyVillagerRole = (typeof ALL_VILLAGER_ROLES)[number];
 
+export const VILLAGER_ROLES_BY_ERA: Readonly<Record<CivilizationEra, readonly AnyVillagerRole[]>> =
+  (() => {
+    const map: Partial<Record<CivilizationEra, readonly AnyVillagerRole[]>> = {};
+    for (const era of CIVILIZATION_ERAS) {
+      map[era] = [];
+    }
+    map.STONE_AGE = VILLAGER_ROLES;
+    map.BRONZE_AGE = BRONZE_VILLAGER_ROLES;
+    map.IRON_AGE = IRON_VILLAGER_ROLES;
+    return Object.freeze(map as Record<CivilizationEra, readonly AnyVillagerRole[]>);
+  })();
+
+export function getVillagerRoleEra(role: unknown): CivilizationEra | null {
+  if (isVillagerRole(role)) return 'STONE_AGE';
+  if (isBronzeVillagerRole(role)) return 'BRONZE_AGE';
+  if (isIronVillagerRole(role)) return 'IRON_AGE';
+  return null;
+}
+
+export interface VillagerVisualSpec {
+  readonly era: CivilizationEra;
+  readonly role: AnyVillagerRole;
+  readonly sheetUrl: string;
+  readonly cssFilter?: string;
+}
+
+export const VILLAGER_VISUAL_REGISTRY: Readonly<
+  Partial<Record<CivilizationEra, Readonly<Record<string, VillagerVisualSpec>>>>
+> = Object.freeze({
+  STONE_AGE: Object.freeze(
+    Object.fromEntries(
+      VILLAGER_ROLES.map((role) => [
+        role,
+        Object.freeze({
+          era: 'STONE_AGE' as const,
+          role,
+          sheetUrl: `/assets/sprites/villagers/${role}.png`,
+        }),
+      ])
+    )
+  ),
+  BRONZE_AGE: Object.freeze(
+    Object.fromEntries(
+      BRONZE_VILLAGER_ROLES.map((role) => [
+        role,
+        Object.freeze({
+          era: 'BRONZE_AGE' as const,
+          role,
+          sheetUrl: BRONZE_VILLAGER_SHEETS[role],
+        }),
+      ])
+    )
+  ),
+  IRON_AGE: Object.freeze(
+    Object.fromEntries(
+      IRON_VILLAGER_ROLES.map((role) => [
+        role,
+        Object.freeze({
+          era: 'IRON_AGE' as const,
+          role,
+          sheetUrl: IRON_VILLAGER_SHEETS[role],
+          cssFilter: 'hue-rotate(195deg) saturate(0.85) contrast(1.06)',
+        }),
+      ])
+    )
+  ),
+});
+
+export function getVillagerVisualSpec(
+  eraOrRole: CivilizationEra | string,
+  role?: string
+): VillagerVisualSpec | null {
+  if (role !== undefined) {
+    const byEra = VILLAGER_VISUAL_REGISTRY[eraOrRole as CivilizationEra];
+    if (byEra && byEra[role]) {
+      return byEra[role];
+    }
+    const inferredEra = getVillagerRoleEra(role);
+    return inferredEra ? VILLAGER_VISUAL_REGISTRY[inferredEra]?.[role] ?? null : null;
+  }
+  const inferredEra = getVillagerRoleEra(eraOrRole);
+  if (!inferredEra) return null;
+  return VILLAGER_VISUAL_REGISTRY[inferredEra]?.[eraOrRole] ?? null;
+}
+
 export function isAnyVillagerRole(role: unknown): role is AnyVillagerRole {
   return isVillagerRole(role) || isBronzeVillagerRole(role) || isIronVillagerRole(role);
 }
 
 export function getAnyVillagerSheetUrl(role: string): string | null {
-  return getVillagerSheetUrl(role) ?? getBronzeVillagerSheetUrl(role) ?? getIronVillagerSheetUrl(role);
+  return (
+    getVillagerVisualSpec(role)?.sheetUrl ??
+    getVillagerSheetUrl(role) ??
+    getBronzeVillagerSheetUrl(role) ??
+    getIronVillagerSheetUrl(role)
+  );
 }
 
 export function getVillagerAnimation(name: VillagerAnimationName): VillagerAnimationConfig {

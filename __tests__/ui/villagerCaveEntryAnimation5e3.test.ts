@@ -166,7 +166,7 @@ test('5E-3 Case 3 (doorway-settle): completely boxed-in cave doorway settles bri
 test('5E-3 Case 4 (UI SSR & reduced-motion): renders arriving villager cleanly, suppresses duplicate wander, and skips on reduced motion', () => {
   const map = new GridMap();
   const cave = makeBuilding('cave-ui', VILLAGE_CAVE_DEFINITION_ID, 2, 2, 3, 3, map);
-  const villager = { id: 'vil-new-1', role: 'crafter' as const, recruitedAt: 500 };
+  const villager = { id: 'vil-new-1', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 500 };
 
   const state = {
     ...createInitialCivilizationState(),

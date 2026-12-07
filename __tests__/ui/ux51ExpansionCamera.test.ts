@@ -385,7 +385,7 @@ test('UX-5.1 Lifecycle & Source Integrity: pre/post-commit popup restart preserv
         placedAt: 1,
       },
     ],
-    villagers: [{ id: 'v_seed', role: 'elder', recruitedAt: 1 }],
+    villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
     founderRole: 'elder',
   });
   const coordinator = new CivilizationCoordinator(storage);

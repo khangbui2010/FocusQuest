@@ -23,9 +23,9 @@ const POPULATED_CAMP: Partial<CivilizationState> = {
     { id: 'b-post-2', definitionId: 'stone_age_foraging_post', position: { x: 2, y: 5 }, level: 1, placedAt: 40 },
   ],
   villagers: [
-    { id: 'elder-1', role: 'elder', recruitedAt: 100 },
-    { id: 'crafter-1', role: 'crafter', recruitedAt: 200 },
-    { id: 'wood-1', role: 'woodworker', recruitedAt: 300 },
+    { id: 'elder-1', era: 'STONE_AGE', role: 'elder', recruitedAt: 100 },
+    { id: 'crafter-1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 200 },
+    { id: 'wood-1', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 300 },
   ],
 };
 
@@ -133,7 +133,7 @@ test('FocusSceneArea (V4): renders ONLY built buildings (1 per definitionId) and
       buildings: [
         { id: 'b-cave', definitionId: 'stone_age_study_cave', position: { x: 1, y: 1 }, level: 1, placedAt: 10 },
       ],
-      villagers: [{ id: 'crafter-1', role: 'crafter', recruitedAt: 100 }],
+      villagers: [{ id: 'crafter-1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 100 }],
     },
   });
   assert.equal(noFireHtml.includes('data-testid="scene-building-stone_age_campfire"'), false);
@@ -171,7 +171,7 @@ test('FocusSceneArea (V4): renders ONLY built buildings (1 per definitionId) and
       buildings: [
         { id: 'b-fire', definitionId: 'stone_age_campfire', position: { x: 4, y: 4 }, level: 1, placedAt: 20 },
       ],
-      villagers: [{ id: 'wood-1', role: 'woodworker', recruitedAt: 300 }],
+      villagers: [{ id: 'wood-1', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 300 }],
     },
   });
   assert.equal(restingNoElder.includes('data-testid="scene-rest-zzz"'), false);
@@ -180,6 +180,7 @@ test('FocusSceneArea (V4): renders ONLY built buildings (1 per definitionId) and
 test('FocusSceneArea (V4): caps rendered villagers at 6 when village has more than 6 recruited', () => {
   const manyVillagers = Array.from({ length: 10 }, (_, idx) => ({
     id: `vil-${String(idx + 1).padStart(2, '0')}`,
+    era: 'STONE_AGE' as const,
     role: (['elder', 'crafter', 'woodworker'] as const)[idx % 3],
     recruitedAt: (idx + 1) * 100,
   }));

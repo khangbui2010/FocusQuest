@@ -25,7 +25,7 @@ function makeBuilding(id: string, definitionId: string, level = 1) {
 }
 
 function makeVillager(id: string, role: 'elder' | 'crafter' | 'woodworker', recruitedAt: number) {
-  return { id, role, recruitedAt };
+  return { id, era: 'STONE_AGE' as const, role, recruitedAt };
 }
 
 test('focusSceneModel (V4): guards null, undefined, and malformed states into safe empty model', () => {

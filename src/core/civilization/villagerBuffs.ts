@@ -1,17 +1,7 @@
 /**
  * Pure Villager Role Buff Engine for Focus Quest Civilization.
- * Milestone Villager V5.2 + 5C-2c-2:
- * - Stone Age:
- *   - Crafter: +5% additive CoinBonus per villager (cap +40% at 8). Focus Coins only.
- *   - Woodworker: -5% land expansion Coin cost per villager (cap -40% at 8). Level gate unchanged.
- *   - Elder: -6% building upgrade Coin cost per villager (cap -30% at 5). Upgrades only.
- *   - Complete Tribe Synergy: >= 1 elder, >= 1 crafter, >= 1 woodworker -> flat +10% CoinBonus.
- * - Bronze Age (5C-2c-2):
- *   - Smith: -5% PLACE_BUILDING Coin cost per villager (cap -20% at 4). Placements only.
- *   - Merchant: +5% additive CoinBonus per villager (cap +20% at 4). Focus Coins only.
- *   - Mason: -5% Focus construction time on 'place' & 'upgrade' jobs (cap -20% at 4, floor >= 60s; expand unchanged).
- *   - Bronze Guild Synergy: >= 1 smith, >= 1 merchant, >= 1 mason -> flat +10% CoinBonus.
- * - Strictly pure, deterministic, non-mutating, defensive against malformed inputs.
+ * Milestone ERA-5b: Operates on unified `villagers[]` array (each carrying `era` or inferred via role)
+ * plus optional Stone Founder, preserving 100% of Stone / Bronze / Iron buffs & synergies.
  */
 
 import { CoinBonus } from '../../types/economy.ts';
@@ -45,7 +35,7 @@ import {
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE,
 } from './constants.ts';
-import { BronzeVillager, IronVillager, Villager } from './villager.ts';
+import { VillagerLike, resolveVillagerEra } from './villager.ts';
 
 export interface VillagerRoleCounts {
   readonly elder: number;
@@ -103,12 +93,13 @@ function roundRate(value: number): number {
   return Math.round(value * 10000) / 10000;
 }
 
+type VillagerCountInput = Pick<VillagerLike, 'role' | 'era'>;
+
 /**
- * Counts valid Stone Age villagers by role without mutating or throwing on malformed inputs.
- * Optional `founderRole` contributes +1 to that role (permanent Founder villager).
+ * Counts valid Stone Age villagers by role from unified `villagers[]` (plus optional Founder).
  */
 export function getVillagerRoleCounts(
-  villagers: readonly Villager[] | null | undefined,
+  villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
   founderRetired?: boolean | null
 ): VillagerRoleCounts {
@@ -128,12 +119,8 @@ export function getVillagerRoleCounts(
 
   if (Array.isArray(villagers)) {
     for (const v of villagers) {
-      if (!v || typeof v !== 'object') {
-        continue;
-      }
-      if (!isVillagerRole(v.role)) {
-        continue;
-      }
+      if (!v || typeof v !== 'object') continue;
+      if (resolveVillagerEra(v) !== 'STONE_AGE' || !isVillagerRole(v.role)) continue;
       if (v.role === 'elder') {
         elder += 1;
       } else if (v.role === 'crafter') {
@@ -153,23 +140,19 @@ export function getVillagerRoleCounts(
 }
 
 /**
- * Counts valid Bronze Age villagers by role without mutating or throwing on malformed inputs.
+ * Counts valid Bronze Age villagers by role from unified `villagers[]`.
  */
 export function getBronzeVillagerRoleCounts(
-  bronzeVillagers: readonly BronzeVillager[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined
 ): BronzeVillagerRoleCounts {
   let smith = 0;
   let merchant = 0;
   let mason = 0;
 
-  if (Array.isArray(bronzeVillagers)) {
-    for (const v of bronzeVillagers) {
-      if (!v || typeof v !== 'object') {
-        continue;
-      }
-      if (!isBronzeVillagerRole(v.role)) {
-        continue;
-      }
+  if (Array.isArray(villagers)) {
+    for (const v of villagers) {
+      if (!v || typeof v !== 'object') continue;
+      if (resolveVillagerEra(v) !== 'BRONZE_AGE' || !isBronzeVillagerRole(v.role)) continue;
       if (v.role === 'smith') {
         smith += 1;
       } else if (v.role === 'merchant') {
@@ -189,23 +172,19 @@ export function getBronzeVillagerRoleCounts(
 }
 
 /**
- * Counts valid Iron Age villagers by role without mutating or throwing on malformed inputs.
+ * Counts valid Iron Age villagers by role from unified `villagers[]`.
  */
 export function getIronVillagerRoleCounts(
-  ironVillagers: readonly IronVillager[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined
 ): IronVillagerRoleCounts {
   let metallurgist = 0;
   let broker = 0;
   let architect = 0;
 
-  if (Array.isArray(ironVillagers)) {
-    for (const v of ironVillagers) {
-      if (!v || typeof v !== 'object') {
-        continue;
-      }
-      if (!isIronVillagerRole(v.role)) {
-        continue;
-      }
+  if (Array.isArray(villagers)) {
+    for (const v of villagers) {
+      if (!v || typeof v !== 'object') continue;
+      if (resolveVillagerEra(v) !== 'IRON_AGE' || !isIronVillagerRole(v.role)) continue;
       if (v.role === 'metallurgist') {
         metallurgist += 1;
       } else if (v.role === 'broker') {
@@ -228,7 +207,7 @@ export function getIronVillagerRoleCounts(
  * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker.
  */
 export function hasCompleteTribeSynergy(
-  villagers: readonly Villager[] | null | undefined,
+  villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
   founderRetired?: boolean | null
 ): boolean {
@@ -240,9 +219,9 @@ export function hasCompleteTribeSynergy(
  * Checks whether the village has at least 1 smith, 1 merchant, and 1 mason.
  */
 export function hasBronzeGuildSynergy(
-  bronzeVillagers: readonly BronzeVillager[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined
 ): boolean {
-  const bronzeCounts = getBronzeVillagerRoleCounts(bronzeVillagers);
+  const bronzeCounts = getBronzeVillagerRoleCounts(villagers);
   return bronzeCounts.smith >= 1 && bronzeCounts.merchant >= 1 && bronzeCounts.mason >= 1;
 }
 
@@ -250,26 +229,23 @@ export function hasBronzeGuildSynergy(
  * Checks whether the village has at least 1 metallurgist, 1 broker, and 1 architect.
  */
 export function hasIronGuildSynergy(
-  ironVillagers: readonly IronVillager[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined
 ): boolean {
-  const ironCounts = getIronVillagerRoleCounts(ironVillagers);
+  const ironCounts = getIronVillagerRoleCounts(villagers);
   return ironCounts.metallurgist >= 1 && ironCounts.broker >= 1 && ironCounts.architect >= 1;
 }
 
 /**
- * Computes the complete, capped villager buff summary from Stone villagers (+ optional Founder),
- * Bronze Age villagers, and Iron Age villagers.
+ * Computes the complete, capped villager buff summary from unified `villagers[]` (+ optional Founder).
  */
 export function getVillagerBuffSummary(
-  villagers: readonly Villager[] | null | undefined,
+  villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null,
   founderRetired?: boolean | null
 ): VillagerBuffSummary {
   const counts = getVillagerRoleCounts(villagers, founderRole, founderRetired);
-  const bronzeCounts = getBronzeVillagerRoleCounts(bronzeVillagers);
-  const ironCounts = getIronVillagerRoleCounts(ironVillagers);
+  const bronzeCounts = getBronzeVillagerRoleCounts(villagers);
+  const ironCounts = getIronVillagerRoleCounts(villagers);
 
   const crafterCoinBonus = Math.min(
     VILLAGER_CRAFTER_COIN_BONUS_CAP,
@@ -362,24 +338,14 @@ export function getVillagerBuffSummary(
 }
 
 /**
- * Extracts additive CoinBonus descriptors from Stone + Bronze + Iron villagers
- * (crafters + complete tribe + merchants + bronze guild + brokers + iron guild).
- * Applied strictly to Coins on valid completed Focus sessions via RewardEngine / aggregateCoinBonus.
+ * Extracts additive CoinBonus descriptors from unified `villagers[]` (+ optional Founder).
  */
 export function extractVillagerCoinBonuses(
-  villagers: readonly Villager[] | null | undefined,
+  villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null,
   founderRetired?: boolean | null
 ): readonly CoinBonus[] {
-  const summary = getVillagerBuffSummary(
-    villagers,
-    founderRole,
-    bronzeVillagers,
-    ironVillagers,
-    founderRetired
-  );
+  const summary = getVillagerBuffSummary(villagers, founderRole, founderRetired);
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {
@@ -435,8 +401,6 @@ export function extractVillagerCoinBonuses(
 
 /**
  * Applies a Coin discount rate in [0, 1] to a positive base cost.
- * Formula: Math.max(1, Math.round(baseCost * (1 - clampedRate))).
- * Returns 0 if baseCost is not a positive finite number.
  */
 export function applyCostDiscount(baseCost: number, discountRate: number): number {
   if (typeof baseCost !== 'number' || !Number.isFinite(baseCost) || baseCost <= 0) {
@@ -452,7 +416,6 @@ export function applyCostDiscount(baseCost: number, discountRate: number): numbe
 
 /**
  * Applies a Mason construction duration discount rate in [0, 1] to a positive Focus duration (in seconds).
- * Preserves 0s (e.g. Campfire instant place) and enforces `minSeconds` floor (default 60s, or `baseSeconds` if already < minSeconds).
  */
 export function applyDurationDiscount(
   baseSeconds: number,

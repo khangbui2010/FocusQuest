@@ -6,7 +6,10 @@ import {
   CURRENT_SCHEMA_VERSION,
   MigrationRunner,
 } from '../../src/storage/migrations/migrationRunner.ts';
-import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
+import {
+  PreV10CivilizationState,
+  createInitialCivilizationState,
+} from '../../src/core/civilization/civilizationState.ts';
 import { createInitialQuestState } from '../../src/core/quests/questEngine.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { AwardState, CURRENT_AWARDS_STATE_VERSION } from '../../src/types/awards.ts';
@@ -19,8 +22,9 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   gm.placeBuilding('b_camp', { x: 0, y: 0 }, { width: 1, height: 1 });
   gm.placeBuilding('b_cave', { x: 2, y: 0 }, { width: 3, height: 3 });
 
-  const v6Civ = {
+  const v6Civ: PreV10CivilizationState = {
     ...baseCiv,
+    schemaVersion: 2,
     grid: gm.toSnapshot(),
     founderRole: 'elder' as const,
     villagers: [
@@ -61,7 +65,7 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   const firstRun = await runner.runMigrations(7);
   assert.equal(firstRun.previousVersion, 6);
   assert.equal(firstRun.currentVersion, 7);
-  assert.equal(CURRENT_SCHEMA_VERSION, 9);
+  assert.equal(CURRENT_SCHEMA_VERSION, 10);
 
   const awards = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
   assert.ok(awards);
@@ -92,9 +96,9 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   assert.equal(secondRun.currentVersion, 7);
   assert.deepStrictEqual(await adapter.get(STORAGE_KEYS.AWARDS), awards);
 
-  // Running full chain through v9 converts buildings to unified lines and unlocks master_builder with seen:true
-  const v9Run = await runner.runMigrations();
-  assert.equal(v9Run.currentVersion, 9);
+  // Running full chain through v10 converts buildings to unified lines and unlocks master_builder with seen:true
+  const v10Run = await runner.runMigrations();
+  assert.equal(v10Run.currentVersion, 10);
   const awardsV8 = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
   assert.ok(awardsV8?.unlocked.master_builder?.[1]?.seen === true);
 });

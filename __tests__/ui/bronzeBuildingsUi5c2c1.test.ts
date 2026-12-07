@@ -64,8 +64,8 @@ test('5C-2c-1 UI BuildingCatalogPanel: hides Bronze buildings in STONE_AGE and s
       placedBuildings: [completedDwelling],
       placedJobs: [],
       villagers: [
-        { role: 'crafter' },
-        { role: 'elder' },
+        { role: 'crafter', era: 'STONE_AGE' },
+        { role: 'elder', era: 'STONE_AGE' },
       ],
       founderRole: 'woodworker',
       onSelectBuilding: () => {},
@@ -96,7 +96,7 @@ test('5C-2c-1 UI BuildingCatalogPanel: hides Bronze buildings in STONE_AGE and s
       currentEra: 'BRONZE_AGE',
       placedBuildings: [completedDwelling],
       placedJobs: [],
-      villagers: [{ role: 'crafter' }],
+      villagers: [{ role: 'crafter', era: 'STONE_AGE' }],
       founderRole: 'elder',
       onSelectBuilding: () => {},
     })
@@ -120,7 +120,7 @@ test('5C-2c-1 UI BuildingDetailsModal: shows Dwelling Bronze housing slots & upg
       currentEra: 'BRONZE_AGE',
       playerLevel: 15,
       playerCoins: 1000,
-      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 1 }],
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 }],
       founderRole: 'elder',
       onUpgrade: async () => {},
       onClose: () => {},
@@ -138,7 +138,7 @@ test('5C-2c-1 UI BuildingDetailsModal: shows Dwelling Bronze housing slots & upg
       currentEra: 'BRONZE_AGE',
       playerLevel: 15,
       playerCoins: 1000,
-      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 1 }],
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 }],
       founderRole: 'elder',
       onUpgrade: async () => {},
       onClose: () => {},
@@ -310,7 +310,7 @@ test('5C-2c-1 UI TimerView, DurationPresetChips & FocusSceneArea: Council Hall d
     ...createInitialCivilizationState(),
     era: 'BRONZE_AGE' as const,
     founderRole: 'crafter' as const,
-    villagers: [{ id: 'v1', role: 'elder' as const, recruitedAt: 1 }],
+    villagers: [{ id: 'v1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 1 }],
     buildings: [makeBuilding('ws_1', 'line_workshop', 1)],
     jobs: [
       {

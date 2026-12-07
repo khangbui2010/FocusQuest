@@ -276,17 +276,13 @@ test('Milestone 5G-2 UI & Preview: #sprites, MapGridView, FocusSceneArea, and Ir
           era: 'IRON_AGE',
           buildings: placedBuildings,
           villagers: [
-            { id: 'v_elder', role: 'elder', recruitedAt: 1 },
-            { id: 'v_crafter', role: 'crafter', recruitedAt: 2 },
-            { id: 'v_wood', role: 'woodworker', recruitedAt: 3 },
-          ],
-          bronzeVillagers: [
-            { id: 'bv_smith', role: 'smith', recruitedAt: 4 },
-            { id: 'bv_merchant', role: 'merchant', recruitedAt: 5 },
-            { id: 'bv_mason', role: 'mason', recruitedAt: 6 },
-          ],
-          ironVillagers: [
-            { id: 'iv_met', role: 'metallurgist', recruitedAt: 7 },
+            { id: 'v_elder', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 },
+            { id: 'v_crafter', era: 'STONE_AGE', role: 'crafter', recruitedAt: 2 },
+            { id: 'v_wood', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 3 },
+            { id: 'bv_smith', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 4 },
+            { id: 'bv_merchant', era: 'BRONZE_AGE', role: 'merchant', recruitedAt: 5 },
+            { id: 'bv_mason', era: 'BRONZE_AGE', role: 'mason', recruitedAt: 6 },
+            { id: 'iv_met', era: 'IRON_AGE', role: 'metallurgist', recruitedAt: 7 },
           ],
         },
         placementDef: null,
@@ -321,10 +317,10 @@ test('Milestone 5G-2 UI & Preview: #sprites, MapGridView, FocusSceneArea, and Ir
           ...baseCiv,
           era: 'BRONZE_AGE',
           founderRole: 'crafter',
-          bronzeVillagers: [
-            { id: 'bv_s', role: 'smith', recruitedAt: 1 },
-            { id: 'bv_m', role: 'merchant', recruitedAt: 2 },
-            { id: 'bv_a', role: 'mason', recruitedAt: 3 },
+          villagers: [
+            { id: 'bv_s', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 1 },
+            { id: 'bv_m', era: 'BRONZE_AGE', role: 'merchant', recruitedAt: 2 },
+            { id: 'bv_a', era: 'BRONZE_AGE', role: 'mason', recruitedAt: 3 },
           ],
         },
       })

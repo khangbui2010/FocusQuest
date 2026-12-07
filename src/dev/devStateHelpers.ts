@@ -15,11 +15,7 @@ import {
   getEffectiveMaxLevel,
 } from '../core/civilization/eraRules.ts';
 import {
-  BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
-  BRONZE_VILLAGER_MAX_PER_ROLE,
   INITIAL_CHUNK_COUNT,
-  IRON_HALL_SLOTS_PER_LEVEL,
-  IRON_VILLAGER_MAX_PER_ROLE,
 } from '../core/civilization/constants.ts';
 import {
   ConstructionJob,
@@ -28,29 +24,24 @@ import {
 } from '../core/civilization/jobs.ts';
 import { GridCoordinate, BuildingFootprint } from '../core/civilization/types.ts';
 import {
-  BRONZE_LONGHOUSE_DEFINITION_ID,
-  BronzeVillager,
-  IRON_HALL_DEFINITION_ID,
-  IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
+  VILLAGE_DWELLING_DEFINITION_ID,
+  VILLAGER_ERA_REGISTRY,
   Villager,
   assignStaggeredGraceOnEraAdvance,
-  findBronzeLonghouse,
-  findIronHall,
-  findVillageCave,
-  getBronzeVillagerCapacity,
-  getIronVillagerCapacity,
-  getVillagerCapacity,
+  findDwellingForEra,
+  getVillagerCapacityForEra,
+  getVillagersForEra,
+  normalizeRecruitedHistory,
 } from '../core/civilization/villager.ts';
 import {
   AnyVillagerRole,
   BRONZE_VILLAGER_ROLES,
-  IRON_VILLAGER_ROLES,
   VILLAGER_ROLES,
+  VILLAGER_ROLES_BY_ERA,
   VillagerRole,
-  isBronzeVillagerRole,
-  isIronVillagerRole,
-  isVillagerRole,
+  getVillagerRoleEra,
+  isAnyVillagerRole,
 } from '../ui/components/civilization/spriteRegistry.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
 import { PlayerEconomy } from '../types/economy.ts';
@@ -234,19 +225,15 @@ function finalizeBuildingsAndJobs(
   rawJobs: readonly ConstructionJob[],
   villagers: readonly Villager[],
   founderRole: VillagerRole | null | undefined,
-  nowMs: number,
-  bronzeVillagers: readonly BronzeVillager[] | undefined = civState.bronzeVillagers,
-  ironVillagers: readonly IronVillager[] | undefined = civState.ironVillagers
+  nowMs: number
 ): CivilizationState {
-  const totalCrew = getTotalVillagerCount(villagers, founderRole, bronzeVillagers, ironVillagers);
+  const totalCrew = getTotalVillagerCount(villagers, founderRole);
   const scheduled = assignJobsFifo(rawJobs, totalCrew).jobs;
   const candidate: CivilizationState = {
     ...civState,
     grid: gridMap.toSnapshot(),
     buildings,
     villagers,
-    bronzeVillagers: bronzeVillagers ?? [],
-    ironVillagers: ironVillagers ?? [],
     founderRole: founderRole ?? null,
     jobs: scheduled,
     lastUpdated: nowMs,
@@ -501,47 +488,24 @@ function ensureHousingBuildingWithCapacity(
     nextJobs,
     working.villagers ?? [],
     working.founderRole,
-    nowMs,
-    working.bronzeVillagers,
-    working.ironVillagers
+    nowMs
   );
 }
 
-function ensureCaveWithCapacity(
+function ensureHousingBuildingForEra(
   civState: CivilizationState,
+  era: CivilizationEra,
   minCapacity: number,
   nowMs: number
 ): CivilizationState {
-  return ensureHousingBuildingWithCapacity(civState, VILLAGE_CAVE_DEFINITION_ID, 2, minCapacity, nowMs, 0);
-}
-
-function ensureBronzeLonghouseWithCapacity(
-  civState: CivilizationState,
-  minCapacity: number,
-  nowMs: number
-): CivilizationState {
+  const spec = VILLAGER_ERA_REGISTRY[era] ?? VILLAGER_ERA_REGISTRY.STONE_AGE!;
   return ensureHousingBuildingWithCapacity(
     civState,
-    BRONZE_LONGHOUSE_DEFINITION_ID,
-    BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
+    VILLAGE_DWELLING_DEFINITION_ID,
+    spec.slotsPerLevel,
     minCapacity,
     nowMs,
-    5
-  );
-}
-
-function ensureIronHallWithCapacity(
-  civState: CivilizationState,
-  minCapacity: number,
-  nowMs: number
-): CivilizationState {
-  return ensureHousingBuildingWithCapacity(
-    civState,
-    IRON_HALL_DEFINITION_ID,
-    IRON_HALL_SLOTS_PER_LEVEL,
-    minCapacity,
-    nowMs,
-    10
+    spec.dwellingMinLevel - 1
   );
 }
 
@@ -550,180 +514,72 @@ export function applyDevRecruitFree(
   role: AnyVillagerRole,
   nowMs: number = Date.now()
 ): CivilizationState {
-  if (isVillagerRole(role)) {
-    const existingVillagers = [...(civState.villagers ?? [])];
-    const maxStoneCapacity = 10; // Lv.5 Rock Shelter * 2
-    if (existingVillagers.length >= maxStoneCapacity) {
-      throw new Error(`Max Rock Shelter capacity (${maxStoneCapacity}) already reached.`);
-    }
-
-    const cave = findVillageCave(civState.buildings, civState.jobs);
-    const needCap = existingVillagers.length + 1;
-    const prepared =
-      !cave || getVillagerCapacity(cave) < needCap
-        ? ensureCaveWithCapacity(civState, needCap, nowMs)
-        : civState;
-
-    const idSet = new Set(existingVillagers.map((v) => v.id));
-    let seq = existingVillagers.length + 1;
-    let vId = `v_dev_${nowMs}_${seq}`;
-    while (idSet.has(vId)) {
-      seq += 1;
-      vId = `v_dev_${nowMs}_${seq}`;
-    }
-
-    const nextVillagers: Villager[] = [
-      ...existingVillagers,
-      {
-        id: vId,
-        role,
-        recruitedAt: nowMs,
-      },
-    ];
-
-    const prevHistory = prepared.recruitedHistory ?? { stone: 0, bronze: 0, iron: 0 };
-    const nextCivWithHistory: CivilizationState = {
-      ...prepared,
-      recruitedHistory: {
-        ...prevHistory,
-        stone: Math.max(prevHistory.stone, nextVillagers.length),
-      },
-    };
-
-    return finalizeBuildingsAndJobs(
-      nextCivWithHistory,
-      GridMap.fromSnapshot(prepared.grid),
-      prepared.buildings.map((b) => ({ ...b })),
-      prepared.jobs ?? [],
-      nextVillagers,
-      prepared.founderRole,
-      nowMs,
-      prepared.bronzeVillagers,
-      prepared.ironVillagers
-    );
+  const targetEra = getVillagerRoleEra(role);
+  const spec = targetEra ? VILLAGER_ERA_REGISTRY[targetEra] : undefined;
+  if (!isAnyVillagerRole(role) || !targetEra || !spec) {
+    throw new Error(`Invalid villager role "${String(role)}".`);
+  }
+  if (!isEraUnlocked(civState.era, targetEra)) {
+    throw new Error(`${targetEra} villagers require ${targetEra} or higher.`);
   }
 
-  if (isBronzeVillagerRole(role)) {
-    if (!isEraUnlocked(civState.era, 'BRONZE_AGE')) {
-      throw new Error('Bronze villagers require Bronze Age or Iron Age.');
+  const allVillagers = [...(civState.villagers ?? [])];
+  const eraVillagers = getVillagersForEra(allVillagers, targetEra);
+  const maxEraCapacity = (spec.dwellingMaxLevel - spec.dwellingMinLevel + 1) * spec.slotsPerLevel;
+  if (eraVillagers.length >= maxEraCapacity) {
+    throw new Error(`Max ${targetEra} dwelling capacity (${maxEraCapacity}) already reached.`);
+  }
+  if (spec.maxPerRole !== null) {
+    const roleCount = eraVillagers.filter((v) => v.role === role).length;
+    if (roleCount >= spec.maxPerRole) {
+      throw new Error(`Max ${targetEra} role cap (${spec.maxPerRole}) already reached for ${role}.`);
     }
-    const existingBronze = [...(civState.bronzeVillagers ?? [])];
-    const maxBronzeCapacity = 10; // Lv.5 Bronze Longhouse * 2
-    if (existingBronze.length >= maxBronzeCapacity) {
-      throw new Error(`Max Bronze Longhouse capacity (${maxBronzeCapacity}) already reached.`);
-    }
-    const roleCount = existingBronze.filter((v) => v.role === role).length;
-    if (roleCount >= BRONZE_VILLAGER_MAX_PER_ROLE) {
-      throw new Error(`Max Bronze role cap (${BRONZE_VILLAGER_MAX_PER_ROLE}) already reached for ${role}.`);
-    }
-
-    const longhouse = findBronzeLonghouse(civState.buildings, civState.jobs);
-    const needCap = existingBronze.length + 1;
-    const prepared =
-      !longhouse || getBronzeVillagerCapacity(longhouse) < needCap
-        ? ensureBronzeLonghouseWithCapacity(civState, needCap, nowMs)
-        : civState;
-
-    const idSet = new Set(existingBronze.map((v) => v.id));
-    let seq = existingBronze.length + 1;
-    let vId = `bv_dev_${nowMs}_${seq}`;
-    while (idSet.has(vId)) {
-      seq += 1;
-      vId = `bv_dev_${nowMs}_${seq}`;
-    }
-
-    const nextBronze: BronzeVillager[] = [
-      ...existingBronze,
-      {
-        id: vId,
-        role,
-        recruitedAt: nowMs,
-      },
-    ];
-
-    const prevHistory = prepared.recruitedHistory ?? { stone: 0, bronze: 0, iron: 0 };
-    const nextCivWithHistory: CivilizationState = {
-      ...prepared,
-      recruitedHistory: {
-        ...prevHistory,
-        bronze: Math.max(prevHistory.bronze, nextBronze.length),
-      },
-    };
-
-    return finalizeBuildingsAndJobs(
-      nextCivWithHistory,
-      GridMap.fromSnapshot(prepared.grid),
-      prepared.buildings.map((b) => ({ ...b })),
-      prepared.jobs ?? [],
-      prepared.villagers ?? [],
-      prepared.founderRole,
-      nowMs,
-      nextBronze,
-      prepared.ironVillagers
-    );
   }
 
-  if (isIronVillagerRole(role)) {
-    if (!isEraUnlocked(civState.era, 'IRON_AGE')) {
-      throw new Error('Iron villagers require Iron Age.');
-    }
-    const existingIron = [...(civState.ironVillagers ?? [])];
-    const maxIronCapacity = 10; // Lv.5 Iron Hall * 2
-    if (existingIron.length >= maxIronCapacity) {
-      throw new Error(`Max Iron Hall capacity (${maxIronCapacity}) already reached.`);
-    }
-    const roleCount = existingIron.filter((v) => v.role === role).length;
-    if (roleCount >= IRON_VILLAGER_MAX_PER_ROLE) {
-      throw new Error(`Max Iron role cap (${IRON_VILLAGER_MAX_PER_ROLE}) already reached for ${role}.`);
-    }
+  const dwelling = findDwellingForEra(civState.buildings, targetEra, civState.jobs);
+  const needCap = eraVillagers.length + 1;
+  const prepared =
+    !dwelling || getVillagerCapacityForEra(dwelling, targetEra) < needCap
+      ? ensureHousingBuildingForEra(civState, targetEra, needCap, nowMs)
+      : civState;
 
-    const ironHall = findIronHall(civState.buildings, civState.jobs);
-    const needCap = existingIron.length + 1;
-    const prepared =
-      !ironHall || getIronVillagerCapacity(ironHall) < needCap
-        ? ensureIronHallWithCapacity(civState, needCap, nowMs)
-        : civState;
-
-    const idSet = new Set(existingIron.map((v) => v.id));
-    let seq = existingIron.length + 1;
-    let vId = `iv_dev_${nowMs}_${seq}`;
-    while (idSet.has(vId)) {
-      seq += 1;
-      vId = `iv_dev_${nowMs}_${seq}`;
-    }
-
-    const nextIron: IronVillager[] = [
-      ...existingIron,
-      {
-        id: vId,
-        role,
-        recruitedAt: nowMs,
-      },
-    ];
-
-    const prevHistory = prepared.recruitedHistory ?? { stone: 0, bronze: 0, iron: 0 };
-    const nextCivWithHistory: CivilizationState = {
-      ...prepared,
-      recruitedHistory: {
-        ...prevHistory,
-        iron: Math.max(prevHistory.iron, nextIron.length),
-      },
-    };
-
-    return finalizeBuildingsAndJobs(
-      nextCivWithHistory,
-      GridMap.fromSnapshot(prepared.grid),
-      prepared.buildings.map((b) => ({ ...b })),
-      prepared.jobs ?? [],
-      prepared.villagers ?? [],
-      prepared.founderRole,
-      nowMs,
-      prepared.bronzeVillagers,
-      nextIron
-    );
+  const idPrefix = targetEra === 'STONE_AGE' ? 'v_dev' : targetEra === 'BRONZE_AGE' ? 'bv_dev' : 'iv_dev';
+  const idSet = new Set(allVillagers.map((v) => v.id));
+  let seq = eraVillagers.length + 1;
+  let vId = `${idPrefix}_${nowMs}_${seq}`;
+  while (idSet.has(vId)) {
+    seq += 1;
+    vId = `${idPrefix}_${nowMs}_${seq}`;
   }
 
-  throw new Error(`Invalid villager role "${String(role)}".`);
+  const nextVillagers: Villager[] = [
+    ...allVillagers,
+    {
+      id: vId,
+      era: targetEra,
+      role,
+      recruitedAt: nowMs,
+    },
+  ];
+
+  const prevHistory = normalizeRecruitedHistory(prepared.recruitedHistory);
+  const nextCivWithHistory: CivilizationState = {
+    ...prepared,
+    recruitedHistory: {
+      ...prevHistory,
+      [targetEra]: Math.max(prevHistory[targetEra] ?? 0, eraVillagers.length + 1),
+    },
+  };
+
+  return finalizeBuildingsAndJobs(
+    nextCivWithHistory,
+    GridMap.fromSnapshot(prepared.grid),
+    prepared.buildings.map((b) => ({ ...b })),
+    prepared.jobs ?? [],
+    nextVillagers,
+    prepared.founderRole,
+    nowMs
+  );
 }
 
 export function applyDevFillAllRoles(
@@ -736,31 +592,27 @@ export function applyDevFillAllRoles(
   };
 
   for (const role of VILLAGER_ROLES) {
+    const stoneVillagers = getVillagersForEra(working.villagers, 'STONE_AGE');
     const hasRole =
       working.founderRole === role ||
-      (working.villagers ?? []).some((v) => v.role === role);
+      stoneVillagers.some((v) => v.role === role);
     if (!hasRole) {
       working = applyDevRecruitFree(working, role, nowMs);
     }
   }
 
-  if (isEraUnlocked(working.era, 'BRONZE_AGE')) {
-    for (const role of BRONZE_VILLAGER_ROLES) {
-      const hasRole = (working.bronzeVillagers ?? []).some((v) => v.role === role);
-      if (!hasRole) {
-        working = applyDevRecruitFree(working, role, nowMs + 10);
+  const otherEras = (Object.keys(VILLAGER_ROLES_BY_ERA) as CivilizationEra[]).filter(
+    (era) => era !== 'STONE_AGE' && VILLAGER_ROLES_BY_ERA[era].length > 0
+  );
+  otherEras.forEach((era, idx) => {
+    if (!isEraUnlocked(working.era, era)) return;
+    for (const role of VILLAGER_ROLES_BY_ERA[era]) {
+      const eraVillagers = getVillagersForEra(working.villagers, era);
+      if (!eraVillagers.some((v) => v.role === role)) {
+        working = applyDevRecruitFree(working, role, nowMs + (idx + 1) * 10);
       }
     }
-  }
-
-  if (isEraUnlocked(working.era, 'IRON_AGE')) {
-    for (const role of IRON_VILLAGER_ROLES) {
-      const hasRole = (working.ironVillagers ?? []).some((v) => v.role === role);
-      if (!hasRole) {
-        working = applyDevRecruitFree(working, role, nowMs + 20);
-      }
-    }
-  }
+  });
 
   return working;
 }
@@ -839,9 +691,7 @@ export function applyDevMeetEraRequirements(params: {
       working.jobs ?? [],
       working.villagers ?? [],
       working.founderRole,
-      nowMs,
-      working.bronzeVillagers,
-      working.ironVillagers
+      nowMs
     );
   }
 
@@ -902,8 +752,6 @@ export function buildEraEvaluationSummary(
     era: civ.era,
     buildings: civ.buildings,
     villagers: civ.villagers,
-    bronzeVillagers: civ.bronzeVillagers,
-    ironVillagers: civ.ironVillagers,
     jobs: civ.jobs,
     founderRole: civ.founderRole,
     landExpansions: Math.max(0, civ.grid.chunks.length - INITIAL_CHUNK_COUNT),
@@ -1602,20 +1450,20 @@ export function buildDevPresetState(
       return { ...b };
     });
 
-    const bronzeVillagers: BronzeVillager[] = [
-      { id: `bv_dev_smith_${safeNow}`, role: 'smith', recruitedAt: safeNow + 20, recruitedAtFocusMinutes: graceAnchorMinutes + 30 },
-      { id: `bv_dev_merchant_${safeNow}`, role: 'merchant', recruitedAt: safeNow + 21, recruitedAtFocusMinutes: graceAnchorMinutes + 60 },
-      { id: `bv_dev_mason_${safeNow}`, role: 'mason', recruitedAt: safeNow + 22, recruitedAtFocusMinutes: graceAnchorMinutes + 90 },
+    const bronzeVillagers: Villager[] = [
+      { id: `bv_dev_smith_${safeNow}`, era: 'BRONZE_AGE', role: 'smith', recruitedAt: safeNow + 20, recruitedAtFocusMinutes: graceAnchorMinutes + 30 },
+      { id: `bv_dev_merchant_${safeNow}`, era: 'BRONZE_AGE', role: 'merchant', recruitedAt: safeNow + 21, recruitedAtFocusMinutes: graceAnchorMinutes + 60 },
+      { id: `bv_dev_mason_${safeNow}`, era: 'BRONZE_AGE', role: 'mason', recruitedAt: safeNow + 22, recruitedAtFocusMinutes: graceAnchorMinutes + 90 },
     ];
 
     const withBronze: CivilizationState = {
       ...civ,
       era: 'BRONZE_AGE',
-      bronzeVillagers,
+      villagers: [...(civ.villagers ?? []), ...bronzeVillagers],
       recruitedHistory: {
-        stone: stoneRoles.length,
-        bronze: bronzeVillagers.length,
-        iron: 0,
+        STONE_AGE: stoneRoles.length,
+        BRONZE_AGE: bronzeVillagers.length,
+        IRON_AGE: 0,
       },
     };
 
@@ -1626,9 +1474,7 @@ export function buildDevPresetState(
       [],
       withBronze.villagers ?? [],
       withBronze.founderRole,
-      safeNow,
-      withBronze.bronzeVillagers,
-      withBronze.ironVillagers
+      safeNow
     );
 
     const totalXP = getMinimumXpForLevel(15);
@@ -1654,7 +1500,7 @@ export function buildDevPresetState(
         graceStartedAtFocusMinutes: 480,
         retiresAtFocusMinutes: 900,
       },
-      recruitedHistory: { stone: 4, bronze: 3, iron: 0 },
+      recruitedHistory: { STONE_AGE: 4, BRONZE_AGE: 3, IRON_AGE: 0 },
       eraAdvancedAtMinutes: { BRONZE_AGE: 480 },
     };
     baseCiv = applyDevUnlockLand(baseCiv, 3, safeNow);
@@ -1762,20 +1608,20 @@ export function buildDevPresetState(
       return { ...b };
     });
 
-    const ironVillagers: IronVillager[] = [
-      { id: `iv_dev_metallurgist_${safeNow}`, role: 'metallurgist', recruitedAt: safeNow + 40, recruitedAtFocusMinutes: ironGraceAnchor + 30 },
-      { id: `iv_dev_broker_${safeNow}`, role: 'broker', recruitedAt: safeNow + 41, recruitedAtFocusMinutes: ironGraceAnchor + 60 },
-      { id: `iv_dev_architect_${safeNow}`, role: 'architect', recruitedAt: safeNow + 42, recruitedAtFocusMinutes: ironGraceAnchor + 90 },
+    const ironVillagers: Villager[] = [
+      { id: `iv_dev_metallurgist_${safeNow}`, era: 'IRON_AGE', role: 'metallurgist', recruitedAt: safeNow + 40, recruitedAtFocusMinutes: ironGraceAnchor + 30 },
+      { id: `iv_dev_broker_${safeNow}`, era: 'IRON_AGE', role: 'broker', recruitedAt: safeNow + 41, recruitedAtFocusMinutes: ironGraceAnchor + 60 },
+      { id: `iv_dev_architect_${safeNow}`, era: 'IRON_AGE', role: 'architect', recruitedAt: safeNow + 42, recruitedAtFocusMinutes: ironGraceAnchor + 90 },
     ];
 
     const withIron: CivilizationState = {
       ...civ,
       era: 'IRON_AGE',
-      ironVillagers,
+      villagers: [...(civ.villagers ?? []), ...ironVillagers],
       recruitedHistory: {
-        stone: 4,
-        bronze: bronzeRoles.length,
-        iron: ironVillagers.length,
+        STONE_AGE: 4,
+        BRONZE_AGE: bronzeRoles.length,
+        IRON_AGE: ironVillagers.length,
       },
     };
 
@@ -1786,9 +1632,7 @@ export function buildDevPresetState(
       [],
       withIron.villagers ?? [],
       withIron.founderRole,
-      safeNow,
-      withIron.bronzeVillagers,
-      ironVillagers
+      safeNow
     );
 
     const totalXP = getMinimumXpForLevel(32);

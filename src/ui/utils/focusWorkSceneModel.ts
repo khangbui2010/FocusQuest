@@ -120,17 +120,9 @@ export function buildWorkSubSceneModels(
 
   const buildings = Array.isArray(civState.buildings) ? civState.buildings : [];
   const villagers = Array.isArray(civState.villagers) ? civState.villagers : [];
-  const bronzeVillagers = Array.isArray(civState.bronzeVillagers)
-    ? civState.bronzeVillagers
-    : [];
-  const ironVillagers = Array.isArray(civState.ironVillagers)
-    ? civState.ironVillagers
-    : [];
   const totalCrew = getTotalVillagerCount(
     villagers,
     civState.founderRole,
-    bronzeVillagers,
-    ironVillagers,
     civState.founderRetired
   );
 
@@ -147,8 +139,6 @@ export function buildWorkSubSceneModels(
         grid: civState.grid,
         buildings,
         villagers,
-        bronzeVillagers,
-        ironVillagers,
         jobs: civState.jobs,
         founderRole: civState.founderRole,
         founderRetired: civState.founderRetired,
@@ -164,13 +154,11 @@ export function buildWorkSubSceneModels(
     const fallbackGrid = new GridMap().toSnapshot();
     const projected = projectJobs(
       {
-        schemaVersion: 3,
+        schemaVersion: 5,
         era: civState.era ?? 'STONE_AGE',
         grid: fallbackGrid,
         buildings,
         villagers,
-        bronzeVillagers,
-        ironVillagers,
         jobs: civState.jobs,
         founderRole: civState.founderRole,
         founderRetired: civState.founderRetired,
@@ -193,8 +181,6 @@ export function buildWorkSubSceneModels(
     effectiveJobs,
     villagers,
     civState.founderRole,
-    bronzeVillagers,
-    ironVillagers,
     effectiveMaxActiveJobs,
     civState.founderRetired
   );

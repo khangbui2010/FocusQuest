@@ -32,6 +32,7 @@ function makeVillagers(count: number) {
   const roles = ['crafter', 'elder', 'woodworker'] as const;
   return Array.from({ length: count }, (_, idx) => ({
     id: `v${idx + 1}`,
+    era: 'STONE_AGE' as const,
     role: roles[idx % roles.length],
     recruitedAt: (idx + 1) * 100,
   }));

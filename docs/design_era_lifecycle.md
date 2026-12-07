@@ -46,7 +46,7 @@
 | `line_provisions` | `STONE_AGE` | `2×2` | `4/4/4` | `5/10/15` | `8C` | `1.24` | `1 · 600s` | `*COIN_BONUS +6.5%` |
 | `line_dwelling` | `STONE_AGE` | `3×3` | `1/1/1` | `5/10/15` | `12C` | `1.32` | `1 · 3,600s` | `*VILLAGER_CAPACITY +2` (Stone) + `focus_preset_cave_retreat` |
 | `line_wisdom` | `STONE_AGE` | `2×2` | `2/2/2` | `5/10/15` | `22C` | `1.24` | `2 · 7,200s` | `*UPGRADE_COST -0.7%` + `UPGRADE_TIME -0.25%` + `streak_analysis` |
-| `line_hearth` | `STONE_AGE` | `1×1` | `3/3/3` | `5/10/15` | `2C` | `1.04` | `0 · 0s` | `*BUILD_COST -0.4%` + `BUILD_TIME -0.15%` |
+| `line_hearth` | `STONE_AGE` | `1×1` | `3/3/3` | `5/10/15` | `6C` | `1.20` | `0 · 0s` | `*BUILD_COST -0.4%` + `BUILD_TIME -0.15%` |
 | `line_monument` | `STONE_AGE` | `1×1` | `3/3/3` | `5/10/15` | `10C` | `1.18` | `1 · 900s` | `*BUILD_TIME -0.45%` + `EXPAND_TIME -0.3%` |
 | `line_survey` | `BRONZE_AGE` | `2×3` | `0/2/2` | `0/5/10` | `25C` | `1.12` | `2 · 5,400s` | `*RECRUIT_COST -0.8%` + `LAND_COST -0.8%` + `EXPAND_TIME -0.5%` |
 | `line_workshop` | `BRONZE_AGE` | `3×2` | `0/2/2` | `0/5/10` | `55C` | `1.22` | `3 · 9,000s` | `*UPGRADE_TIME -1.0%` + `UPGRADE_COST -0.25%` + `BUILD_TIME -0.25%` |
@@ -160,7 +160,7 @@ Sau khi chuyển lên Era `E`, người chơi không còn đặt công trình m�
 | `line_provisions` | `Lv.1` · `8C` · `10m` | `Lv.6` · `87C` · `68m` (`ref=43C`) | `Lv.11` · `321C` · `345m` (`ref=160C`) |
 | `line_dwelling` | `Lv.1` · `12C` · `60m` | `Lv.6` · `161C` · `105m` (`ref=80C`) | `Lv.11` · `758C` · `383m` (`ref=379C`) |
 | `line_wisdom` | `Lv.1` · `22C` · `120m` | `Lv.6` · `241C` · `150m` (`ref=120C`) | `Lv.11` · `884C` · `428m` (`ref=442C`) |
-| `line_hearth` | `Lv.1` · `2C` · `0m` | `Lv.6` · `12C` · `60m` (`ref=6C`) | `Lv.11` · `27C` · `338m` (`ref=13C`) |
+| `line_hearth` | `Lv.1` · `6C` · `0m` | `Lv.6` · `59C` · `60m` (`ref=29.5C`) | `Lv.11` · `192C` · `338m` (`ref=96C`) |
 | `line_monument` | `Lv.1` · `10C` · `15m` | `Lv.6` · `94C` · `71m` (`ref=47C`) | `Lv.11` · `287C` · `349m` (`ref=143C`) |
 | `line_survey` | *(khóa)* | `Lv.1` · `25C` · `90m` (`ref=12C`) | `Lv.6` · `202C` · `345m` (`ref=101C`) |
 | `line_workshop` | *(khóa)* | `Lv.1` · `55C` · `150m` (`ref=27C`) | `Lv.6` · `575C` · `390m` (`ref=287C`) |

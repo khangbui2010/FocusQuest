@@ -24,7 +24,7 @@ function makeVillagers(spec: Partial<Record<VillagerRole, number>>): Villager[] 
     const count = spec[role] ?? 0;
     for (let i = 0; i < count; i += 1) {
       idx += 1;
-      result.push({ id: `v_${idx}`, role, recruitedAt: 1000 + idx });
+      result.push({ id: `v_${idx}`, era: 'STONE_AGE', role, recruitedAt: 1000 + idx });
     }
   });
   return result;

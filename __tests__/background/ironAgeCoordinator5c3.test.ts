@@ -79,13 +79,11 @@ function buildBronzeReadyState(coins = 20_000) {
     buildings,
     founderRole: 'crafter' as const,
     villagers: [
-      { id: 'sv_1', role: 'elder' as const, recruitedAt: 1 },
-      { id: 'sv_2', role: 'woodworker' as const, recruitedAt: 2 },
-    ],
-    bronzeVillagers: [
-      { id: 'bv_1', role: 'smith' as const, recruitedAt: 3 },
-      { id: 'bv_2', role: 'merchant' as const, recruitedAt: 4 },
-      { id: 'bv_3', role: 'mason' as const, recruitedAt: 5 },
+      { id: 'sv_1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 1 },
+      { id: 'sv_2', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 2 },
+      { id: 'bv_1', era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 3 },
+      { id: 'bv_2', era: 'BRONZE_AGE' as const, role: 'merchant' as const, recruitedAt: 4 },
+      { id: 'bv_3', era: 'BRONZE_AGE' as const, role: 'mason' as const, recruitedAt: 5 },
     ],
   };
 
@@ -200,14 +198,14 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
     payload: { role: 'crafter' },
   });
   assert.equal(recStone.success, false);
-  assert.equal(recStone.errorCode, 'CIV_STONE_VILLAGER_ERA_LOCKED');
+  assert.equal(recStone.errorCode, 'CIV_VILLAGER_ERA_LOCKED');
 
   const recBronze = await handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'merchant' },
   });
   assert.equal(recBronze.success, false);
-  assert.equal(recBronze.errorCode, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+  assert.equal(recBronze.errorCode, 'CIV_VILLAGER_ERA_LOCKED');
 
   // 4. Architect (1 recruited -> -5% expand time) reduces expand job totalSeconds 3600 -> 3420
   const postRecCiv = (await storage.getCivilizationState())!;
@@ -220,29 +218,28 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
   const expJob = (expRes.data as { job: { totalSeconds: number } }).job;
   assert.equal(expJob.totalSeconds, 3420);
 
-  // 5. ERA-4b Elder Quarters: demolishing unified Dwelling in IRON_AGE ignores Stone/Bronze elders and checks Iron villagers (CIV_IRON_HALL_HAS_VILLAGERS)
+  // 5. ERA-4b Elder Quarters: demolishing unified Dwelling in IRON_AGE ignores Stone/Bronze elders and checks Iron villagers (CIV_DWELLING_HAS_VILLAGERS)
   const demolishWithPriorEras = await handler.handleMessage({
     action: 'REMOVE_BUILDING',
     payload: { buildingInstanceId: dwellingInst.id },
   });
   assert.equal(demolishWithPriorEras.success, false);
-  assert.equal(demolishWithPriorEras.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
+  assert.equal(demolishWithPriorEras.errorCode, 'CIV_DWELLING_HAS_VILLAGERS');
 
   const preGuardCiv = (await storage.getCivilizationState())!;
   await adapter.set(STORAGE_KEYS.CIVILIZATION, {
     ...preGuardCiv,
-    villagers: [],
-    bronzeVillagers: [],
+    villagers: (preGuardCiv.villagers ?? []).filter((v) => v.era === 'IRON_AGE'),
   });
   const demolishDwelling = await handler.handleMessage({
     action: 'REMOVE_BUILDING',
     payload: { buildingInstanceId: dwellingInst.id },
   });
   assert.equal(demolishDwelling.success, false);
-  assert.equal(demolishDwelling.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
+  assert.equal(demolishDwelling.errorCode, 'CIV_DWELLING_HAS_VILLAGERS');
   await adapter.set(STORAGE_KEYS.CIVILIZATION, preGuardCiv);
 
-  // 6. Export/Import via DevBackgroundController preserves ironVillagers and IRON_AGE era
+  // 6. Export/Import via DevBackgroundController preserves Iron villagers and IRON_AGE era
   const exported = await devService.handleMessage({ action: 'DEV_EXPORT_STATE' });
   assert.ok(exported);
   assert.equal(exported.success, true);
@@ -256,7 +253,7 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
   assert.equal(imported.success, true, imported.error);
   const restored = await storage.getCivilizationState();
   assert.equal(restored?.era, 'IRON_AGE');
-  assert.equal(restored?.ironVillagers?.length, 2);
+  assert.equal((restored?.villagers ?? []).filter((v) => v.era === 'IRON_AGE').length, 2);
 
   // 7. Upgrade unified Provisions up to Lv.15 succeeds cleanly
   const pvPos = findEmptyRect(restored!.grid, 2, 2);
@@ -287,10 +284,10 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     setMockEraAdvanceEnabledForTest(true);
     seedMockCivilizationForTest(seed.civ, seed.economy);
 
-    // Pre-advance Iron recruit fails with CIV_IRON_VILLAGER_ERA_LOCKED
+    // Pre-advance Iron recruit fails with CIV_VILLAGER_ERA_LOCKED
     const preRecruit = await recruitVillagerClient({ role: 'metallurgist' });
     assert.equal(preRecruit.success, false);
-    assert.equal(preRecruit.errorCode, 'CIV_IRON_VILLAGER_ERA_LOCKED');
+    assert.equal(preRecruit.errorCode, 'CIV_VILLAGER_ERA_LOCKED');
 
     // Earn >= 2100 lifetime focus minutes via 2x1100m simulated sessions, then exercise real Bronze -> Iron advance
     const realDateNow = Date.now;
@@ -356,18 +353,17 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     assert.equal(simExp.success, true, simExp.error);
     assert.equal(simExp.data?.job?.totalSeconds, 3366);
 
-    // Clear Stone+Bronze villagers so unified Dwelling demolish guard verifies CIV_IRON_HALL_HAS_VILLAGERS
+    // Clear Stone+Bronze villagers so unified Dwelling demolish guard verifies CIV_DWELLING_HAS_VILLAGERS
     seedMockCivilizationForTest(
       {
         ...simExp.data!.civilizationState,
-        villagers: [],
-        bronzeVillagers: [],
+        villagers: (simExp.data!.civilizationState.villagers ?? []).filter((v) => v.era === 'IRON_AGE'),
       },
       simExp.data!.economy
     );
     const remDwelling = await removeBuildingClient({ buildingInstanceId: dwellingInst.id });
     assert.equal(remDwelling.success, false);
-    assert.equal(remDwelling.errorCode, 'CIV_IRON_HALL_HAS_VILLAGERS');
+    assert.equal(remDwelling.errorCode, 'CIV_DWELLING_HAS_VILLAGERS');
 
     // Also verify invalid advanceEraClient target rejected cleanly
     const simAdv = await advanceEraClient({ fromEra: 'IRON_AGE', targetEra: 'MEDIEVAL' });

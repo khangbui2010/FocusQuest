@@ -1656,8 +1656,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
               const totalCrew = getTotalVillagerCount(
                 effectiveCivState?.villagers,
                 effectiveCivState?.founderRole,
-                effectiveCivState?.bronzeVillagers,
-                effectiveCivState?.ironVillagers,
                 effectiveCivState?.founderRetired
               );
               const fifoActive = assignJobsWithSchedule(jobs, totalCrew, {
@@ -1676,8 +1674,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
             const totalCrew = getTotalVillagerCount(
               effectiveCivState?.villagers,
               effectiveCivState?.founderRole,
-              effectiveCivState?.bronzeVillagers,
-              effectiveCivState?.ironVillagers,
               effectiveCivState?.founderRetired
             );
             const baseIds = autoAssignJobs

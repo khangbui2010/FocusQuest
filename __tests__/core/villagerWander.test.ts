@@ -32,6 +32,7 @@ function makeSampleVillagers(count: number): Villager[] {
   const roles = ['elder', 'crafter', 'woodworker'] as const;
   return Array.from({ length: count }, (_, idx) => ({
     id: `vil-${idx + 1}`,
+    era: 'STONE_AGE',
     role: roles[idx % roles.length],
     recruitedAt: 1000 + idx * 100,
   }));
@@ -310,8 +311,8 @@ test('Villager Wander Engine (V3): getSpawnCell & syncWanderStates spawn new vil
   assert.ok(secondSpawn && world1.walkableSet.has(coordKey(secondSpawn)));
 
   // Simulate two existing villagers that wandered elsewhere
-  const v1: Villager = { id: 'vil-1', role: 'elder', recruitedAt: 100 };
-  const v2: Villager = { id: 'vil-2', role: 'crafter', recruitedAt: 200 };
+  const v1: Villager = { id: 'vil-1', era: 'STONE_AGE', role: 'elder', recruitedAt: 100 };
+  const v2: Villager = { id: 'vil-2', era: 'STONE_AGE', role: 'crafter', recruitedAt: 200 };
   const existingMoved = [
     {
       villagerId: 'vil-1',
@@ -346,7 +347,7 @@ test('Villager Wander Engine (V3): getSpawnCell & syncWanderStates spawn new vil
   map.placeBuilding(campfireOnV1.id, campfireOnV1.position, { width: 1, height: 1 });
   const world2 = buildWanderWorld(map, [cave, campfireOnV1]);
 
-  const v3: Villager = { id: 'vil-3', role: 'woodworker', recruitedAt: 300 };
+  const v3: Villager = { id: 'vil-3', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 300 };
   const synced = syncWanderStates(existingMoved, [v1, v2, v3], world2, false);
   assert.equal(synced.length, 3);
 
@@ -387,7 +388,7 @@ test('Villager Wander Engine (V3): pure static checks — zero Date.now(), zero 
   const path = await import('node:path');
   const { CURRENT_SCHEMA_VERSION } = await import('../../src/storage/migrations/migrationRunner.ts');
 
-  assert.equal(CURRENT_SCHEMA_VERSION, 9);
+  assert.equal(CURRENT_SCHEMA_VERSION, 10);
 
   const stripComments = (src: string) =>
     src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');

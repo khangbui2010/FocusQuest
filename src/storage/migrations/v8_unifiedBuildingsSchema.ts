@@ -33,18 +33,17 @@ import {
   isEraUnlocked,
 } from '../../core/civilization/buildingTypes.ts';
 import {
-  BronzeVillager,
-  IronVillager,
   Villager,
 } from '../../core/civilization/villager.ts';
 import {
   ConstructionJob,
   assignJobsFifo,
   getEffectiveMaxActiveJobs,
-  getTotalVillagerCount,
 } from '../../core/civilization/jobs.ts';
 import {
   CivilizationState,
+  PreV10CivilizationState,
+  PreV10LegacyVillager,
   createInitialCivilizationState,
   isValidEra,
 } from '../../core/civilization/civilizationState.ts';
@@ -170,7 +169,7 @@ export const v8_unifiedBuildingsSchema: Migration = {
     ]);
 
     let refundTotal = 0;
-    let nextCiv: CivilizationState;
+    let nextCiv: PreV10CivilizationState;
 
     const rawObj =
       rawCiv && typeof rawCiv === 'object' && !Array.isArray(rawCiv)
@@ -195,34 +194,34 @@ export const v8_unifiedBuildingsSchema: Migration = {
     if (rawObj && baseGridMap && Array.isArray(rawObj.buildings)) {
       const era: CivilizationEra = isValidEra(rawObj.era) ? rawObj.era : 'STONE_AGE';
 
-      const safeVillagers: Villager[] = Array.isArray(rawObj.villagers)
+      const safeVillagers: PreV10LegacyVillager[] = Array.isArray(rawObj.villagers)
         ? rawObj.villagers.filter(
-            (v): v is Villager =>
+            (v): v is PreV10LegacyVillager =>
               Boolean(v) &&
               typeof v === 'object' &&
-              typeof (v as Villager).id === 'string' &&
-              isVillagerRole((v as Villager).role) &&
-              typeof (v as Villager).recruitedAt === 'number'
+              typeof (v as PreV10LegacyVillager).id === 'string' &&
+              isVillagerRole((v as PreV10LegacyVillager).role) &&
+              typeof (v as PreV10LegacyVillager).recruitedAt === 'number'
           )
         : [];
-      const safeBronzeVillagers: BronzeVillager[] = Array.isArray(rawObj.bronzeVillagers)
+      const safeBronzeVillagers: PreV10LegacyVillager[] = Array.isArray(rawObj.bronzeVillagers)
         ? rawObj.bronzeVillagers.filter(
-            (v): v is BronzeVillager =>
+            (v): v is PreV10LegacyVillager =>
               Boolean(v) &&
               typeof v === 'object' &&
-              typeof (v as BronzeVillager).id === 'string' &&
-              isBronzeVillagerRole((v as BronzeVillager).role) &&
-              typeof (v as BronzeVillager).recruitedAt === 'number'
+              typeof (v as PreV10LegacyVillager).id === 'string' &&
+              isBronzeVillagerRole((v as PreV10LegacyVillager).role) &&
+              typeof (v as PreV10LegacyVillager).recruitedAt === 'number'
           )
         : [];
-      const safeIronVillagers: IronVillager[] = Array.isArray(rawObj.ironVillagers)
+      const safeIronVillagers: PreV10LegacyVillager[] = Array.isArray(rawObj.ironVillagers)
         ? rawObj.ironVillagers.filter(
-            (v): v is IronVillager =>
+            (v): v is PreV10LegacyVillager =>
               Boolean(v) &&
               typeof v === 'object' &&
-              typeof (v as IronVillager).id === 'string' &&
-              isIronVillagerRole((v as IronVillager).role) &&
-              typeof (v as IronVillager).recruitedAt === 'number'
+              typeof (v as PreV10LegacyVillager).id === 'string' &&
+              isIronVillagerRole((v as PreV10LegacyVillager).role) &&
+              typeof (v as PreV10LegacyVillager).recruitedAt === 'number'
           )
         : [];
       const safeFounderRole = isVillagerRole(rawObj.founderRole) ? rawObj.founderRole : null;
@@ -577,12 +576,11 @@ export const v8_unifiedBuildingsSchema: Migration = {
       const finalBronzeVillagers = safeBronzeVillagers.slice(0, bronzeCap);
       const finalIronVillagers = safeIronVillagers.slice(0, ironCap);
 
-      const totalCrew = getTotalVillagerCount(
-        finalVillagers,
-        safeFounderRole,
-        finalBronzeVillagers,
-        finalIronVillagers
-      );
+      const totalCrew =
+        finalVillagers.length +
+        finalBronzeVillagers.length +
+        finalIronVillagers.length +
+        (safeFounderRole ? 1 : 0);
       const scheduledJobs = assignJobsFifo(
         remappedJobs,
         totalCrew,
@@ -610,6 +608,8 @@ export const v8_unifiedBuildingsSchema: Migration = {
     } else {
       nextCiv = {
         ...createInitialCivilizationState(),
+        bronzeVillagers: [],
+        ironVillagers: [],
         schemaVersion: 3,
       };
     }
@@ -634,11 +634,34 @@ export const v8_unifiedBuildingsSchema: Migration = {
       rawStats && typeof rawStats === 'object' && !Array.isArray(rawStats) ? rawStats : {};
     const quests = sanitizeQuestState(rawQuests, nowMs);
     const baseAwards = sanitizeAwardState(rawAwards);
+    const civForAwards: CivilizationState = {
+      schemaVersion: nextCiv.schemaVersion,
+      era: nextCiv.era,
+      grid: nextCiv.grid,
+      buildings: nextCiv.buildings,
+      villagers: [
+        ...(nextCiv.villagers ?? []).map((v): Villager => ({ ...v, era: v.era ?? 'STONE_AGE' })),
+        ...(nextCiv.bronzeVillagers ?? []).map((v): Villager => ({ ...v, era: 'BRONZE_AGE' })),
+        ...(nextCiv.ironVillagers ?? []).map((v): Villager => ({ ...v, era: 'IRON_AGE' })),
+      ],
+      jobs: nextCiv.jobs,
+      founderRole: nextCiv.founderRole,
+      founderRetired: nextCiv.founderRetired,
+      founderLifecycle: nextCiv.founderLifecycle,
+      recruitedHistory: {
+        STONE_AGE: nextCiv.villagers?.length ?? 0,
+        BRONZE_AGE: nextCiv.bronzeVillagers?.length ?? 0,
+        IRON_AGE: nextCiv.ironVillagers?.length ?? 0,
+      },
+      eraAdvancedAtMinutes: nextCiv.eraAdvancedAtMinutes,
+      recentRetirements: nextCiv.recentRetirements,
+      lastUpdated: nextCiv.lastUpdated,
+    };
     const backfill = backfillAwardsFromHistory(baseAwards, {
       economy: economyForBackfill,
       dailyStats,
       quests,
-      civilization: nextCiv,
+      civilization: civForAwards,
       todayDateKey: getLocalDateKey(nowMs),
       nowMs,
     });

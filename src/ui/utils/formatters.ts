@@ -135,13 +135,14 @@ export interface CompactNumberOptions {
 }
 
 const COMPACT_TIERS = [
+  { divisor: 1_000_000_000_000, suffix: 'T' },
   { divisor: 1_000_000_000, suffix: 'B' },
   { divisor: 1_000_000, suffix: 'M' },
   { divisor: 1_000, suffix: 'K' },
 ] as const;
 
 /**
- * Pure compact number formatter (`K`, `M`, `B`) for large UI coin balances & prices.
+ * Pure compact number formatter (`K`, `M`, `B`, `T`) for large UI coin balances & prices.
  * Preserves full numeric precision below `threshold` (default `10,000`) using `formatRewardAmount`.
  * Rolls boundary rounding up cleanly (e.g. `999,999` with `maxDecimals=1` -> `1M`, never `1000K`).
  */

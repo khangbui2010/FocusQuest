@@ -2,19 +2,25 @@ import { Migration } from './types.ts';
 import { IStorageAdapter } from '../storageInterface.ts';
 import { STORAGE_KEYS } from '../storageKeys.ts';
 import {
-  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
+  PreV10CivilizationState,
+  PreV10LegacyVillager,
   createInitialCivilizationState,
   isValidEra,
-  sanitizeCivilizationState,
+  sanitizePreV10CivilizationState,
 } from '../../core/civilization/civilizationState.ts';
+import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import {
-  BronzeVillager,
-  IronVillager,
-  RecruitedHistory,
+  STAGGERED_GRACE_BASE_MINUTES,
+  STAGGERED_GRACE_READVANCE_CAP_MINUTES,
+  STAGGERED_GRACE_STEP_MINUTES,
+} from '../../core/civilization/constants.ts';
+import {
+  FOUNDER_VILLAGER_ID,
   Villager,
   VillagerLifecycleTimestamps,
-  assignStaggeredGraceOnEraAdvance,
+  normalizeCompletedFocusMinutes,
+  normalizeRecruitedHistory,
 } from '../../core/civilization/villager.ts';
 import { calculateCompletedLifetimeFocusMinutes } from '../../core/stats/statsAggregator.ts';
 import { DailyStatRecord } from '../../types/storageSchema.ts';
@@ -48,6 +54,145 @@ function normalizeVillagerListLifecycle<T extends VillagerLifecycleTimestamps>(
   }));
 }
 
+function assignPreV10StaggeredGraceOnEraAdvance(
+  state: PreV10CivilizationState,
+  targetEra: CivilizationEra,
+  completedFocusMinutes: number
+): PreV10CivilizationState {
+  const nowMinutes = normalizeCompletedFocusMinutes(completedFocusMinutes);
+
+  interface PriorRef {
+    readonly bucket: 'stone' | 'bronze' | 'founder';
+    readonly index: number;
+    readonly id: string;
+    readonly sortMinutes: number;
+    readonly recruitedAt: number;
+    readonly graceStartedAtFocusMinutes: number | null;
+    readonly retiresAtFocusMinutes: number | null;
+  }
+
+  const priorRefs: PriorRef[] = [];
+  const stoneList = Array.isArray(state.villagers) ? state.villagers : [];
+  const bronzeList = Array.isArray(state.bronzeVillagers) ? state.bronzeVillagers : [];
+
+  if (targetEra === 'BRONZE_AGE' || targetEra === 'IRON_AGE') {
+    stoneList.forEach((v, idx) => {
+      priorRefs.push({
+        bucket: 'stone',
+        index: idx,
+        id: v.id,
+        sortMinutes: v.recruitedAtFocusMinutes ?? v.recruitedAt ?? 0,
+        recruitedAt: v.recruitedAt ?? 0,
+        graceStartedAtFocusMinutes: v.graceStartedAtFocusMinutes ?? null,
+        retiresAtFocusMinutes: v.retiresAtFocusMinutes ?? null,
+      });
+    });
+  }
+
+  if (targetEra === 'IRON_AGE') {
+    bronzeList.forEach((v, idx) => {
+      priorRefs.push({
+        bucket: 'bronze',
+        index: idx,
+        id: v.id,
+        sortMinutes: v.recruitedAtFocusMinutes ?? v.recruitedAt ?? 0,
+        recruitedAt: v.recruitedAt ?? 0,
+        graceStartedAtFocusMinutes: v.graceStartedAtFocusMinutes ?? null,
+        retiresAtFocusMinutes: v.retiresAtFocusMinutes ?? null,
+      });
+    });
+  }
+
+  if (targetEra !== 'STONE_AGE' && !state.founderRetired && state.founderRole && isVillagerRole(state.founderRole)) {
+    priorRefs.push({
+      bucket: 'founder',
+      index: -1,
+      id: FOUNDER_VILLAGER_ID,
+      sortMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+      recruitedAt: 0,
+      graceStartedAtFocusMinutes: state.founderLifecycle?.graceStartedAtFocusMinutes ?? null,
+      retiresAtFocusMinutes: state.founderLifecycle?.retiresAtFocusMinutes ?? null,
+    });
+  }
+
+  priorRefs.sort((a, b) => {
+    const aFounder = a.bucket === 'founder';
+    const bFounder = b.bucket === 'founder';
+    if (aFounder !== bFounder) {
+      return aFounder ? 1 : -1;
+    }
+    if (a.sortMinutes !== b.sortMinutes) {
+      return a.sortMinutes - b.sortMinutes;
+    }
+    if (a.recruitedAt !== b.recruitedAt) {
+      return a.recruitedAt - b.recruitedAt;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  const nextStone: PreV10LegacyVillager[] = stoneList.map((v) => ({ ...v }));
+  const nextBronze: PreV10LegacyVillager[] = bronzeList.map((v) => ({ ...v }));
+  let nextFounderLifecycle = state.founderLifecycle ? { ...state.founderLifecycle } : null;
+
+  priorRefs.forEach((entry, sortedIdx) => {
+    const grace =
+      STAGGERED_GRACE_BASE_MINUTES + Math.min(10, sortedIdx) * STAGGERED_GRACE_STEP_MINUTES;
+    const targetRetire = nowMinutes + grace;
+    const nextGraceStart =
+      entry.graceStartedAtFocusMinutes !== null && entry.graceStartedAtFocusMinutes !== undefined
+        ? entry.graceStartedAtFocusMinutes
+        : nowMinutes;
+    const nextRetireAt =
+      entry.graceStartedAtFocusMinutes !== null && entry.graceStartedAtFocusMinutes !== undefined
+        ? Math.min(
+            entry.retiresAtFocusMinutes ?? targetRetire,
+            nowMinutes + Math.min(STAGGERED_GRACE_READVANCE_CAP_MINUTES, grace)
+          )
+        : targetRetire;
+
+    if (entry.bucket === 'founder') {
+      nextFounderLifecycle = {
+        recruitedAtFocusMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+        graceStartedAtFocusMinutes: nextGraceStart,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    } else if (entry.bucket === 'stone' && entry.index >= 0 && entry.index < nextStone.length) {
+      nextStone[entry.index] = {
+        ...nextStone[entry.index],
+        graceStartedAtFocusMinutes: nextGraceStart,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    } else if (entry.bucket === 'bronze' && entry.index >= 0 && entry.index < nextBronze.length) {
+      nextBronze[entry.index] = {
+        ...nextBronze[entry.index],
+        graceStartedAtFocusMinutes: nextGraceStart,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    }
+  });
+
+  const existingStoneHistory = state.recruitedHistory?.stone ?? 0;
+  const existingBronzeHistory = state.recruitedHistory?.bronze ?? 0;
+  const existingIronHistory = state.recruitedHistory?.iron ?? 0;
+
+  return {
+    ...state,
+    villagers: nextStone,
+    bronzeVillagers: nextBronze,
+    founderRetired: Boolean(state.founderRetired),
+    founderLifecycle: nextFounderLifecycle,
+    recruitedHistory: {
+      stone: Math.max(existingStoneHistory, nextStone.length),
+      bronze: Math.max(existingBronzeHistory, nextBronze.length),
+      iron: Math.max(existingIronHistory, Array.isArray(state.ironVillagers) ? state.ironVillagers.length : 0),
+    },
+    eraAdvancedAtMinutes: {
+      ...(state.eraAdvancedAtMinutes ?? {}),
+      [targetEra]: nowMinutes,
+    },
+  };
+}
+
 export const v9_eraLifecycleSchema: Migration = {
   version: 9,
   description: 'ERA-4b Villager Lifecycle, Era-matched placement & pacing retune',
@@ -75,10 +220,9 @@ export const v9_eraLifecycleSchema: Migration = {
       Math.floor(calculateCompletedLifetimeFocusMinutes(dailyStats))
     );
 
-    const sanitizedCiv = sanitizeCivilizationState(rawCiv);
-    const hasRawCiv = rawCiv !== undefined && rawCiv !== null;
-    let nextCiv: CivilizationState;
-    let shouldWriteCiv = false;
+    const sanitizedCiv = sanitizePreV10CivilizationState(rawCiv);
+    let nextCiv: PreV10CivilizationState;
+    const shouldWriteCiv = true;
 
     if (sanitizedCiv) {
       const era = isValidEra(sanitizedCiv.era) ? sanitizedCiv.era : 'STONE_AGE';
@@ -106,28 +250,22 @@ export const v9_eraLifecycleSchema: Migration = {
           }
         : null;
 
-      const recruitedHistory: RecruitedHistory = {
+      const recruitedHistory = {
         stone: Math.max(sanitizedCiv.recruitedHistory?.stone ?? 0, stoneRaw.length),
         bronze: Math.max(sanitizedCiv.recruitedHistory?.bronze ?? 0, bronzeRaw.length),
         iron: Math.max(sanitizedCiv.recruitedHistory?.iron ?? 0, ironRaw.length),
       };
 
-      const normalizedStone: readonly Villager[] = normalizeVillagerListLifecycle(
-        stoneRaw,
-        era === 'STONE_AGE'
-      );
-      const normalizedBronze: readonly BronzeVillager[] = normalizeVillagerListLifecycle(
+      const normalizedStone = normalizeVillagerListLifecycle(stoneRaw, era === 'STONE_AGE');
+      const normalizedBronze = normalizeVillagerListLifecycle(
         bronzeRaw,
         era === 'STONE_AGE' || era === 'BRONZE_AGE'
       );
-      const normalizedIron: readonly IronVillager[] = normalizeVillagerListLifecycle(
-        ironRaw,
-        true
-      );
+      const normalizedIron = normalizeVillagerListLifecycle(ironRaw, true);
 
-      const baseNormalized: CivilizationState = {
+      const baseNormalized: PreV10CivilizationState = {
         ...sanitizedCiv,
-        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        schemaVersion: 4,
         era,
         villagers: normalizedStone,
         bronzeVillagers: normalizedBronze,
@@ -150,7 +288,6 @@ export const v9_eraLifecycleSchema: Migration = {
       };
 
       if (era !== 'STONE_AGE') {
-        // Assign staggered grace to all active prior-Era villagers + active Founder if any lack grace yet
         const hasMissingPriorGrace =
           normalizedStone.some((v) => v.graceStartedAtFocusMinutes == null) ||
           (era === 'IRON_AGE' &&
@@ -163,7 +300,7 @@ export const v9_eraLifecycleSchema: Migration = {
           );
 
         if (hasMissingPriorGrace) {
-          nextCiv = assignStaggeredGraceOnEraAdvance(baseNormalized, era, completedFocusMinutes);
+          nextCiv = assignPreV10StaggeredGraceOnEraAdvance(baseNormalized, era, completedFocusMinutes);
         } else {
           nextCiv = {
             ...baseNormalized,
@@ -176,13 +313,15 @@ export const v9_eraLifecycleSchema: Migration = {
       } else {
         nextCiv = baseNormalized;
       }
-      shouldWriteCiv = true;
-    } else if (hasRawCiv) {
-      nextCiv = createInitialCivilizationState();
-      shouldWriteCiv = true;
     } else {
-      nextCiv = createInitialCivilizationState();
-      shouldWriteCiv = true;
+      const initial = createInitialCivilizationState();
+      nextCiv = {
+        ...initial,
+        schemaVersion: 4,
+        bronzeVillagers: [],
+        ironVillagers: [],
+        recruitedHistory: { stone: 0, bronze: 0, iron: 0 },
+      };
     }
 
     const totalXP =
@@ -203,11 +342,30 @@ export const v9_eraLifecycleSchema: Migration = {
 
     const quests = sanitizeQuestState(rawQuests, nowMs);
     const baseAwards = sanitizeAwardState(rawAwards);
+    const civForAwards: CivilizationState = {
+      schemaVersion: nextCiv.schemaVersion,
+      era: nextCiv.era,
+      grid: nextCiv.grid,
+      buildings: nextCiv.buildings,
+      villagers: [
+        ...(nextCiv.villagers ?? []).map((v): Villager => ({ ...v, era: v.era ?? 'STONE_AGE' })),
+        ...(nextCiv.bronzeVillagers ?? []).map((v): Villager => ({ ...v, era: 'BRONZE_AGE' })),
+        ...(nextCiv.ironVillagers ?? []).map((v): Villager => ({ ...v, era: 'IRON_AGE' })),
+      ],
+      jobs: nextCiv.jobs,
+      founderRole: nextCiv.founderRole,
+      founderRetired: nextCiv.founderRetired,
+      founderLifecycle: nextCiv.founderLifecycle,
+      recruitedHistory: normalizeRecruitedHistory(nextCiv.recruitedHistory),
+      eraAdvancedAtMinutes: nextCiv.eraAdvancedAtMinutes,
+      recentRetirements: nextCiv.recentRetirements,
+      lastUpdated: nextCiv.lastUpdated,
+    };
     const backfill = backfillAwardsFromHistory(baseAwards, {
       economy: economyForBackfill,
       dailyStats,
       quests,
-      civilization: nextCiv,
+      civilization: civForAwards,
       todayDateKey: getLocalDateKey(nowMs),
       nowMs,
     });

@@ -18,11 +18,7 @@ import {
   EXPAND_JOB_SPEC,
   getTotalVillagerCount,
 } from '../../../core/civilization/jobs.ts';
-import {
-  BronzeVillager,
-  IronVillager,
-  Villager,
-} from '../../../core/civilization/villager.ts';
+import { Villager } from '../../../core/civilization/villager.ts';
 import { applyDurationDiscount } from '../../../core/civilization/villagerBuffs.ts';
 import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon, VillagerRole } from './spriteRegistry.ts';
@@ -39,8 +35,6 @@ export interface LandExpansionModalProps {
   currentEra?: CivilizationEra;
   buildings?: readonly BuildingInstance[];
   villagers?: readonly Villager[];
-  bronzeVillagers?: readonly BronzeVillager[];
-  ironVillagers?: readonly IronVillager[];
   founderRole?: VillagerRole | null;
   founderRetired?: boolean | null;
   onConfirm: (origin: GridCoordinate) => Promise<void>;
@@ -57,8 +51,6 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   currentEra = 'STONE_AGE',
   buildings = [],
   villagers = [],
-  bronzeVillagers = [],
-  ironVillagers = [],
   founderRole = null,
   founderRetired = false,
   onConfirm,
@@ -73,8 +65,6 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
     era: currentEra,
     buildings,
     villagers,
-    bronzeVillagers,
-    ironVillagers,
     jobs: [],
     founderRole,
     founderRetired: Boolean(founderRetired),
@@ -82,8 +72,6 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
-    bronzeVillagers,
-    ironVillagers,
     Boolean(founderRetired)
   );
   const evaluation = evaluateExpansion({

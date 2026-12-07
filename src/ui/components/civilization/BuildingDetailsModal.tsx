@@ -67,22 +67,18 @@ import {
   getUpgradeJobsForBuilding,
 } from '../../../core/civilization/jobs.ts';
 import {
-  BronzeVillager,
   FOUNDER_VILLAGER_ID,
-  IronVillager,
   LEGACY_BRONZE_LONGHOUSE_ID,
   LEGACY_IRON_HALL_ID,
   RecruitedHistory,
   VILLAGE_DWELLING_DEFINITION_ID,
   Villager,
   VillagerLifecycleTimestamps,
-  evaluateBronzeRecruitment,
-  evaluateIronRecruitment,
-  evaluateRecruitment,
-  getBronzeVillagerCapacity,
+  evaluateVillagerRecruitmentForEra,
   getEffectiveVillagersForDisplay,
-  getIronVillagerCapacity,
-  getVillagerCapacity,
+  getVillagerCapacityForEra,
+  getVillagersForEra,
+  normalizeRecruitedHistory,
 } from '../../../core/civilization/villager.ts';
 import { renderBuildingIcon } from './BuildingCatalogPanel.tsx';
 import {
@@ -134,8 +130,6 @@ export interface BuildingDetailsModalProps {
   onCancelJob?: (jobId: string) => Promise<void>;
   jobs?: readonly ConstructionJob[];
   villagers?: readonly Villager[];
-  bronzeVillagers?: readonly BronzeVillager[];
-  ironVillagers?: readonly IronVillager[];
   founderRole?: VillagerRole | null;
   founderRetired?: boolean | null;
   founderLifecycle?: VillagerLifecycleTimestamps | null;
@@ -161,8 +155,6 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   onCancelJob,
   jobs = [],
   villagers = [],
-  bronzeVillagers = [],
-  ironVillagers = [],
   founderRole = null,
   founderRetired = false,
   founderLifecycle = null,
@@ -189,7 +181,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const [selectedBronzeRole, setSelectedBronzeRole] = useState<BronzeVillagerRole>('smith');
   const [selectedIronRole, setSelectedIronRole] = useState<IronVillagerRole>('metallurgist');
   const [isRecruitInFlight, setIsRecruitInFlight] = useState(false);
-  const [previewBandId, setPreviewBandId] = useState<'STONE' | 'BRONZE' | 'IRON' | null>(null);
+  const [previewBandId, setPreviewBandId] = useState<string | null>(null);
   const recruitLockRef = useRef<boolean>(false);
 
   useEffect(() => {
@@ -254,8 +246,6 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     era: currentEra,
     buildings: effectiveBuildings,
     villagers,
-    bronzeVillagers,
-    ironVillagers,
     jobs,
     founderRole,
     founderRetired: Boolean(founderRetired),
@@ -263,15 +253,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const buffSummary = getVillagerBuffSummary(
     villagers,
     founderRole,
-    bronzeVillagers,
-    ironVillagers,
     Boolean(founderRetired)
   );
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
-    bronzeVillagers,
-    ironVillagers,
     Boolean(founderRetired)
   );
   const upgradeEval = evaluateBuildingUpgrade({
@@ -302,12 +288,15 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const isIronHall = isUnifiedDwelling || def?.id === LEGACY_IRON_HALL_ID;
   const isLegacyLonghouse = def?.id === LEGACY_BRONZE_LONGHOUSE_ID;
   const isLegacyIronHall = def?.id === LEGACY_IRON_HALL_ID;
-  const longhouseSlots = isLonghouse ? getBronzeVillagerCapacity(building) : 0;
-  const ironHallSlots = isIronHall ? getIronVillagerCapacity(building) : 0;
-  const caveCapacity = isCave ? getVillagerCapacity(building) : 0;
-  const currentVillagerCount = villagers.length;
-  const currentBronzeCount = bronzeVillagers.length;
-  const currentIronCount = ironVillagers.length;
+  const longhouseSlots = isLonghouse ? getVillagerCapacityForEra(building, 'BRONZE_AGE') : 0;
+  const ironHallSlots = isIronHall ? getVillagerCapacityForEra(building, 'IRON_AGE') : 0;
+  const caveCapacity = isCave ? getVillagerCapacityForEra(building, 'STONE_AGE') : 0;
+  const stoneVillagers = getVillagersForEra(villagers, 'STONE_AGE');
+  const bronzeVillagersForEra = getVillagersForEra(villagers, 'BRONZE_AGE');
+  const ironVillagersForEra = getVillagersForEra(villagers, 'IRON_AGE');
+  const currentVillagerCount = stoneVillagers.length;
+  const currentBronzeCount = bronzeVillagersForEra.length;
+  const currentIronCount = ironVillagersForEra.length;
   const isUpgradeBusy = isSubmitting || inFlightBuildingId === building.id;
   const isCancellingAnyJob = cancellingJobId !== null;
   const isAnyBusy = isUpgradeBusy || isRecruitInFlight || isCancellingAnyJob;
@@ -340,8 +329,6 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       ? getEffectiveVillagersForDisplay(
           villagers,
           founderRole,
-          bronzeVillagers,
-          ironVillagers,
           founderRetired,
           founderLifecycle
         ).filter(
@@ -355,41 +342,46 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     !placeJob &&
     (elderResidents.length > 0 || (Boolean(founderRetired) && Boolean(founderRole)));
 
+  const normalizedHistory = normalizeRecruitedHistory(recruitedHistory);
   const recruitEval = isCave
-    ? evaluateRecruitment({
-        caveBuilding: placeJob ? undefined : building,
+    ? evaluateVillagerRecruitmentForEra({
+        dwellingBuilding: placeJob ? undefined : building,
         villagers,
         founderRole,
         founderRetired: Boolean(founderRetired),
         playerCoins,
         role: selectedRole,
-        era: currentEra,
+        currentEra,
         recruitDiscountRate: effectSummary.recruitCostDiscount,
-        lifetimeRecruitedCount: recruitedHistory?.stone,
+        lifetimeRecruitedCount: normalizedHistory.STONE_AGE,
       })
     : null;
   const bronzeRecruitEval = isLonghouse
-    ? evaluateBronzeRecruitment({
-        longhouseBuilding:
+    ? evaluateVillagerRecruitmentForEra({
+        dwellingBuilding:
           placeJob || (isUnifiedDwelling && building.level < 6) ? undefined : building,
-        bronzeVillagers,
+        villagers,
+        founderRole,
+        founderRetired: Boolean(founderRetired),
         playerCoins,
         role: selectedBronzeRole,
-        era: currentEra,
+        currentEra,
         recruitDiscountRate: effectSummary.recruitCostDiscount,
-        lifetimeRecruitedCount: recruitedHistory?.bronze,
+        lifetimeRecruitedCount: normalizedHistory.BRONZE_AGE,
       })
     : null;
   const ironRecruitEval = isIronHall
-    ? evaluateIronRecruitment({
-        ironHallBuilding:
+    ? evaluateVillagerRecruitmentForEra({
+        dwellingBuilding:
           placeJob || (isUnifiedDwelling && building.level < 11) ? undefined : building,
-        ironVillagers,
+        villagers,
+        founderRole,
+        founderRetired: Boolean(founderRetired),
         playerCoins,
         role: selectedIronRole,
-        era: currentEra,
+        currentEra,
         recruitDiscountRate: effectSummary.recruitCostDiscount,
-        lifetimeRecruitedCount: recruitedHistory?.iron,
+        lifetimeRecruitedCount: normalizedHistory.IRON_AGE,
       })
     : null;
   const selectedBronzeRoleLabel = getLocalizedVillagerRoleName(locale, selectedBronzeRole);
@@ -623,12 +615,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   const selectedId = previewBandId ?? activeSkinBand?.bandId ?? def.skinBands![0].bandId;
                   const isSelected = selectedId === band.bandId;
                   const isCurrent = activeSkinBand?.bandId === band.bandId;
-                  const bandEra =
-                    band.bandId === 'STONE'
-                      ? 'STONE_AGE'
-                      : band.bandId === 'BRONZE'
-                      ? 'BRONZE_AGE'
-                      : 'IRON_AGE';
+                  const bandEra = band.era;
                   return (
                     <button
                       key={band.bandId}
@@ -1100,7 +1087,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <div className="min-w-0 text-[10px]">
-                  {recruitEval.reason === 'CIV_STONE_VILLAGER_ERA_LOCKED' ? (
+                  {recruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED' ? (
                     <span
                       data-testid="recruit-stone-era-locked-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
@@ -1169,7 +1156,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   <span>
                     {isRecruitInFlight
                       ? t('civ.details.recruitingBtn')
-                      : recruitEval.reason === 'CIV_STONE_VILLAGER_ERA_LOCKED'
+                      : recruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED'
                       ? t('civ.details.stoneEraLockedBtn')
                       : recruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED'
                       ? t('civ.details.recruitFullBtn')
@@ -1487,21 +1474,21 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <div className="min-w-0 text-[10px]">
-                  {bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ERA_LOCKED' ? (
+                  {bronzeRecruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED' ? (
                     <span
                       data-testid="recruit-era-locked-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
                     >
                       {t('civ.details.longhouseEraLockedHint')}
                     </span>
-                  ) : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED' ? (
+                  ) : bronzeRecruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED' ? (
                     <span
                       data-testid="recruit-capacity-full-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
                     >
                       {t('civ.details.longhouseRecruitFullHint')}
                     </span>
-                  ) : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED' ? (
+                  ) : bronzeRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED' ? (
                     <span
                       data-testid="recruit-role-cap-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
@@ -1565,11 +1552,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   <span>
                     {isRecruitInFlight
                       ? t('civ.details.recruitingBtn')
-                      : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ERA_LOCKED'
+                      : bronzeRecruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED'
                       ? t('civ.details.bronzeEraLockedBtn')
-                      : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED'
+                      : bronzeRecruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED'
                       ? t('civ.details.recruitFullBtn')
-                      : bronzeRecruitEval.reason === 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED'
+                      : bronzeRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.bronzeRoleFullBtn')
                       : t('civ.details.recruitBtn', {
                           cost: formatCompactCoins(bronzeRecruitEval.cost),
@@ -1767,21 +1754,21 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <div className="min-w-0 text-[10px]">
-                  {ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ERA_LOCKED' ? (
+                  {ironRecruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED' ? (
                     <span
                       data-testid="recruit-era-locked-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
                     >
                       {t('civ.details.ironHallEraLockedHint')}
                     </span>
-                  ) : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_CAPACITY_REACHED' ? (
+                  ) : ironRecruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED' ? (
                     <span
                       data-testid="recruit-capacity-full-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
                     >
                       {t('civ.details.ironHallRecruitFullHint')}
                     </span>
-                  ) : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED' ? (
+                  ) : ironRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED' ? (
                     <span
                       data-testid="recruit-role-cap-hint"
                       className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
@@ -1845,11 +1832,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   <span>
                     {isRecruitInFlight
                       ? t('civ.details.recruitingBtn')
-                      : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ERA_LOCKED'
+                      : ironRecruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED'
                       ? t('civ.details.ironEraLockedBtn')
-                      : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_CAPACITY_REACHED'
+                      : ironRecruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED'
                       ? t('civ.details.recruitFullBtn')
-                      : ironRecruitEval.reason === 'CIV_IRON_VILLAGER_ROLE_CAP_REACHED'
+                      : ironRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.ironRoleFullBtn')
                       : t('civ.details.recruitBtn', {
                           cost: formatCompactCoins(ironRecruitEval.cost),
@@ -2253,9 +2240,13 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         >
                           {t('civ.details.upgradeCaveCapacityPreview', {
                             current: caveCapacity,
-                            next: getVillagerCapacity({
-                              level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
-                            }),
+                            next: getVillagerCapacityForEra(
+                              {
+                                level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
+                                definitionId: building.definitionId,
+                              },
+                              'STONE_AGE'
+                            ),
                           })}
                         </div>
                       )}
@@ -2269,10 +2260,13 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         >
                           {t('civ.details.upgradeLonghousePreview', {
                             current: longhouseSlots,
-                            next: getBronzeVillagerCapacity({
-                              level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
-                              definitionId: building.definitionId,
-                            }),
+                            next: getVillagerCapacityForEra(
+                              {
+                                level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
+                                definitionId: building.definitionId,
+                              },
+                              'BRONZE_AGE'
+                            ),
                           })}
                         </div>
                       )}
@@ -2285,10 +2279,13 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         >
                           {t('civ.details.upgradeIronHallPreview', {
                             current: ironHallSlots,
-                            next: getIronVillagerCapacity({
-                              level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
-                              definitionId: building.definitionId,
-                            }),
+                            next: getVillagerCapacityForEra(
+                              {
+                                level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
+                                definitionId: building.definitionId,
+                              },
+                              'IRON_AGE'
+                            ),
                           })}
                         </div>
                       )}

@@ -83,12 +83,6 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
   const villagers = Array.isArray(civilizationState?.villagers)
     ? civilizationState.villagers
     : [];
-  const bronzeVillagers = Array.isArray(civilizationState?.bronzeVillagers)
-    ? civilizationState.bronzeVillagers
-    : [];
-  const ironVillagers = Array.isArray(civilizationState?.ironVillagers)
-    ? civilizationState.ironVillagers
-    : [];
   const founderRole = civilizationState?.founderRole ?? null;
   const founderRetired = civilizationState?.founderRetired ?? false;
   const buildings = Array.isArray(civilizationState?.buildings)
@@ -97,8 +91,6 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
-    bronzeVillagers,
-    ironVillagers,
     founderRetired
   );
 
@@ -150,8 +142,6 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
         previewAssignedJobs,
         villagers,
         founderRole,
-        bronzeVillagers,
-        ironVillagers,
         maxActiveJobs,
         founderRetired
       ),
@@ -159,8 +149,6 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
       previewAssignedJobs,
       villagers,
       founderRole,
-      bronzeVillagers,
-      ironVillagers,
       maxActiveJobs,
       founderRetired,
     ]
@@ -268,6 +256,7 @@ export const FocusJobAssignmentCard: React.FC<FocusJobAssignmentCardProps> = ({
                   >
                     <VillagerSprite
                       role={villager.role}
+                      era={villager.era}
                       animation="idle"
                       scale={1}
                       reducedMotion

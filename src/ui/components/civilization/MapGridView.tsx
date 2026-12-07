@@ -435,16 +435,12 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       getEffectiveVillagersForDisplay(
         civilizationState.villagers ?? EMPTY_VILLAGERS,
         civilizationState.founderRole,
-        civilizationState.bronzeVillagers,
-        civilizationState.ironVillagers,
         civilizationState.founderRetired,
         civilizationState.founderLifecycle
       ),
     [
       civilizationState.villagers,
       civilizationState.founderRole,
-      civilizationState.bronzeVillagers,
-      civilizationState.ironVillagers,
       civilizationState.founderRetired,
       civilizationState.founderLifecycle,
     ]

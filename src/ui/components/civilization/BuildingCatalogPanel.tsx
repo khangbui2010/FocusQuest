@@ -47,8 +47,6 @@ import { LaneCapDetail, getCivilizationEffectSummary } from '../../../core/civil
 import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
 import { ConstructionJob, getEraMatchedPlaceJobSpec } from '../../../core/civilization/jobs.ts';
 import {
-  BronzeVillager,
-  IronVillager,
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
 } from '../../../core/civilization/villager.ts';
@@ -85,9 +83,7 @@ export interface BuildingCatalogPanelProps {
   currentEra?: CivilizationEra;
   placedBuildings?: readonly BuildingInstance[];
   placedJobs?: readonly ConstructionJob[];
-  villagers?: readonly { role: string }[];
-  bronzeVillagers?: readonly BronzeVillager[];
-  ironVillagers?: readonly IronVillager[];
+  villagers?: readonly { role: string; era?: CivilizationEra }[];
   founderRole?: string | null;
   founderRetired?: boolean | null;
   totalCrew?: number;
@@ -246,8 +242,6 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   placedBuildings = [],
   placedJobs = [],
   villagers = [],
-  bronzeVillagers = [],
-  ironVillagers = [],
   founderRole = null,
   founderRetired = false,
   totalCrew,
@@ -284,8 +278,6 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
     era: currentEra,
     buildings: placedBuildings,
     villagers: villagers as readonly Villager[],
-    bronzeVillagers,
-    ironVillagers,
     jobs: placedJobs,
     founderRole: founderRole as VillagerRole | null | undefined,
     founderRetired: Boolean(founderRetired),
@@ -405,8 +397,6 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               placedBuildings,
               jobs: placedJobs,
               villagers,
-              bronzeVillagers,
-              ironVillagers,
               founderRole,
               founderRetired: Boolean(founderRetired),
             });

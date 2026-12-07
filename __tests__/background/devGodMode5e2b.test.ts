@@ -324,7 +324,7 @@ test('5C-2c-3 Dev Tools: bronze_started preset & Web Preview Era switch override
   const preset = buildDevPresetState('bronze_started', 1_750_000_000_000);
   assert.strictEqual(preset.civ.era, 'BRONZE_AGE');
   assert.strictEqual(validateCivilizationState(preset.civ).isValid, true);
-  assert.strictEqual(preset.civ.bronzeVillagers?.length, 3);
+  assert.strictEqual((preset.civ.villagers ?? []).filter((v) => v.era === 'BRONZE_AGE').length, 3);
   assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'line_dwelling' && b.level >= 7));
   assert.ok(preset.civ.buildings.some((b) => b.definitionId === 'line_workshop'));
   assert.ok(preset.economy.focusCoins >= 3000);
@@ -356,7 +356,11 @@ test('5C-2c-3 Dev Tools: bronze_started preset & Web Preview Era switch override
     setFullState: () => {},
     getProfiles: () => [],
     setProfiles: () => {},
-    getCivState: () => ({ ...preset.civ, era: 'STONE_AGE', bronzeVillagers: [] }),
+    getCivState: () => ({
+      ...preset.civ,
+      era: 'STONE_AGE',
+      villagers: (preset.civ.villagers ?? []).filter((v) => v.era === 'STONE_AGE'),
+    }),
     setCivState: () => {},
     getQuestState: () => preset.questState,
     setQuestState: () => {},
@@ -422,13 +426,14 @@ test('ERA-4b Dev Tools: bronze_started/iron_started carry Elder Quarters grace, 
   let snap = applyBronze?.data as DevSnapshotData;
   assert.strictEqual(snap.civ.era, 'BRONZE_AGE');
   assert.strictEqual(snap.civ.founderRetired, false);
-  assert.ok((snap.civ.villagers?.length ?? 0) === 4);
-  assert.ok(snap.civ.villagers!.every((v) => typeof v.retiresAtFocusMinutes === 'number'));
+  const stoneBronzeVils = (snap.civ.villagers ?? []).filter((v) => v.era === 'STONE_AGE');
+  assert.strictEqual(stoneBronzeVils.length, 4);
+  assert.ok(stoneBronzeVils.every((v) => typeof v.retiresAtFocusMinutes === 'number'));
   assert.ok(
     snap.civ.founderLifecycle &&
       typeof snap.civ.founderLifecycle.retiresAtFocusMinutes === 'number' &&
       snap.civ.founderLifecycle.retiresAtFocusMinutes >
-        Math.max(...snap.civ.villagers!.map((v) => v.retiresAtFocusMinutes!))
+        Math.max(...stoneBronzeVils.map((v) => v.retiresAtFocusMinutes!))
   );
 
   // Add +240m completed Focus -> all 4 Stone villagers + Founder finish 60..140m remaining grace
@@ -438,9 +443,9 @@ test('ERA-4b Dev Tools: bronze_started/iron_started carry Elder Quarters grace, 
   });
   assert.strictEqual(retireRes?.success, true);
   snap = retireRes?.data as DevSnapshotData;
-  assert.strictEqual(snap.civ.villagers?.length ?? 0, 0);
+  assert.strictEqual((snap.civ.villagers ?? []).filter((v) => v.era === 'STONE_AGE').length, 0);
   assert.strictEqual(snap.civ.founderRetired, true);
-  assert.strictEqual(snap.civ.bronzeVillagers?.length, 3);
+  assert.strictEqual((snap.civ.villagers ?? []).filter((v) => v.era === 'BRONZE_AGE').length, 3);
   assert.ok((snap.civ.recentRetirements?.length ?? 0) === 5);
   assert.strictEqual(validateCivilizationState(snap.civ).isValid, true);
 
@@ -453,8 +458,9 @@ test('ERA-4b Dev Tools: bronze_started/iron_started carry Elder Quarters grace, 
   snap = applyIron?.data as DevSnapshotData;
   assert.strictEqual(snap.civ.era, 'IRON_AGE');
   assert.strictEqual(snap.civ.founderRetired, true);
-  assert.strictEqual(snap.civ.bronzeVillagers?.length, 3);
-  assert.ok(snap.civ.bronzeVillagers!.every((bv) => typeof bv.retiresAtFocusMinutes === 'number'));
+  const ironBronzeVils = (snap.civ.villagers ?? []).filter((v) => v.era === 'BRONZE_AGE');
+  assert.strictEqual(ironBronzeVils.length, 3);
+  assert.ok(ironBronzeVils.every((bv) => typeof bv.retiresAtFocusMinutes === 'number'));
 
   const placeIronProv = await devController.handleMessage({
     action: 'DEV_PLACE_FREE_BUILDING',

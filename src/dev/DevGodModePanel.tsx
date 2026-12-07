@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getAllBuildingDefinitions } from '../core/civilization/buildingCatalog.ts';
-import { getVillagerCapacity, findVillageCave } from '../core/civilization/villager.ts';
+import {
+  findDwellingForEra,
+  getVillagerCapacityForEra,
+  getVillagersForEra,
+} from '../core/civilization/villager.ts';
 import { formatRewardAmount } from '../ui/utils/formatters.ts';
 import {
   BRONZE_VILLAGER_ROLES,
@@ -295,16 +299,15 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
 
   const activeTimeSpeed: DevTimeSpeed = snapshot?.timeSpeed ?? 1;
   const eraEval = snapshot?.eraEvaluation;
-  const villagers = snapshot?.civ.villagers ?? [];
-  const bronzeVillagers = snapshot?.civ.bronzeVillagers ?? [];
-  const ironVillagers = snapshot?.civ.ironVillagers ?? [];
+  const allVillagers = snapshot?.civ.villagers ?? [];
+  const villagers = getVillagersForEra(allVillagers, 'STONE_AGE');
+  const bronzeVillagers = getVillagersForEra(allVillagers, 'BRONZE_AGE');
+  const ironVillagers = getVillagersForEra(allVillagers, 'IRON_AGE');
   const totalCrewCount =
-    villagers.length +
-    bronzeVillagers.length +
-    ironVillagers.length +
+    allVillagers.length +
     (snapshot?.civ.founderRole && !snapshot?.civ.founderRetired ? 1 : 0);
-  const cave = snapshot ? findVillageCave(snapshot.civ.buildings, snapshot.civ.jobs) : undefined;
-  const villagerCap = getVillagerCapacity(cave);
+  const cave = snapshot ? findDwellingForEra(snapshot.civ.buildings, 'STONE_AGE', snapshot.civ.jobs) : undefined;
+  const villagerCap = getVillagerCapacityForEra(cave, 'STONE_AGE');
   const allJobs = snapshot?.civ.jobs ?? [];
   const activeJobCount = allJobs.filter((j) => j.status === 'ACTIVE').length;
   const pendingJobCount = allJobs.filter((j) => j.status === 'PENDING').length;

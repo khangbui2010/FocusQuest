@@ -30,9 +30,8 @@ import {
   isVillagerRole,
 } from '../../src/ui/components/civilization/spriteRegistry.ts';
 import {
-  BronzeVillager,
   Villager,
-  applyBronzeRecruitment,
+  applyVillagerRecruitment,
   evaluateBronzeRecruitment,
   evaluateRecruitment,
   findBronzeLonghouse,
@@ -59,7 +58,6 @@ import { getCappedCivilizationCoinBonusRate } from '../../src/core/civilization/
 import { aggregateCoinBonus } from '../../src/core/economy/coinBonus.ts';
 import {
   createInitialCivilizationState,
-  sanitizeCivilizationState,
   validateCivilizationState,
 } from '../../src/core/civilization/civilizationState.ts';
 import { BuildingInstance } from '../../src/core/civilization/buildingTypes.ts';
@@ -73,6 +71,7 @@ function makeStoneVillagers(count: number): Villager[] {
   const roles = ['elder', 'crafter', 'woodworker'] as const;
   return Array.from({ length: count }, (_, i) => ({
     id: `sv_${i + 1}`,
+    era: 'STONE_AGE',
     role: roles[i % roles.length],
     recruitedAt: 1000 + i,
   }));
@@ -81,8 +80,8 @@ function makeStoneVillagers(count: number): Villager[] {
 function makeBronzeVillagers(
   spec: Partial<Record<(typeof BRONZE_VILLAGER_ROLES)[number], number>>,
   startTime = 5000
-): BronzeVillager[] {
-  const result: BronzeVillager[] = [];
+): Villager[] {
+  const result: Villager[] = [];
   let idx = 0;
   for (const role of BRONZE_VILLAGER_ROLES) {
     const count = spec[role] ?? 0;
@@ -90,6 +89,7 @@ function makeBronzeVillagers(
       idx += 1;
       result.push({
         id: `bv_${role}_${idx}`,
+        era: 'BRONZE_AGE',
         role,
         recruitedAt: startTime + idx,
       });
@@ -273,8 +273,13 @@ test('5C-2c-2 Bronze Recruitment: Longhouse capacity (2*Lv), cost curve [60..416
   assert.strictEqual(differentRoleAllowed.canRecruit, true);
 
   // Immutable applier
-  const baseList: readonly BronzeVillager[] = makeBronzeVillagers({ smith: 1 });
-  const nextList = applyBronzeRecruitment(baseList, { id: 'bv_new', role: 'merchant', recruitedAt: 9999 });
+  const baseList: readonly Villager[] = makeBronzeVillagers({ smith: 1 });
+  const nextList = applyVillagerRecruitment(baseList, {
+    id: 'bv_new',
+    era: 'BRONZE_AGE',
+    role: 'merchant',
+    recruitedAt: 9999,
+  });
   assert.strictEqual(baseList.length, 1);
   assert.strictEqual(nextList.length, 2);
 });
@@ -295,7 +300,7 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
 
   // Smith discount scaling 0..5 (caps at 4 => -20%)
   for (let s = 0; s <= 5; s += 1) {
-    const summary = getVillagerBuffSummary([], null, makeBronzeVillagers({ smith: s }));
+    const summary = getVillagerBuffSummary(makeBronzeVillagers({ smith: s }), null);
     const expected = Math.min(0.2, s * 0.05);
     assert.ok(Math.abs(summary.placeDiscountRate - expected) < EPSILON);
     assert.strictEqual(summary.placeAtCap, s >= 4);
@@ -305,16 +310,18 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
 
   // Merchant + Bronze Guild CoinBonus extraction
   const guildSummary = getVillagerBuffSummary(
-    makeStoneVillagers(3), // 1 each + complete tribe -> 5% + 10% = 15%
-    null,
-    makeBronzeVillagers({ smith: 1, merchant: 5, mason: 1 }) // merchant capped at 20% + guild 10% = 30%
+    [
+      ...makeStoneVillagers(3), // 1 each + complete tribe -> 5% + 10% = 15%
+      ...makeBronzeVillagers({ smith: 1, merchant: 5, mason: 1 }), // merchant capped at 20% + guild 10% = 30%
+    ],
+    null
   );
   assert.strictEqual(guildSummary.merchantAtCap, true);
   assert.ok(Math.abs(guildSummary.merchantCoinBonus - 0.2) < EPSILON);
   assert.ok(Math.abs(guildSummary.bronzeGuildCoinBonus - 0.1) < EPSILON);
   assert.ok(Math.abs(guildSummary.totalCoinBonus - 0.45) < EPSILON);
 
-  const bonuses = extractVillagerCoinBonuses([], null, makeBronzeVillagers({ smith: 1, merchant: 2, mason: 1 }));
+  const bonuses = extractVillagerCoinBonuses(makeBronzeVillagers({ smith: 1, merchant: 2, mason: 1 }), null);
   assert.deepStrictEqual(
     bonuses.map((b) => ({ id: b.id, rate: b.rate })),
     [
@@ -346,7 +353,6 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
       placedBuildings: [longhouse],
       villagers: tenStone,
       founderRole: 'elder',
-      bronzeVillagers: [],
     }).unlocked,
     true
   );
@@ -368,7 +374,6 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
       placedBuildings: [longhouse, makeBuildingDefInstance('line_survey')],
       villagers: tenStone,
       founderRole: 'elder',
-      bronzeVillagers: [],
     }).reason,
     'CIV_REQUIRES_VILLAGER_ROLES'
   );
@@ -379,9 +384,8 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
       lifetimeFocusMinutes: 3000,
       currentEra: 'BRONZE_AGE',
       placedBuildings: [longhouse, makeBuildingDefInstance('line_survey')],
-      villagers: tenStone,
+      villagers: [...tenStone, ...makeBronzeVillagers({ merchant: 1 })],
       founderRole: 'elder',
-      bronzeVillagers: makeBronzeVillagers({ merchant: 1 }),
     }).unlocked,
     false
   );
@@ -392,9 +396,8 @@ test('5C-2c-2 Bronze Villager Buffs: Smith (-5%..20% place), Merchant (+5%..20% 
       lifetimeFocusMinutes: 3000,
       currentEra: 'BRONZE_AGE',
       placedBuildings: [longhouse, makeBuildingDefInstance('line_survey')],
-      villagers: tenStone,
+      villagers: [...tenStone, ...makeBronzeVillagers({ smith: 1, merchant: 1, mason: 1 })],
       founderRole: 'elder',
-      bronzeVillagers: makeBronzeVillagers({ smith: 1, merchant: 1, mason: 1 }),
     }).unlocked,
     true
   );
@@ -410,13 +413,14 @@ function makeBuildingDefInstance(definitionId: string): BuildingInstance {
   };
 }
 
-test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and State Validation + Legacy Compat', () => {
+test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and State Validation + Legacy Reject', () => {
   const stone10 = makeStoneVillagers(10);
   const bronze10 = makeBronzeVillagers({ smith: 3, merchant: 4, mason: 3 });
+  const combined20 = [...stone10, ...bronze10];
 
   // Max population = 10 Stone + 1 Founder + 10 Bronze = 21
-  assert.strictEqual(getTotalVillagerCount(stone10, 'crafter', bronze10), 21);
-  assert.strictEqual(getEffectiveVillagersForDisplay(stone10, 'crafter', bronze10).length, 21);
+  assert.strictEqual(getTotalVillagerCount(combined20, 'crafter'), 21);
+  assert.strictEqual(getEffectiveVillagersForDisplay(combined20, 'crafter').length, 21);
 
   // Assign villagers to 4 concurrent jobs requiring up to 11 crew with zero duplication
   const jobs: ConstructionJob[] = [
@@ -425,12 +429,12 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
     { id: 'j3', kind: 'place', status: 'PENDING', crewRequired: 2, totalSeconds: 3600, remainingSeconds: 3600, paidCoins: 100, createdAt: 3 },
     { id: 'j4', kind: 'expand', status: 'PENDING', origin: { x: 8, y: 0 }, crewRequired: 2, totalSeconds: 3600, remainingSeconds: 3600, paidCoins: 100, createdAt: 4 },
   ];
-  const scheduled = assignJobsFifo(jobs, getTotalVillagerCount(stone10, 'crafter', bronze10));
+  const scheduled = assignJobsFifo(jobs, getTotalVillagerCount(combined20, 'crafter'));
   assert.strictEqual(scheduled.activeCount, 4);
   assert.strictEqual(scheduled.busyCrew, 11);
   assert.strictEqual(scheduled.freeCrew, 10);
 
-  const alloc = assignVillagersToActiveJobs(scheduled.jobs, stone10, 'crafter', bronze10);
+  const alloc = assignVillagersToActiveJobs(scheduled.jobs, combined20, 'crafter');
   assert.strictEqual(alloc.assignedVillagerIds.size, 11);
   assert.strictEqual(alloc.idleVillagers.length, 10);
   // First 11 pool entries = Founder + 10 Stone; Bronze remain in pool / assignable when Stone busy
@@ -438,9 +442,8 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
     [
       { id: 'big1', kind: 'place', status: 'ACTIVE', crewRequired: 12, totalSeconds: 3600, remainingSeconds: 3600, paidCoins: 100, createdAt: 1 },
     ],
-    stone10,
-    'crafter',
-    bronze10
+    combined20,
+    'crafter'
   );
   assert.strictEqual(allocPlusMore.assignedVillagerIds.size, 12);
   assert.ok(allocPlusMore.assignments[0].villagers.some((v) => v.role === 'smith' || v.role === 'merchant' || v.role === 'mason'));
@@ -454,40 +457,51 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
     level: 10,
     placedAt: 10 + i,
   }));
-  const fullCrafters = Array.from({ length: 8 }, (_, i) => ({
+  const fullCrafters: Villager[] = Array.from({ length: 8 }, (_, i) => ({
     id: `c_${i}`,
+    era: 'STONE_AGE' as const,
     role: 'crafter' as const,
     recruitedAt: 100 + i,
   }));
+  const allVillagersForCapTest: Villager[] = [
+    ...fullCrafters,
+    { id: 'e_1', era: 'STONE_AGE', role: 'elder', recruitedAt: 200 },
+    { id: 'w_1', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 201 },
+    ...bronze10,
+  ];
   const stoneCapRate = getCappedCivilizationCoinBonusRate({
     era: 'STONE_AGE',
     buildings: maxBuildings,
-    villagers: [...fullCrafters, { id: 'e_1', role: 'elder', recruitedAt: 200 }, { id: 'w_1', role: 'woodworker', recruitedAt: 201 }],
-    bronzeVillagers: bronze10,
+    villagers: allVillagersForCapTest,
   });
   const bronzeCapRate = getCappedCivilizationCoinBonusRate({
     era: 'BRONZE_AGE',
     buildings: maxBuildings,
-    villagers: [...fullCrafters, { id: 'e_1', role: 'elder', recruitedAt: 200 }, { id: 'w_1', role: 'woodworker', recruitedAt: 201 }],
-    bronzeVillagers: bronze10,
+    villagers: allVillagersForCapTest,
   });
   assert.ok(Math.abs(stoneCapRate - 1.5) < EPSILON);
   assert.ok(Math.abs(bronzeCapRate - 2.5) < EPSILON);
 
-  // CivilizationState validation & pre-5C-2c-2 save compatibility (bronzeVillagers omitted)
+  // CivilizationState v5 rejects legacy bronzeVillagers/ironVillagers fields
   const baseInit = createInitialCivilizationState();
-  const { bronzeVillagers: _omitted, ...legacyStateWithoutBronze } = baseInit;
-  assert.strictEqual(validateCivilizationState(legacyStateWithoutBronze).isValid, true);
-  assert.ok(sanitizeCivilizationState(legacyStateWithoutBronze) !== null);
+  assert.strictEqual(validateCivilizationState(baseInit).isValid, true);
+  assert.strictEqual(
+    validateCivilizationState({
+      ...baseInit,
+      bronzeVillagers: [],
+    }).isValid,
+    false
+  );
 
-  // Invalid bronzeVillagers without Bronze-tier Dwelling (Lv.6+) rejected
+  // Invalid Bronze villagers without Bronze-tier Dwelling (Lv.6+) rejected
   grid.placeBuilding('c_1', { x: 0, y: 0 }, { width: 3, height: 3 });
   assert.strictEqual(
     validateCivilizationState({
       ...baseInit,
+      era: 'BRONZE_AGE',
       grid: grid.toSnapshot(),
       buildings: [{ id: 'c_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 1, placedAt: 1 }],
-      bronzeVillagers: [{ id: 'bv1', role: 'smith', recruitedAt: 5 }],
+      villagers: [{ id: 'bv1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 5 }],
     }).isValid,
     false
   );
@@ -500,28 +514,28 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
     era: 'BRONZE_AGE' as const,
     grid: gridLh.toSnapshot(),
     buildings: [makeLonghouse(1, 'lh_1')],
-    bronzeVillagers: makeBronzeVillagers({ smith: 1, merchant: 1 }),
+    villagers: makeBronzeVillagers({ smith: 1, merchant: 1 }),
   };
   assert.strictEqual(validateCivilizationState(validLhState).isValid, true);
 
   assert.strictEqual(
     validateCivilizationState({
       ...validLhState,
-      bronzeVillagers: makeBronzeVillagers({ smith: 1, merchant: 1, mason: 1 }),
+      villagers: makeBronzeVillagers({ smith: 1, merchant: 1, mason: 1 }),
     }).isValid,
     false
   );
 
-  // Rejects Stone role leaked into bronzeVillagers and duplicate ID across arrays
+  // Rejects mismatched villager era vs role (e.g. elder marked as BRONZE_AGE)
   assert.strictEqual(
     validateCivilizationState({
       ...validLhState,
-      bronzeVillagers: [{ id: 'bv_bad', role: 'elder', recruitedAt: 10 }],
+      villagers: [{ id: 'bv_bad', era: 'BRONZE_AGE', role: 'elder', recruitedAt: 10 }],
     }).isValid,
     false
   );
 
-  // Rejects duplicate id across villagers & bronzeVillagers (using single-dwelling Lv.6 state)
+  // Rejects duplicate id within unified villagers[]
   assert.strictEqual(
     validateCivilizationState({
       ...baseInit,
@@ -530,8 +544,10 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
       buildings: [
         { id: 'lh_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 6, placedAt: 1 },
       ],
-      villagers: [{ id: 'dup_1', role: 'elder', recruitedAt: 10 }],
-      bronzeVillagers: [{ id: 'dup_1', role: 'smith', recruitedAt: 20 }],
+      villagers: [
+        { id: 'dup_1', era: 'STONE_AGE', role: 'elder', recruitedAt: 10 },
+        { id: 'dup_1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 20 },
+      ],
     }).isValid,
     false
   );
@@ -543,7 +559,7 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
       era: 'BRONZE_AGE',
       grid: gridLh.toSnapshot(),
       buildings: [makeLonghouse(5, 'lh_1')],
-      bronzeVillagers: makeBronzeVillagers({ smith: 5 }),
+      villagers: makeBronzeVillagers({ smith: 5 }),
     }).isValid,
     false
   );

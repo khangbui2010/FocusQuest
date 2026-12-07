@@ -466,7 +466,7 @@ test('Simulator Builder (totalBuildingsBuilt): async place + cancel keeps counte
     assert.ok(civRes.data);
     seedMockCivilizationForTest({
       ...civRes.data,
-      villagers: [{ id: 'v_sim_helper', role: 'crafter', recruitedAt: mockNow }],
+      villagers: [{ id: 'v_sim_helper', era: 'STONE_AGE', role: 'crafter', recruitedAt: mockNow }],
     });
 
     // Place 2 more Campfires / Hearths (1 already at (0,0) -> total 3), 4th rejected

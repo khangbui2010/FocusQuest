@@ -9,14 +9,14 @@ import {
 import {
   CURRENT_CIVILIZATION_SCHEMA_VERSION,
   createInitialCivilizationState,
-  validateCivilizationState,
+  validatePreV10CivilizationState,
 } from '../../src/core/civilization/civilizationState.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('ERA-4b Migration v8 -> v9: assigns staggered grace, preserves villagers & Pop=0 saves, backfills recruitedHistory and awards counters', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 9);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 4);
+  assert.equal(CURRENT_SCHEMA_VERSION, 10);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 5);
 
   // Case 1: BRONZE_AGE v8 save with Founder + 3 Stone villagers (all 3 roles!) + 2 Bronze villagers, NO lifecycle fields yet
   const adapter = new MemoryStorageAdapter();
@@ -67,7 +67,7 @@ test('ERA-4b Migration v8 -> v9: assigns staggered grace, preserves villagers & 
   });
 
   const runner = new MigrationRunner(adapter);
-  const res = await runner.runMigrations();
+  const res = await runner.runMigrations(9);
   assert.equal(res.previousVersion, 8);
   assert.equal(res.currentVersion, 9);
 
@@ -93,8 +93,8 @@ test('ERA-4b Migration v8 -> v9: assigns staggered grace, preserves villagers & 
   assert.equal(bronzeVillagers[0].graceStartedAtFocusMinutes, null);
   assert.equal(bronzeVillagers[0].retiresAtFocusMinutes, null);
 
-  // Validation passes cleanly
-  const validation = validateCivilizationState(civ);
+  // Validation passes cleanly for pre-v10 schema v4
+  const validation = validatePreV10CivilizationState(civ);
   assert.equal(validation.isValid, true, validation.errors.join('; '));
 
   // Economy untouched (Zero coins/XP mutation)
@@ -112,8 +112,8 @@ test('ERA-4b Migration v8 -> v9: assigns staggered grace, preserves villagers & 
   assert.equal(awards.counters.totalVillagersRecruited, 5);
   assert.equal(awards.counters.everCompletedCohort, true);
 
-  // Idempotent on 2nd run
-  const res2 = await runner.runMigrations();
+  // Idempotent on 2nd run at target v9
+  const res2 = await runner.runMigrations(9);
   assert.equal(res2.previousVersion, 9);
   assert.equal(res2.currentVersion, 9);
 });
@@ -154,7 +154,7 @@ test('ERA-4b Migration v8 -> v9: handles Iron-only and Pop=0 saves cleanly witho
     },
   });
 
-  const res = await new MigrationRunner(adapter).runMigrations();
+  const res = await new MigrationRunner(adapter).runMigrations(9);
   assert.equal(res.currentVersion, 9);
   const civ = (await adapter.get(STORAGE_KEYS.CIVILIZATION)) as {
     bronzeVillagers: Array<{ retiresAtFocusMinutes: number | null }>;
@@ -193,7 +193,7 @@ test('ERA-4b Migration v8 -> v9: handles Iron-only and Pop=0 saves cleanly witho
       jobs: [],
     },
   });
-  const resPop0 = await new MigrationRunner(pop0Adapter).runMigrations();
+  const resPop0 = await new MigrationRunner(pop0Adapter).runMigrations(9);
   assert.equal(resPop0.currentVersion, 9);
   const pop0Civ = (await pop0Adapter.get(STORAGE_KEYS.CIVILIZATION)) as {
     bronzeVillagers: Array<{ retiresAtFocusMinutes: number | null }>;

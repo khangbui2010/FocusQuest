@@ -257,8 +257,8 @@ test('5C-3 B4 ("Duong lui"): Turning flag OFF while save is already BRONZE_AGE p
     // Ensure 3 crew (1 founder + 2 Stone villagers sheltered in line_dwelling) so Bronze 3-crew Workshop can be placed
     villagers: [
       ...(bronzeCiv.villagers ?? []),
-      { id: 'sv_rb_1', role: 'elder' as const, recruitedAt: 10 },
-      { id: 'sv_rb_2', role: 'woodworker' as const, recruitedAt: 11 },
+      { id: 'sv_rb_1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 },
+      { id: 'sv_rb_2', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 11 },
     ],
     grid: tempGrid.toSnapshot(),
     buildings: [
@@ -388,8 +388,9 @@ test('5C-3 B3: Legacy v1 -> v7 migration preserves Stone save and awardsEngine r
       quests: createInitialQuestState(1_760_000_000_000),
       civilization: {
         ...migratedCiv,
-        bronzeVillagers: [
-          { id: 'bv_1', role: 'merchant', recruitedAt: 1_760_000_000_000 },
+        villagers: [
+          ...(migratedCiv.villagers ?? []),
+          { id: 'bv_1', era: 'BRONZE_AGE', role: 'merchant', recruitedAt: 1_760_000_000_000 },
         ],
       },
       todayDateKey: '2025-10-01',
@@ -397,6 +398,6 @@ test('5C-3 B3: Legacy v1 -> v7 migration preserves Stone save and awardsEngine r
     },
     createInitialAwardCounters()
   );
-  // Tribe counts founder (if any) + villagers + bronzeVillagers
+  // Tribe counts founder (if any) + unified villagers
   assert.equal(metrics.tribe, 1);
 });

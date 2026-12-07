@@ -119,9 +119,9 @@ test('ERA-3a Catalog & Economics: exact 10 unified lines, 4/4/4 provisions witho
 
   assert.equal(totalMaxBuildings, 21);
   assert.equal(totalMaxCells, 96);
-  assert.equal(placeGross, 914);
-  assert.equal(upgradeGross, 19467);
-  assert.equal(placeGross + upgradeGross, 20381);
+  assert.equal(placeGross, 926);
+  assert.equal(upgradeGross, 20631);
+  assert.equal(placeGross + upgradeGross, 21557);
 
   // Max level progression across eras (A_preserve_actual_level)
   const expectedStoneMax = { line_provisions: 5, line_dwelling: 5, line_wisdom: 5, line_hearth: 5, line_monument: 5 };
@@ -191,19 +191,15 @@ test('ERA-3a O4 Multi-Lane Sub-Caps, Combined Caps, Strict IRON_HEAVY >= Lv.11 G
     buildings: maxBuildings,
     founderRole: 'elder',
     villagers: [
-      ...Array.from({ length: 4 }, (_, i) => ({ id: `e${i}`, role: 'elder' as const, recruitedAt: i })),
-      ...Array.from({ length: 4 }, (_, i) => ({ id: `w${i}`, role: 'woodworker' as const, recruitedAt: 10 + i })),
-      ...Array.from({ length: 2 }, (_, i) => ({ id: `c${i}`, role: 'crafter' as const, recruitedAt: 20 + i })),
-    ],
-    bronzeVillagers: [
-      ...Array.from({ length: 4 }, (_, i) => ({ id: `sm${i}`, role: 'smith' as const, recruitedAt: 30 + i })),
-      ...Array.from({ length: 4 }, (_, i) => ({ id: `me${i}`, role: 'merchant' as const, recruitedAt: 40 + i })),
-      ...Array.from({ length: 2 }, (_, i) => ({ id: `ma${i}`, role: 'mason' as const, recruitedAt: 50 + i })),
-    ],
-    ironVillagers: [
-      ...Array.from({ length: 4 }, (_, i) => ({ id: `mt${i}`, role: 'metallurgist' as const, recruitedAt: 60 + i })),
-      ...Array.from({ length: 4 }, (_, i) => ({ id: `br${i}`, role: 'broker' as const, recruitedAt: 70 + i })),
-      ...Array.from({ length: 2 }, (_, i) => ({ id: `ar${i}`, role: 'architect' as const, recruitedAt: 80 + i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `e${i}`, era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `w${i}`, era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 10 + i })),
+      ...Array.from({ length: 2 }, (_, i) => ({ id: `c${i}`, era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 20 + i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `sm${i}`, era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 30 + i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `me${i}`, era: 'BRONZE_AGE' as const, role: 'merchant' as const, recruitedAt: 40 + i })),
+      ...Array.from({ length: 2 }, (_, i) => ({ id: `ma${i}`, era: 'BRONZE_AGE' as const, role: 'mason' as const, recruitedAt: 50 + i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `mt${i}`, era: 'IRON_AGE' as const, role: 'metallurgist' as const, recruitedAt: 60 + i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `br${i}`, era: 'IRON_AGE' as const, role: 'broker' as const, recruitedAt: 70 + i })),
+      ...Array.from({ length: 2 }, (_, i) => ({ id: `ar${i}`, era: 'IRON_AGE' as const, role: 'architect' as const, recruitedAt: 80 + i })),
     ],
   });
 

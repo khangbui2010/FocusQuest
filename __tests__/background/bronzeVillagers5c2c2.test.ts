@@ -112,9 +112,9 @@ function createBronzeHarness() {
       ],
       villagers: includeStoneVillagers
         ? [
-            { id: 'sv_1', role: 'elder', recruitedAt: 10 },
-            { id: 'sv_2', role: 'elder', recruitedAt: 20 },
-            { id: 'sv_3', role: 'woodworker', recruitedAt: 30 },
+            { id: 'sv_1', era: 'STONE_AGE', role: 'elder', recruitedAt: 10 },
+            { id: 'sv_2', era: 'STONE_AGE', role: 'elder', recruitedAt: 20 },
+            { id: 'sv_3', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 30 },
           ]
         : [],
       founderRole: 'woodworker',
@@ -143,15 +143,15 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
   await h.seedBronze(10000, 100000, 25, 5000, 5, true);
   const profile = await h.profileManager.createProfile('Bronze Integration', []);
 
-  // 0. Before Dwelling Lv.6 -> CIV_NO_BRONZE_LONGHOUSE
+  // 0. Before Dwelling Lv.6 -> CIV_NO_DWELLING_FOR_ERA
   const noLh = await h.handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'smith' },
   });
   assert.equal(noLh.success, false);
-  assert.equal(noLh.errorCode, 'CIV_NO_BRONZE_LONGHOUSE');
+  assert.equal(noLh.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
 
-  // Queue Dwelling Lv.5 -> Lv.6 (1800s = 30m) -> while under construction Lv.5 still gives CIV_NO_BRONZE_LONGHOUSE
+  // Queue Dwelling Lv.5 -> Lv.6 (1800s = 30m) -> while under construction Lv.5 still gives CIV_NO_DWELLING_FOR_ERA
   const upTo6 = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: 'dw_seed', expectedLevel: 5 },
@@ -163,7 +163,7 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
     payload: { role: 'smith' },
   });
   assert.equal(wipLh.success, false);
-  assert.equal(wipLh.errorCode, 'CIV_NO_BRONZE_LONGHOUSE');
+  assert.equal(wipLh.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
 
   // Finish Dwelling Lv.5 -> Lv.6 (30m)
   await h.runFocusMinutes(profile.id, 30);
@@ -179,18 +179,21 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
   // 3rd blocked at Lv.6 Bronze capacity (2/2)
   const capRes = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'mason' } });
   assert.equal(capRes.success, false);
-  assert.equal(capRes.errorCode, 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED');
+  assert.equal(capRes.errorCode, 'CIV_VILLAGER_CAPACITY_REACHED');
 
-  // Clear Stone villagers so demolish guard tests Bronze occupied Dwelling -> CIV_LONGHOUSE_HAS_VILLAGERS + EN/VI localization
+  // Clear Stone villagers so demolish guard tests Bronze occupied Dwelling -> CIV_DWELLING_HAS_VILLAGERS + EN/VI localization
   const curCiv = await h.storage.getCivilizationState();
-  await h.storage.setCivilizationState({ ...curCiv, villagers: [] });
+  await h.storage.setCivilizationState({
+    ...curCiv,
+    villagers: (curCiv.villagers ?? []).filter((v) => v.era !== 'STONE_AGE'),
+  });
 
   const demolishBlocked = await h.handler.handleMessage({
     action: 'REMOVE_BUILDING',
     payload: { buildingInstanceId: 'dw_seed' },
   });
   assert.equal(demolishBlocked.success, false);
-  assert.equal(demolishBlocked.errorCode, 'CIV_LONGHOUSE_HAS_VILLAGERS');
+  assert.equal(demolishBlocked.errorCode, 'CIV_DWELLING_HAS_VILLAGERS');
   assert.equal(demolishBlocked.errorParams?.count, 2);
   const enLonghouseErr = localizeErrorMessage(
     'en',
@@ -204,13 +207,14 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
     demolishBlocked.errorCode,
     demolishBlocked.errorParams
   );
-  assert.ok(enLonghouseErr.includes('2') && enLonghouseErr.toLowerCase().includes('longhouse'));
-  assert.ok(viLonghouseErr.includes('2') && viLonghouseErr.includes('Nhà Dài'));
+  assert.ok(enLonghouseErr.includes('2') && enLonghouseErr.toLowerCase().includes('dwelling'));
+  assert.ok(viLonghouseErr.includes('2') && viLonghouseErr.includes('Nhà ở'));
 
   // Re-add 1 Stone villager so crew >= 2 for Lv.6 -> Lv.7 (45m Focus), upgrade Dwelling, test storage crash rollback on 3rd Bronze recruit
+  const preUpCiv = await h.storage.getCivilizationState();
   await h.storage.setCivilizationState({
-    ...(await h.storage.getCivilizationState()),
-    villagers: [{ id: 'sv_1', role: 'elder', recruitedAt: 10 }],
+    ...preUpCiv,
+    villagers: [...(preUpCiv.villagers ?? []), { id: 'sv_1', era: 'STONE_AGE', role: 'elder', recruitedAt: 10 }],
   });
   const upLh = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
@@ -237,7 +241,10 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
   });
   assert.equal(failRecruit.success, false);
   assert.equal((await h.storage.getEconomy()).focusCoins, econBeforeFail.focusCoins);
-  assert.equal((await h.storage.getCivilizationState()).bronzeVillagers?.length, 2);
+  assert.equal(
+    ((await h.storage.getCivilizationState()).villagers ?? []).filter((v) => v.era === 'BRONZE_AGE').length,
+    2
+  );
 });
 
 test('5C-2c-2 Background: Smith place discount, Mason time discount, Guild+Merchant CoinBonus (Coins only), zero Elder/Woodworker cross-leak, refund parity', async () => {
@@ -272,7 +279,7 @@ test('5C-2c-2 Background: Smith place discount, Mason time discount, Guild+Merch
   assert.equal((cancelPlace.data as CancelConstructionJobResponseData).refundedCoins, 23);
   assert.equal((await h.storage.getEconomy()).focusCoins, coinsBeforePlace);
 
-  // Hearth placed in BRONZE_AGE starts Era-matched at Lv.6 (gross 12C, -10% Smith -> 11C; base 3600s, -5% Mason -> 3420s)
+  // Hearth placed in BRONZE_AGE starts Era-matched at Lv.6 (gross 59C, -10% Smith -> 53C; base 3600s, -5% Mason -> 3420s)
   const placeHearth = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: { buildingDefinitionId: 'line_hearth', position: { x: 4, y: 0 } },
@@ -280,7 +287,7 @@ test('5C-2c-2 Background: Smith place discount, Mason time discount, Guild+Merch
   assert.equal(placeHearth.success, true);
   const hearthData = placeHearth.data as PlaceBuildingResponseData;
   assert.equal(hearthData.building.level, 6);
-  assert.equal(hearthData.job?.paidCoins, 11);
+  assert.equal(hearthData.job?.paidCoins, 53);
   assert.equal(hearthData.job?.totalSeconds, 3420);
 
   // Expand land stays 3600s (Mason does NOT shorten expand; Smith does NOT discount expand — only 2 Woodworkers = -10% cost applies!)
@@ -334,8 +341,8 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
         { id: 'sim_dw', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 7, placedAt: 100 },
       ],
       villagers: [
-        { id: 'v1', role: 'elder', recruitedAt: 1 },
-        { id: 'v2', role: 'crafter', recruitedAt: 2 },
+        { id: 'v1', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 },
+        { id: 'v2', era: 'STONE_AGE', role: 'crafter', recruitedAt: 2 },
       ],
     },
     { focusCoins: 5000, totalXP: 50000, level: 20 },
@@ -354,7 +361,7 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
   // Demolish occupied Dwelling in BRONZE_AGE ignores Stone elders and blocks on Bronze villagers
   const simDemolish = await removeBuildingClient({ buildingInstanceId: 'sim_dw' });
   assert.equal(simDemolish.success, false);
-  assert.equal(simDemolish.errorCode, 'CIV_LONGHOUSE_HAS_VILLAGERS');
+  assert.equal(simDemolish.errorCode, 'CIV_DWELLING_HAS_VILLAGERS');
 
   // Place Workshop (line_workshop: baseCost 55, -5% Smith -> round(52.25)=52 Coins; baseDuration 9000s, -5% Mason -> 8550s)
   const placeWs = await placeBuildingClient({
@@ -386,16 +393,18 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
     payload: { role: 'smith' },
   });
   assert.equal(stoneLockedMsg.success, false);
-  assert.equal(stoneLockedMsg.errorCode, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+  assert.equal(stoneLockedMsg.errorCode, 'CIV_VILLAGER_ERA_LOCKED');
 
+  const curCapCiv = await hCap.storage.getCivilizationState();
   await hCap.storage.setCivilizationState({
-    ...(await hCap.storage.getCivilizationState()),
+    ...curCapCiv,
     era: 'BRONZE_AGE',
-    bronzeVillagers: [
-      { id: 's1', role: 'smith', recruitedAt: 1 },
-      { id: 's2', role: 'smith', recruitedAt: 2 },
-      { id: 's3', role: 'smith', recruitedAt: 3 },
-      { id: 's4', role: 'smith', recruitedAt: 4 },
+    villagers: [
+      ...(curCapCiv.villagers ?? []).filter((v) => v.era !== 'BRONZE_AGE'),
+      { id: 's1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 1 },
+      { id: 's2', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 2 },
+      { id: 's3', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 3 },
+      { id: 's4', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 4 },
     ],
   });
   const fifthSmith = await hCap.handler.handleMessage({
@@ -403,7 +412,7 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
     payload: { role: 'smith' },
   });
   assert.equal(fifthSmith.success, false);
-  assert.equal(fifthSmith.errorCode, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
+  assert.equal(fifthSmith.errorCode, 'CIV_VILLAGER_ROLE_CAP_REACHED');
   assert.equal(fifthSmith.errorParams?.role, 'smith');
   assert.equal(fifthSmith.errorParams?.count, 4);
   assert.equal(fifthSmith.errorParams?.cap, 4);
@@ -429,7 +438,7 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
   );
   const simEraLocked = await recruitVillagerClient({ role: 'mason' });
   assert.equal(simEraLocked.success, false);
-  assert.equal(simEraLocked.errorCode, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+  assert.equal(simEraLocked.errorCode, 'CIV_VILLAGER_ERA_LOCKED');
 
   seedMockCivilizationForTest(
     {
@@ -437,11 +446,11 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
       era: 'BRONZE_AGE',
       grid: simCapGrid.toSnapshot(),
       buildings: [{ id: 'sim_dw_cap', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 10, placedAt: 1 }],
-      bronzeVillagers: [
-        { id: 'm1', role: 'smith', recruitedAt: 1 },
-        { id: 'm2', role: 'smith', recruitedAt: 2 },
-        { id: 'm3', role: 'smith', recruitedAt: 3 },
-        { id: 'm4', role: 'smith', recruitedAt: 4 },
+      villagers: [
+        { id: 'm1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 1 },
+        { id: 'm2', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 2 },
+        { id: 'm3', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 3 },
+        { id: 'm4', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 4 },
       ],
     },
     { focusCoins: 10000, totalXP: 50000, level: 20 },
@@ -449,7 +458,7 @@ test('5C-2c-2 ExtensionClient Simulator Parity: Dwelling Lv.7 recruit, Smith/Mas
   );
   const simRoleCap = await recruitVillagerClient({ role: 'smith' });
   assert.equal(simRoleCap.success, false);
-  assert.equal(simRoleCap.errorCode, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
+  assert.equal(simRoleCap.errorCode, 'CIV_VILLAGER_ROLE_CAP_REACHED');
   const simOtherRole = await recruitVillagerClient({ role: 'mason' });
   assert.equal(simOtherRole.success, true);
 });
@@ -485,7 +494,7 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
   const questsBefore = structuredClone(await h.storage.getQuests());
   const awardsBefore = structuredClone(await h.storage.getAwards());
 
-  // Concurrent race on the 2nd (final) Lv.6 Bronze slot: exactly 1 succeeds (paying 74), 1 fails cleanly with CIV_BRONZE_VILLAGER_CAPACITY_REACHED
+  // Concurrent race on the 2nd (final) Lv.6 Bronze slot: exactly 1 succeeds (paying 74), 1 fails cleanly with CIV_VILLAGER_CAPACITY_REACHED
   const [raceA, raceB] = await Promise.all([
     h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'merchant' } }),
     h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'mason' } }),
@@ -496,13 +505,16 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
   assert.equal(successes.length, 1);
   assert.equal(failures.length, 1);
   assert.equal((successes[0].data as RecruitVillagerResponseData).cost, 74);
-  assert.equal(failures[0].errorCode, 'CIV_BRONZE_VILLAGER_CAPACITY_REACHED');
+  assert.equal(failures[0].errorCode, 'CIV_VILLAGER_CAPACITY_REACHED');
 
   const ecoAfter = await h.storage.getEconomy();
   assert.equal(ecoAfter.focusCoins, ecoBefore.focusCoins - 74);
   assert.equal(ecoAfter.totalXP, ecoBefore.totalXP);
   assert.equal(ecoAfter.level, ecoBefore.level);
-  assert.equal((await h.storage.getCivilizationState()).bronzeVillagers?.length, 2);
+  assert.equal(
+    ((await h.storage.getCivilizationState()).villagers ?? []).filter((v) => v.era === 'BRONZE_AGE').length,
+    2
+  );
 
   // Strict non-mutation of DailyStats, Quests, and unlocked Awards (only monotonic totalVillagersRecruited increments by 1)
   assert.deepStrictEqual(await h.storage.getDailyStats(), statsBefore);
@@ -518,10 +530,11 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
     buildings: preRoleRace.buildings.map((b) =>
       b.id === 'dw_seed' ? { ...b, level: 10 } : b
     ),
-    bronzeVillagers: [
-      { id: 'rs_1', role: 'smith', recruitedAt: 1 },
-      { id: 'rs_2', role: 'smith', recruitedAt: 2 },
-      { id: 'rs_3', role: 'smith', recruitedAt: 3 },
+    villagers: [
+      ...(preRoleRace.villagers ?? []).filter((v) => v.era !== 'BRONZE_AGE'),
+      { id: 'rs_1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 1 },
+      { id: 'rs_2', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 2 },
+      { id: 'rs_3', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 3 },
     ],
   });
 
@@ -533,9 +546,9 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
   const smithFailures = [smithRace1, smithRace2].filter((r) => !r.success);
   assert.equal(smithSuccesses.length, 1);
   assert.equal(smithFailures.length, 1);
-  assert.equal(smithFailures[0].errorCode, 'CIV_BRONZE_VILLAGER_ROLE_CAP_REACHED');
-  const smithCount = (await h.storage.getCivilizationState()).bronzeVillagers?.filter(
-    (v) => v.role === 'smith'
+  assert.equal(smithFailures[0].errorCode, 'CIV_VILLAGER_ROLE_CAP_REACHED');
+  const smithCount = ((await h.storage.getCivilizationState()).villagers ?? []).filter(
+    (v) => v.era === 'BRONZE_AGE' && v.role === 'smith'
   ).length;
   assert.equal(smithCount, 4);
 
@@ -551,8 +564,8 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
   assert.equal(poorRecruit.errorCode, 'CIV_VILLAGER_INSUFFICIENT_COINS');
   assert.deepStrictEqual(await h.storage.getEconomy(), prePoorEco);
   assert.equal(
-    (await h.storage.getCivilizationState()).bronzeVillagers?.length,
-    prePoorCiv.bronzeVillagers?.length
+    ((await h.storage.getCivilizationState()).villagers ?? []).filter((v) => v.era === 'BRONZE_AGE').length,
+    (prePoorCiv.villagers ?? []).filter((v) => v.era === 'BRONZE_AGE').length
   );
 
   // Stone +150% vs Bronze +250% CoinBonus cap enforced cleanly at SessionCoordinator Focus settlement
@@ -584,14 +597,14 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
     capGrid.placeBuilding(b.id, b.position, { width: 2, height: 2 });
   }
   const crafters8 = [
-    ...Array.from({ length: 8 }, (_, i) => ({ id: `cr_cap_${i}`, role: 'crafter' as const, recruitedAt: 100 + i })),
-    { id: 'el_cap', role: 'elder' as const, recruitedAt: 200 },
-    { id: 'ww_cap', role: 'woodworker' as const, recruitedAt: 201 },
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `cr_cap_${i}`, era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 100 + i })),
+    { id: 'el_cap', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 200 },
+    { id: 'ww_cap', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 201 },
   ];
   const bronzeMax = [
-    ...Array.from({ length: 4 }, (_, i) => ({ id: `me_cap_${i}`, role: 'merchant' as const, recruitedAt: 300 + i })),
-    ...Array.from({ length: 3 }, (_, i) => ({ id: `sm_cap_${i}`, role: 'smith' as const, recruitedAt: 310 + i })),
-    ...Array.from({ length: 3 }, (_, i) => ({ id: `ma_cap_${i}`, role: 'mason' as const, recruitedAt: 320 + i })),
+    ...Array.from({ length: 4 }, (_, i) => ({ id: `me_cap_${i}`, era: 'BRONZE_AGE' as const, role: 'merchant' as const, recruitedAt: 300 + i })),
+    ...Array.from({ length: 3 }, (_, i) => ({ id: `sm_cap_${i}`, era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 310 + i })),
+    ...Array.from({ length: 3 }, (_, i) => ({ id: `ma_cap_${i}`, era: 'BRONZE_AGE' as const, role: 'mason' as const, recruitedAt: 320 + i })),
   ];
 
   await capHarness.storage.setAwards(createInitialAwardState());
@@ -600,8 +613,7 @@ test('5C-2c-2b Audit Hardening: invalid role guard, Promise.all concurrency seri
     era: 'STONE_AGE' as const,
     grid: capGrid.toSnapshot(),
     buildings: capBuildings,
-    villagers: crafters8,
-    bronzeVillagers: bronzeMax,
+    villagers: [...crafters8, ...bronzeMax],
   };
   await capHarness.storage.setCivilizationState(stoneCapCiv);
   capHarness.civCoordinator.refreshCachedBonuses(stoneCapCiv);

@@ -46,7 +46,7 @@ test('Stage 5C-1 Simulator Parity: upgradeBuildingClient, L1->L4 CoinBonus sessi
           placedAt: 1,
         },
       ],
-      villagers: [{ id: 'v_ub_seed', role: 'woodworker', recruitedAt: 1 }],
+      villagers: [{ id: 'v_ub_seed', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 1 }],
       founderRole: 'woodworker',
     });
 

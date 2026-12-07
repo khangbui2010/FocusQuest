@@ -95,7 +95,7 @@ function createHarness(initialCoins = 500, initialLevel = 3, initialMinutes = 30
             placedAt: 1,
           },
         ],
-        villagers: [{ id: 'v_seed', role: 'woodworker', recruitedAt: 1 }],
+        villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 1 }],
         founderRole: 'elder',
       });
     }
@@ -120,7 +120,7 @@ test('Test A: Concurrent placement at non-overlapping positions preserves both b
   await h.seedPrerequisites(200, 3, 300, false);
 
   // Send two placement requests concurrently
-  // Hearth costs 2 coins each.
+  // Hearth costs 6 coins each.
   const [res1, res2] = await Promise.all([
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
@@ -158,9 +158,9 @@ test('Test A: Concurrent placement at non-overlapping positions preserves both b
   assert.strictEqual(gridMap.getOccupyingBuilding(0, 0), b1?.id);
   assert.strictEqual(gridMap.getOccupyingBuilding(5, 5), b2?.id);
 
-  // Coins must be deducted accurately: 200 - 2 - 2 = 196
+  // Coins must be deducted accurately: 200 - 6 - 6 = 188
   const economy = await h.storage.getEconomy();
-  assert.strictEqual(economy.focusCoins, 196, 'Coins must be deducted for both transactions');
+  assert.strictEqual(economy.focusCoins, 188, 'Coins must be deducted for both transactions');
 });
 
 // -----------------------------------------------------------------------------
@@ -263,11 +263,11 @@ test('Test D: Concurrent building placement and land expansion preserves both mu
   // Override villager role to elder so exact baseCost 30 applies cleanly
   await h.storage.updateCivilizationState((c) => ({
     ...c,
-    villagers: [{ id: 'v_seed', role: 'elder', recruitedAt: 1 }],
+    villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
   }));
   const profile = await h.profileManager.createProfile('Concurrent D', []);
 
-  // Dispatch PLACE_BUILDING (2 Coins) and EXPAND_LAND (k=1 -> 30 Coins, 60m job) concurrently
+  // Dispatch PLACE_BUILDING (6 Coins) and EXPAND_LAND (k=1 -> 30 Coins, 60m job) concurrently
   const [resPlace, resExpand] = await Promise.all([
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
@@ -285,9 +285,9 @@ test('Test D: Concurrent building placement and land expansion preserves both mu
   assert.strictEqual(resPlace.success, true, `Place failed: ${resPlace.error}`);
   assert.strictEqual(resExpand.success, true, `Expand failed: ${resExpand.error}`);
 
-  // Coins deducted accurately for both: 300 - 2 - 30 = 268
+  // Coins deducted accurately for both: 300 - 6 - 30 = 264
   const finalEcon = await h.storage.getEconomy();
-  assert.strictEqual(finalEcon.focusCoins, 268);
+  assert.strictEqual(finalEcon.focusCoins, 264);
 
   const midCiv = await h.storage.getCivilizationState();
   assert.strictEqual(midCiv.grid.chunks.length, 4, 'Chunk remains locked while clearing');
@@ -316,7 +316,7 @@ test('Test E: Concurrent land expansion at distinct origins serializes progressi
   await h.seedPrerequisites(500, 4, 300);
   await h.storage.updateCivilizationState((c) => ({
     ...c,
-    villagers: [{ id: 'v_seed', role: 'elder', recruitedAt: 1 }],
+    villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
   }));
   const profile = await h.profileManager.createProfile('Concurrent E', []);
 
@@ -419,14 +419,14 @@ test('Test G: Concurrent placement on the exact same coordinate rejects collisio
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'line_hearth', // costs 2
+        buildingDefinitionId: 'line_hearth', // costs 6
         position: { x: 4, y: 4 },
       },
     }),
     h.handler.handleMessage({
       action: 'PLACE_BUILDING',
       payload: {
-        buildingDefinitionId: 'line_hearth', // costs 2
+        buildingDefinitionId: 'line_hearth', // costs 6
         position: { x: 4, y: 4 },
       },
     }),
@@ -439,9 +439,9 @@ test('Test G: Concurrent placement on the exact same coordinate rejects collisio
   assert.strictEqual(failures.length, 1, 'Colliding placement must fail');
   assert.ok(failures[0].error?.includes('Cannot place building'));
 
-  // Coins deducted once: 200 - 2 = 198
+  // Coins deducted once: 200 - 6 = 194
   const economy = await h.storage.getEconomy();
-  assert.strictEqual(economy.focusCoins, 198);
+  assert.strictEqual(economy.focusCoins, 194);
 
   const civState = await h.storage.getCivilizationState();
   assert.strictEqual(civState.buildings.length, 1);
@@ -507,7 +507,7 @@ test('Test I: EXPAND_LAND storage failure rolls back chunk and Focus Coins atomi
   await h.seedPrerequisites(200, 3, 300);
   await h.storage.updateCivilizationState((c) => ({
     ...c,
-    villagers: [{ id: 'v_seed', role: 'elder', recruitedAt: 1 }],
+    villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
   }));
   const profile = await h.profileManager.createProfile('Rollback I', []);
 
@@ -561,7 +561,7 @@ test('Test J: Concurrent EXPAND_LAND on identical origin succeeds once and deduc
   await h.seedPrerequisites(500, 4, 300);
   await h.storage.updateCivilizationState((c) => ({
     ...c,
-    villagers: [{ id: 'v_seed', role: 'elder', recruitedAt: 1 }],
+    villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
   }));
 
   const [res1, res2] = await Promise.all([
@@ -597,7 +597,7 @@ test('Test K: Concurrent EXPAND_LAND on different origins with Coins for 1 block
   await h.seedPrerequisites(55, 4, 300);
   await h.storage.updateCivilizationState((c) => ({
     ...c,
-    villagers: [{ id: 'v_seed', role: 'elder', recruitedAt: 1 }],
+    villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
   }));
 
   const [res1, res2] = await Promise.all([

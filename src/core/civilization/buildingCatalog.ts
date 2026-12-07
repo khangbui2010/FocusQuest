@@ -45,25 +45,27 @@ function makeSingleBandRates(rate: number, maxLevel: number): readonly number[] 
   return Object.freeze(Array.from({ length: maxLevel }, () => rate));
 }
 
-interface EraBandInput {
+export interface EraBandInput {
   readonly bandId: SkinBandId;
+  readonly visualSkinId?: string;
   readonly era: CivilizationEra;
   readonly minLevel: number;
   readonly maxLevel: number;
   readonly costMultiplier: number;
+  readonly isHeavyBand?: boolean;
   readonly nameKey: string;
   readonly descKey: string;
   readonly spriteId: string;
 }
 
-function buildEraBands(
+export function buildEraBands(
   baseCost: number,
   lineEffects: readonly LineEffectDefinition[],
   inputs: readonly EraBandInput[]
 ): readonly SkinBandSpec[] {
   let runningBandBaseCost = baseCost;
   return Object.freeze(
-    inputs.map((entry) => {
+    inputs.map((entry, idx) => {
       const levelCount = Math.max(1, entry.maxLevel - entry.minLevel + 1);
       const effectsByLane: Partial<Record<EffectLane, readonly number[]>> = {};
       for (const eff of lineEffects) {
@@ -74,12 +76,14 @@ function buildEraBands(
       }
       const spec: SkinBandSpec = Object.freeze({
         bandId: entry.bandId,
+        ...(entry.visualSkinId !== undefined ? { visualSkinId: entry.visualSkinId } : {}),
         era: entry.era,
         minLevel: entry.minLevel,
         maxLevel: entry.maxLevel,
         levelCount,
         costMultiplier: entry.costMultiplier,
         bandBaseCost: runningBandBaseCost,
+        isHeavyBand: entry.isHeavyBand ?? idx >= 2,
         effectsByLane: Object.freeze(effectsByLane),
         nameKey: entry.nameKey,
         descKey: entry.descKey,
@@ -347,7 +351,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     iconIdentifier: 'award',
   },
 
-  // 4. line_hearth (STONE_AGE 1x1, lim 3/3/3, maxLv 5/10/15, base 2, mult 1.04)
+  // 4. line_hearth (STONE_AGE 1x1, lim 3/3/3, maxLv 5/10/15, base 6, mult 1.20)
   {
     id: 'line_hearth',
     lineId: 'line_hearth',
@@ -357,8 +361,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     unlockEra: 'STONE_AGE',
     category: 'DECORATIVE',
     footprint: { width: 1, height: 1 },
-    baseCost: 2,
-    upgradeCostMultiplier: 1.04,
+    baseCost: 6,
+    upgradeCostMultiplier: 1.2,
     maxLevel: 15,
     buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3 }),
     maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15 }),
@@ -383,7 +387,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       }),
     ]),
     skinBands: buildEraBands(
-      2,
+      6,
       [
         {
           lane: 'BUILD_COST_DISCOUNT',
@@ -404,7 +408,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           era: 'STONE_AGE',
           minLevel: 1,
           maxLevel: 5,
-          costMultiplier: 1.04,
+          costMultiplier: 1.2,
           nameKey: 'buildings.line_hearth.bands.stone.name',
           descKey: 'buildings.line_hearth.bands.stone.desc',
           spriteId: 'line_hearth_stone',
@@ -414,7 +418,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           era: 'BRONZE_AGE',
           minLevel: 6,
           maxLevel: 10,
-          costMultiplier: 1.04,
+          costMultiplier: 1.2,
           nameKey: 'buildings.line_hearth.bands.bronze.name',
           descKey: 'buildings.line_hearth.bands.bronze.desc',
           spriteId: 'line_hearth_bronze',
@@ -424,7 +428,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           era: 'IRON_AGE',
           minLevel: 11,
           maxLevel: 15,
-          costMultiplier: 1.04,
+          costMultiplier: 1.2,
           nameKey: 'buildings.line_hearth.bands.iron.name',
           descKey: 'buildings.line_hearth.bands.iron.desc',
           spriteId: 'line_hearth_iron',

@@ -160,7 +160,7 @@ test('5C-2c-1 Catalog, Specs, Placement Limits & Upgrade Rules: exact match with
     { id: 'line_provisions', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 8, mult: 1.24, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_PROVISIONS_BUILDINGS, crew: 1, sec: 600, upgradeable: true },
     { id: 'line_dwelling', era: 'STONE_AGE' as const, w: 3, h: 3, cost: 12, mult: 1.32, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_DWELLING_BUILDINGS, crew: 0, sec: 3600, upgradeable: true },
     { id: 'line_wisdom', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 22, mult: 1.24, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_WISDOM_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
-    { id: 'line_hearth', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 2, mult: 1.04, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_HEARTH_BUILDINGS, crew: 0, sec: 0, upgradeable: true },
+    { id: 'line_hearth', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 6, mult: 1.2, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_HEARTH_BUILDINGS, crew: 0, sec: 0, upgradeable: true },
     { id: 'line_monument', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 10, mult: 1.18, maxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_MONUMENT_BUILDINGS, crew: 1, sec: 900, upgradeable: true },
     { id: 'line_survey', era: 'BRONZE_AGE' as const, w: 2, h: 3, cost: 25, mult: 1.12, maxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_SURVEY_BUILDINGS, crew: 2, sec: 5400, upgradeable: true },
     { id: 'line_workshop', era: 'BRONZE_AGE' as const, w: 3, h: 2, cost: 55, mult: 1.22, maxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_WORKSHOP_BUILDINGS, crew: 3, sec: 9000, upgradeable: true },
@@ -378,8 +378,8 @@ test('5C-2c-1 Global Era CoinBonus Cap: enforces +150% Stone, +250% Bronze, and 
     makeInstance('p4', 'line_provisions', 10), // +298% raw -> clamps at +250% in BRONZE_AGE!
   ];
   const stoneVillagers = [
-    ...Array.from({ length: 8 }, (_, i) => ({ id: `vc_${i}`, role: 'crafter' as const, recruitedAt: 1 })), // +40%
-    { id: 've_1', role: 'elder' as const, recruitedAt: 2 },
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `vc_${i}`, era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 1 })), // +40%
+    { id: 've_1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 2 },
   ];
   const founderRole = 'woodworker' as const; // +10% complete tribe -> villagers = +50%, Stone raw = +192%, Bronze raw = +348%
 
@@ -496,9 +496,9 @@ test('5C-2c-1 Coordinator & Simulator Parity: places Bronze unified lines, upgra
       grid: initialPacked.grid,
       buildings: initialPacked.buildings,
       villagers: [
-        { id: 'v1', role: 'crafter', recruitedAt: 1 },
-        { id: 'v2', role: 'elder', recruitedAt: 2 },
-        { id: 'v3', role: 'woodworker', recruitedAt: 3 },
+        { id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 },
+        { id: 'v2', era: 'STONE_AGE', role: 'elder', recruitedAt: 2 },
+        { id: 'v3', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 3 },
       ],
       founderRole: 'crafter',
       jobs: [],
@@ -572,8 +572,8 @@ test('5C-2c-1 Coordinator & Simulator Parity: places Bronze unified lines, upgra
         grid: simPacked.grid,
         buildings: simPacked.buildings,
         villagers: [
-          { id: 'sv1', role: 'crafter', recruitedAt: 1 },
-          { id: 'sv2', role: 'elder', recruitedAt: 2 },
+          { id: 'sv1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 },
+          { id: 'sv2', era: 'STONE_AGE', role: 'elder', recruitedAt: 2 },
         ],
         founderRole: 'woodworker',
         jobs: [],

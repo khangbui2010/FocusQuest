@@ -94,6 +94,7 @@ function createJobsHarness() {
       founderRole: options?.founderRole !== undefined ? options.founderRole : 'woodworker',
       villagers: (options?.extraVillagers ?? []).map((v, idx) => ({
         ...v,
+        era: 'STONE_AGE' as const,
         recruitedAt: idx + 1,
       })),
     });

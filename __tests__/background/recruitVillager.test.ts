@@ -101,13 +101,13 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   await h.seed(5000, 10000, 10, 600);
   const profile = await h.profileManager.createProfile('Villager Integrity', []);
 
-  // 0. Recruiting before building a Cave fails with CIV_NO_VILLAGE_CAVE
+  // 0. Recruiting before building a Cave fails with CIV_NO_DWELLING_FOR_ERA
   const noCaveRes = await h.handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'elder' },
   });
   assert.equal(noCaveRes.success, false);
-  assert.equal(noCaveRes.errorCode, 'CIV_NO_VILLAGE_CAVE');
+  assert.equal(noCaveRes.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
 
   // Invalid role fails with CIV_INVALID_VILLAGER_ROLE
   const badRoleRes = await h.handler.handleMessage({
@@ -125,13 +125,13 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   assert.equal(placeRes.success, true);
   const cave = (placeRes.data as PlaceBuildingResponseData).building;
 
-  // Recruiting while Cave is still UNDER_CONSTRUCTION fails with CIV_NO_VILLAGE_CAVE
+  // Recruiting while Cave is still UNDER_CONSTRUCTION fails with CIV_NO_DWELLING_FOR_ERA
   const buildingCaveRes = await h.handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'elder' },
   });
   assert.equal(buildingCaveRes.success, false);
-  assert.equal(buildingCaveRes.errorCode, 'CIV_NO_VILLAGE_CAVE');
+  assert.equal(buildingCaveRes.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
 
   // 2nd Cave must be rejected with CIV_VILLAGE_CAVE_LIMIT_REACHED
   const secondCaveRes = await h.handler.handleMessage({
@@ -161,13 +161,13 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   assert.equal(fullLv1Res.errorCode, 'CIV_VILLAGER_CAPACITY_REACHED');
   assert.equal(fullLv1Res.errorParams?.capacity, 2);
 
-  // 3. Attempting to demolish non-empty Cave fails with CIV_CAVE_HAS_VILLAGERS
+  // 3. Attempting to demolish non-empty Cave fails with CIV_DWELLING_HAS_VILLAGERS
   const blockedDemolishRes = await h.handler.handleMessage({
     action: 'REMOVE_BUILDING',
     payload: { buildingInstanceId: cave.id },
   });
   assert.equal(blockedDemolishRes.success, false);
-  assert.equal(blockedDemolishRes.errorCode, 'CIV_CAVE_HAS_VILLAGERS');
+  assert.equal(blockedDemolishRes.errorCode, 'CIV_DWELLING_HAS_VILLAGERS');
   assert.equal(blockedDemolishRes.errorParams?.count, 2);
 
   // 4. Queue Cave upgrades Lv.1 -> Lv.5 (5+10+15+20 = 50m total Focus; 3 crew >= max 2 crew required)
@@ -197,6 +197,7 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
     assert.equal(recData.cost, remainingCosts[i]);
     // Villager object stores lifecycle timestamps only and must never store x/y coordinates
     assert.deepEqual(Object.keys(recData.villager).sort(), [
+      'era',
       'graceStartedAtFocusMinutes',
       'id',
       'recruitedAt',

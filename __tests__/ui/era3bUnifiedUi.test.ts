@@ -82,12 +82,12 @@ test('ERA-3b UI: O4 cap clamping warnings appear in BuildingCatalogPanel and Bui
     makeBuilding('p4', 'line_provisions', 4),
   ];
   const crafters = [
-    { id: 'c1', role: 'crafter' as const, recruitedAt: 1 },
-    { id: 'c2', role: 'crafter' as const, recruitedAt: 2 },
-    { id: 'c3', role: 'crafter' as const, recruitedAt: 3 },
+    { id: 'c1', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 1 },
+    { id: 'c2', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 2 },
+    { id: 'c3', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 3 },
   ];
   // Put CoinBonus well above 150% (3*35.5% + 28% + 15% = 149.5%, add 1 more crafter -> 154.5% > 150%)
-  const fourCrafters = [...crafters, { id: 'c4', role: 'crafter' as const, recruitedAt: 4 }];
+  const fourCrafters = [...crafters, { id: 'c4', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 4 }];
 
   const catalogClamped = renderLocale(
     'en',

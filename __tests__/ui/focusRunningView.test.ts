@@ -245,7 +245,7 @@ test('FocusSceneArea (5b-2 -> V4): renders animated Stone Age SVG + dynamic spri
             placedAt: 100,
           },
         ],
-        villagers: [{ id: 'v-crafter', role: 'crafter', recruitedAt: 200 }],
+        villagers: [{ id: 'v-crafter', era: 'STONE_AGE', role: 'crafter', recruitedAt: 200 }],
       },
     })
   );

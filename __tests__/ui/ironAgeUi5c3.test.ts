@@ -79,9 +79,9 @@ test('5C-3 UI: BuildingDetailsModal renders Dwelling Iron tier tab, buff summary
     placedAt: 1_760_000_000_000,
   };
   const ironVillagers = [
-    { id: 'iv_1', role: 'metallurgist' as const, recruitedAt: 1 },
-    { id: 'iv_2', role: 'broker' as const, recruitedAt: 2 },
-    { id: 'iv_3', role: 'architect' as const, recruitedAt: 3 },
+    { id: 'iv_1', era: 'IRON_AGE' as const, role: 'metallurgist' as const, recruitedAt: 1 },
+    { id: 'iv_2', era: 'IRON_AGE' as const, role: 'broker' as const, recruitedAt: 2 },
+    { id: 'iv_3', era: 'IRON_AGE' as const, role: 'architect' as const, recruitedAt: 3 },
   ];
 
   for (const locale of ['en', 'vi'] as const) {
@@ -96,7 +96,7 @@ test('5C-3 UI: BuildingDetailsModal renders Dwelling Iron tier tab, buff summary
         playerLevel: 35,
         playerCoins: 5000,
         currentEra: 'IRON_AGE',
-        ironVillagers,
+        villagers: ironVillagers,
       })
     );
     assert.ok(hallHtml.includes('data-testid="dwelling-tier-tabs"'));
@@ -143,7 +143,7 @@ test('5C-3 UI: BuildingDetailsModal renders Dwelling Iron tier tab, buff summary
         playerLevel: 35,
         playerCoins: 5000,
         currentEra: 'IRON_AGE',
-        ironVillagers,
+        villagers: ironVillagers,
       })
     );
     assert.ok(dwellingHtml.includes('data-testid="dwelling-tier-tabs"'));
@@ -164,7 +164,7 @@ test('5C-3 UI: LandExpansionModal, DurationPresetChips, StatsView, RewardHelpMod
         chunksCount: 4,
         playerLevel: 30,
         playerCoins: 1000,
-        ironVillagers: [{ id: 'a1', role: 'architect', recruitedAt: 1 }],
+        villagers: [{ id: 'a1', era: 'IRON_AGE', role: 'architect', recruitedAt: 1 }],
         onConfirm: async () => {},
         onClose: () => {},
       })

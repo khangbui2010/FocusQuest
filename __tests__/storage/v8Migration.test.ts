@@ -6,7 +6,10 @@ import { MigrationRunner, CURRENT_SCHEMA_VERSION } from '../../src/storage/migra
 import { v8_unifiedBuildingsSchema } from '../../src/storage/migrations/v8_unifiedBuildingsSchema.ts';
 import { calculateLegacyTotalCoinsSpent } from '../../src/storage/migrations/legacyBuildingSpecs.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
-import { CURRENT_CIVILIZATION_SCHEMA_VERSION, CivilizationState } from '../../src/core/civilization/civilizationState.ts';
+import {
+  CivilizationState,
+  PreV10CivilizationState,
+} from '../../src/core/civilization/civilizationState.ts';
 import { createInitialQuestState } from '../../src/core/quests/questEngine.ts';
 import { createInitialAwardState } from '../../src/core/awards/awardsState.ts';
 
@@ -228,7 +231,7 @@ test('v8 Migration: merges Dwelling/Council/Workshop across Bronze/Iron, relocat
 
   await v8_unifiedBuildingsSchema.up(storage);
 
-  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
+  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as PreV10CivilizationState;
   const dwelling = civ.buildings.find((b) => b.definitionId === 'line_dwelling')!;
   const council = civ.buildings.find((b) => b.definitionId === 'line_council')!;
   const workshop = civ.buildings.find((b) => b.definitionId === 'line_workshop')!;
@@ -284,7 +287,7 @@ test('v8 Migration: MigrationRunner runs v2..v8 chain cleanly and relocates bron
   const runner = new MigrationRunner(storage);
   await runner.runMigrations();
   assert.equal(storage.data[STORAGE_KEYS.SCHEMA_VERSION], CURRENT_SCHEMA_VERSION);
-  assert.equal(CURRENT_SCHEMA_VERSION, 9);
+  assert.equal(CURRENT_SCHEMA_VERSION, 10);
 
   const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
   const dw = civ.buildings.find((b) => b.definitionId === 'line_dwelling')!;
@@ -319,7 +322,7 @@ test('v8 Migration: Empty Stone-only save migrates cleanly with zero coins grant
 
   await v8_unifiedBuildingsSchema.up(storage);
   assert.equal(storage.data[STORAGE_KEYS.SCHEMA_VERSION], 8);
-  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
+  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as PreV10CivilizationState;
   assert.equal(civ.schemaVersion, 3);
   assert.equal(civ.era, 'STONE_AGE');
   assert.deepStrictEqual(civ.buildings, []);
@@ -405,7 +408,7 @@ test('v8 Migration: Bronze-only save migrates to unified lines, preserves Bronze
   });
 
   await v8_unifiedBuildingsSchema.up(storage);
-  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
+  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as PreV10CivilizationState;
   assert.equal(civ.era, 'BRONZE_AGE');
   assert.equal(civ.bronzeVillagers?.length, 5);
   assert.equal(civ.founderRole, 'elder');
@@ -488,7 +491,7 @@ test('v8 Migration: Iron-only save merges Iron Hall/Senate/Aqueduct/Guildhouse/F
   });
 
   await v8_unifiedBuildingsSchema.up(storage);
-  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
+  const civ = storage.data[STORAGE_KEYS.CIVILIZATION] as PreV10CivilizationState;
   assert.equal(civ.era, 'IRON_AGE');
   assert.equal(civ.buildings.find((b) => b.id === 'ih_only')?.definitionId, 'line_dwelling');
   assert.equal(civ.buildings.find((b) => b.id === 'ih_only')?.level, 14);
@@ -546,7 +549,7 @@ test('v8 Migration: heals corrupt/malformed saves (bad grid, NaN position/level,
   });
 
   await v8_unifiedBuildingsSchema.up(storageMalformed);
-  const civ2 = storageMalformed.data[STORAGE_KEYS.CIVILIZATION] as CivilizationState;
+  const civ2 = storageMalformed.data[STORAGE_KEYS.CIVILIZATION] as PreV10CivilizationState;
   assert.equal(civ2.buildings.filter((b) => b.definitionId === 'line_hearth').length, 3);
   const droppedRefund = calculateLegacyTotalCoinsSpent('stone_age_campfire', 3);
   assert.equal(droppedRefund, 4 + Math.round(4 * 1.5) + Math.round(4 * 2.25));

@@ -21,7 +21,6 @@ import {
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import {
-  BronzeVillager,
   Villager,
   evaluateBronzeRecruitment,
 } from '../../src/core/civilization/villager.ts';
@@ -70,9 +69,9 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
     level: 6,
     placedAt: 1700000000000,
   };
-  const bronzeCrew: BronzeVillager[] = [
-    { id: 'bv_1', role: 'smith', recruitedAt: 10 },
-    { id: 'bv_2', role: 'mason', recruitedAt: 20 },
+  const bronzeCrew: Villager[] = [
+    { id: 'bv_1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 10 },
+    { id: 'bv_2', era: 'BRONZE_AGE', role: 'mason', recruitedAt: 20 },
   ];
 
   // Unified Dwelling Lv.6 with Bronze crew in BRONZE_AGE (EN & VI)
@@ -83,8 +82,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 1000,
-      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
-      bronzeVillagers: bronzeCrew,
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 10 }, ...bronzeCrew],
       onClose: () => {},
       onRemove: async () => {},
       onUpgrade: async () => {},
@@ -110,8 +108,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 1000,
-      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
-      bronzeVillagers: bronzeCrew,
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 10 }, ...bronzeCrew],
       onClose: () => {},
       onRemove: async () => {},
       onUpgrade: async () => {},
@@ -163,8 +160,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
     React.createElement(BuildingDetailsModal, {
       building: dwelling,
       currentEra: 'STONE_AGE',
-      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
-      bronzeVillagers: [],
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 10 }],
       onClose: () => {},
       onRemove: async () => {},
       onRecruitVillager: async () => {},
@@ -173,18 +169,17 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
   assert.strictEqual(stoneCaveEn.includes('Bronze Guild'), false);
 
   // Unified line_dwelling in BRONZE_AGE (Lv.6+) includes Bronze tier tab & Bronze buff summary rows
-  const maxedBronze: BronzeVillager[] = [
-    ...Array.from({ length: 4 }, (_, i) => ({ id: `bs_${i}`, role: 'smith' as const, recruitedAt: i })),
-    ...Array.from({ length: 4 }, (_, i) => ({ id: `bm_${i}`, role: 'merchant' as const, recruitedAt: 10 + i })),
-    ...Array.from({ length: 2 }, (_, i) => ({ id: `ba_${i}`, role: 'mason' as const, recruitedAt: 20 + i })),
+  const maxedBronze: Villager[] = [
+    ...Array.from({ length: 4 }, (_, i) => ({ id: `bs_${i}`, era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: i })),
+    ...Array.from({ length: 4 }, (_, i) => ({ id: `bm_${i}`, era: 'BRONZE_AGE' as const, role: 'merchant' as const, recruitedAt: 10 + i })),
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `ba_${i}`, era: 'BRONZE_AGE' as const, role: 'mason' as const, recruitedAt: 20 + i })),
   ];
   const bronzeCaveEn = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
       building: { ...dwelling, level: 6 },
       currentEra: 'BRONZE_AGE',
-      villagers: [{ id: 'v1', role: 'crafter', recruitedAt: 10 }],
-      bronzeVillagers: maxedBronze,
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 10 }, ...maxedBronze],
       onClose: () => {},
       onRemove: async () => {},
       onRecruitVillager: async () => {},
@@ -203,11 +198,11 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
-      bronzeVillagers: [
-        { id: 'bs_1', role: 'smith', recruitedAt: 1 },
-        { id: 'bs_2', role: 'smith', recruitedAt: 2 },
-        { id: 'bs_3', role: 'smith', recruitedAt: 3 },
-        { id: 'bs_4', role: 'smith', recruitedAt: 4 },
+      villagers: [
+        { id: 'bs_1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 1 },
+        { id: 'bs_2', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 2 },
+        { id: 'bs_3', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 3 },
+        { id: 'bs_4', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 4 },
       ],
       onClose: () => {},
       onRemove: async () => {},
@@ -220,10 +215,10 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
   const bronzeRoleCapEval = evaluateBronzeRecruitment({
     longhouseBuilding: { ...dwellingBronze, level: 10 },
     bronzeVillagers: [
-      { id: 'bs_1', role: 'smith', recruitedAt: 1 },
-      { id: 'bs_2', role: 'smith', recruitedAt: 2 },
-      { id: 'bs_3', role: 'smith', recruitedAt: 3 },
-      { id: 'bs_4', role: 'smith', recruitedAt: 4 },
+      { id: 'bs_1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 1 },
+      { id: 'bs_2', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 2 },
+      { id: 'bs_3', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 3 },
+      { id: 'bs_4', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 4 },
     ],
     playerCoins: 5000,
     role: 'smith',
@@ -239,11 +234,11 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
       currentEra: 'BRONZE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
-      bronzeVillagers: [
-        { id: 'bs_1', role: 'smith', recruitedAt: 1 },
-        { id: 'bs_2', role: 'smith', recruitedAt: 2 },
-        { id: 'bs_3', role: 'smith', recruitedAt: 3 },
-        { id: 'bs_4', role: 'smith', recruitedAt: 4 },
+      villagers: [
+        { id: 'bs_1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 1 },
+        { id: 'bs_2', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 2 },
+        { id: 'bs_3', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 3 },
+        { id: 'bs_4', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 4 },
       ],
       onClose: () => {},
       onRemove: async () => {},
@@ -261,7 +256,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
       currentEra: 'STONE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
-      bronzeVillagers: [],
+      villagers: [],
       onClose: () => {},
       onRemove: async () => {},
       onRecruitVillager: async () => {},
@@ -286,7 +281,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
       currentEra: 'STONE_AGE',
       playerLevel: 20,
       playerCoins: 5000,
-      bronzeVillagers: [],
+      villagers: [],
       onClose: () => {},
       onRemove: async () => {},
       onRecruitVillager: async () => {},
@@ -312,13 +307,14 @@ test('5C-2c-2 UI BuildingCatalogPanel & RewardHelpModal: Smith cost badge, Mason
   };
   const stoneVillagers: Villager[] = Array.from({ length: 10 }, (_, i) => ({
     id: `sv_${i}`,
+    era: 'STONE_AGE',
     role: 'crafter',
     recruitedAt: i,
   }));
-  const bronzeVillagers: BronzeVillager[] = [
-    { id: 'bv_1', role: 'smith', recruitedAt: 100 },
-    { id: 'bv_2', role: 'merchant', recruitedAt: 101 },
-    { id: 'bv_3', role: 'mason', recruitedAt: 102 },
+  const bronzeVillagers: Villager[] = [
+    { id: 'bv_1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 100 },
+    { id: 'bv_2', era: 'BRONZE_AGE', role: 'merchant', recruitedAt: 101 },
+    { id: 'bv_3', era: 'BRONZE_AGE', role: 'mason', recruitedAt: 102 },
   ];
 
   const catalogEn = renderLocale(
@@ -331,8 +327,7 @@ test('5C-2c-2 UI BuildingCatalogPanel & RewardHelpModal: Smith cost badge, Mason
       lifetimeFocusMinutes: 5000,
       currentEra: 'BRONZE_AGE',
       placedBuildings: [dwelling, wisdom],
-      villagers: stoneVillagers,
-      bronzeVillagers,
+      villagers: [...stoneVillagers, ...bronzeVillagers],
       founderRole: 'elder',
       totalCrew: 14,
       onSelectBuilding: () => {},
@@ -375,11 +370,11 @@ test('5C-2c-2 UI MapGridView, FocusJobAssignmentCard & FocusSceneArea: Bronze vi
     buildings: [
       { id: 'dw_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 7, placedAt: 10 },
     ],
-    villagers: [{ id: 'sv_1', role: 'elder' as const, recruitedAt: 10 }],
-    bronzeVillagers: [
-      { id: 'bv_smith', role: 'smith' as const, recruitedAt: 20 },
-      { id: 'bv_merchant', role: 'merchant' as const, recruitedAt: 30 },
-      { id: 'bv_mason', role: 'mason' as const, recruitedAt: 40 },
+    villagers: [
+      { id: 'sv_1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 },
+      { id: 'bv_smith', era: 'BRONZE_AGE' as const, role: 'smith' as const, recruitedAt: 20 },
+      { id: 'bv_merchant', era: 'BRONZE_AGE' as const, role: 'merchant' as const, recruitedAt: 30 },
+      { id: 'bv_mason', era: 'BRONZE_AGE' as const, role: 'mason' as const, recruitedAt: 40 },
     ],
     founderRole: 'woodworker' as const,
   };

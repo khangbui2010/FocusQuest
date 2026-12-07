@@ -306,7 +306,7 @@ test('UI ExtensionClient (5B.6a): EXPAND_LAND simulator matches backend Level, C
           placedAt: 1,
         },
       ],
-      villagers: [{ id: 'v_ec_seed', role: 'elder', recruitedAt: 1 }],
+      villagers: [{ id: 'v_ec_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
       founderRole: 'elder',
     });
 

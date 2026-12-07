@@ -215,8 +215,8 @@ test('5E-2 Core Validation: validateSessionJobAssignment enforces every invarian
     makeUpgradeJob('up3', 'b_cave', 3, 2, 600),
   ];
   const villagers: Villager[] = [
-    { id: 'v1', role: 'elder', recruitedAt: 10 },
-    { id: 'v2', role: 'woodworker', recruitedAt: 20 },
+    { id: 'v1', era: 'STONE_AGE', role: 'elder', recruitedAt: 10 },
+    { id: 'v2', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 20 },
   ]; // totalCrew = 3 with founderRole='crafter'
 
   // Empty selection & valid subset pass
@@ -302,9 +302,9 @@ test('5E-2 Core Validation: validateSessionJobAssignment enforces every invarian
 
 test('5E-2 Core Crew Pool: assignVillagersToActiveJobs deterministically maps real villagers without any duplication', () => {
   const villagers: Villager[] = [
-    { id: 'v_late', role: 'woodworker', recruitedAt: 300 },
-    { id: 'v_b', role: 'elder', recruitedAt: 100 },
-    { id: 'v_a', role: 'crafter', recruitedAt: 100 },
+    { id: 'v_late', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 300 },
+    { id: 'v_b', era: 'STONE_AGE', role: 'elder', recruitedAt: 100 },
+    { id: 'v_a', era: 'STONE_AGE', role: 'crafter', recruitedAt: 100 },
   ];
   const jobs: ConstructionJob[] = [
     { ...makePlaceJob('j1', 1), status: 'ACTIVE' },

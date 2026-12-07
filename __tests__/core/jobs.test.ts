@@ -229,8 +229,8 @@ test('Stage A Effects & Validation: expand chunk unlocks on completion, focusSta
     grid: gm.toSnapshot(),
     founderRole: 'woodworker' as const,
     villagers: [
-      { id: 'v1', role: 'elder' as const, recruitedAt: 10 },
-      { id: 'v2', role: 'crafter' as const, recruitedAt: 11 },
+      { id: 'v1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 },
+      { id: 'v2', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 11 },
     ], // 3 crew total
     buildings: [
       { id: 'elder_hut_1', definitionId: 'line_wisdom', position: { x: 0, y: 0 }, level: 1, placedAt: 10 },

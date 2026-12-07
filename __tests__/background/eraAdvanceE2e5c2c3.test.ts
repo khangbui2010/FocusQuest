@@ -165,7 +165,7 @@ test('5C-2c-3 E2E Guard: default kill-switch blocks ADVANCE_ERA & Stone Age bloc
     payload: { role: 'smith' },
   });
   assert.strictEqual(blockedBronzeRecruit.success, false);
-  assert.strictEqual(blockedBronzeRecruit.errorCode, 'CIV_BRONZE_VILLAGER_ERA_LOCKED');
+  assert.strictEqual(blockedBronzeRecruit.errorCode, 'CIV_VILLAGER_ERA_LOCKED');
 });
 
 test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villagers, Town Hall unlock, Focus reward CoinBonus cap & XP independence, rollback & data isolation', async () => {

@@ -106,7 +106,7 @@ function createCivilizationTestHarness(initialCoins = 200, initialLevel = 2) {
             placedAt: 1,
           },
         ],
-        villagers: [{ id: 'v_msg_seed', role: 'elder', recruitedAt: 1 }],
+        villagers: [{ id: 'v_msg_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
         founderRole: 'elder',
       });
     },
@@ -192,8 +192,8 @@ test('Civilization Messages: PLACE_BUILDING enforces unlock requirements (level 
 
 test('Civilization Messages: PLACE_BUILDING rejects when player has insufficient coins', async () => {
   const { handler, seedEconomy, seedFocusMinutes } = createCivilizationTestHarness();
-  // line_hearth costs 2 Coins. Seed 1 Coin.
-  await seedEconomy(1, 2);
+  // line_hearth costs 6 Coins. Seed 5 Coins.
+  await seedEconomy(5, 2);
   await seedFocusMinutes(100);
 
   const response = await handler.handleMessage({
@@ -210,7 +210,7 @@ test('Civilization Messages: PLACE_BUILDING rejects when player has insufficient
 
 test('Civilization Messages: PLACE_BUILDING atomic transaction deducts coins and commits state', async () => {
   const { handler, storage, seedEconomy, seedFocusMinutes } = createCivilizationTestHarness();
-  // Hearth costs 2 coins. Seed 100 coins.
+  // Hearth costs 6 coins. Seed 100 coins.
   await seedEconomy(100, 2);
   await seedFocusMinutes(100);
 
@@ -231,12 +231,12 @@ test('Civilization Messages: PLACE_BUILDING atomic transaction deducts coins and
 
   assert.strictEqual(data.building.definitionId, 'line_hearth');
   assert.deepStrictEqual(data.building.position, { x: 3, y: 3 });
-  assert.strictEqual(data.economy.focusCoins, 98); // 100 - 2 = 98
+  assert.strictEqual(data.economy.focusCoins, 94); // 100 - 6 = 94
   assert.strictEqual(data.civilizationState.buildings.length, 1);
 
   // Verify persistence in storage
   const storedEconomy = await storage.getEconomy();
-  assert.strictEqual(storedEconomy.focusCoins, 98);
+  assert.strictEqual(storedEconomy.focusCoins, 94);
 
   const storedCiv = await storage.getCivilizationState();
   assert.strictEqual(storedCiv.buildings.length, 1);
@@ -258,7 +258,7 @@ test('Civilization Messages: PLACE_BUILDING rejects collision and preserves play
   });
   assert.strictEqual(first.success, true);
   const econAfterFirst = await storage.getEconomy();
-  assert.strictEqual(econAfterFirst.focusCoins, 98);
+  assert.strictEqual(econAfterFirst.focusCoins, 94);
 
   // 2. Attempt to place another building overlapping (4, 4)
   const collision = await handler.handleMessage({
@@ -271,9 +271,9 @@ test('Civilization Messages: PLACE_BUILDING rejects collision and preserves play
   assert.strictEqual(collision.success, false);
   assert.ok(collision.error?.includes('Cannot place building'));
 
-  // 3. Balance must remain exactly 98 (no coins deducted for failed placement)
+  // 3. Balance must remain exactly 94 (no coins deducted for failed placement)
   const econAfterFailed = await storage.getEconomy();
-  assert.strictEqual(econAfterFailed.focusCoins, 98);
+  assert.strictEqual(econAfterFailed.focusCoins, 94);
 
   const civAfterFailed = await storage.getCivilizationState();
   assert.strictEqual(civAfterFailed.buildings.length, 1);

@@ -11,6 +11,7 @@
 import { CoinBonus } from '../../types/economy.ts';
 import { aggregateCoinBonus, capCoinBonuses } from '../economy/coinBonus.ts';
 import {
+  BASE_ACTIVE_CONSTRUCTION_JOBS,
   BUILDING_ALL_JOB_TIME_REDUCTION_CAP,
   BUILDING_BUILD_COST_DISCOUNT_CAP,
   BUILDING_BUILD_TIME_REDUCTION_CAP,
@@ -27,16 +28,21 @@ import {
   COMBINED_LAND_COST_DISCOUNT_CAP,
   COMBINED_RECRUIT_COST_DISCOUNT_CAP,
   COMBINED_UPGRADE_COST_DISCOUNT_CAP,
+  ERA_O4_LANE_CAPS,
+  MAX_ACTIVE_CONSTRUCTION_JOBS_CAP,
 } from './constants.ts';
 import {
+  BuildingDefinition,
   BuildingInstance,
   CivilizationEra,
   EffectLane,
+  getEraIndex,
+  isEraAtLeast,
   isEraUnlocked,
 } from './buildingTypes.ts';
 import { getBuildingDefinition, getLineTotalEffectAtLevel } from './buildingCatalog.ts';
 import { getEraCoinBonusCap } from './eraRules.ts';
-import { BronzeVillager, IronVillager, Villager } from './villager.ts';
+import { VillagerLike } from './villager.ts';
 import { extractVillagerCoinBonuses, getVillagerBuffSummary } from './villagerBuffs.ts';
 import {
   ConstructionJob,
@@ -87,19 +93,7 @@ export interface CivilizationEffectSummary {
 }
 
 function getSafeEra(era: CivilizationEra | unknown): CivilizationEra {
-  if (
-    era === 'STONE_AGE' ||
-    era === 'BRONZE_AGE' ||
-    era === 'IRON_AGE' ||
-    era === 'MEDIEVAL' ||
-    era === 'EARLY_MODERN' ||
-    era === 'MODERN' ||
-    era === 'FUTURISTIC' ||
-    era === 'INTERPLANETARY'
-  ) {
-    return era;
-  }
-  return 'STONE_AGE';
+  return getEraIndex(era) !== -1 ? (era as CivilizationEra) : 'STONE_AGE';
 }
 
 function getSafeLevel(level: unknown): number {
@@ -165,53 +159,35 @@ export function extractBuildingCoinBonuses(
 }
 
 /**
- * Extracts all additive CoinBonus entries across buildings and Stone/Bronze/Iron villagers.
+ * Extracts all additive CoinBonus entries across buildings and unified villagers.
  */
 export function extractCivilizationCoinBonuses(
   buildings: readonly BuildingInstance[] | null | undefined,
-  villagers: readonly Villager[] | null | undefined,
+  villagers: readonly VillagerLike[] | null | undefined,
   jobs?: readonly ConstructionJob[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null,
   founderRetired?: boolean | null
 ): readonly CoinBonus[] {
   return [
     ...extractBuildingCoinBonuses(buildings, jobs),
-    ...extractVillagerCoinBonuses(
-      villagers,
-      founderRole,
-      bronzeVillagers,
-      ironVillagers,
-      founderRetired
-    ),
+    ...extractVillagerCoinBonuses(villagers, founderRole, founderRetired),
   ];
 }
 
 /**
  * Extracts all additive CoinBonus entries capped at the Era's global CoinBonus limit
- * (+150% Stone Age, +250% Bronze Age, +350% Iron Age).
+ * (+150% Stone Age, +250% Bronze Age, +350% Iron Age, ...).
  */
 export function extractCappedCivilizationCoinBonuses(
   buildings: readonly BuildingInstance[] | null | undefined,
-  villagers: readonly Villager[] | null | undefined,
+  villagers: readonly VillagerLike[] | null | undefined,
   jobs?: readonly ConstructionJob[] | null,
   founderRole?: VillagerRole | null,
   era?: CivilizationEra | unknown,
-  bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null,
   founderRetired?: boolean | null
 ): readonly CoinBonus[] {
   return capCoinBonuses(
-    extractCivilizationCoinBonuses(
-      buildings,
-      villagers,
-      jobs,
-      founderRole,
-      bronzeVillagers,
-      ironVillagers,
-      founderRetired
-    ),
+    extractCivilizationCoinBonuses(buildings, villagers, jobs, founderRole, founderRetired),
     getEraCoinBonusCap(era)
   );
 }
@@ -222,9 +198,7 @@ export function extractCappedCivilizationCoinBonuses(
 export function getCappedCivilizationCoinBonusRate(state: {
   readonly era?: CivilizationEra | unknown;
   readonly buildings?: readonly BuildingInstance[] | null;
-  readonly villagers?: readonly Villager[] | null;
-  readonly bronzeVillagers?: readonly BronzeVillager[] | null;
-  readonly ironVillagers?: readonly IronVillager[] | null;
+  readonly villagers?: readonly VillagerLike[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly founderRetired?: boolean | null;
@@ -235,8 +209,6 @@ export function getCappedCivilizationCoinBonusRate(state: {
       state.villagers,
       state.jobs,
       state.founderRole,
-      state.bronzeVillagers,
-      state.ironVillagers,
       state.founderRetired
     ),
     getEraCoinBonusCap(state.era)
@@ -245,14 +217,12 @@ export function getCappedCivilizationCoinBonusRate(state: {
 
 /**
  * Pure multi-lane aggregator applying all O4 building sub-caps & combined caps across
- * unified buildings and villagers.
+ * unified buildings and unified villagers.
  */
 export function getCivilizationEffectSummary(state: {
   readonly era?: CivilizationEra | unknown;
   readonly buildings?: readonly BuildingInstance[] | null;
-  readonly villagers?: readonly Villager[] | null;
-  readonly bronzeVillagers?: readonly BronzeVillager[] | null;
-  readonly ironVillagers?: readonly IronVillager[] | null;
+  readonly villagers?: readonly VillagerLike[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly founderRetired?: boolean | null;
@@ -301,10 +271,10 @@ export function getCivilizationEffectSummary(state: {
   const vSummary = getVillagerBuffSummary(
     state.villagers,
     state.founderRole,
-    state.bronzeVillagers,
-    state.ironVillagers,
     state.founderRetired
   );
+
+  const o4Caps = ERA_O4_LANE_CAPS[era];
 
   // 1. COIN_BONUS
   const coinCap = getEraCoinBonusCap(era);
@@ -312,55 +282,48 @@ export function getCivilizationEffectSummary(state: {
   const coinEffective = Math.min(coinCap, coinCombinedRaw);
 
   // 2. UPGRADE_COST_DISCOUNT + IRON_HEAVY_UPGRADE_DISCOUNT
-  const upBuildingEff = Math.min(
-    BUILDING_UPGRADE_COST_DISCOUNT_CAP,
-    rawByLane.UPGRADE_COST_DISCOUNT
-  );
+  const upCostBuildingCap = o4Caps?.upgradeCostBuildingCap ?? BUILDING_UPGRADE_COST_DISCOUNT_CAP;
+  const upCostCombinedCap = o4Caps?.upgradeCostCombinedCap ?? COMBINED_UPGRADE_COST_DISCOUNT_CAP;
+  const upBuildingEff = Math.min(upCostBuildingCap, rawByLane.UPGRADE_COST_DISCOUNT);
   const upCombinedRaw = roundRate(upBuildingEff + vSummary.upgradeDiscountRate);
   const upTotalPreClamp = roundRate(rawByLane.UPGRADE_COST_DISCOUNT + vSummary.upgradeDiscountRate);
-  const upEffective = Math.min(COMBINED_UPGRADE_COST_DISCOUNT_CAP, upCombinedRaw);
+  const upEffective = Math.min(upCostCombinedCap, upCombinedRaw);
 
+  const ironHeavyBuildingCap = o4Caps?.ironHeavyBuildingCap ?? BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP;
+  const ironHeavyCombinedCap = o4Caps?.ironHeavyCombinedCap ?? COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP;
   const ironHeavyRaw = rawByLane.IRON_HEAVY_UPGRADE_DISCOUNT;
-  const ironHeavyEff = Math.min(BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP, ironHeavyRaw);
+  const ironHeavyEff = Math.min(ironHeavyBuildingCap, ironHeavyRaw);
   const upWithIronCombined = roundRate(upEffective + ironHeavyEff);
-  const upWithIronEffective = Math.min(
-    COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP,
-    upWithIronCombined
-  );
+  const upWithIronEffective = Math.min(ironHeavyCombinedCap, upWithIronCombined);
 
   // 3. BUILD_COST_DISCOUNT
-  const buildCostBuildingEff = Math.min(
-    BUILDING_BUILD_COST_DISCOUNT_CAP,
-    rawByLane.BUILD_COST_DISCOUNT
-  );
+  const buildCostBuildingCap = o4Caps?.buildCostBuildingCap ?? BUILDING_BUILD_COST_DISCOUNT_CAP;
+  const buildCostCombinedCap = o4Caps?.buildCostCombinedCap ?? COMBINED_BUILD_COST_DISCOUNT_CAP;
+  const buildCostBuildingEff = Math.min(buildCostBuildingCap, rawByLane.BUILD_COST_DISCOUNT);
   const buildCostCombined = roundRate(buildCostBuildingEff + vSummary.placeDiscountRate);
-  const buildCostEffective = Math.min(COMBINED_BUILD_COST_DISCOUNT_CAP, buildCostCombined);
+  const buildCostEffective = Math.min(buildCostCombinedCap, buildCostCombined);
 
   // 4. LAND_COST_DISCOUNT
-  const landCostBuildingEff = Math.min(
-    BUILDING_LAND_COST_DISCOUNT_CAP,
-    rawByLane.LAND_COST_DISCOUNT
-  );
+  const landCostBuildingCap = o4Caps?.landCostBuildingCap ?? BUILDING_LAND_COST_DISCOUNT_CAP;
+  const landCostCombinedCap = o4Caps?.landCostCombinedCap ?? COMBINED_LAND_COST_DISCOUNT_CAP;
+  const landCostBuildingEff = Math.min(landCostBuildingCap, rawByLane.LAND_COST_DISCOUNT);
   const landCostCombined = roundRate(landCostBuildingEff + vSummary.expansionDiscountRate);
-  const landCostEffective = Math.min(COMBINED_LAND_COST_DISCOUNT_CAP, landCostCombined);
+  const landCostEffective = Math.min(landCostCombinedCap, landCostCombined);
 
   // 5. RECRUIT_COST_DISCOUNT
-  const recruitCostBuildingEff = Math.min(
-    BUILDING_RECRUIT_COST_DISCOUNT_CAP,
-    rawByLane.RECRUIT_COST_DISCOUNT
-  );
+  const recruitCostBuildingCap = o4Caps?.recruitCostBuildingCap ?? BUILDING_RECRUIT_COST_DISCOUNT_CAP;
+  const recruitCostCombinedCap = o4Caps?.recruitCostCombinedCap ?? COMBINED_RECRUIT_COST_DISCOUNT_CAP;
+  const recruitCostBuildingEff = Math.min(recruitCostBuildingCap, rawByLane.RECRUIT_COST_DISCOUNT);
   const recruitCostCombined = roundRate(recruitCostBuildingEff + vSummary.recruitDiscountRate);
-  const recruitCostEffective = Math.min(
-    COMBINED_RECRUIT_COST_DISCOUNT_CAP,
-    recruitCostCombined
-  );
+  const recruitCostEffective = Math.min(recruitCostCombinedCap, recruitCostCombined);
 
   // 6. Time reduction lanes + ALL_JOB_TIME_REDUCTION (Aqueduct)
+  const allJobTimeBuildingCap = o4Caps?.allJobTimeBuildingCap ?? BUILDING_ALL_JOB_TIME_REDUCTION_CAP;
   const allJobTimeRaw = rawByLane.ALL_JOB_TIME_REDUCTION;
-  const allJobTimeEff = Math.min(BUILDING_ALL_JOB_TIME_REDUCTION_CAP, allJobTimeRaw);
+  const allJobTimeEff = Math.min(allJobTimeBuildingCap, allJobTimeRaw);
   const timeCombinedCap =
     isEraUnlocked(era, 'IRON_AGE') && allJobTimeEff > 0
-      ? COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP
+      ? (o4Caps?.jobTimeCombinedCap ?? COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP)
       : COMBINED_JOB_TIME_REDUCTION_CAP;
 
   const buildTimeBuildingEff = Math.min(
@@ -391,8 +354,11 @@ export function getCivilizationEffectSummary(state: {
   const expTimeEffective = Math.min(timeCombinedCap, expTimeCombined);
 
   // 7. Count lanes (VILLAGER_CAPACITY & ACTIVE_JOB_SLOTS)
+  const maxCouncilCap = MAX_ACTIVE_CONSTRUCTION_JOBS_CAP - BASE_ACTIVE_CONSTRUCTION_JOBS;
+  const eraCouncilCap = Math.min(maxCouncilCap, Math.max(0, getEraIndex(era)));
   const maxActiveJobs = getEffectiveMaxActiveJobs(buildings, jobs);
-  const councilJobSlots = Math.max(0, Math.min(2, Math.round(rawByLane.ACTIVE_JOB_SLOTS)));
+  const councilJobSlots = Math.max(0, Math.min(eraCouncilCap, Math.round(rawByLane.ACTIVE_JOB_SLOTS)));
+  const activeJobsCombinedCap = BASE_ACTIVE_CONSTRUCTION_JOBS + eraCouncilCap;
 
   const makeDetail = (params: {
     lane: EffectLane;
@@ -452,46 +418,46 @@ export function getCivilizationEffectSummary(state: {
     UPGRADE_COST_DISCOUNT: makeDetail({
       lane: 'UPGRADE_COST_DISCOUNT',
       buildingRaw: rawByLane.UPGRADE_COST_DISCOUNT,
-      buildingCap: BUILDING_UPGRADE_COST_DISCOUNT_CAP,
+      buildingCap: upCostBuildingCap,
       buildingEffective: upBuildingEff,
       villagerRaw: vSummary.upgradeDiscountRate,
-      combinedCap: COMBINED_UPGRADE_COST_DISCOUNT_CAP,
+      combinedCap: upCostCombinedCap,
       effectiveRate: upEffective,
     }),
     IRON_HEAVY_UPGRADE_DISCOUNT: makeDetail({
       lane: 'IRON_HEAVY_UPGRADE_DISCOUNT',
       buildingRaw: ironHeavyRaw,
-      buildingCap: BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP,
+      buildingCap: ironHeavyBuildingCap,
       buildingEffective: ironHeavyEff,
       extraRaw: upTotalPreClamp,
-      combinedCap: COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP,
+      combinedCap: ironHeavyCombinedCap,
       effectiveRate: upWithIronEffective,
     }),
     BUILD_COST_DISCOUNT: makeDetail({
       lane: 'BUILD_COST_DISCOUNT',
       buildingRaw: rawByLane.BUILD_COST_DISCOUNT,
-      buildingCap: BUILDING_BUILD_COST_DISCOUNT_CAP,
+      buildingCap: buildCostBuildingCap,
       buildingEffective: buildCostBuildingEff,
       villagerRaw: vSummary.placeDiscountRate,
-      combinedCap: COMBINED_BUILD_COST_DISCOUNT_CAP,
+      combinedCap: buildCostCombinedCap,
       effectiveRate: buildCostEffective,
     }),
     LAND_COST_DISCOUNT: makeDetail({
       lane: 'LAND_COST_DISCOUNT',
       buildingRaw: rawByLane.LAND_COST_DISCOUNT,
-      buildingCap: BUILDING_LAND_COST_DISCOUNT_CAP,
+      buildingCap: landCostBuildingCap,
       buildingEffective: landCostBuildingEff,
       villagerRaw: vSummary.expansionDiscountRate,
-      combinedCap: COMBINED_LAND_COST_DISCOUNT_CAP,
+      combinedCap: landCostCombinedCap,
       effectiveRate: landCostEffective,
     }),
     RECRUIT_COST_DISCOUNT: makeDetail({
       lane: 'RECRUIT_COST_DISCOUNT',
       buildingRaw: rawByLane.RECRUIT_COST_DISCOUNT,
-      buildingCap: BUILDING_RECRUIT_COST_DISCOUNT_CAP,
+      buildingCap: recruitCostBuildingCap,
       buildingEffective: recruitCostBuildingEff,
       villagerRaw: vSummary.recruitDiscountRate,
-      combinedCap: COMBINED_RECRUIT_COST_DISCOUNT_CAP,
+      combinedCap: recruitCostCombinedCap,
       effectiveRate: recruitCostEffective,
     }),
     BUILD_TIME_REDUCTION: makeDetail({
@@ -527,7 +493,7 @@ export function getCivilizationEffectSummary(state: {
     ALL_JOB_TIME_REDUCTION: makeDetail({
       lane: 'ALL_JOB_TIME_REDUCTION',
       buildingRaw: allJobTimeRaw,
-      buildingCap: BUILDING_ALL_JOB_TIME_REDUCTION_CAP,
+      buildingCap: allJobTimeBuildingCap,
       buildingEffective: allJobTimeEff,
       combinedCap: null,
       effectiveRate: allJobTimeEff,
@@ -535,9 +501,9 @@ export function getCivilizationEffectSummary(state: {
     ACTIVE_JOB_SLOTS: makeDetail({
       lane: 'ACTIVE_JOB_SLOTS',
       buildingRaw: rawByLane.ACTIVE_JOB_SLOTS,
-      buildingCap: 2,
+      buildingCap: eraCouncilCap,
       buildingEffective: councilJobSlots,
-      combinedCap: 6,
+      combinedCap: activeJobsCombinedCap,
       effectiveRate: maxActiveJobs,
     }),
   };
@@ -567,18 +533,28 @@ export function getCivilizationEffectSummary(state: {
 
 /**
  * Returns effective upgrade Coin discount rate for upgrading to `targetLevel`:
- * - Lv.2..10: UPGRADE_COST_DISCOUNT (capped 45%)
- * - Lv.11..15: UPGRADE_COST_DISCOUNT + IRON_HEAVY_UPGRADE_DISCOUNT (capped 50%)
+ * - Standard bands: UPGRADE_COST_DISCOUNT
+ * - Heavy bands (Lv.11+ or Iron+ heavy band): UPGRADE_COST_DISCOUNT + IRON_HEAVY_UPGRADE_DISCOUNT
  */
 export function getEffectiveUpgradeCostDiscountRate(
   summary: Pick<
     CivilizationEffectSummary,
     'upgradeCostDiscount' | 'upgradeCostDiscountWithIronHeavy'
   >,
-  targetLevel: number
+  targetLevel: number,
+  definition?: Pick<BuildingDefinition, 'skinBands'>
 ): number {
-  if (typeof targetLevel === 'number' && Number.isFinite(targetLevel) && targetLevel >= 11) {
-    return summary.upgradeCostDiscountWithIronHeavy;
+  if (typeof targetLevel === 'number' && Number.isFinite(targetLevel)) {
+    const band = definition?.skinBands?.find(
+      (b) => targetLevel >= b.minLevel && targetLevel <= b.maxLevel
+    );
+    const isHeavy =
+      band !== undefined
+        ? Boolean(band.isHeavyBand) || isEraAtLeast(band.era, 'IRON_AGE') && targetLevel >= 11
+        : targetLevel >= 11;
+    if (isHeavy) {
+      return summary.upgradeCostDiscountWithIronHeavy;
+    }
   }
   return summary.upgradeCostDiscount;
 }

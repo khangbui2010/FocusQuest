@@ -94,10 +94,10 @@ test('ERA-4b Coordinator Lifecycle: era-matched placement, Pop=0 dwelling recove
   const civSeed = {
     ...seeded.civ,
     villagers: [
-      { id: 'sv_1', role: 'elder' as const, recruitedAt: 100, recruitedAtFocusMinutes: 100 },
-      { id: 'sv_2', role: 'woodworker' as const, recruitedAt: 200, recruitedAtFocusMinutes: 200 },
+      { id: 'sv_1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 100, recruitedAtFocusMinutes: 100 },
+      { id: 'sv_2', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 200, recruitedAtFocusMinutes: 200 },
     ],
-    recruitedHistory: { stone: 2, bronze: 0, iron: 0 },
+    recruitedHistory: { STONE_AGE: 2, BRONZE_AGE: 0, IRON_AGE: 0 },
   };
   await h.adapter.setMultiple({
     [STORAGE_KEYS.CIVILIZATION]: civSeed,
@@ -121,7 +121,7 @@ test('ERA-4b Coordinator Lifecycle: era-matched placement, Pop=0 dwelling recove
   // 2. Old-Era villager recruitment blocked
   await assert.rejects(
     () => h.civCoordinator.recruitVillager({ role: 'elder' }),
-    (err: unknown) => err instanceof AppError && err.code === 'CIV_STONE_VILLAGER_ERA_LOCKED'
+    (err: unknown) => err instanceof AppError && err.code === 'CIV_VILLAGER_ERA_LOCKED'
   );
 
   // 3. Give Up session (20m) adds 0 completed minutes -> ZERO retirement!
@@ -179,17 +179,17 @@ test('ERA-4b Coordinator Lifecycle: era-matched placement, Pop=0 dwelling recove
   const recBronze2 = await h.civCoordinator.recruitVillager({ role: 'merchant' });
   assert.equal(recBronze2.cost, 74);
 
-  // 6. Place Bronze-matched Hearth (Lv.6, gross 12C -> 11C w/ Smith -5% discount, 60m) and verify 50% demolish refund (5.5C)
+  // 6. Place Bronze-matched Hearth (Lv.6, gross 59C -> 56C w/ Smith -5% discount, 60m) and verify 50% demolish refund (28C)
   const hr2Place = await h.civCoordinator.placeBuilding({
     buildingDefinitionId: 'line_hearth',
     position: { x: 0, y: 4 },
   });
   assert.equal(hr2Place.building.level, 6);
   assert.equal(hr2Place.job?.crewRequired, 2);
-  assert.equal(hr2Place.job?.paidCoins, 11);
+  assert.equal(hr2Place.job?.paidCoins, 56);
   assert.equal(hr2Place.job?.totalSeconds, 3600);
   const remHr2 = await h.civCoordinator.removeBuilding({ buildingInstanceId: hr2Place.building.id });
-  assert.equal(remHr2.refundedCoins, 5.5);
+  assert.equal(remHr2.refundedCoins, 28);
 
   // 7. Awards do not regress after retirement!
   const awardsRes = await h.handler.handleMessage({ action: 'GET_AWARDS_STATE' });

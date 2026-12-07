@@ -1,4 +1,5 @@
 import React from 'react';
+import { CivilizationEra } from '../../../core/civilization/buildingTypes.ts';
 import {
   VILLAGER_CELL_PX,
   VILLAGER_SHEET_COLUMNS,
@@ -6,11 +7,12 @@ import {
   AnyVillagerRole,
   VillagerAnimationName,
   getAnyVillagerSheetUrl,
-  isIronVillagerRole,
+  getVillagerVisualSpec,
 } from './spriteRegistry.ts';
 
 export interface VillagerSpriteProps {
   role: AnyVillagerRole;
+  era?: CivilizationEra;
   animation?: VillagerAnimationName;
   scale?: number;
   reducedMotion?: boolean;
@@ -22,11 +24,12 @@ export interface VillagerSpriteProps {
 }
 
 /**
- * SSR-safe, CSS-stepped sprite renderer for Stone Age, Bronze Age, and Iron Age villagers.
- * Uses 64x64 RGBA native sheets (4 columns x 4 rows, 16x16 px cells).
+ * SSR-safe, CSS-stepped sprite renderer for villagers across all Eras.
+ * Uses 64x64 RGBA native sheets (4 columns x 4 rows, 16x16 px cells) and VILLAGER_VISUAL_REGISTRY.
  */
 export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
   role,
+  era,
   animation = 'idle',
   scale = 2,
   reducedMotion = false,
@@ -42,7 +45,9 @@ export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
 
   const anim = VILLAGER_ANIMATIONS[animation] ?? VILLAGER_ANIMATIONS.idle;
   const durationMs = anim.durationMs;
-  const sheetUrl = getAnyVillagerSheetUrl(role);
+  const visualSpec = era ? getVillagerVisualSpec(era, role) : getVillagerVisualSpec(role);
+  const sheetUrl = visualSpec?.sheetUrl ?? getAnyVillagerSheetUrl(role);
+  const cssFilter = visualSpec?.cssFilter;
 
   const combinedStyle: React.CSSProperties = {
     width: `${sizePx}px`,
@@ -60,9 +65,7 @@ export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
       : `fq-villager-steps-${anim.frames} ${durationMs}ms steps(${anim.frames}) infinite`,
     ['--villager-end-x' as string]: `-${anim.frames * sizePx}px`,
     ['--villager-duration' as string]: `${durationMs}ms`,
-    ...(isIronVillagerRole(role)
-      ? { filter: 'hue-rotate(195deg) saturate(0.85) contrast(1.06)' }
-      : {}),
+    ...(cssFilter ? { filter: cssFilter } : {}),
     ...style,
   };
 
@@ -83,6 +86,7 @@ export const VillagerSprite: React.FC<VillagerSpriteProps> = ({
       title={title}
       data-testid={testId ?? `villager-sprite-${role}`}
       data-villager-role={role}
+      data-villager-era={era ?? visualSpec?.era ?? undefined}
       data-villager-animation={animation}
       className={fullClassName}
       style={combinedStyle}

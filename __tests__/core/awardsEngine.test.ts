@@ -381,6 +381,7 @@ test('Awards Engine: all 13 Stone Age awards reach max level cleanly under real 
       founderRole: 'elder',
       villagers: Array.from({ length: 9 }, (_, i) => ({
         id: `v_${i + 1}`,
+        era: 'STONE_AGE' as const,
         role: i % 2 === 0 ? ('crafter' as const) : ('woodworker' as const),
         recruitedAt: nowMs,
       })),
@@ -442,8 +443,8 @@ test('Awards Engine: backfillAwardsFromHistory marks prior achievements seen and
       grid: gm.toSnapshot(),
       founderRole: 'elder',
       villagers: [
-        { id: 'v1', role: 'crafter', recruitedAt: nowMs },
-        { id: 'v2', role: 'woodworker', recruitedAt: nowMs },
+        { id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: nowMs },
+        { id: 'v2', era: 'STONE_AGE', role: 'woodworker', recruitedAt: nowMs },
       ],
       buildings: [
         { id: 'b1', definitionId: 'line_hearth', position: { x: 0, y: 0 }, level: 1, placedAt: nowMs },

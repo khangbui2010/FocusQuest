@@ -136,7 +136,7 @@ test('ERA-4b Placement: Era-matched startLevel, gross cost, duration, and line_d
 test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace buffs, Elder Quarters & crew survival', () => {
   const base = createInitialCivilizationState();
   assert.equal(base.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 4);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 5);
 
   const grid = GridMap.fromSnapshot(base.grid);
   grid.placeBuilding('dw_1', { x: 0, y: 0 }, { width: 3, height: 3 });
@@ -150,6 +150,7 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
   // 10 villagers (Founder + 9 recruited Stone villagers) -> Founder MUST retire LAST!
   const stoneVillagers = Array.from({ length: 9 }, (_, i) => ({
     id: `sv_${i + 1}`,
+    era: 'STONE_AGE' as const,
     role: (['elder', 'crafter', 'woodworker'] as const)[i % 3],
     recruitedAt: 1000 + i * 100,
     recruitedAtFocusMinutes: 50 + i * 20,
@@ -167,7 +168,7 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     },
     founderRetired: false,
     villagers: stoneVillagers,
-    recruitedHistory: { stone: 9, bronze: 0, iron: 0 },
+    recruitedHistory: { STONE_AGE: 9, BRONZE_AGE: 0, IRON_AGE: 0 },
   };
 
   // Advance Stone -> Bronze at 480 completed Focus minutes
@@ -190,8 +191,6 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     getTotalVillagerCount(
       bronzeState.villagers,
       bronzeState.founderRole,
-      bronzeState.bronzeVillagers,
-      bronzeState.ironVillagers,
       bronzeState.founderRetired
     ),
     10
@@ -199,8 +198,6 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
   const buffSummaryDuringGrace = getVillagerBuffSummary(
     bronzeState.villagers,
     bronzeState.founderRole,
-    bronzeState.bronzeVillagers,
-    bronzeState.ironVillagers,
     bronzeState.founderRetired
   );
   assert.equal(buffSummaryDuringGrace.counts.total, 10);
@@ -208,8 +205,6 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     extractVillagerCoinBonuses(
       bronzeState.villagers,
       bronzeState.founderRole,
-      bronzeState.bronzeVillagers,
-      bronzeState.ironVillagers,
       bronzeState.founderRetired
     ).length > 0
   );
@@ -223,7 +218,7 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     playerCoins: 9999,
     role: 'elder',
     era: 'BRONZE_AGE',
-    lifetimeRecruitedCount: bronzeState.recruitedHistory?.stone,
+    lifetimeRecruitedCount: bronzeState.recruitedHistory?.STONE_AGE,
   });
   assert.equal(stoneRecruitLocked.canRecruit, false);
   assert.equal(stoneRecruitLocked.reason, 'CIV_STONE_VILLAGER_ERA_LOCKED');
@@ -237,8 +232,6 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     getTotalVillagerCount(
       settledAt739.state.villagers,
       settledAt739.state.founderRole,
-      settledAt739.state.bronzeVillagers,
-      settledAt739.state.ironVillagers,
       settledAt739.state.founderRetired
     ),
     9
@@ -253,8 +246,6 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     getTotalVillagerCount(
       settledAt899.state.villagers,
       settledAt899.state.founderRole,
-      settledAt899.state.bronzeVillagers,
-      settledAt899.state.ironVillagers,
       settledAt899.state.founderRetired
     ),
     1
@@ -270,8 +261,6 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     getTotalVillagerCount(
       settledAt900.state.villagers,
       settledAt900.state.founderRole,
-      settledAt900.state.bronzeVillagers,
-      settledAt900.state.ironVillagers,
       settledAt900.state.founderRetired
     ),
     0
@@ -329,8 +318,7 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     buildings: [
       { id: 'dw_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 11, placedAt: 100 },
     ],
-    recruitedHistory: { stone: 9, bronze: 2, iron: 1 },
-    ironVillagers: [],
+    recruitedHistory: { STONE_AGE: 9, BRONZE_AGE: 2, IRON_AGE: 1 },
   };
   const ironEval = evaluateIronRecruitment({
     ironHallBuilding: bronzeWithHistory.buildings[0],
@@ -338,7 +326,7 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     playerCoins: 500,
     role: 'architect',
     era: 'IRON_AGE',
-    lifetimeRecruitedCount: bronzeWithHistory.recruitedHistory.iron,
+    lifetimeRecruitedCount: bronzeWithHistory.recruitedHistory.IRON_AGE,
   });
   assert.equal(ironEval.canRecruit, true);
   assert.equal(ironEval.cost, 120); // n=1 cost, NOT 100!

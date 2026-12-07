@@ -10,8 +10,9 @@ import { v6_constructionJobsSchema } from './v6_constructionJobsSchema.ts';
 import { v7_awardsSchema } from './v7_awardsSchema.ts';
 import { v8_unifiedBuildingsSchema } from './v8_unifiedBuildingsSchema.ts';
 import { v9_eraLifecycleSchema } from './v9_eraLifecycleSchema.ts';
+import { v10_unifiedVillagersSchema } from './v10_unifiedVillagersSchema.ts';
 
-export const CURRENT_SCHEMA_VERSION = 9;
+export const CURRENT_SCHEMA_VERSION = 10;
 
 export const ALL_MIGRATIONS: Migration[] = [
   v1_initialSchema,
@@ -23,6 +24,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   v7_awardsSchema,
   v8_unifiedBuildingsSchema,
   v9_eraLifecycleSchema,
+  v10_unifiedVillagersSchema,
 ];
 
 export class MigrationRunner {

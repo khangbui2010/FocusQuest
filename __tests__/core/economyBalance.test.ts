@@ -73,7 +73,7 @@ test('EconomyBalance Suite 1: Unified Stone Age costs (403 floor / 966 max cap) 
     line_provisions: 8,
     line_dwelling: 12,
     line_wisdom: 22,
-    line_hearth: 2,
+    line_hearth: 6,
     line_monument: 10,
   };
 
@@ -102,10 +102,10 @@ test('EconomyBalance Suite 1: Unified Stone Age costs (403 floor / 966 max cap) 
     }
   }
 
-  // Exact unified Stone Age Era floor total (1 Hearth + 1 Monument + 1 Wisdom + 1 Dwelling L1..5 + 4 Provisions L1..5 = 403)
-  // Full Stone Age map placement + upgrade cap total = 966
-  assert.strictEqual(eraChecklistBuildAndUpgradeTotal, 403);
-  assert.strictEqual(maxStoneAgeCapBuildAndUpgradeTotal, 966);
+  // Exact unified Stone Age Era floor total (1 Hearth (6) + 1 Monument (10) + 1 Wisdom (22) + 1 Dwelling L1..5 + 4 Provisions L1..5 = 407)
+  // Full Stone Age map placement + upgrade cap total = 1068
+  assert.strictEqual(eraChecklistBuildAndUpgradeTotal, 407);
+  assert.strictEqual(maxStoneAgeCapBuildAndUpgradeTotal, 1068);
 
   assert.strictEqual(LAND_EXPANSION_BASE_COST, 30);
   let prev = 0;
@@ -477,6 +477,7 @@ export function simulateStoneToBronzeProgression5E1(
             apply: () => {
               const newVillager: Villager = {
                 id: `v_${nextId++}`,
+                era: 'STONE_AGE',
                 role,
                 recruitedAt: dayMs,
               };
@@ -826,7 +827,7 @@ test('EconomyBalance Suite 3: 5E-1 progression with Founder, FIFO construction c
   );
 });
 
-test('EconomyBalance Suite 4: Unified Stone floor build+upgrade sum (403) + ERA-3c feeCoins (2200) & minTotalFocusMinutes (480)', () => {
+test('EconomyBalance Suite 4: Unified Stone floor build+upgrade sum (407) + ERA-3c feeCoins (2200) & minTotalFocusMinutes (480)', () => {
   const stoneFloorSet = [
     { definitionId: 'line_hearth', minCount: 1, minLevel: 1 },
     { definitionId: 'line_monument', minCount: 1, minLevel: 1 },
@@ -843,12 +844,12 @@ test('EconomyBalance Suite 4: Unified Stone floor build+upgrade sum (403) + ERA-
     floorBuildUpgradeSum += item.minCount * perBuildingCost;
   }
 
-  assert.strictEqual(floorBuildUpgradeSum, 403);
+  assert.strictEqual(floorBuildUpgradeSum, 407);
   assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 2200);
   assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, 480);
   assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.length, 0);
   assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.villagerRequirements.length, 0);
-  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 2603);
+  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 2607);
 });
 
 test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants', () => {

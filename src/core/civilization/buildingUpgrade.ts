@@ -38,6 +38,7 @@ import {
   BuildingInstance,
   CIVILIZATION_ERAS,
   CivilizationEra,
+  getEraIndex,
   isEraUnlocked,
 } from './buildingTypes.ts';
 import {
@@ -137,13 +138,13 @@ export function getBuildingPlacementLimit(
     }
     const unlockEra = definition.unlockEra ?? definition.era;
     if (unlockEra && isEraUnlocked(targetEra, unlockEra)) {
-      const ironLimit = definition.buildLimitByEra.IRON_AGE;
-      if (typeof ironLimit === 'number' && Number.isFinite(ironLimit)) {
-        return Math.max(0, Math.floor(ironLimit));
-      }
-      const bronzeLimit = definition.buildLimitByEra.BRONZE_AGE;
-      if (typeof bronzeLimit === 'number' && Number.isFinite(bronzeLimit)) {
-        return Math.max(0, Math.floor(bronzeLimit));
+      const targetIdx = getEraIndex(targetEra);
+      for (let idx = targetIdx - 1; idx >= 0; idx -= 1) {
+        const candidateEra = CIVILIZATION_ERAS[idx];
+        const candidateLimit = definition.buildLimitByEra[candidateEra];
+        if (typeof candidateLimit === 'number' && Number.isFinite(candidateLimit)) {
+          return Math.max(0, Math.floor(candidateLimit));
+        }
       }
     }
     return 0;
@@ -667,8 +668,6 @@ export interface EvaluateBuildingUnlockInput {
   readonly villagers?: readonly { readonly role: string }[] | null;
   readonly founderRole?: string | null;
   readonly founderRetired?: boolean | null;
-  readonly bronzeVillagers?: readonly { readonly role: string }[] | null;
-  readonly ironVillagers?: readonly { readonly role: string }[] | null;
 }
 
 export interface BuildingUnlockEvaluation {
@@ -702,8 +701,6 @@ export function evaluateBuildingUnlockRequirements(
     villagers,
     founderRole,
     founderRetired,
-    bronzeVillagers,
-    ironVillagers,
   } = input;
 
   const req = definition.unlockRequirements;
@@ -712,15 +709,9 @@ export function evaluateBuildingUnlockRequirements(
   const eraLocked = req.minEra ? !isEraUnlocked(currentEra, req.minEra) : false;
 
   const validVillagers = Array.isArray(villagers) ? villagers : [];
-  const validBronzeVillagers = Array.isArray(bronzeVillagers) ? bronzeVillagers : [];
-  const validIronVillagers = Array.isArray(ironVillagers) ? ironVillagers : [];
   const hasActiveFounder =
     !founderRetired && typeof founderRole === 'string' && founderRole.length > 0;
-  const totalVillagers =
-    validVillagers.length +
-    (hasActiveFounder ? 1 : 0) +
-    validBronzeVillagers.length +
-    validIronVillagers.length;
+  const totalVillagers = validVillagers.length + (hasActiveFounder ? 1 : 0);
   const requiredVillagers =
     typeof req.requiredVillagers === 'number' && req.requiredVillagers > 0
       ? req.requiredVillagers
@@ -729,16 +720,6 @@ export function evaluateBuildingUnlockRequirements(
 
   const presentRoles = new Set<string>();
   for (const v of validVillagers) {
-    if (v && typeof v.role === 'string' && v.role.length > 0) {
-      presentRoles.add(v.role);
-    }
-  }
-  for (const v of validBronzeVillagers) {
-    if (v && typeof v.role === 'string' && v.role.length > 0) {
-      presentRoles.add(v.role);
-    }
-  }
-  for (const v of validIronVillagers) {
     if (v && typeof v.role === 'string' && v.role.length > 0) {
       presentRoles.add(v.role);
     }

@@ -9,12 +9,17 @@ import {
   AwardViewModel,
 } from '../../types/awards.ts';
 import { getBuildingDefinition } from '../civilization/buildingCatalog.ts';
-import { isEraUnlocked } from '../civilization/buildingTypes.ts';
+import { CIVILIZATION_ERAS, isEraUnlocked } from '../civilization/buildingTypes.ts';
 import { isBuildingDefinitionUpgradeable } from '../civilization/buildingUpgrade.ts';
 import { INITIAL_CHUNK_COUNT } from '../civilization/constants.ts';
 import { evaluateEraAdvance, getEffectiveMaxLevel } from '../civilization/eraRules.ts';
 import { getTotalVillagerCount, isBuildingUnderConstruction } from '../civilization/jobs.ts';
-import { IRON_HALL_DEFINITION_ID, VILLAGE_DWELLING_DEFINITION_ID } from '../civilization/villager.ts';
+import {
+  IRON_HALL_DEFINITION_ID,
+  VILLAGE_DWELLING_DEFINITION_ID,
+  getVillagersForEra,
+  normalizeRecruitedHistory,
+} from '../civilization/villager.ts';
 import { getVillagerRoleCounts, hasIronGuildSynergy } from '../civilization/villagerBuffs.ts';
 import { calculatePlayerLevel } from '../economy/levelSystem.ts';
 import { getActiveQuestDefinitions } from '../quests/questEngine.ts';
@@ -125,8 +130,6 @@ export function computeAwardMetrics(
   const totalVillagers = getTotalVillagerCount(
     context.civilization.villagers,
     context.civilization.founderRole,
-    context.civilization.bronzeVillagers,
-    context.civilization.ironVillagers,
     context.civilization.founderRetired
   );
   const roleCounts = getVillagerRoleCounts(
@@ -141,8 +144,6 @@ export function computeAwardMetrics(
     era: context.civilization.era,
     buildings: context.civilization.buildings,
     villagers: context.civilization.villagers,
-    bronzeVillagers: context.civilization.bronzeVillagers,
-    ironVillagers: context.civilization.ironVillagers,
     jobs: context.civilization.jobs,
     founderRole: context.civilization.founderRole,
     founderRetired: context.civilization.founderRetired,
@@ -179,20 +180,17 @@ export function computeAwardMetrics(
       completedIronBuildings.some((b) => b.definitionId === 'line_guildhouse' && b.level >= 5)) ||
     totalUnifiedIronLinesLevel >= 15;
 
+  const normalizedHistory = normalizeRecruitedHistory(context.civilization.recruitedHistory);
   const historyRecruitedTotal =
-    Math.max(
-      context.civilization.recruitedHistory?.stone ?? 0,
-      context.civilization.villagers?.length ?? 0
-    ) +
-    Math.max(
-      context.civilization.recruitedHistory?.bronze ?? 0,
-      context.civilization.bronzeVillagers?.length ?? 0
-    ) +
-    Math.max(
-      context.civilization.recruitedHistory?.iron ?? 0,
-      context.civilization.ironVillagers?.length ?? 0
-    ) +
-    (context.civilization.founderRole ? 1 : 0);
+    CIVILIZATION_ERAS.reduce(
+      (sum, eraKey) =>
+        sum +
+        Math.max(
+          normalizedHistory[eraKey] ?? 0,
+          getVillagersForEra(context.civilization.villagers, eraKey).length
+        ),
+      0
+    ) + (context.civilization.founderRole ? 1 : 0);
 
   const metrics: Record<string, number> = {
     focus_hours: lifetimeMinutes,
@@ -210,7 +208,7 @@ export function computeAwardMetrics(
     era_ready: eraEval.eligible ? 1 : 0,
     iron_pioneer: isEraUnlocked(context.civilization.era, 'IRON_AGE') ? 1 : 0,
     iron_hall_architect: hasMaxedIronHall ? 1 : 0,
-    iron_guild: hasIronGuildSynergy(context.civilization.ironVillagers) ? 1 : 0,
+    iron_guild: hasIronGuildSynergy(context.civilization.villagers) ? 1 : 0,
     iron_senate: hasCompletedIronSenate ? 1 : 0,
     iron_master: hasMaxedIronEconomy ? 1 : 0,
   };
@@ -342,20 +340,17 @@ export function evaluateAwards(
     countersChanged = true;
   }
 
+  const evalNormalizedHistory = normalizeRecruitedHistory(context.civilization.recruitedHistory);
   const minRecruitedTotal =
-    Math.max(
-      context.civilization.recruitedHistory?.stone ?? 0,
-      context.civilization.villagers?.length ?? 0
-    ) +
-    Math.max(
-      context.civilization.recruitedHistory?.bronze ?? 0,
-      context.civilization.bronzeVillagers?.length ?? 0
-    ) +
-    Math.max(
-      context.civilization.recruitedHistory?.iron ?? 0,
-      context.civilization.ironVillagers?.length ?? 0
-    ) +
-    (context.civilization.founderRole ? 1 : 0);
+    CIVILIZATION_ERAS.reduce(
+      (sum, eraKey) =>
+        sum +
+        Math.max(
+          evalNormalizedHistory[eraKey] ?? 0,
+          getVillagersForEra(context.civilization.villagers, eraKey).length
+        ),
+      0
+    ) + (context.civilization.founderRole ? 1 : 0);
   if (minRecruitedTotal > counters.totalVillagersRecruited) {
     counters = {
       ...counters,
@@ -497,20 +492,17 @@ export function backfillAwardsFromHistory(
     counters = recordPerfectDayInCounters(counters, context.quests.dailyDateKey);
   }
 
+  const bfNormalizedHistory = normalizeRecruitedHistory(context.civilization.recruitedHistory);
   const historyRecruitedTotal =
-    Math.max(
-      context.civilization.recruitedHistory?.stone ?? 0,
-      context.civilization.villagers?.length ?? 0
-    ) +
-    Math.max(
-      context.civilization.recruitedHistory?.bronze ?? 0,
-      context.civilization.bronzeVillagers?.length ?? 0
-    ) +
-    Math.max(
-      context.civilization.recruitedHistory?.iron ?? 0,
-      context.civilization.ironVillagers?.length ?? 0
-    ) +
-    (context.civilization.founderRole ? 1 : 0);
+    CIVILIZATION_ERAS.reduce(
+      (sum, eraKey) =>
+        sum +
+        Math.max(
+          bfNormalizedHistory[eraKey] ?? 0,
+          getVillagersForEra(context.civilization.villagers, eraKey).length
+        ),
+      0
+    ) + (context.civilization.founderRole ? 1 : 0);
   if (historyRecruitedTotal > counters.totalVillagersRecruited) {
     counters = {
       ...counters,

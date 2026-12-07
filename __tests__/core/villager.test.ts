@@ -125,13 +125,13 @@ test('evaluateRecruitment & applyRecruitment (V2): enforces role, cave, capacity
   assert.equal(ok1.canRecruit, true);
   assert.equal(ok1.cost, VILLAGER_BASE_RECRUIT_COST);
 
-  const v1: Villager = { id: 'vil-1', role: 'elder', recruitedAt: 100 };
+  const v1: Villager = { id: 'vil-1', era: 'STONE_AGE', role: 'elder', recruitedAt: 100 };
   const after1 = applyRecruitment(emptyList, v1);
   assert.equal(emptyList.length, 0);
   assert.deepEqual(after1, [v1]);
 
   // 5. Capacity reached at Lv.1 (max 2)
-  const v2: Villager = { id: 'vil-2', role: 'woodworker', recruitedAt: 200 };
+  const v2: Villager = { id: 'vil-2', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 200 };
   const fullLv1 = applyRecruitment(after1, v2);
   const fullEval = evaluateRecruitment({
     caveBuilding: caveLv1,
@@ -167,16 +167,16 @@ test('getVillagerIdleSpots (V2): deterministic sorting, non-mutation, zero build
 
   // Supply unsorted input array to verify pure sort by (recruitedAt, id) without mutating input
   const villagersUnsorted: Villager[] = [
-    { id: 'v_b', role: 'crafter', recruitedAt: 200 },
-    { id: 'v_z', role: 'elder', recruitedAt: 100 },
-    { id: 'v_a', role: 'woodworker', recruitedAt: 100 },
-    { id: 'v_4', role: 'elder', recruitedAt: 300 },
-    { id: 'v_5', role: 'crafter', recruitedAt: 400 },
-    { id: 'v_6', role: 'woodworker', recruitedAt: 500 },
-    { id: 'v_7', role: 'elder', recruitedAt: 600 },
-    { id: 'v_8', role: 'crafter', recruitedAt: 700 },
-    { id: 'v_9', role: 'woodworker', recruitedAt: 800 },
-    { id: 'v_10', role: 'elder', recruitedAt: 900 },
+    { id: 'v_b', era: 'STONE_AGE', role: 'crafter', recruitedAt: 200 },
+    { id: 'v_z', era: 'STONE_AGE', role: 'elder', recruitedAt: 100 },
+    { id: 'v_a', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 100 },
+    { id: 'v_4', era: 'STONE_AGE', role: 'elder', recruitedAt: 300 },
+    { id: 'v_5', era: 'STONE_AGE', role: 'crafter', recruitedAt: 400 },
+    { id: 'v_6', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 500 },
+    { id: 'v_7', era: 'STONE_AGE', role: 'elder', recruitedAt: 600 },
+    { id: 'v_8', era: 'STONE_AGE', role: 'crafter', recruitedAt: 700 },
+    { id: 'v_9', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 800 },
+    { id: 'v_10', era: 'STONE_AGE', role: 'elder', recruitedAt: 900 },
   ];
   const snapshotBefore = villagersUnsorted.map((v) => v.id);
 
@@ -238,8 +238,8 @@ test('validateCivilizationState (V2): validates villager invariants & Cave bonus
     grid: map.toSnapshot(),
     buildings: [cave],
     villagers: [
-      { id: 'v1', role: 'elder' as const, recruitedAt: 10 },
-      { id: 'v2', role: 'crafter' as const, recruitedAt: 20 },
+      { id: 'v1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 },
+      { id: 'v2', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 20 },
     ],
   };
   assert.equal(validateCivilizationState(validState).isValid, true);
@@ -253,7 +253,7 @@ test('validateCivilizationState (V2): validates villager invariants & Cave bonus
     ...validState,
     villagers: [
       ...validState.villagers,
-      { id: 'v3', role: 'woodworker' as const, recruitedAt: 30 },
+      { id: 'v3', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 30 },
     ],
   };
   assert.equal(validateCivilizationState(overCapacity).isValid, false);
@@ -261,7 +261,7 @@ test('validateCivilizationState (V2): validates villager invariants & Cave bonus
   // Villagers without a Cave must fail validation
   const orphanVillagers = {
     ...base,
-    villagers: [{ id: 'v1', role: 'elder' as const, recruitedAt: 10 }],
+    villagers: [{ id: 'v1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 }],
   };
   assert.equal(validateCivilizationState(orphanVillagers).isValid, false);
 
@@ -269,8 +269,8 @@ test('validateCivilizationState (V2): validates villager invariants & Cave bonus
   const dupVillagers = {
     ...validState,
     villagers: [
-      { id: 'v1', role: 'elder' as const, recruitedAt: 10 },
-      { id: 'v1', role: 'crafter' as const, recruitedAt: 20 },
+      { id: 'v1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 },
+      { id: 'v1', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 20 },
     ],
   };
   assert.equal(validateCivilizationState(dupVillagers).isValid, false);

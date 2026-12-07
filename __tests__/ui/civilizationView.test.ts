@@ -66,13 +66,13 @@ test('Civilization Client: placeBuildingClient validates placement, deducts coin
   });
   assert.equal(oobRes.success, false);
 
-  // 4. Removing the building frees the cell and refunds 50% (1 Coin)
+  // 4. Removing the building frees the cell and refunds 50% (3 Coins)
   const removeRes = await removeBuildingClient({
     buildingInstanceId: placedId,
   });
   assert.equal(removeRes.success, true);
   assert.equal(removeRes.data?.removedBuildingId, placedId);
-  assert.equal(removeRes.data?.refundedCoins, 1);
+  assert.equal(removeRes.data?.refundedCoins, 3);
 
   // 5. Placing at (2, 2) succeeds again now that cell is freed
   const replaceRes = await placeBuildingClient({
@@ -108,7 +108,7 @@ test('Civilization Client: expandLandClient requires origin, deducts Coins, enfo
           placedAt: 1,
         },
       ],
-      villagers: [{ id: 'v_cv_seed', role: 'woodworker', recruitedAt: 1 }],
+      villagers: [{ id: 'v_cv_seed', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 1 }],
       founderRole: 'woodworker',
     });
 
@@ -135,7 +135,7 @@ test('Civilization Client: expandLandClient requires origin, deducts Coins, enfo
           placedAt: 1,
         },
       ],
-      villagers: [{ id: 'v_cv_seed', role: 'elder', recruitedAt: 1 }],
+      villagers: [{ id: 'v_cv_seed', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
       founderRole: 'elder',
     });
 
@@ -143,7 +143,7 @@ test('Civilization Client: expandLandClient requires origin, deducts Coins, enfo
     assert.equal(expandEast.success, true, `Expected expandEast success, got ${expandEast.error}`);
     assert.ok(expandEast.data);
     assert.equal(expandEast.data.cost, 30);
-    assert.equal(expandEast.data.economy.focusCoins, 88);
+    assert.equal(expandEast.data.economy.focusCoins, 84);
     assert.equal(expandEast.data.job?.kind, 'expand');
     assert.equal(expandEast.data.job?.status, 'ACTIVE');
     assert.equal(expandEast.data.civilizationState.grid.chunks.length, initialChunks);
@@ -323,7 +323,7 @@ test('Civilization UI: BuildingDetailsModal renders building information, Stage 
   assert.ok(htmlHearth.includes('Demolish Building'), 'must display demolish action');
   assert.ok(htmlHearth.includes('data-testid="building-multi-lane-effects"'), 'must display multi-lane effects');
   assert.ok(htmlHearth.includes('data-testid="building-skin-bands-preview"'), 'must display 3-band visual preview');
-  assert.ok(htmlHearth.includes('Next Lv. 2 · Cost: 2 Coins'), 'hearth Lv.1->2 must display next level and cost');
+  assert.ok(htmlHearth.includes('Next Lv. 2 · Cost: 7 Coins'), 'hearth Lv.1->2 must display next level and cost');
 
   const htmlEcon = renderToString(
     React.createElement(BuildingDetailsModal, {
@@ -357,7 +357,7 @@ test('Civilization UI: LandExpansionModal renders chunk confirmation details (co
       chunksCount: 4,
       playerLevel: 3,
       playerCoins: 120,
-      villagers: [{ id: 'v1', role: 'elder', recruitedAt: 1 }],
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
       founderRole: 'crafter',
       onConfirm: async () => {},
       onClose: () => {},
@@ -388,7 +388,7 @@ test('Civilization UI: LandExpansionModal renders chunk confirmation details (co
       chunksCount: 4,
       playerLevel: 2,
       playerCoins: 500,
-      villagers: [{ id: 'v1', role: 'elder', recruitedAt: 1 }],
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
       founderRole: 'crafter',
       onConfirm: async () => {},
       onClose: () => {},
@@ -406,7 +406,7 @@ test('Civilization UI: LandExpansionModal renders chunk confirmation details (co
       chunksCount: 4,
       playerLevel: 3,
       playerCoins: 25,
-      villagers: [{ id: 'v1', role: 'elder', recruitedAt: 1 }],
+      villagers: [{ id: 'v1', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 }],
       founderRole: 'crafter',
       onConfirm: async () => {},
       onClose: () => {},

@@ -37,6 +37,7 @@ function makeVillagers(spec: Partial<Record<VillagerRole, number>>): Villager[] 
       idx += 1;
       result.push({
         id: `v_${role}_${idx}`,
+        era: 'STONE_AGE',
         role,
         recruitedAt: 1700000000000 + idx,
       });

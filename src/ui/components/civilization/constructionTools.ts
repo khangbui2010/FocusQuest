@@ -1,4 +1,4 @@
-import type { CivilizationEra } from '../../../core/civilization/buildingTypes.ts';
+import { isEraAtLeast, type CivilizationEra } from '../../../core/civilization/buildingTypes.ts';
 import type { AwardIconSpec } from '../../../types/awards.ts';
 import { REUSED_TINY_TOWN_TILES } from './spriteData.ts';
 import type { SpriteSheetPack } from './TileImage.tsx';
@@ -39,14 +39,7 @@ export function getEraToolSkinRow(era?: CivilizationEra | string): 0 | 1 | 2 {
   if (era === 'BRONZE_AGE') {
     return 1;
   }
-  if (
-    era === 'IRON_AGE' ||
-    era === 'MEDIEVAL' ||
-    era === 'EARLY_MODERN' ||
-    era === 'MODERN' ||
-    era === 'FUTURISTIC' ||
-    era === 'INTERPLANETARY'
-  ) {
+  if (isEraAtLeast(era, 'IRON_AGE')) {
     return 2;
   }
   return 0;

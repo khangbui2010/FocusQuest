@@ -40,7 +40,8 @@ import {
   IRON_VILLAGER_RECRUIT_COST_RATIO,
 } from '../../src/core/civilization/constants.ts';
 import {
-  applyIronRecruitment,
+  Villager,
+  applyVillagerRecruitment,
   evaluateBronzeRecruitment,
   evaluateIronRecruitment,
   evaluateRecruitment,
@@ -58,6 +59,7 @@ import {
 import { getCappedCivilizationCoinBonusRate } from '../../src/core/civilization/civilizationBonusHelper.ts';
 import { getPlaceJobSpec, getTotalVillagerCount } from '../../src/core/civilization/jobs.ts';
 import {
+  CivilizationState,
   createInitialCivilizationState,
   validateCivilizationState,
 } from '../../src/core/civilization/civilizationState.ts';
@@ -93,18 +95,17 @@ function buildEligibleBronzeFixture(coins = BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.
     makeBuilding('b_pv1', 'line_provisions', 10, 4, 0),
     makeBuilding('b_ws1', 'line_workshop', 5, 6, 0),
   ];
+  const villagers: Villager[] = [
+    { id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 },
+    { id: 'v2', era: 'STONE_AGE', role: 'elder', recruitedAt: 2 },
+    { id: 'v3', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 3 },
+    { id: 'bv1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 4 },
+    { id: 'bv2', era: 'BRONZE_AGE', role: 'merchant', recruitedAt: 5 },
+    { id: 'bv3', era: 'BRONZE_AGE', role: 'mason', recruitedAt: 6 },
+  ];
   return {
     buildings,
-    villagers: [
-      { id: 'v1', role: 'crafter' as const, recruitedAt: 1 },
-      { id: 'v2', role: 'elder' as const, recruitedAt: 2 },
-      { id: 'v3', role: 'woodworker' as const, recruitedAt: 3 },
-    ],
-    bronzeVillagers: [
-      { id: 'bv1', role: 'smith' as const, recruitedAt: 4 },
-      { id: 'bv2', role: 'merchant' as const, recruitedAt: 5 },
-      { id: 'bv3', role: 'mason' as const, recruitedAt: 6 },
-    ],
+    villagers,
     landExpansions: req.minLandExpansions,
     playerLevel: req.minPlayerLevel,
     totalFocusMinutes: req.minTotalFocusMinutes,
@@ -219,8 +220,9 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(getIronVillagerRecruitCost(1), 120);
   assert.equal(getIronVillagerRecruitCost(9), 516);
 
-  const fourMetallurgists = Array.from({ length: 4 }, (_, i) => ({
+  const fourMetallurgists: Villager[] = Array.from({ length: 4 }, (_, i) => ({
     id: `m_${i}`,
+    era: 'IRON_AGE' as const,
     role: 'metallurgist' as const,
     recruitedAt: i,
   }));
@@ -259,16 +261,16 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(poorEval.shortfallCoins, 1);
 
   // Metallurgist discount (-5% each, cap -20% at 4) applies to Stone, Bronze, and Iron recruitment (floor 1 Coin)
-  const maxIronVillagers = [
+  const maxIronVillagers: Villager[] = [
     ...fourMetallurgists,
-    { id: 'b1', role: 'broker' as const, recruitedAt: 10 },
-    { id: 'b2', role: 'broker' as const, recruitedAt: 11 },
-    { id: 'b3', role: 'broker' as const, recruitedAt: 12 },
-    { id: 'b4', role: 'broker' as const, recruitedAt: 13 },
-    { id: 'a1', role: 'architect' as const, recruitedAt: 14 },
-    { id: 'a2', role: 'architect' as const, recruitedAt: 15 },
+    { id: 'b1', era: 'IRON_AGE', role: 'broker', recruitedAt: 10 },
+    { id: 'b2', era: 'IRON_AGE', role: 'broker', recruitedAt: 11 },
+    { id: 'b3', era: 'IRON_AGE', role: 'broker', recruitedAt: 12 },
+    { id: 'b4', era: 'IRON_AGE', role: 'broker', recruitedAt: 13 },
+    { id: 'a1', era: 'IRON_AGE', role: 'architect', recruitedAt: 14 },
+    { id: 'a2', era: 'IRON_AGE', role: 'architect', recruitedAt: 15 },
   ];
-  const buffSummary = getVillagerBuffSummary([], null, [], maxIronVillagers);
+  const buffSummary = getVillagerBuffSummary(maxIronVillagers, null);
   assert.equal(buffSummary.recruitDiscountRate, IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP);
   assert.equal(buffSummary.recruitAtCap, true);
   assert.equal(buffSummary.brokerCoinBonus, IRON_VILLAGER_BROKER_COIN_BONUS_CAP);
@@ -313,12 +315,13 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   assert.equal(ironDisc.cost, 1);
 
   // Architect expand duration discount (-5% each, cap -20% at 4, floor 60s)
-  const fourArchitects = Array.from({ length: 4 }, (_, i) => ({
+  const fourArchitects: Villager[] = Array.from({ length: 4 }, (_, i) => ({
     id: `arch_${i}`,
+    era: 'IRON_AGE' as const,
     role: 'architect' as const,
     recruitedAt: i,
   }));
-  const archSummary = getVillagerBuffSummary([], null, [], fourArchitects);
+  const archSummary = getVillagerBuffSummary(fourArchitects, null);
   assert.equal(archSummary.expandTimeDiscountRate, IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_CAP);
   assert.equal(applyDurationDiscount(3600, archSummary.expandTimeDiscountRate, IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS), 2880);
   assert.equal(applyDurationDiscount(70, 0.5, IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS), 60);
@@ -337,17 +340,24 @@ test('5C-3 Core: Iron villager recruitment, Metallurgist discount across all 3 e
   const capped = getCappedCivilizationCoinBonusRate({
     era: 'IRON_AGE',
     buildings: massiveBuildings,
-    villagers: Array.from({ length: 8 }, (_, i) => ({ id: `c_${i}`, role: 'crafter' as const, recruitedAt: i })),
-    bronzeVillagers: Array.from({ length: 4 }, (_, i) => ({ id: `bm_${i}`, role: 'merchant' as const, recruitedAt: i })),
-    ironVillagers: maxIronVillagers,
+    villagers: [
+      ...Array.from({ length: 8 }, (_, i) => ({ id: `c_${i}`, era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ id: `bm_${i}`, era: 'BRONZE_AGE' as const, role: 'merchant' as const, recruitedAt: i })),
+      ...maxIronVillagers,
+    ],
   });
   assert.equal(capped, 3.5);
 
-  // applyIronRecruitment immutability & display/crew counters
-  const appended = applyIronRecruitment([], { id: 'iv_new', role: 'broker', recruitedAt: 100 });
+  // applyVillagerRecruitment immutability & display/crew counters
+  const appended = applyVillagerRecruitment([], {
+    id: 'iv_new',
+    era: 'IRON_AGE',
+    role: 'broker',
+    recruitedAt: 100,
+  });
   assert.equal(appended.length, 1);
-  assert.equal(getTotalVillagerCount([], 'elder', [], appended), 2);
-  assert.equal(getEffectiveVillagersForDisplay([], 'elder', [], appended).length, 2);
+  assert.equal(getTotalVillagerCount(appended, 'elder'), 2);
+  assert.equal(getEffectiveVillagersForDisplay(appended, 'elder').length, 2);
   assert.ok(findIronHall([ironHallLv5]));
 });
 
@@ -362,7 +372,6 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
     era: 'BRONZE_AGE',
     buildings: happy.buildings,
     villagers: happy.villagers,
-    bronzeVillagers: happy.bronzeVillagers,
     landExpansions: happy.landExpansions,
     playerLevel: happy.playerLevel,
     totalFocusMinutes: happy.totalFocusMinutes,
@@ -382,7 +391,6 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
     era: 'BRONZE_AGE',
     buildings: happy.buildings,
     villagers: happy.villagers,
-    bronzeVillagers: happy.bronzeVillagers,
     landExpansions: happy.landExpansions,
     playerLevel: happy.playerLevel,
     totalFocusMinutes: req.minTotalFocusMinutes - 1,
@@ -395,7 +403,6 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
     era: 'BRONZE_AGE',
     buildings: happy.buildings,
     villagers: happy.villagers,
-    bronzeVillagers: happy.bronzeVillagers,
     landExpansions: happy.landExpansions,
     playerLevel: happy.playerLevel,
     totalFocusMinutes: happy.totalFocusMinutes,
@@ -404,20 +411,20 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   assert.equal(missingCoins.eligible, false);
   assert.equal(missingCoins.checks.find((c) => c.id === 'fee_coins')?.met, false);
 
-  // applyEraAdvance Bronze -> Iron preserves buildings/villagers, updates only era
+  // applyEraAdvance Bronze -> Iron preserves buildings/villagers, updates only era & grace
   const bronzeState = {
     ...createInitialCivilizationState(),
     era: 'BRONZE_AGE' as const,
     buildings: happy.buildings,
     villagers: happy.villagers,
-    bronzeVillagers: happy.bronzeVillagers,
   };
   const ironState = applyEraAdvance(bronzeState, 'BRONZE_AGE', 'IRON_AGE');
   assert.equal(ironState.era, 'IRON_AGE');
   assert.deepStrictEqual(ironState.buildings, bronzeState.buildings);
-  assert.equal(ironState.bronzeVillagers?.length, bronzeState.bronzeVillagers.length);
-  assert.equal(ironState.bronzeVillagers?.[0].graceStartedAtFocusMinutes, 0);
-  assert.equal(ironState.bronzeVillagers?.[0].retiresAtFocusMinutes, 300);
+  const ironBronzeVillagers = (ironState.villagers ?? []).filter((v) => v.era === 'BRONZE_AGE');
+  assert.equal(ironBronzeVillagers.length, 3);
+  assert.equal(ironBronzeVillagers[0].graceStartedAtFocusMinutes, 0);
+  assert.equal(ironBronzeVillagers[0].retiresAtFocusMinutes, 300);
 
   assert.equal(getEraAdvanceRequirements('IRON_AGE'), null);
   assert.equal(
@@ -425,7 +432,6 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
       era: 'IRON_AGE',
       buildings: ironState.buildings,
       villagers: ironState.villagers,
-      bronzeVillagers: ironState.bronzeVillagers,
       landExpansions: happy.landExpansions,
       playerLevel: happy.playerLevel,
       totalFocusMinutes: happy.totalFocusMinutes,
@@ -467,10 +473,11 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
           makeBuilding('aq2', 'line_aqueduct', 5, 3, 4),
           makeBuilding('gh', 'line_guildhouse', 5, 4, 4),
         ],
-        ironVillagers: [
-          { id: 'i1', role: 'metallurgist', recruitedAt: 1 },
-          { id: 'i2', role: 'broker', recruitedAt: 2 },
-          { id: 'i3', role: 'architect', recruitedAt: 3 },
+        villagers: [
+          ...(ironState.villagers ?? []),
+          { id: 'i1', era: 'IRON_AGE', role: 'metallurgist', recruitedAt: 1 },
+          { id: 'i2', era: 'IRON_AGE', role: 'broker', recruitedAt: 2 },
+          { id: 'i3', era: 'IRON_AGE', role: 'architect', recruitedAt: 3 },
         ],
       },
       todayDateKey: '2026-10-01',
@@ -484,26 +491,37 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   assert.equal(ironMetrics.iron_senate, 1);
   assert.equal(ironMetrics.iron_master, 1);
 
-  // CivilizationState validation & migration preserve ironVillagers and IRON_AGE era
+  // CivilizationState validation & v7->v10 migration preserve Iron villagers in unified villagers[]
   const validGrid = new GridMap();
   assert.equal(validGrid.placeBuilding('ih', { x: 0, y: 0 }, { width: 3, height: 3 }).success, true);
   const validIron = {
     ...createInitialCivilizationState(),
     era: 'IRON_AGE' as const,
     grid: validGrid.toSnapshot(),
-    ironVillagers: [{ id: 'iv_1', role: 'architect' as const, recruitedAt: 500 }],
+    villagers: [{ id: 'iv_1', era: 'IRON_AGE' as const, role: 'architect' as const, recruitedAt: 500 }],
     buildings: [makeBuilding('ih', 'line_dwelling', 11, 0, 0)],
   };
   assert.equal(validateCivilizationState(validIron).isValid, true);
 
+  const legacyV7Iron = {
+    ...createInitialCivilizationState(),
+    schemaVersion: 3,
+    era: 'IRON_AGE' as const,
+    grid: validGrid.toSnapshot(),
+    ironVillagers: [{ id: 'iv_1', role: 'architect' as const, recruitedAt: 500 }],
+    buildings: [makeBuilding('ih', 'line_dwelling', 11, 0, 0)],
+  };
   const mem = new MemoryStorageAdapter();
   await mem.setMultiple({
     [STORAGE_KEYS.SCHEMA_VERSION]: 7,
-    [STORAGE_KEYS.CIVILIZATION]: validIron,
+    [STORAGE_KEYS.CIVILIZATION]: legacyV7Iron,
   });
   await new MigrationRunner(mem).runMigrations();
-  const afterMig = (await mem.get(STORAGE_KEYS.CIVILIZATION)) as typeof validIron;
+  const afterMig = (await mem.get(STORAGE_KEYS.CIVILIZATION)) as CivilizationState;
   assert.equal(afterMig.era, 'IRON_AGE');
-  assert.equal(afterMig.ironVillagers.length, 1);
-  assert.equal(afterMig.ironVillagers[0].role, 'architect');
+  assert.equal(afterMig.schemaVersion, 5);
+  const migratedVillagers = afterMig.villagers ?? [];
+  assert.equal(migratedVillagers.length, 1);
+  assert.equal(migratedVillagers[0].role, 'architect');
+  assert.equal(migratedVillagers[0].era, 'IRON_AGE');
 });

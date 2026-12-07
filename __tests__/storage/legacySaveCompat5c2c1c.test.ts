@@ -13,6 +13,7 @@ import {
 import { getCappedCivilizationCoinBonusRate } from '../../src/core/civilization/civilizationBonusHelper.ts';
 import {
   CivilizationState,
+  PreV10CivilizationState,
   sanitizeCivilizationState,
   validateCivilizationState,
 } from '../../src/core/civilization/civilizationState.ts';
@@ -32,7 +33,7 @@ import { StorageManager } from '../../src/storage/storageManager.ts';
 
 function buildFullLegacyStoneAgeSettlement(): {
   gridMap: GridMap;
-  civState: CivilizationState;
+  civState: PreV10CivilizationState;
 } {
   const grid = new GridMap();
   grid.expandChunk({ x: 8, y: 0 });
@@ -91,7 +92,7 @@ function buildFullLegacyStoneAgeSettlement(): {
     },
   ];
 
-  const civState: CivilizationState = {
+  const civState: PreV10CivilizationState = {
     schemaVersion: 2,
     era: 'STONE_AGE',
     grid: grid.toSnapshot(),
@@ -146,7 +147,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   const migV6 = await runnerV6.runMigrations();
   assert.equal(migV6.previousVersion, 6);
   assert.equal(migV6.currentVersion, CURRENT_SCHEMA_VERSION);
-  assert.equal(CURRENT_SCHEMA_VERSION, 9);
+  assert.equal(CURRENT_SCHEMA_VERSION, 10);
 
   const storageV6 = new StorageManager(adapterV6);
   const loadedCiv = await storageV6.getCivilizationState();
@@ -222,7 +223,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
 
   const migV2 = await new MigrationRunner(adapterV2).runMigrations();
   assert.equal(migV2.previousVersion, 2);
-  assert.equal(migV2.currentVersion, 9);
+  assert.equal(migV2.currentVersion, 10);
 
   const loadedCivV2 = await new StorageManager(adapterV2).getCivilizationState();
   assert.ok(loadedCivV2);
@@ -233,9 +234,9 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   assert.equal(loadedCivV2.founderRole, null);
   assert.equal(loadedCivV2.buildings.some((b) => nonStoneIds.has(b.definitionId)), false);
 
-  // Case C: Schema v4 save -> migrates v4 -> v8 cleanly without dropping villagers
+  // Case C: Schema v4 save -> migrates v4 -> v10 cleanly without dropping villagers
   const adapterV4 = new MemoryStorageAdapter();
-  const civV4: CivilizationState = {
+  const civV4: PreV10CivilizationState = {
     schemaVersion: 2,
     era: 'STONE_AGE',
     grid: civState.grid,
@@ -251,7 +252,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
 
   const migV4 = await new MigrationRunner(adapterV4).runMigrations();
   assert.equal(migV4.previousVersion, 4);
-  assert.equal(migV4.currentVersion, 9);
+  assert.equal(migV4.currentVersion, 10);
 
   const loadedCivV4 = await new StorageManager(adapterV4).getCivilizationState();
   assert.ok(loadedCivV4);
@@ -271,7 +272,7 @@ test('5C-2c-1c Mixed Legacy/Tampered Save: documents & verifies exact behavior w
   const gridWithForge = gridMap.clone();
   assert.equal(gridWithForge.placeBuilding('mixed_forge', { x: 8, y: 0 }, forgeSpec.footprint).success, true);
 
-  const mixedLv3Civ: CivilizationState = {
+  const mixedLv3Civ: PreV10CivilizationState = {
     ...civState,
     grid: gridWithForge.toSnapshot(),
     buildings: [

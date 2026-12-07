@@ -7,40 +7,55 @@
 
 import { GridCoordinate, BuildingFootprint } from './types.ts';
 
-/** Historical / technological progression era */
+/** Historical / technological progression era (11 canonical Eras) */
 export type CivilizationEra =
   | 'STONE_AGE'
   | 'BRONZE_AGE'
   | 'IRON_AGE'
+  | 'CLASSICAL'
   | 'MEDIEVAL'
+  | 'RENAISSANCE'
+  | 'INDUSTRIAL'
   | 'EARLY_MODERN'
   | 'MODERN'
   | 'FUTURISTIC'
   | 'INTERPLANETARY';
 
-/** Ordered list of all 8 historical & technological progression eras */
+/** Ordered list of all 11 canonical historical & technological progression eras */
 export const CIVILIZATION_ERAS: readonly CivilizationEra[] = [
   'STONE_AGE',
   'BRONZE_AGE',
   'IRON_AGE',
+  'CLASSICAL',
   'MEDIEVAL',
+  'RENAISSANCE',
+  'INDUSTRIAL',
   'EARLY_MODERN',
   'MODERN',
   'FUTURISTIC',
   'INTERPLANETARY',
 ] as const;
 
-/** Return 0-indexed ranking of an era */
-export function getEraIndex(era: CivilizationEra): number {
-  return CIVILIZATION_ERAS.indexOf(era);
+/** Return 0-indexed ranking of an era (-1 if unknown) */
+export function getEraIndex(era: CivilizationEra | unknown): number {
+  if (typeof era !== 'string') return -1;
+  return CIVILIZATION_ERAS.indexOf(era as CivilizationEra);
 }
 
-/** Check if current era meets or exceeds required era */
+/** Check if currentEra meets or exceeds targetEra in canonical 11-Era progression */
+export function isEraAtLeast(
+  currentEra: CivilizationEra | unknown,
+  targetEra: CivilizationEra | unknown
+): boolean {
+  const currentIdx = getEraIndex(currentEra);
+  const targetIdx = getEraIndex(targetEra);
+  return currentIdx !== -1 && targetIdx !== -1 && currentIdx >= targetIdx;
+}
+
+/** Check if current era meets or exceeds required era (optional requiredEra -> true) */
 export function isEraUnlocked(currentEra: CivilizationEra, requiredEra?: CivilizationEra): boolean {
   if (!requiredEra) return true;
-  const currentIdx = getEraIndex(currentEra);
-  const requiredIdx = getEraIndex(requiredEra);
-  return currentIdx !== -1 && requiredIdx !== -1 && currentIdx >= requiredIdx;
+  return isEraAtLeast(currentEra, requiredEra);
 }
 
 /** High-level functional category of a building */
@@ -74,8 +89,8 @@ export type EffectLane =
   | 'ALL_JOB_TIME_REDUCTION'
   | 'IRON_HEAVY_UPGRADE_DISCOUNT';
 
-/** Skin band tier matching visual evolution across building level ranges */
-export type SkinBandId = 'STONE' | 'BRONZE' | 'IRON';
+/** Skin band tier matching visual evolution across building level ranges (extensible across 11 Eras) */
+export type SkinBandId = string;
 
 /** Multi-effect curve definition active from Lv.1..maxLevel */
 export interface LineEffectDefinition {
@@ -89,12 +104,16 @@ export interface LineEffectDefinition {
 /** Visual, cost, and effect band for a building level range in a given Era */
 export interface SkinBandSpec {
   readonly bandId: SkinBandId;
+  /** Optional decoupled visual skin ID allowing 2-Era / 1-skin pooling (Era 7–11) */
+  readonly visualSkinId?: string;
   readonly era: CivilizationEra;
   readonly minLevel: number;
   readonly maxLevel: number;
   readonly levelCount: number;
   readonly costMultiplier: number;
   readonly bandBaseCost?: number;
+  /** Marks heavy-tier band for Iron Heavy Upgrade Discount & crew rules */
+  readonly isHeavyBand?: boolean;
   readonly effectsByLane?: Readonly<Partial<Record<EffectLane, readonly number[]>>>;
   readonly nameKey: string;
   readonly descKey: string;

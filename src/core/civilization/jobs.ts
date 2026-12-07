@@ -11,7 +11,9 @@
 
 import {
   BASE_ACTIVE_CONSTRUCTION_JOBS,
-  MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
+  MAX_ACTIVE_CONSTRUCTION_JOBS_CAP,
+  MAX_ERA_MATCHED_PLACE_JOB_MINUTES,
+  MAX_SINGLE_UPGRADE_JOB_MINUTES,
   MIN_CONSTRUCTION_DURATION_SECONDS,
 } from './constants.ts';
 import { GridMap } from './gridMap.ts';
@@ -19,10 +21,13 @@ import { GridCoordinate, GridMapSnapshot } from './types.ts';
 import {
   BuildingDefinition,
   BuildingInstance,
+  CIVILIZATION_ERAS,
   CivilizationEra,
+  getEraIndex,
+  isEraAtLeast,
   isEraUnlocked,
 } from './buildingTypes.ts';
-import type { AnyVillager, BronzeVillager, IronVillager, Villager } from './villager.ts';
+import { resolveVillagerEra, type AnyVillager, type VillagerLike } from './villager.ts';
 import {
   VillagerRole,
   isVillagerRole,
@@ -88,39 +93,72 @@ export function getPlaceJobSpec(definitionId: string): JobSpec {
 }
 
 export interface UpgradeJobBandRule {
-  readonly era: 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE' | 'MEDIEVAL' | 'EARLY_MODERN' | 'MODERN' | 'FUTURISTIC' | 'INTERPLANETARY';
+  readonly era: CivilizationEra;
   readonly baseDurationMinutes: number;
   readonly stepMinutes: number;
+  readonly maxDurationMinutes?: number;
 }
 
-const UPGRADE_JOB_BAND_ORDER: readonly UpgradeJobBandRule['era'][] = Object.freeze([
-  'STONE_AGE',
-  'BRONZE_AGE',
-  'IRON_AGE',
-  'MEDIEVAL',
-  'EARLY_MODERN',
-  'MODERN',
-  'FUTURISTIC',
-  'INTERPLANETARY',
-]);
+const UPGRADE_JOB_BAND_ORDER: readonly CivilizationEra[] = CIVILIZATION_ERAS;
 
 /**
  * Era-band table for upgrade job duration calculation using `(targetBandEra, targetLevelInBand)`.
- * Preserves exact legacy Lv.1..14 -> Lv.2..15 durations:
- * - Tier 1 (target Lv.2..5): 5, 10, 15, 20m (`5 * (targetLevelInBand - 1)`)
- * - Tier 2 (target Lv.6..10): 30, 45, 60, 75, 90m (`30 + 15 * (targetLevelInBand - 1)`)
- * - Tier 3 (target Lv.11..15): 100, 120, 140, 160, 180m (`100 + 20 * (targetLevelInBand - 1)`)
+ * - Era 1–3 (`STONE_AGE`, `BRONZE_AGE`, `IRON_AGE`) preserve exact legacy values (15..300m).
+ * - Era 4+ (`CLASSICAL`..`INTERPLANETARY`) enforce `MAX_SINGLE_UPGRADE_JOB_MINUTES = 360` (6h).
  */
-export const UPGRADE_JOB_BAND_RULES: Readonly<Record<UpgradeJobBandRule['era'], UpgradeJobBandRule>> =
+export const UPGRADE_JOB_BAND_RULES: Readonly<Record<CivilizationEra, UpgradeJobBandRule>> =
   Object.freeze({
     STONE_AGE: Object.freeze({ era: 'STONE_AGE', baseDurationMinutes: 0, stepMinutes: 5 }),
     BRONZE_AGE: Object.freeze({ era: 'BRONZE_AGE', baseDurationMinutes: 30, stepMinutes: 15 }),
     IRON_AGE: Object.freeze({ era: 'IRON_AGE', baseDurationMinutes: 100, stepMinutes: 20 }),
-    MEDIEVAL: Object.freeze({ era: 'MEDIEVAL', baseDurationMinutes: 210, stepMinutes: 30 }),
-    EARLY_MODERN: Object.freeze({ era: 'EARLY_MODERN', baseDurationMinutes: 360, stepMinutes: 40 }),
-    MODERN: Object.freeze({ era: 'MODERN', baseDurationMinutes: 560, stepMinutes: 50 }),
-    FUTURISTIC: Object.freeze({ era: 'FUTURISTIC', baseDurationMinutes: 810, stepMinutes: 60 }),
-    INTERPLANETARY: Object.freeze({ era: 'INTERPLANETARY', baseDurationMinutes: 1110, stepMinutes: 75 }),
+    CLASSICAL: Object.freeze({
+      era: 'CLASSICAL',
+      baseDurationMinutes: 180,
+      stepMinutes: 15,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
+    MEDIEVAL: Object.freeze({
+      era: 'MEDIEVAL',
+      baseDurationMinutes: 240,
+      stepMinutes: 15,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
+    RENAISSANCE: Object.freeze({
+      era: 'RENAISSANCE',
+      baseDurationMinutes: 280,
+      stepMinutes: 10,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
+    INDUSTRIAL: Object.freeze({
+      era: 'INDUSTRIAL',
+      baseDurationMinutes: 280,
+      stepMinutes: 10,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
+    EARLY_MODERN: Object.freeze({
+      era: 'EARLY_MODERN',
+      baseDurationMinutes: 280,
+      stepMinutes: 10,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
+    MODERN: Object.freeze({
+      era: 'MODERN',
+      baseDurationMinutes: 280,
+      stepMinutes: 10,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
+    FUTURISTIC: Object.freeze({
+      era: 'FUTURISTIC',
+      baseDurationMinutes: 280,
+      stepMinutes: 10,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
+    INTERPLANETARY: Object.freeze({
+      era: 'INTERPLANETARY',
+      baseDurationMinutes: 280,
+      stepMinutes: 10,
+      maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
+    }),
   });
 
 export const DEFAULT_UPGRADE_LEVELS_PER_BAND = 5;
@@ -128,7 +166,7 @@ export const DEFAULT_UPGRADE_LEVELS_PER_BAND = 5;
 function resolveBandAtTargetLevel(
   definition: Pick<BuildingDefinition, 'skinBands'> | undefined,
   targetLevel: number
-): { readonly bandEra: UpgradeJobBandRule['era']; readonly levelInBand: number } | undefined {
+): { readonly bandEra: CivilizationEra; readonly levelInBand: number } | undefined {
   const bands = definition?.skinBands;
   if (!Array.isArray(bands) || bands.length === 0) {
     return undefined;
@@ -153,15 +191,13 @@ function resolveBandAtTargetLevel(
 
 /**
  * Maps current building level `L` (upgrading `L -> L + 1`) to target `(bandEra, targetLevelInBand)`.
- * When a building definition with `skinBands` is provided, resolves exact Era band (e.g. Bronze Lv.1..5
- * for `line_survey`/`line_workshop` or Iron Lv.1..5 for `line_aqueduct`/`line_guildhouse`).
  */
 export function resolveUpgradeJobBand(
   currentLevel: number,
   definitionOrLevelsPerBand?:
     | number
     | Pick<BuildingDefinition, 'id' | 'skinBands'>
-): { readonly bandEra: UpgradeJobBandRule['era']; readonly levelInBand: number } {
+): { readonly bandEra: CivilizationEra; readonly levelInBand: number } {
   const safeLevel =
     typeof currentLevel === 'number' && Number.isInteger(currentLevel) && currentLevel >= 1
       ? currentLevel
@@ -197,9 +233,10 @@ export function resolveUpgradeJobBand(
 
 /**
  * Computes upgrade job crew & Focus seconds directly from `(targetBandEra, targetLevelInBand)`.
+ * Enforces `MAX_SINGLE_UPGRADE_JOB_MINUTES = 360` for Era 4+ while keeping Era 1–3 identical.
  */
 export function getUpgradeJobSpecForBand(
-  bandEra: UpgradeJobBandRule['era'],
+  bandEra: CivilizationEra,
   levelInBand: number,
   definitionId?: string
 ): JobSpec {
@@ -208,8 +245,12 @@ export function getUpgradeJobSpecForBand(
     typeof levelInBand === 'number' && Number.isFinite(levelInBand) && levelInBand >= 1
       ? Math.floor(levelInBand)
       : 1;
-  const durationMinutes =
+  const rawMinutes =
     rule.baseDurationMinutes + rule.stepMinutes * Math.max(0, safeLvInBand - 1);
+  const durationMinutes =
+    typeof rule.maxDurationMinutes === 'number'
+      ? Math.min(rule.maxDurationMinutes, rawMinutes)
+      : rawMinutes;
   const isEarlyStoneCrew = bandEra === 'STONE_AGE' && safeLvInBand <= 3;
   return {
     crew: definitionId === 'line_dwelling' ? 0 : isEarlyStoneCrew ? 1 : 2,
@@ -218,10 +259,7 @@ export function getUpgradeJobSpecForBand(
 }
 
 /**
- * Single centralized design rule for upgrading L -> L+1 (ERA-3 + ERA-4b band-aware):
- * - `line_dwelling`: always 0 crew (Pop=0 anti-softlock).
- * - Otherwise crew: 1 for Stone Lv.1..2->2..3, else 2.
- * - Duration derived via target `(bandEra, targetLevelInBand)`.
+ * Single centralized design rule for upgrading L -> L+1 (ERA-3 + ERA-4b + ERA-5b band-aware).
  */
 export function getUpgradeJobSpec(
   currentLevel: number,
@@ -239,10 +277,9 @@ export interface EraMatchedPlaceJobSpec {
 
 /**
  * Computes crewRequired, base Focus seconds, and startLevel when placing a NEW building
- * in `currentEra` (ERA-4b era-matched placement).
- * - `startLevel = band.minLevel` for `currentEra` (1 if same as unlockEra).
- * - When `startLevel > 1`, total duration sums `placeSec + sum(upgradeSec Lv.1..startLevel-1)`
- *   multiplied by 0.75, rounded to nearest minute (minimum 60s even when base place is 0s).
+ * in `currentEra` (ERA-4b + ERA-5b era-matched placement).
+ * - Era 1–3 preserve exact 0.75 * totalSeconds behavior.
+ * - Era 4+ (`CLASSICAL`+) cap discounted minutes at `MAX_ERA_MATCHED_PLACE_JOB_MINUTES = 480` (8h).
  * - `line_dwelling` always requires 0 crew (anti-softlock).
  */
 export function getEraMatchedPlaceJobSpec(
@@ -252,13 +289,17 @@ export function getEraMatchedPlaceJobSpec(
   const baseSpec = getPlaceJobSpec(definition.id);
   const unlockEra = definition.unlockEra ?? definition.era;
   let startLevel = 1;
+  let matchedBandIndex = 0;
   if (isEraUnlocked(currentEra, unlockEra) && Array.isArray(definition.skinBands) && definition.skinBands.length > 0) {
-    const byEra = definition.skinBands.find((b) => b.era === currentEra);
-    if (byEra) {
-      startLevel = Math.max(1, Math.min(definition.maxLevel, byEra.minLevel));
+    const byEraIdx = definition.skinBands.findIndex((b) => b.era === currentEra);
+    if (byEraIdx !== -1) {
+      startLevel = Math.max(1, Math.min(definition.maxLevel, definition.skinBands[byEraIdx].minLevel));
+      matchedBandIndex = byEraIdx;
     } else {
-      const last = definition.skinBands[definition.skinBands.length - 1];
+      const lastIdx = definition.skinBands.length - 1;
+      const last = definition.skinBands[lastIdx];
       startLevel = Math.max(1, Math.min(definition.maxLevel, last.minLevel));
+      matchedBandIndex = Math.max(0, lastIdx);
     }
   }
 
@@ -274,9 +315,17 @@ export function getEraMatchedPlaceJobSpec(
   for (let lv = 1; lv < startLevel; lv += 1) {
     totalSeconds += getUpgradeJobSpec(lv, definition).durationSeconds;
   }
-  const discountedMinutes = Math.round((totalSeconds * 0.75) / 60);
-  const durationSeconds = Math.max(MIN_CONSTRUCTION_DURATION_SECONDS, discountedMinutes * 60);
-  const tierCrew = startLevel >= 11 ? 3 : startLevel >= 6 ? 2 : 0;
+  const rawDiscountedMinutes = Math.round((totalSeconds * 0.75) / 60);
+  const cappedMinutes = isEraAtLeast(currentEra, 'CLASSICAL')
+    ? Math.min(MAX_ERA_MATCHED_PLACE_JOB_MINUTES, rawDiscountedMinutes)
+    : rawDiscountedMinutes;
+  const durationSeconds = Math.max(MIN_CONSTRUCTION_DURATION_SECONDS, cappedMinutes * 60);
+  const tierCrew =
+    startLevel >= 11 || matchedBandIndex >= 2
+      ? 3
+      : startLevel >= 6 || matchedBandIndex >= 1
+        ? 2
+        : 0;
   const crewRequired =
     definition.id === 'line_dwelling' ? 0 : Math.max(baseSpec.crew, tierCrew);
 
@@ -289,7 +338,7 @@ export function getEraMatchedPlaceJobSpec(
 
 /**
  * Computes additional concurrent ACTIVE job slots granted by completed Council Hall (`line_council`).
- * Lv.1 (Bronze) -> +1 slot (total 5), Lv.2 (Iron) -> +2 slots (total 6). Under-construction adds 0.
+ * Scales dynamically across Eras (+1 slot per level, up to MAX_ACTIVE_CONSTRUCTION_JOBS_CAP = 14).
  */
 export function getActiveCouncilJobSlots(
   buildings?: readonly Pick<BuildingInstance, 'id' | 'definitionId' | 'level'>[] | null,
@@ -300,7 +349,7 @@ export function getActiveCouncilJobSlots(
   }
   const maxBonus = Math.max(
     0,
-    MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL - BASE_ACTIVE_CONSTRUCTION_JOBS
+    MAX_ACTIVE_CONSTRUCTION_JOBS_CAP - BASE_ACTIVE_CONSTRUCTION_JOBS
   );
   let bonus = 0;
   for (const building of buildings) {
@@ -320,42 +369,38 @@ export function getActiveCouncilJobSlots(
 }
 
 /**
- * Computes effective max concurrent ACTIVE job slots (4 baseline, 5 at Council Lv.1, 6 at Council Lv.2).
+ * Computes effective max concurrent ACTIVE job slots (4 baseline, +1 per Council level up to 14).
  */
 export function getEffectiveMaxActiveJobs(
   buildings?: readonly Pick<BuildingInstance, 'id' | 'definitionId' | 'level'>[] | null,
   jobs?: readonly ConstructionJob[] | null
 ): number {
   return Math.min(
-    MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
+    MAX_ACTIVE_CONSTRUCTION_JOBS_CAP,
     BASE_ACTIVE_CONSTRUCTION_JOBS + getActiveCouncilJobSlots(buildings, jobs)
   );
 }
 
 function clampMaxActiveJobs(maxActiveJobs?: number): number {
   if (typeof maxActiveJobs === 'number' && Number.isFinite(maxActiveJobs) && maxActiveJobs >= 1) {
-    return Math.min(MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL, Math.floor(maxActiveJobs));
+    return Math.min(MAX_ACTIVE_CONSTRUCTION_JOBS_CAP, Math.floor(maxActiveJobs));
   }
   return BASE_ACTIVE_CONSTRUCTION_JOBS;
 }
 
 /**
- * Computes total available villagers including permanent Founder villager (if chosen),
- * Bronze Age specialists, and Iron Age specialists (if recruited).
+ * Computes total available villagers including permanent Founder villager (if chosen)
+ * across all Eras in the unified `villagers[]` array.
  */
 export function getTotalVillagerCount(
-  villagers?: readonly Pick<Villager, 'role'>[] | null,
+  villagers?: readonly Pick<VillagerLike, 'role'>[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null,
-  ironVillagers?: readonly Pick<IronVillager, 'role'>[] | null,
   founderRetired?: boolean | null
 ): number {
-  const stoneCount = Array.isArray(villagers) ? villagers.length : 0;
+  const recruitedCount = Array.isArray(villagers) ? villagers.length : 0;
   const founderCount =
     !founderRetired && founderRole && isVillagerRole(founderRole) ? 1 : 0;
-  const bronzeCount = Array.isArray(bronzeVillagers) ? bronzeVillagers.length : 0;
-  const ironCount = Array.isArray(ironVillagers) ? ironVillagers.length : 0;
-  return stoneCount + founderCount + bronzeCount + ironCount;
+  return recruitedCount + founderCount;
 }
 
 /**
@@ -486,19 +531,11 @@ export interface CrewSummary {
  */
 export function getCrewSummary(
   jobs?: readonly ConstructionJob[] | null,
-  villagers?: readonly Pick<Villager, 'role'>[] | null,
+  villagers?: readonly Pick<VillagerLike, 'role'>[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null,
-  ironVillagers?: readonly Pick<IronVillager, 'role'>[] | null,
   founderRetired?: boolean | null
 ): CrewSummary {
-  const totalCrew = getTotalVillagerCount(
-    villagers,
-    founderRole,
-    bronzeVillagers,
-    ironVillagers,
-    founderRetired
-  );
+  const totalCrew = getTotalVillagerCount(villagers, founderRole, founderRetired);
   let busyCrew = 0;
   let activeCount = 0;
   let pendingCount = 0;
@@ -798,10 +835,8 @@ export function validateSessionJobAssignment(params: {
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly buildings?: readonly Pick<BuildingInstance, 'id' | 'definitionId' | 'level'>[] | null;
   readonly maxActiveJobs?: number;
-  readonly villagers?: readonly Pick<Villager, 'role'>[] | null;
+  readonly villagers?: readonly Pick<VillagerLike, 'role'>[] | null;
   readonly founderRole?: VillagerRole | null;
-  readonly bronzeVillagers?: readonly Pick<BronzeVillager, 'role'>[] | null;
-  readonly ironVillagers?: readonly Pick<IronVillager, 'role'>[] | null;
   readonly founderRetired?: boolean | null;
   readonly assignedJobIds?: readonly string[];
 }): SessionJobAssignmentValidationResult {
@@ -815,8 +850,6 @@ export function validateSessionJobAssignment(params: {
   const totalCrew = getTotalVillagerCount(
     params.villagers,
     params.founderRole,
-    params.bronzeVillagers,
-    params.ironVillagers,
     params.founderRetired
   );
 
@@ -949,19 +982,18 @@ const FOUNDER_POOL_ID = 'founder_villager';
  */
 export function assignVillagersToActiveJobs(
   jobs?: readonly ConstructionJob[] | null,
-  villagers?: readonly Villager[] | null,
+  villagers?: readonly VillagerLike[] | null,
   founderRole?: VillagerRole | null,
-  bronzeVillagers?: readonly BronzeVillager[] | null,
-  ironVillagers?: readonly IronVillager[] | null,
-  maxActiveJobs: number = MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL,
+  maxActiveJobs: number = MAX_ACTIVE_CONSTRUCTION_JOBS_CAP,
   founderRetired?: boolean | null
 ): AssignVillagersToJobsResult {
-  const combinedRecruited: AnyVillager[] = [
-    ...(Array.isArray(villagers) ? villagers : []),
-    ...(Array.isArray(bronzeVillagers) ? bronzeVillagers : []),
-    ...(Array.isArray(ironVillagers) ? ironVillagers : []),
-  ];
-  const recruited = [...combinedRecruited].sort(
+  const normalized: AnyVillager[] = Array.isArray(villagers)
+    ? villagers.map((v) => ({
+        ...v,
+        era: resolveVillagerEra(v),
+      }))
+    : [];
+  const recruited = [...normalized].sort(
     (a, b) => a.recruitedAt - b.recruitedAt || a.id.localeCompare(b.id)
   );
 
@@ -972,7 +1004,7 @@ export function assignVillagersToActiveJobs(
     isVillagerRole(founderRole) &&
     !recruited.some((v) => v.id === FOUNDER_POOL_ID)
   ) {
-    pool.push({ id: FOUNDER_POOL_ID, role: founderRole, recruitedAt: 0 });
+    pool.push({ id: FOUNDER_POOL_ID, era: 'STONE_AGE', role: founderRole, recruitedAt: 0 });
   }
   pool.push(...recruited);
 
@@ -1008,12 +1040,10 @@ export function assignVillagersToActiveJobs(
 
 export interface AdvanceableCivilizationState {
   readonly schemaVersion: number;
-  readonly era: 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE' | 'MEDIEVAL' | 'EARLY_MODERN' | 'MODERN' | 'FUTURISTIC' | 'INTERPLANETARY';
+  readonly era: CivilizationEra;
   readonly grid: GridMapSnapshot;
   readonly buildings: readonly BuildingInstance[];
-  readonly villagers?: readonly Villager[];
-  readonly bronzeVillagers?: readonly BronzeVillager[];
-  readonly ironVillagers?: readonly IronVillager[];
+  readonly villagers?: readonly VillagerLike[];
   readonly jobs?: readonly ConstructionJob[];
   readonly founderRole?: VillagerRole | null;
   readonly founderRetired?: boolean;
@@ -1041,8 +1071,6 @@ export function advanceJobs<T extends AdvanceableCivilizationState>(
   const totalCrew = getTotalVillagerCount(
     civState.villagers,
     civState.founderRole,
-    civState.bronzeVillagers,
-    civState.ironVillagers,
     civState.founderRetired
   );
   let timeLeft =

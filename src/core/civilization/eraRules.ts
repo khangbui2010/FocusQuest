@@ -9,10 +9,11 @@ import {
   BuildingInstance,
   CIVILIZATION_ERAS,
   CivilizationEra,
+  getEraIndex,
   isEraUnlocked,
 } from './buildingTypes.ts';
 import { getBuildingDefinition } from './buildingCatalog.ts';
-import { BronzeVillager, IronVillager, Villager, assignStaggeredGraceOnEraAdvance } from './villager.ts';
+import { VillagerLike, assignStaggeredGraceOnEraAdvance } from './villager.ts';
 import {
   getBronzeVillagerRoleCounts,
   getIronVillagerRoleCounts,
@@ -29,11 +30,12 @@ import { ConstructionJob, isBuildingUnderConstruction } from './jobs.ts';
 import type { CivilizationState } from './civilizationState.ts';
 import { AppError } from '../../types/errors.ts';
 import {
-  BRONZE_AGE_COIN_BONUS_CAP,
   BRONZE_TO_IRON_ADVANCE_COINS,
   BRONZE_TO_IRON_ADVANCE_MINUTES,
-  IRON_AGE_COIN_BONUS_CAP,
-  STONE_AGE_COIN_BONUS_CAP,
+  ERA_BAND_WIDTHS,
+  ERA_COIN_BONUS_CAPS,
+  ERA_O4_LANE_CAPS,
+  EraO4LaneCaps,
 } from './constants.ts';
 
 function isValidEraLocal(era: unknown): era is CivilizationEra {
@@ -47,17 +49,112 @@ export interface EraLevelRule {
   readonly provisional: boolean;
 }
 
-export const ERA_LEVEL_RULES: Readonly<Record<CivilizationEra, EraLevelRule>> = Object.freeze({
-  STONE_AGE: Object.freeze({ era: 'STONE_AGE', upgradeCap: 5, entryFloor: 1, provisional: false }),
-  BRONZE_AGE: Object.freeze({ era: 'BRONZE_AGE', upgradeCap: 10, entryFloor: 1, provisional: false }),
-  IRON_AGE: Object.freeze({ era: 'IRON_AGE', upgradeCap: 15, entryFloor: 1, provisional: false }),
-  // Provisional caps for unimplemented future eras:
-  MEDIEVAL: Object.freeze({ era: 'MEDIEVAL', upgradeCap: 20, entryFloor: 1, provisional: true }),
-  EARLY_MODERN: Object.freeze({ era: 'EARLY_MODERN', upgradeCap: 30, entryFloor: 1, provisional: true }),
-  MODERN: Object.freeze({ era: 'MODERN', upgradeCap: 40, entryFloor: 1, provisional: true }),
-  FUTURISTIC: Object.freeze({ era: 'FUTURISTIC', upgradeCap: 50, entryFloor: 1, provisional: true }),
-  INTERPLANETARY: Object.freeze({ era: 'INTERPLANETARY', upgradeCap: 60, entryFloor: 1, provisional: true }),
-});
+export interface EraAdvanceFeeRecord {
+  readonly fromEra: CivilizationEra;
+  readonly nextEra: CivilizationEra;
+  readonly feeCoins: number;
+  readonly minTotalFocusMinutes: number;
+}
+
+/**
+ * Pure data table for Era Advance Coins & Focus-minute gates (ERA-3c / ERA-4b / ERA-5a).
+ * Era 4+ entries remain data-only until `ERA_CONFIG_TABLE[nextEra].implemented === true`.
+ */
+export const ERA_ADVANCE_FEE_DATA: Readonly<Partial<Record<CivilizationEra, EraAdvanceFeeRecord>>> =
+  Object.freeze({
+    STONE_AGE: Object.freeze({
+      fromEra: 'STONE_AGE',
+      nextEra: 'BRONZE_AGE',
+      feeCoins: 2200,
+      minTotalFocusMinutes: 480,
+    }),
+    BRONZE_AGE: Object.freeze({
+      fromEra: 'BRONZE_AGE',
+      nextEra: 'IRON_AGE',
+      feeCoins: BRONZE_TO_IRON_ADVANCE_COINS,
+      minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_MINUTES,
+    }),
+    IRON_AGE: Object.freeze({
+      fromEra: 'IRON_AGE',
+      nextEra: 'CLASSICAL',
+      feeCoins: 12100,
+      minTotalFocusMinutes: 2820,
+    }),
+    CLASSICAL: Object.freeze({
+      fromEra: 'CLASSICAL',
+      nextEra: 'MEDIEVAL',
+      feeCoins: 24500,
+      minTotalFocusMinutes: 5100,
+    }),
+    MEDIEVAL: Object.freeze({
+      fromEra: 'MEDIEVAL',
+      nextEra: 'RENAISSANCE',
+      feeCoins: 37500,
+      minTotalFocusMinutes: 8280,
+    }),
+    RENAISSANCE: Object.freeze({
+      fromEra: 'RENAISSANCE',
+      nextEra: 'INDUSTRIAL',
+      feeCoins: 55000,
+      minTotalFocusMinutes: 12480,
+    }),
+  });
+
+export interface EraConfigEntry extends EraLevelRule {
+  readonly bandWidth: number;
+  readonly coinBonusCap: number;
+  readonly o4Caps: EraO4LaneCaps;
+  readonly implemented: boolean;
+  readonly advanceData: EraAdvanceFeeRecord | null;
+}
+
+const IMPLEMENTED_ERAS: ReadonlySet<CivilizationEra> = new Set([
+  'STONE_AGE',
+  'BRONZE_AGE',
+  'IRON_AGE',
+]);
+
+export const ERA_CONFIG_TABLE: Readonly<Record<CivilizationEra, EraConfigEntry>> = (() => {
+  let cumulativeCap = 0;
+  const record: Partial<Record<CivilizationEra, EraConfigEntry>> = {};
+  for (const era of CIVILIZATION_ERAS) {
+    const bandWidth = ERA_BAND_WIDTHS[era];
+    cumulativeCap += bandWidth;
+    const implemented = IMPLEMENTED_ERAS.has(era);
+    record[era] = Object.freeze({
+      era,
+      bandWidth,
+      upgradeCap: cumulativeCap,
+      entryFloor: 1,
+      provisional: !implemented,
+      implemented,
+      coinBonusCap: ERA_COIN_BONUS_CAPS[era],
+      o4Caps: ERA_O4_LANE_CAPS[era],
+      advanceData: ERA_ADVANCE_FEE_DATA[era] ?? null,
+    });
+  }
+  return Object.freeze(record as Record<CivilizationEra, EraConfigEntry>);
+})();
+
+export const ERA_LEVEL_RULES: Readonly<Record<CivilizationEra, EraLevelRule>> = (() => {
+  const rules: Partial<Record<CivilizationEra, EraLevelRule>> = {};
+  for (const era of CIVILIZATION_ERAS) {
+    const cfg = ERA_CONFIG_TABLE[era];
+    rules[era] = Object.freeze({
+      era: cfg.era,
+      upgradeCap: cfg.upgradeCap,
+      entryFloor: cfg.entryFloor,
+      provisional: cfg.provisional,
+    });
+  }
+  return Object.freeze(rules as Record<CivilizationEra, EraLevelRule>);
+})();
+
+/** Returns true only for Eras whose gameplay content is implemented & playable. */
+export function isEraImplemented(era: CivilizationEra | unknown): boolean {
+  if (!isValidEraLocal(era)) return false;
+  return ERA_CONFIG_TABLE[era].implemented;
+}
 
 export interface EraAdvanceBuildingRequirement {
   readonly definitionId: string;
@@ -81,32 +178,34 @@ export interface EraAdvanceRequirements {
   readonly villagerRequirements: readonly EraAdvanceVillagerRequirement[];
 }
 
-export const STONE_TO_BRONZE_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Object.freeze({
-  fromEra: 'STONE_AGE',
-  nextEra: 'BRONZE_AGE',
-  minPlayerLevel: 1,
-  minTotalFocusMinutes: 480,
-  minLandExpansions: 0,
-  feeCoins: 2200,
-  buildingRequirements: Object.freeze([]),
-  villagerRequirements: Object.freeze([]),
-});
+function makeSimpleAdvanceRequirements(fee: EraAdvanceFeeRecord): EraAdvanceRequirements {
+  return Object.freeze({
+    fromEra: fee.fromEra,
+    nextEra: fee.nextEra,
+    minPlayerLevel: 1,
+    minTotalFocusMinutes: fee.minTotalFocusMinutes,
+    minLandExpansions: 0,
+    feeCoins: fee.feeCoins,
+    buildingRequirements: Object.freeze([]),
+    villagerRequirements: Object.freeze([]),
+  });
+}
 
-export const BRONZE_TO_IRON_ADVANCE_REQUIREMENTS: EraAdvanceRequirements = Object.freeze({
-  fromEra: 'BRONZE_AGE',
-  nextEra: 'IRON_AGE',
-  minPlayerLevel: 1,
-  minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_MINUTES,
-  minLandExpansions: 0,
-  feeCoins: BRONZE_TO_IRON_ADVANCE_COINS,
-  buildingRequirements: Object.freeze([]),
-  villagerRequirements: Object.freeze([]),
-});
+export const STONE_TO_BRONZE_ADVANCE_REQUIREMENTS: EraAdvanceRequirements =
+  makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.STONE_AGE!);
 
-const ERA_ADVANCE_REQUIREMENTS_MAP: Readonly<Partial<Record<CivilizationEra, EraAdvanceRequirements>>> = {
-  STONE_AGE: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
-  BRONZE_AGE: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
-};
+export const BRONZE_TO_IRON_ADVANCE_REQUIREMENTS: EraAdvanceRequirements =
+  makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.BRONZE_AGE!);
+
+const ERA_ADVANCE_REQUIREMENTS_MAP: Readonly<Partial<Record<CivilizationEra, EraAdvanceRequirements>>> =
+  Object.freeze({
+    STONE_AGE: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
+    BRONZE_AGE: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
+    IRON_AGE: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.IRON_AGE!),
+    CLASSICAL: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.CLASSICAL!),
+    MEDIEVAL: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.MEDIEVAL!),
+    RENAISSANCE: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.RENAISSANCE!),
+  });
 
 export type EraAdvanceCheckId =
   | `building:${string}`
@@ -126,9 +225,7 @@ export interface EraAdvanceCheckItem {
 export interface EvaluateEraAdvanceInput {
   readonly era: CivilizationEra | unknown;
   readonly buildings: readonly BuildingInstance[] | null | undefined;
-  readonly villagers?: readonly Villager[] | null;
-  readonly bronzeVillagers?: readonly BronzeVillager[] | null;
-  readonly ironVillagers?: readonly IronVillager[] | null;
+  readonly villagers?: readonly VillagerLike[] | null;
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly founderRetired?: boolean | null;
@@ -151,24 +248,21 @@ export interface EraAdvanceEvaluation {
  */
 export function getEraUpgradeCap(era: CivilizationEra | unknown): number {
   if (isValidEraLocal(era)) {
-    return ERA_LEVEL_RULES[era].upgradeCap;
+    return ERA_CONFIG_TABLE[era].upgradeCap;
   }
-  return ERA_LEVEL_RULES.STONE_AGE.upgradeCap;
+  return ERA_CONFIG_TABLE.STONE_AGE.upgradeCap;
 }
 
 /**
  * Returns the maximum cumulative Focus CoinBonus fraction allowed during `era`
- * (e.g. +150% = 1.5 for STONE_AGE, +250% = 2.5 for BRONZE_AGE, +350% = 3.5 for IRON_AGE+).
- * Falls back safely to STONE_AGE_COIN_BONUS_CAP (1.5) on invalid/unknown input.
+ * from the 11-Era `ERA_CONFIG_TABLE` (e.g. +150% Stone, +250% Bronze, +350% Iron, +475% Classical...).
+ * Falls back safely to STONE_AGE cap (1.5) only on invalid/unknown input.
  */
 export function getEraCoinBonusCap(era: CivilizationEra | unknown): number {
-  if (!isValidEraLocal(era) || era === 'STONE_AGE') {
-    return STONE_AGE_COIN_BONUS_CAP;
+  if (isValidEraLocal(era)) {
+    return ERA_CONFIG_TABLE[era].coinBonusCap;
   }
-  if (era === 'BRONZE_AGE') {
-    return BRONZE_AGE_COIN_BONUS_CAP;
-  }
-  return IRON_AGE_COIN_BONUS_CAP;
+  return ERA_CONFIG_TABLE.STONE_AGE.coinBonusCap;
 }
 
 /**
@@ -177,7 +271,9 @@ export function getEraCoinBonusCap(era: CivilizationEra | unknown): number {
  * 2. If `era` precedes `definition.unlockEra` (so `maxLevelByEra[era] === 0`), falls back to the
  *    building's initial unlock-era max level (clamped >= 1) so upgrade evaluators report `ERA_LOCKED`
  *    rather than `BUILDING_MAX_LEVEL`.
- * 3. Otherwise falls back to `min(definition.maxLevel, getEraUpgradeCap(era))`.
+ * 3. If `era` is unlocked beyond the highest defined `maxLevelByEra` key, resolves the latest defined
+ *    Era `<= era` via `CIVILIZATION_ERAS` index rather than hardcoding `IRON_AGE`.
+ * 4. Otherwise falls back to `min(definition.maxLevel, getEraUpgradeCap(era))`.
  */
 export function getEffectiveMaxLevel(
   definition:
@@ -210,13 +306,13 @@ export function getEffectiveMaxLevel(
       }
       return 1;
     }
-    // Future unimplemented eras beyond IRON_AGE preserve implemented maxLevel
-    if (
-      definition.maxLevelByEra.IRON_AGE &&
-      Number.isFinite(definition.maxLevelByEra.IRON_AGE) &&
-      definition.maxLevelByEra.IRON_AGE > 0
-    ) {
-      return Math.max(1, Math.min(Math.floor(definition.maxLevelByEra.IRON_AGE), Math.floor(definition.maxLevel)));
+    const eraIdx = getEraIndex(era);
+    for (let idx = eraIdx - 1; idx >= 0; idx -= 1) {
+      const candidateEra = CIVILIZATION_ERAS[idx];
+      const candidateMax = definition.maxLevelByEra[candidateEra];
+      if (typeof candidateMax === 'number' && Number.isFinite(candidateMax) && candidateMax > 0) {
+        return Math.max(1, Math.min(Math.floor(candidateMax), Math.floor(definition.maxLevel)));
+      }
     }
   }
 
@@ -224,15 +320,19 @@ export function getEffectiveMaxLevel(
 }
 
 /**
- * Retrieves the advance requirements out of `era`, or null when no next Era is defined yet.
+ * Retrieves the advance requirements out of `era`, or null when no playable next Era is implemented yet.
  */
 export function getEraAdvanceRequirements(
   era: CivilizationEra | unknown
 ): EraAdvanceRequirements | null {
-  if (!isValidEraLocal(era)) {
+  if (!isValidEraLocal(era) || !isEraImplemented(era)) {
     return null;
   }
-  return ERA_ADVANCE_REQUIREMENTS_MAP[era] ?? null;
+  const req = ERA_ADVANCE_REQUIREMENTS_MAP[era];
+  if (!req || !isEraImplemented(req.nextEra)) {
+    return null;
+  }
+  return req;
 }
 
 /**
@@ -241,7 +341,7 @@ export function getEraAdvanceRequirements(
  */
 export function getEntryLevel(era: CivilizationEra | unknown, carriedLevel: number): number {
   const validEra: CivilizationEra = isValidEraLocal(era) ? era : 'STONE_AGE';
-  const rule = ERA_LEVEL_RULES[validEra];
+  const rule = ERA_CONFIG_TABLE[validEra];
   const safeCarried =
     typeof carriedLevel === 'number' && Number.isFinite(carriedLevel)
       ? Math.floor(carriedLevel)
@@ -313,8 +413,8 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
   const safeBuildings = Array.isArray(input.buildings) ? input.buildings : [];
   const safeJobs = Array.isArray(input.jobs) ? input.jobs : null;
   const roleCounts = getVillagerRoleCounts(input.villagers, input.founderRole, input.founderRetired);
-  const bronzeRoleCounts = getBronzeVillagerRoleCounts(input.bronzeVillagers);
-  const ironRoleCounts = getIronVillagerRoleCounts(input.ironVillagers);
+  const bronzeRoleCounts = getBronzeVillagerRoleCounts(input.villagers);
+  const ironRoleCounts = getIronVillagerRoleCounts(input.villagers);
   const safeLandExpansions = Math.floor(toNonNegativeFinite(input.landExpansions ?? 0));
   const safeLevel = Math.floor(toNonNegativeFinite(input.playerLevel));
   const safeMinutes = toNonNegativeFinite(input.totalFocusMinutes);
@@ -411,13 +511,6 @@ export function getNextEra(era: CivilizationEra | unknown): CivilizationEra | nu
   return CIVILIZATION_ERAS[idx + 1];
 }
 
-function getEraIndex(era: CivilizationEra | unknown): number {
-  if (!isValidEraLocal(era)) {
-    return -1;
-  }
-  return CIVILIZATION_ERAS.indexOf(era);
-}
-
 /**
  * Pure, deterministic Era transition helper for CivilizationState.
  * Validates sequential fromEra -> targetEra transition and current state.era,
@@ -430,7 +523,7 @@ export function applyEraAdvance(
   targetEra: CivilizationEra,
   completedFocusMinutes: number = 0
 ): CivilizationState {
-  if (!isValidEraLocal(fromEra)) {
+  if (!isValidEraLocal(fromEra) || !isEraImplemented(fromEra)) {
     throw new AppError('ERA_FROM_MISMATCH', `Invalid source Era ("${String(fromEra)}").`, {
       fromEra: String(fromEra),
       currentEra: state && typeof state === 'object' ? String(state.era) : '',
@@ -438,7 +531,12 @@ export function applyEraAdvance(
   }
 
   const expectedNext = getNextEra(fromEra);
-  if (!isValidEraLocal(targetEra) || !expectedNext || targetEra !== expectedNext) {
+  if (
+    !isValidEraLocal(targetEra) ||
+    !isEraImplemented(targetEra) ||
+    !expectedNext ||
+    targetEra !== expectedNext
+  ) {
     throw new AppError('ERA_TARGET_INVALID', `Invalid target Era ("${String(targetEra)}").`, {
       targetEra: String(targetEra),
     });

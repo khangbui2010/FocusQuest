@@ -36,9 +36,9 @@ test('MapGridView SSR (Villager V2): renders 3x3 Cave (96x96) and map-villagers-
     grid: map.toSnapshot(),
     buildings: [cave],
     villagers: [
-      { id: 'vil-1', role: 'elder' as const, recruitedAt: 100 },
-      { id: 'vil-2', role: 'crafter' as const, recruitedAt: 200 },
-      { id: 'vil-3', role: 'woodworker' as const, recruitedAt: 300 },
+      { id: 'vil-1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 100 },
+      { id: 'vil-2', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 200 },
+      { id: 'vil-3', era: 'STONE_AGE' as const, role: 'woodworker' as const, recruitedAt: 300 },
     ],
   };
 
@@ -93,7 +93,7 @@ test('MapGridView SSR (Villager V3): reduced motion disables transform transitio
     ...createInitialCivilizationState(),
     grid: map.toSnapshot(),
     buildings: [cave],
-    villagers: [{ id: 'vil-rm', role: 'elder' as const, recruitedAt: 100 }],
+    villagers: [{ id: 'vil-rm', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 100 }],
   };
 
   const originalWindow = (globalThis as { window?: unknown }).window;
@@ -151,8 +151,8 @@ test('BuildingDetailsModal SSR (Villager V2): displays recruitment UI, upgrade c
       React.createElement(BuildingDetailsModal, {
         building: cave,
         villagers: [
-          { id: 'v1', role: 'elder', recruitedAt: 10 },
-          { id: 'v2', role: 'crafter', recruitedAt: 20 },
+          { id: 'v1', era: 'STONE_AGE', role: 'elder', recruitedAt: 10 },
+          { id: 'v2', era: 'STONE_AGE', role: 'crafter', recruitedAt: 20 },
         ],
         playerLevel: 2,
         playerCoins: 500,

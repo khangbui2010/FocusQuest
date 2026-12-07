@@ -97,6 +97,7 @@ function sanitizeExistingVillagers(
     seenIds.add(candidate.id);
     valid.push({
       id: candidate.id,
+      era: 'STONE_AGE',
       role: candidate.role,
       recruitedAt: candidate.recruitedAt,
     });

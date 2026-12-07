@@ -98,7 +98,7 @@ function createCivilizationBonusHarness() {
               placedAt: 1,
             },
           ],
-          villagers: [{ id: 'v_seed', role: 'woodworker', recruitedAt: 1 }],
+          villagers: [{ id: 'v_seed', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 1 }],
           founderRole: 'woodworker',
         });
       }

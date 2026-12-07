@@ -1,0 +1,3194 @@
+{
+  "eraRules": {
+    "STONE_AGE": {
+      "upgradeCap": 5,
+      "coinBonusCap": 1.5,
+      "advanceRequirements": {
+        "fromEra": "STONE_AGE",
+        "nextEra": "BRONZE_AGE",
+        "minPlayerLevel": 1,
+        "minTotalFocusMinutes": 480,
+        "minLandExpansions": 0,
+        "feeCoins": 2200,
+        "buildingRequirements": [],
+        "villagerRequirements": []
+      }
+    },
+    "BRONZE_AGE": {
+      "upgradeCap": 10,
+      "coinBonusCap": 2.5,
+      "advanceRequirements": {
+        "fromEra": "BRONZE_AGE",
+        "nextEra": "IRON_AGE",
+        "minPlayerLevel": 1,
+        "minTotalFocusMinutes": 1380,
+        "minLandExpansions": 0,
+        "feeCoins": 5500,
+        "buildingRequirements": [],
+        "villagerRequirements": []
+      }
+    },
+    "IRON_AGE": {
+      "upgradeCap": 15,
+      "coinBonusCap": 3.5,
+      "advanceRequirements": null
+    }
+  },
+  "buildings": [
+    {
+      "id": "line_provisions",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "baseCost": 8,
+      "maxLevel": 15,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 10,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 300
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 12,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 600
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 15,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 900
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 19,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1200
+          }
+        },
+        {
+          "fromLevel": 5,
+          "toLevel": 6,
+          "cost": 23,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1800
+          }
+        },
+        {
+          "fromLevel": 6,
+          "toLevel": 7,
+          "cost": 29,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 2700
+          }
+        },
+        {
+          "fromLevel": 7,
+          "toLevel": 8,
+          "cost": 36,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 3600
+          }
+        },
+        {
+          "fromLevel": 8,
+          "toLevel": 9,
+          "cost": 45,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 4500
+          }
+        },
+        {
+          "fromLevel": 9,
+          "toLevel": 10,
+          "cost": 55,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 5400
+          }
+        },
+        {
+          "fromLevel": 10,
+          "toLevel": 11,
+          "cost": 69,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 6000
+          }
+        },
+        {
+          "fromLevel": 11,
+          "toLevel": 12,
+          "cost": 85,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 12,
+          "toLevel": 13,
+          "cost": 106,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 13,
+          "toLevel": 14,
+          "cost": 131,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 14,
+          "toLevel": 15,
+          "cost": 163,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.065,
+              "cumulative": 0.065
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.07,
+              "cumulative": 0.135
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.07,
+              "cumulative": 0.205
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.075,
+              "cumulative": 0.28
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.075,
+              "cumulative": 0.355
+            }
+          }
+        },
+        {
+          "level": 6,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.075,
+              "cumulative": 0.43
+            }
+          }
+        },
+        {
+          "level": 7,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.075,
+              "cumulative": 0.505
+            }
+          }
+        },
+        {
+          "level": 8,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.08,
+              "cumulative": 0.585
+            }
+          }
+        },
+        {
+          "level": 9,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.08,
+              "cumulative": 0.665
+            }
+          }
+        },
+        {
+          "level": 10,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.08,
+              "cumulative": 0.745
+            }
+          }
+        },
+        {
+          "level": 11,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.08,
+              "cumulative": 0.825
+            }
+          }
+        },
+        {
+          "level": 12,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.08,
+              "cumulative": 0.905
+            }
+          }
+        },
+        {
+          "level": 13,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.085,
+              "cumulative": 0.99
+            }
+          }
+        },
+        {
+          "level": 14,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.085,
+              "cumulative": 1.075
+            }
+          }
+        },
+        {
+          "level": 15,
+          "lanes": {
+            "COIN_BONUS": {
+              "marginal": 0.085,
+              "cumulative": 1.16
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 4,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 8,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 1,
+            "durationSeconds": 600,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 4,
+          "effectiveMaxLevel": 10,
+          "placementStartLevel": 6,
+          "grossPlacementCost": 87,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 4080,
+            "startLevel": 6
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 4,
+          "effectiveMaxLevel": 15,
+          "placementStartLevel": 11,
+          "grossPlacementCost": 321,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 3,
+            "durationSeconds": 20700,
+            "startLevel": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "line_dwelling",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "baseCost": 12,
+      "maxLevel": 15,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 16,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 300
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 21,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 600
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 28,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 900
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 36,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 1200
+          }
+        },
+        {
+          "fromLevel": 5,
+          "toLevel": 6,
+          "cost": 48,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 1800
+          }
+        },
+        {
+          "fromLevel": 6,
+          "toLevel": 7,
+          "cost": 63,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 2700
+          }
+        },
+        {
+          "fromLevel": 7,
+          "toLevel": 8,
+          "cost": 84,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 3600
+          }
+        },
+        {
+          "fromLevel": 8,
+          "toLevel": 9,
+          "cost": 111,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 4500
+          }
+        },
+        {
+          "fromLevel": 9,
+          "toLevel": 10,
+          "cost": 146,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 5400
+          }
+        },
+        {
+          "fromLevel": 10,
+          "toLevel": 11,
+          "cost": 193,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 6000
+          }
+        },
+        {
+          "fromLevel": 11,
+          "toLevel": 12,
+          "cost": 254,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 12,
+          "toLevel": 13,
+          "cost": 336,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 13,
+          "toLevel": 14,
+          "cost": 443,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 14,
+          "toLevel": 15,
+          "cost": 585,
+          "job": {
+            "crew": 0,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 2
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 4
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 6
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 8
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 10
+            }
+          }
+        },
+        {
+          "level": 6,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 12
+            }
+          }
+        },
+        {
+          "level": 7,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 14
+            }
+          }
+        },
+        {
+          "level": 8,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 16
+            }
+          }
+        },
+        {
+          "level": 9,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 18
+            }
+          }
+        },
+        {
+          "level": 10,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 20
+            }
+          }
+        },
+        {
+          "level": 11,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 22
+            }
+          }
+        },
+        {
+          "level": 12,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 24
+            }
+          }
+        },
+        {
+          "level": 13,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 26
+            }
+          }
+        },
+        {
+          "level": 14,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 28
+            }
+          }
+        },
+        {
+          "level": 15,
+          "lanes": {
+            "VILLAGER_CAPACITY": {
+              "marginal": 2,
+              "cumulative": 30
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 1,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 12,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 0,
+            "durationSeconds": 3600,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 1,
+          "effectiveMaxLevel": 10,
+          "placementStartLevel": 6,
+          "grossPlacementCost": 161,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 0,
+            "durationSeconds": 6300,
+            "startLevel": 6
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 1,
+          "effectiveMaxLevel": 15,
+          "placementStartLevel": 11,
+          "grossPlacementCost": 758,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 0,
+            "durationSeconds": 22980,
+            "startLevel": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "line_wisdom",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "baseCost": 22,
+      "maxLevel": 15,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 27,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 300
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 34,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 600
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 42,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 900
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 52,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1200
+          }
+        },
+        {
+          "fromLevel": 5,
+          "toLevel": 6,
+          "cost": 64,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1800
+          }
+        },
+        {
+          "fromLevel": 6,
+          "toLevel": 7,
+          "cost": 80,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 2700
+          }
+        },
+        {
+          "fromLevel": 7,
+          "toLevel": 8,
+          "cost": 99,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 3600
+          }
+        },
+        {
+          "fromLevel": 8,
+          "toLevel": 9,
+          "cost": 123,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 4500
+          }
+        },
+        {
+          "fromLevel": 9,
+          "toLevel": 10,
+          "cost": 152,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 5400
+          }
+        },
+        {
+          "fromLevel": 10,
+          "toLevel": 11,
+          "cost": 189,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 6000
+          }
+        },
+        {
+          "fromLevel": 11,
+          "toLevel": 12,
+          "cost": 234,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 12,
+          "toLevel": 13,
+          "cost": 291,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 13,
+          "toLevel": 14,
+          "cost": 360,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 14,
+          "toLevel": 15,
+          "cost": 447,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.007,
+              "cumulative": 0.007
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.0025
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.007,
+              "cumulative": 0.014
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.005
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.007,
+              "cumulative": 0.021
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.0075
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.007,
+              "cumulative": 0.028
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.01
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.007,
+              "cumulative": 0.035
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.0125
+            }
+          }
+        },
+        {
+          "level": 6,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.043
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0155
+            }
+          }
+        },
+        {
+          "level": 7,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.051
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0185
+            }
+          }
+        },
+        {
+          "level": 8,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.059
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0215
+            }
+          }
+        },
+        {
+          "level": 9,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.067
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0245
+            }
+          }
+        },
+        {
+          "level": 10,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.075
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0275
+            }
+          }
+        },
+        {
+          "level": 11,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.084
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.031
+            }
+          }
+        },
+        {
+          "level": 12,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.093
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.0345
+            }
+          }
+        },
+        {
+          "level": 13,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.102
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.038
+            }
+          }
+        },
+        {
+          "level": 14,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.111
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.0415
+            }
+          }
+        },
+        {
+          "level": 15,
+          "lanes": {
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.12
+            },
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.045
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 22,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 7200,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 10,
+          "placementStartLevel": 6,
+          "grossPlacementCost": 241,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 9000,
+            "startLevel": 6
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 15,
+          "placementStartLevel": 11,
+          "grossPlacementCost": 884,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 3,
+            "durationSeconds": 25680,
+            "startLevel": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "line_hearth",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "baseCost": 6,
+      "maxLevel": 15,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 7,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 300
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 9,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 600
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 10,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 900
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 12,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1200
+          }
+        },
+        {
+          "fromLevel": 5,
+          "toLevel": 6,
+          "cost": 15,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1800
+          }
+        },
+        {
+          "fromLevel": 6,
+          "toLevel": 7,
+          "cost": 18,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 2700
+          }
+        },
+        {
+          "fromLevel": 7,
+          "toLevel": 8,
+          "cost": 21,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 3600
+          }
+        },
+        {
+          "fromLevel": 8,
+          "toLevel": 9,
+          "cost": 26,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 4500
+          }
+        },
+        {
+          "fromLevel": 9,
+          "toLevel": 10,
+          "cost": 31,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 5400
+          }
+        },
+        {
+          "fromLevel": 10,
+          "toLevel": 11,
+          "cost": 37,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 6000
+          }
+        },
+        {
+          "fromLevel": 11,
+          "toLevel": 12,
+          "cost": 45,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 12,
+          "toLevel": 13,
+          "cost": 53,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 13,
+          "toLevel": 14,
+          "cost": 64,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 14,
+          "toLevel": 15,
+          "cost": 77,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.004,
+              "cumulative": 0.004
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0015,
+              "cumulative": 0.0015
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.004,
+              "cumulative": 0.008
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0015,
+              "cumulative": 0.003
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.004,
+              "cumulative": 0.012
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0015,
+              "cumulative": 0.0045
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.004,
+              "cumulative": 0.016
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0015,
+              "cumulative": 0.006
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.004,
+              "cumulative": 0.02
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0015,
+              "cumulative": 0.0075
+            }
+          }
+        },
+        {
+          "level": 6,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.0045,
+              "cumulative": 0.0245
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0018,
+              "cumulative": 0.0093
+            }
+          }
+        },
+        {
+          "level": 7,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.0045,
+              "cumulative": 0.029
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0018,
+              "cumulative": 0.0111
+            }
+          }
+        },
+        {
+          "level": 8,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.0045,
+              "cumulative": 0.0335
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0018,
+              "cumulative": 0.0129
+            }
+          }
+        },
+        {
+          "level": 9,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.0045,
+              "cumulative": 0.038
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0018,
+              "cumulative": 0.0147
+            }
+          }
+        },
+        {
+          "level": 10,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.0045,
+              "cumulative": 0.0425
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0018,
+              "cumulative": 0.0165
+            }
+          }
+        },
+        {
+          "level": 11,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.005,
+              "cumulative": 0.0475
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0021,
+              "cumulative": 0.0186
+            }
+          }
+        },
+        {
+          "level": 12,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.005,
+              "cumulative": 0.0525
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0021,
+              "cumulative": 0.0207
+            }
+          }
+        },
+        {
+          "level": 13,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.005,
+              "cumulative": 0.0575
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0021,
+              "cumulative": 0.0228
+            }
+          }
+        },
+        {
+          "level": 14,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.005,
+              "cumulative": 0.0625
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0021,
+              "cumulative": 0.0249
+            }
+          }
+        },
+        {
+          "level": 15,
+          "lanes": {
+            "BUILD_COST_DISCOUNT": {
+              "marginal": 0.005,
+              "cumulative": 0.0675
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0021,
+              "cumulative": 0.027
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 3,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 6,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 0,
+            "durationSeconds": 0,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 3,
+          "effectiveMaxLevel": 10,
+          "placementStartLevel": 6,
+          "grossPlacementCost": 59,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 3600,
+            "startLevel": 6
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 3,
+          "effectiveMaxLevel": 15,
+          "placementStartLevel": 11,
+          "grossPlacementCost": 192,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 3,
+            "durationSeconds": 20280,
+            "startLevel": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "line_monument",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "baseCost": 10,
+      "maxLevel": 15,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 12,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 300
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 14,
+          "job": {
+            "crew": 1,
+            "durationSeconds": 600
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 16,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 900
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 19,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1200
+          }
+        },
+        {
+          "fromLevel": 5,
+          "toLevel": 6,
+          "cost": 23,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 1800
+          }
+        },
+        {
+          "fromLevel": 6,
+          "toLevel": 7,
+          "cost": 27,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 2700
+          }
+        },
+        {
+          "fromLevel": 7,
+          "toLevel": 8,
+          "cost": 32,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 3600
+          }
+        },
+        {
+          "fromLevel": 8,
+          "toLevel": 9,
+          "cost": 38,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 4500
+          }
+        },
+        {
+          "fromLevel": 9,
+          "toLevel": 10,
+          "cost": 44,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 5400
+          }
+        },
+        {
+          "fromLevel": 10,
+          "toLevel": 11,
+          "cost": 52,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 6000
+          }
+        },
+        {
+          "fromLevel": 11,
+          "toLevel": 12,
+          "cost": 62,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 12,
+          "toLevel": 13,
+          "cost": 73,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 13,
+          "toLevel": 14,
+          "cost": 86,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 14,
+          "toLevel": 15,
+          "cost": 101,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0045,
+              "cumulative": 0.0045
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.003
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0045,
+              "cumulative": 0.009
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.006
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0045,
+              "cumulative": 0.0135
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.009
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0045,
+              "cumulative": 0.018
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.012
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0045,
+              "cumulative": 0.0225
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.015
+            }
+          }
+        },
+        {
+          "level": 6,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.0275
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.0185
+            }
+          }
+        },
+        {
+          "level": 7,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.0325
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.022
+            }
+          }
+        },
+        {
+          "level": 8,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.0375
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.0255
+            }
+          }
+        },
+        {
+          "level": 9,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.0425
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.029
+            }
+          }
+        },
+        {
+          "level": 10,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.0475
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.0035,
+              "cumulative": 0.0325
+            }
+          }
+        },
+        {
+          "level": 11,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0055,
+              "cumulative": 0.053
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.004,
+              "cumulative": 0.0365
+            }
+          }
+        },
+        {
+          "level": 12,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0055,
+              "cumulative": 0.0585
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.004,
+              "cumulative": 0.0405
+            }
+          }
+        },
+        {
+          "level": 13,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0055,
+              "cumulative": 0.064
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.004,
+              "cumulative": 0.0445
+            }
+          }
+        },
+        {
+          "level": 14,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0055,
+              "cumulative": 0.0695
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.004,
+              "cumulative": 0.0485
+            }
+          }
+        },
+        {
+          "level": 15,
+          "lanes": {
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0055,
+              "cumulative": 0.075
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.004,
+              "cumulative": 0.0525
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 3,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 10,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 1,
+            "durationSeconds": 900,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 3,
+          "effectiveMaxLevel": 10,
+          "placementStartLevel": 6,
+          "grossPlacementCost": 94,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 4260,
+            "startLevel": 6
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 3,
+          "effectiveMaxLevel": 15,
+          "placementStartLevel": 11,
+          "grossPlacementCost": 287,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 3,
+            "durationSeconds": 20940,
+            "startLevel": 11
+          }
+        }
+      }
+    },
+    {
+      "id": "line_survey",
+      "footprint": {
+        "width": 2,
+        "height": 3
+      },
+      "baseCost": 25,
+      "maxLevel": 10,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 28,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 2700
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 31,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 3600
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 35,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 4500
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 39,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 5400
+          }
+        },
+        {
+          "fromLevel": 5,
+          "toLevel": 6,
+          "cost": 44,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 6000
+          }
+        },
+        {
+          "fromLevel": 6,
+          "toLevel": 7,
+          "cost": 49,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 7,
+          "toLevel": 8,
+          "cost": 55,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 8,
+          "toLevel": 9,
+          "cost": 62,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 9,
+          "toLevel": 10,
+          "cost": 69,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.008
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.008
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.005
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.016
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.016
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.01
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.024
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.024
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.015
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.032
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.032
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.02
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.04
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.008,
+              "cumulative": 0.04
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.005,
+              "cumulative": 0.025
+            }
+          }
+        },
+        {
+          "level": 6,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.05
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.049
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.006,
+              "cumulative": 0.031
+            }
+          }
+        },
+        {
+          "level": 7,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.06
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.058
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.006,
+              "cumulative": 0.037
+            }
+          }
+        },
+        {
+          "level": 8,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.07
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.067
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.006,
+              "cumulative": 0.043
+            }
+          }
+        },
+        {
+          "level": 9,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.08
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.076
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.006,
+              "cumulative": 0.049
+            }
+          }
+        },
+        {
+          "level": 10,
+          "lanes": {
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.09
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.009,
+              "cumulative": 0.085
+            },
+            "EXPAND_TIME_REDUCTION": {
+              "marginal": 0.006,
+              "cumulative": 0.055
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 0,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 25,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 5400,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 25,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 5400,
+            "startLevel": 1
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 10,
+          "placementStartLevel": 6,
+          "grossPlacementCost": 202,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 20700,
+            "startLevel": 6
+          }
+        }
+      }
+    },
+    {
+      "id": "line_workshop",
+      "footprint": {
+        "width": 3,
+        "height": 2
+      },
+      "baseCost": 55,
+      "maxLevel": 10,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 67,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 2700
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 82,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 3600
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 100,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 4500
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 122,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 5400
+          }
+        },
+        {
+          "fromLevel": 5,
+          "toLevel": 6,
+          "cost": 149,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 6000
+          }
+        },
+        {
+          "fromLevel": 6,
+          "toLevel": 7,
+          "cost": 181,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 7,
+          "toLevel": 8,
+          "cost": 221,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 8,
+          "toLevel": 9,
+          "cost": 270,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 9,
+          "toLevel": 10,
+          "cost": 329,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.01,
+              "cumulative": 0.01
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.0025,
+              "cumulative": 0.0025
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.0025
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.01,
+              "cumulative": 0.02
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.0025,
+              "cumulative": 0.005
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.005
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.01,
+              "cumulative": 0.03
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.0025,
+              "cumulative": 0.0075
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.0075
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.01,
+              "cumulative": 0.04
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.0025,
+              "cumulative": 0.01
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.01
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.01,
+              "cumulative": 0.05
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.0025,
+              "cumulative": 0.0125
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.0025,
+              "cumulative": 0.0125
+            }
+          }
+        },
+        {
+          "level": 6,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.012,
+              "cumulative": 0.062
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.003,
+              "cumulative": 0.0155
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0155
+            }
+          }
+        },
+        {
+          "level": 7,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.012,
+              "cumulative": 0.074
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.003,
+              "cumulative": 0.0185
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0185
+            }
+          }
+        },
+        {
+          "level": 8,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.012,
+              "cumulative": 0.086
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.003,
+              "cumulative": 0.0215
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0215
+            }
+          }
+        },
+        {
+          "level": 9,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.012,
+              "cumulative": 0.098
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.003,
+              "cumulative": 0.0245
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0245
+            }
+          }
+        },
+        {
+          "level": 10,
+          "lanes": {
+            "UPGRADE_TIME_REDUCTION": {
+              "marginal": 0.012,
+              "cumulative": 0.11
+            },
+            "UPGRADE_COST_DISCOUNT": {
+              "marginal": 0.003,
+              "cumulative": 0.0275
+            },
+            "BUILD_TIME_REDUCTION": {
+              "marginal": 0.003,
+              "cumulative": 0.0275
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 0,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 55,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 3,
+            "durationSeconds": 9000,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 55,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 3,
+            "durationSeconds": 9000,
+            "startLevel": 1
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 10,
+          "placementStartLevel": 6,
+          "grossPlacementCost": 575,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 3,
+            "durationSeconds": 23400,
+            "startLevel": 6
+          }
+        }
+      }
+    },
+    {
+      "id": "line_council",
+      "footprint": {
+        "width": 4,
+        "height": 3
+      },
+      "baseCost": 180,
+      "maxLevel": 2,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 223,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 6000
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "ACTIVE_JOB_SLOTS": {
+              "marginal": 1,
+              "cumulative": 1
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "ACTIVE_JOB_SLOTS": {
+              "marginal": 1,
+              "cumulative": 2
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 0,
+          "effectiveMaxLevel": 1,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 180,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 4,
+            "durationSeconds": 14400,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 1,
+          "effectiveMaxLevel": 1,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 180,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 4,
+            "durationSeconds": 14400,
+            "startLevel": 1
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 1,
+          "effectiveMaxLevel": 2,
+          "placementStartLevel": 2,
+          "grossPlacementCost": 403,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 4,
+            "durationSeconds": 15300,
+            "startLevel": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "line_aqueduct",
+      "footprint": {
+        "width": 3,
+        "height": 2
+      },
+      "baseCost": 160,
+      "maxLevel": 5,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 211,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 279,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 368,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 486,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "ALL_JOB_TIME_REDUCTION": {
+              "marginal": 0.015,
+              "cumulative": 0.015
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.01
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "ALL_JOB_TIME_REDUCTION": {
+              "marginal": 0.015,
+              "cumulative": 0.03
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.02
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "ALL_JOB_TIME_REDUCTION": {
+              "marginal": 0.015,
+              "cumulative": 0.045
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.03
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "ALL_JOB_TIME_REDUCTION": {
+              "marginal": 0.015,
+              "cumulative": 0.06
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.04
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "ALL_JOB_TIME_REDUCTION": {
+              "marginal": 0.015,
+              "cumulative": 0.075
+            },
+            "LAND_COST_DISCOUNT": {
+              "marginal": 0.01,
+              "cumulative": 0.05
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 0,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 160,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 7200,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 0,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 160,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 7200,
+            "startLevel": 1
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 2,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 160,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 2,
+            "durationSeconds": 7200,
+            "startLevel": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "line_guildhouse",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "baseCost": 130,
+      "maxLevel": 5,
+      "upgrades": [
+        {
+          "fromLevel": 1,
+          "toLevel": 2,
+          "cost": 156,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 7200
+          }
+        },
+        {
+          "fromLevel": 2,
+          "toLevel": 3,
+          "cost": 187,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 8400
+          }
+        },
+        {
+          "fromLevel": 3,
+          "toLevel": 4,
+          "cost": 225,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 9600
+          }
+        },
+        {
+          "fromLevel": 4,
+          "toLevel": 5,
+          "cost": 270,
+          "job": {
+            "crew": 2,
+            "durationSeconds": 10800
+          }
+        }
+      ],
+      "effectsByLevel": [
+        {
+          "level": 1,
+          "lanes": {
+            "IRON_HEAVY_UPGRADE_DISCOUNT": {
+              "marginal": 0.02,
+              "cumulative": 0.02
+            },
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.016,
+              "cumulative": 0.016
+            }
+          }
+        },
+        {
+          "level": 2,
+          "lanes": {
+            "IRON_HEAVY_UPGRADE_DISCOUNT": {
+              "marginal": 0.02,
+              "cumulative": 0.04
+            },
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.016,
+              "cumulative": 0.032
+            }
+          }
+        },
+        {
+          "level": 3,
+          "lanes": {
+            "IRON_HEAVY_UPGRADE_DISCOUNT": {
+              "marginal": 0.02,
+              "cumulative": 0.06
+            },
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.016,
+              "cumulative": 0.048
+            }
+          }
+        },
+        {
+          "level": 4,
+          "lanes": {
+            "IRON_HEAVY_UPGRADE_DISCOUNT": {
+              "marginal": 0.02,
+              "cumulative": 0.08
+            },
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.016,
+              "cumulative": 0.064
+            }
+          }
+        },
+        {
+          "level": 5,
+          "lanes": {
+            "IRON_HEAVY_UPGRADE_DISCOUNT": {
+              "marginal": 0.02,
+              "cumulative": 0.1
+            },
+            "RECRUIT_COST_DISCOUNT": {
+              "marginal": 0.016,
+              "cumulative": 0.08
+            }
+          }
+        }
+      ],
+      "byEra": {
+        "STONE_AGE": {
+          "placementLimit": 0,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 130,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 4,
+            "durationSeconds": 14400,
+            "startLevel": 1
+          }
+        },
+        "BRONZE_AGE": {
+          "placementLimit": 0,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 130,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 4,
+            "durationSeconds": 14400,
+            "startLevel": 1
+          }
+        },
+        "IRON_AGE": {
+          "placementLimit": 1,
+          "effectiveMaxLevel": 5,
+          "placementStartLevel": 1,
+          "grossPlacementCost": 130,
+          "eraMatchedPlaceJob": {
+            "crewRequired": 4,
+            "durationSeconds": 14400,
+            "startLevel": 1
+          }
+        }
+      }
+    }
+  ],
+  "villagerRecruitment": {
+    "stoneCost_0to9": [
+      25,
+      34,
+      46,
+      62,
+      83,
+      112,
+      151,
+      204,
+      276,
+      372
+    ],
+    "stoneCost_1to10_withFounder": [
+      34,
+      46,
+      62,
+      83,
+      112,
+      151,
+      204,
+      276,
+      372,
+      503
+    ],
+    "bronzeCost_0to9": [
+      60,
+      74,
+      92,
+      114,
+      142,
+      176,
+      218,
+      270,
+      335,
+      416
+    ],
+    "ironCost_0to9": [
+      100,
+      120,
+      144,
+      173,
+      207,
+      249,
+      299,
+      358,
+      430,
+      516
+    ],
+    "dwellingCapacityByLevel_1to15": [
+      {
+        "level": 1,
+        "stone": 2,
+        "bronze": 0,
+        "iron": 0
+      },
+      {
+        "level": 2,
+        "stone": 4,
+        "bronze": 0,
+        "iron": 0
+      },
+      {
+        "level": 3,
+        "stone": 6,
+        "bronze": 0,
+        "iron": 0
+      },
+      {
+        "level": 4,
+        "stone": 8,
+        "bronze": 0,
+        "iron": 0
+      },
+      {
+        "level": 5,
+        "stone": 10,
+        "bronze": 0,
+        "iron": 0
+      },
+      {
+        "level": 6,
+        "stone": 10,
+        "bronze": 2,
+        "iron": 0
+      },
+      {
+        "level": 7,
+        "stone": 10,
+        "bronze": 4,
+        "iron": 0
+      },
+      {
+        "level": 8,
+        "stone": 10,
+        "bronze": 6,
+        "iron": 0
+      },
+      {
+        "level": 9,
+        "stone": 10,
+        "bronze": 8,
+        "iron": 0
+      },
+      {
+        "level": 10,
+        "stone": 10,
+        "bronze": 10,
+        "iron": 0
+      },
+      {
+        "level": 11,
+        "stone": 10,
+        "bronze": 10,
+        "iron": 2
+      },
+      {
+        "level": 12,
+        "stone": 10,
+        "bronze": 10,
+        "iron": 4
+      },
+      {
+        "level": 13,
+        "stone": 10,
+        "bronze": 10,
+        "iron": 6
+      },
+      {
+        "level": 14,
+        "stone": 10,
+        "bronze": 10,
+        "iron": 8
+      },
+      {
+        "level": 15,
+        "stone": 10,
+        "bronze": 10,
+        "iron": 10
+      }
+    ]
+  },
+  "sampleVillagerSummary": {
+    "counts": {
+      "elder": 1,
+      "crafter": 3,
+      "woodworker": 1,
+      "total": 5
+    },
+    "bronzeCounts": {
+      "smith": 1,
+      "merchant": 1,
+      "mason": 1,
+      "total": 3
+    },
+    "ironCounts": {
+      "metallurgist": 1,
+      "broker": 1,
+      "architect": 1,
+      "total": 3
+    },
+    "crafterCoinBonus": 0.15,
+    "crafterAtCap": false,
+    "tribeCoinBonus": 0.1,
+    "hasCompleteTribe": true,
+    "merchantCoinBonus": 0.05,
+    "merchantAtCap": false,
+    "bronzeGuildCoinBonus": 0.1,
+    "hasBronzeGuild": true,
+    "brokerCoinBonus": 0.05,
+    "brokerAtCap": false,
+    "ironGuildCoinBonus": 0.1,
+    "hasIronGuild": true,
+    "totalCoinBonus": 0.55,
+    "expansionDiscountRate": 0.05,
+    "expansionAtCap": false,
+    "upgradeDiscountRate": 0.06,
+    "upgradeAtCap": false,
+    "placeDiscountRate": 0.05,
+    "placeAtCap": false,
+    "constructionTimeDiscountRate": 0.05,
+    "constructionTimeAtCap": false,
+    "recruitDiscountRate": 0.05,
+    "recruitAtCap": false,
+    "expandTimeDiscountRate": 0.05,
+    "expandTimeAtCap": false
+  },
+  "sampleMaxIronSummary": {
+    "era": "IRON_AGE",
+    "coinBonus": 3.5,
+    "coinBonusRaw": 5.14,
+    "coinBonusCap": 3.5,
+    "coinBonusClamped": true,
+    "upgradeCostDiscount": 0.31,
+    "ironHeavyUpgradeDiscount": 0.1,
+    "upgradeCostDiscountWithIronHeavy": 0.41,
+    "buildCostDiscount": 0.25,
+    "landCostDiscount": 0.3,
+    "recruitCostDiscount": 0.25,
+    "buildTimeReduction": 0.45,
+    "upgradeTimeReduction": 0.45,
+    "expandTimeReduction": 0.45,
+    "allJobTimeReduction": 0.15,
+    "villagerCapacityBonus": 30,
+    "councilJobSlots": 2,
+    "maxActiveJobs": 6,
+    "lanes": {
+      "COIN_BONUS": {
+        "lane": "COIN_BONUS",
+        "buildingRaw": 4.64,
+        "buildingCap": null,
+        "buildingEffective": 4.64,
+        "buildingClamped": false,
+        "villagerRaw": 0.5,
+        "extraRaw": 0,
+        "combinedRaw": 5.14,
+        "combinedCap": 3.5,
+        "effectiveRate": 3.5,
+        "isClamped": true,
+        "clampedDelta": 1.64
+      },
+      "VILLAGER_CAPACITY": {
+        "lane": "VILLAGER_CAPACITY",
+        "buildingRaw": 30,
+        "buildingCap": null,
+        "buildingEffective": 30,
+        "buildingClamped": false,
+        "villagerRaw": 0,
+        "extraRaw": 0,
+        "combinedRaw": 30,
+        "combinedCap": null,
+        "effectiveRate": 30,
+        "isClamped": false,
+        "clampedDelta": 0
+      },
+      "UPGRADE_COST_DISCOUNT": {
+        "lane": "UPGRADE_COST_DISCOUNT",
+        "buildingRaw": 0.295,
+        "buildingCap": 0.25,
+        "buildingEffective": 0.25,
+        "buildingClamped": true,
+        "villagerRaw": 0.06,
+        "extraRaw": 0,
+        "combinedRaw": 0.355,
+        "combinedCap": 0.45,
+        "effectiveRate": 0.31,
+        "isClamped": true,
+        "clampedDelta": 0.045
+      },
+      "IRON_HEAVY_UPGRADE_DISCOUNT": {
+        "lane": "IRON_HEAVY_UPGRADE_DISCOUNT",
+        "buildingRaw": 0.1,
+        "buildingCap": 0.1,
+        "buildingEffective": 0.1,
+        "buildingClamped": false,
+        "villagerRaw": 0,
+        "extraRaw": 0.355,
+        "combinedRaw": 0.455,
+        "combinedCap": 0.5,
+        "effectiveRate": 0.41,
+        "isClamped": false,
+        "clampedDelta": 0.045
+      },
+      "BUILD_COST_DISCOUNT": {
+        "lane": "BUILD_COST_DISCOUNT",
+        "buildingRaw": 0.2025,
+        "buildingCap": 0.2,
+        "buildingEffective": 0.2,
+        "buildingClamped": true,
+        "villagerRaw": 0.05,
+        "extraRaw": 0,
+        "combinedRaw": 0.2525,
+        "combinedCap": 0.35,
+        "effectiveRate": 0.25,
+        "isClamped": true,
+        "clampedDelta": 0.0025
+      },
+      "LAND_COST_DISCOUNT": {
+        "lane": "LAND_COST_DISCOUNT",
+        "buildingRaw": 0.27,
+        "buildingCap": 0.25,
+        "buildingEffective": 0.25,
+        "buildingClamped": true,
+        "villagerRaw": 0.05,
+        "extraRaw": 0,
+        "combinedRaw": 0.32,
+        "combinedCap": 0.45,
+        "effectiveRate": 0.3,
+        "isClamped": true,
+        "clampedDelta": 0.02
+      },
+      "RECRUIT_COST_DISCOUNT": {
+        "lane": "RECRUIT_COST_DISCOUNT",
+        "buildingRaw": 0.26,
+        "buildingCap": 0.2,
+        "buildingEffective": 0.2,
+        "buildingClamped": true,
+        "villagerRaw": 0.05,
+        "extraRaw": 0,
+        "combinedRaw": 0.31,
+        "combinedCap": 0.35,
+        "effectiveRate": 0.25,
+        "isClamped": true,
+        "clampedDelta": 0.06
+      },
+      "BUILD_TIME_REDUCTION": {
+        "lane": "BUILD_TIME_REDUCTION",
+        "buildingRaw": 0.361,
+        "buildingCap": 0.25,
+        "buildingEffective": 0.25,
+        "buildingClamped": true,
+        "villagerRaw": 0.05,
+        "extraRaw": 0.15,
+        "combinedRaw": 0.561,
+        "combinedCap": 0.5,
+        "effectiveRate": 0.45,
+        "isClamped": true,
+        "clampedDelta": 0.111
+      },
+      "UPGRADE_TIME_REDUCTION": {
+        "lane": "UPGRADE_TIME_REDUCTION",
+        "buildingRaw": 0.31,
+        "buildingCap": 0.25,
+        "buildingEffective": 0.25,
+        "buildingClamped": true,
+        "villagerRaw": 0.05,
+        "extraRaw": 0.15,
+        "combinedRaw": 0.51,
+        "combinedCap": 0.5,
+        "effectiveRate": 0.45,
+        "isClamped": true,
+        "clampedDelta": 0.06
+      },
+      "EXPAND_TIME_REDUCTION": {
+        "lane": "EXPAND_TIME_REDUCTION",
+        "buildingRaw": 0.2675,
+        "buildingCap": 0.25,
+        "buildingEffective": 0.25,
+        "buildingClamped": true,
+        "villagerRaw": 0.05,
+        "extraRaw": 0.15,
+        "combinedRaw": 0.4675,
+        "combinedCap": 0.5,
+        "effectiveRate": 0.45,
+        "isClamped": true,
+        "clampedDelta": 0.0175
+      },
+      "ALL_JOB_TIME_REDUCTION": {
+        "lane": "ALL_JOB_TIME_REDUCTION",
+        "buildingRaw": 0.15,
+        "buildingCap": 0.15,
+        "buildingEffective": 0.15,
+        "buildingClamped": false,
+        "villagerRaw": 0,
+        "extraRaw": 0,
+        "combinedRaw": 0.15,
+        "combinedCap": null,
+        "effectiveRate": 0.15,
+        "isClamped": false,
+        "clampedDelta": 0
+      },
+      "ACTIVE_JOB_SLOTS": {
+        "lane": "ACTIVE_JOB_SLOTS",
+        "buildingRaw": 2,
+        "buildingCap": 2,
+        "buildingEffective": 2,
+        "buildingClamped": false,
+        "villagerRaw": 0,
+        "extraRaw": 0,
+        "combinedRaw": 2,
+        "combinedCap": 6,
+        "effectiveRate": 6,
+        "isClamped": false,
+        "clampedDelta": 0
+      }
+    }
+  },
+  "councilSlots": {
+    "noCouncil": 4,
+    "councilLv1": 5,
+    "councilLv2": 6
+  },
+  "landExpansions": [
+    {
+      "purchaseIndex": 1,
+      "grossCost": 30,
+      "requiredLevel": 3
+    },
+    {
+      "purchaseIndex": 2,
+      "grossCost": 40,
+      "requiredLevel": 4
+    },
+    {
+      "purchaseIndex": 3,
+      "grossCost": 50,
+      "requiredLevel": 5
+    },
+    {
+      "purchaseIndex": 4,
+      "grossCost": 60,
+      "requiredLevel": 6
+    },
+    {
+      "purchaseIndex": 5,
+      "grossCost": 70,
+      "requiredLevel": 7
+    },
+    {
+      "purchaseIndex": 6,
+      "grossCost": 80,
+      "requiredLevel": 8
+    },
+    {
+      "purchaseIndex": 7,
+      "grossCost": 95,
+      "requiredLevel": 9
+    },
+    {
+      "purchaseIndex": 8,
+      "grossCost": 110,
+      "requiredLevel": 10
+    },
+    {
+      "purchaseIndex": 9,
+      "grossCost": 125,
+      "requiredLevel": 11
+    },
+    {
+      "purchaseIndex": 10,
+      "grossCost": 140,
+      "requiredLevel": 12
+    },
+    {
+      "purchaseIndex": 11,
+      "grossCost": 155,
+      "requiredLevel": 13
+    },
+    {
+      "purchaseIndex": 12,
+      "grossCost": 175,
+      "requiredLevel": 14
+    },
+    {
+      "purchaseIndex": 13,
+      "grossCost": 195,
+      "requiredLevel": 15
+    },
+    {
+      "purchaseIndex": 14,
+      "grossCost": 215,
+      "requiredLevel": 16
+    },
+    {
+      "purchaseIndex": 15,
+      "grossCost": 235,
+      "requiredLevel": 17
+    }
+  ]
+}

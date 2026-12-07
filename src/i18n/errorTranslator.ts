@@ -134,6 +134,10 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_REMOVE_REQUEST_FAILED',
   'CIV_EXPAND_REQUEST_FAILED',
   'CIV_INVALID_VILLAGER_ROLE',
+  'CIV_VILLAGER_ERA_LOCKED',
+  'CIV_NO_DWELLING_FOR_ERA',
+  'CIV_VILLAGER_ROLE_CAP_REACHED',
+  'CIV_DWELLING_HAS_VILLAGERS',
   'CIV_NO_VILLAGE_CAVE',
   'CIV_VILLAGER_CAPACITY_REACHED',
   'CIV_VILLAGER_INSUFFICIENT_COINS',
@@ -952,6 +956,59 @@ function translateByErrorCode(
           ? `Invalid villager role ("${role}").`
           : 'RECRUIT_VILLAGER requires a valid villager role.';
     }
+    case 'CIV_VILLAGER_ERA_LOCKED': {
+      const reqEraRaw = str('requiredEra') || str('targetEra');
+      const curEraRaw = str('currentEra');
+      const reqEra = reqEraRaw ? getLocalizedEraName(locale, reqEraRaw) : '';
+      const curEra = curEraRaw ? getLocalizedEraName(locale, curEraRaw) : '';
+      return isVi
+        ? reqEra && curEra
+          ? `Chỉ có thể tuyển dân làng của ${reqEra} khi đang ở Thời đại đó (hiện tại: ${curEra}).`
+          : 'Không thể tuyển dân làng ngoài Thời đại hiện tại.'
+        : reqEra && curEra
+          ? `Villagers for ${reqEra} can only be recruited while in that Era (current: ${curEra}).`
+          : 'Villagers can only be recruited in their matching Era.';
+    }
+    case 'CIV_NO_DWELLING_FOR_ERA': {
+      const eraRaw = str('era') || str('requiredEra') || str('targetEra');
+      const eraLabel = eraRaw ? getLocalizedEraName(locale, eraRaw) : '';
+      return isVi
+        ? eraLabel
+          ? `Bạn cần xây hoặc nâng cấp Nhà ở đạt ngưỡng ${eraLabel} trước khi tuyển dân làng này.`
+          : 'Bạn cần hoàn thành hoặc nâng cấp Nhà ở đạt ngưỡng Thời đại hiện tại trước khi tuyển dân làng.'
+        : eraLabel
+          ? `You need a completed Dwelling upgraded for ${eraLabel} before recruiting villagers for this Era.`
+          : 'You need a completed Dwelling upgraded for the current Era before recruiting villagers.';
+    }
+    case 'CIV_VILLAGER_ROLE_CAP_REACHED': {
+      const rawRole = str('role');
+      const roleLabel = rawRole ? getLocalizedVillagerRoleName(locale, rawRole) : '';
+      const count = str('count', '4');
+      const cap = str('cap', '4');
+      return isVi
+        ? roleLabel
+          ? `Đã đạt giới hạn tối đa cho vai trò "${roleLabel}" (${count}/${cap}). Hãy chọn vai trò khác.`
+          : `Đã đạt giới hạn tối đa cho vai trò này (${count}/${cap}). Hãy chọn vai trò khác.`
+        : roleLabel
+          ? `Maximum limit reached for role "${roleLabel}" (${count}/${cap}). Please pick another role.`
+          : `Maximum limit reached for this role (${count}/${cap}). Please pick another role.`;
+    }
+    case 'CIV_DWELLING_HAS_VILLAGERS': {
+      const count = str('count');
+      const eraRaw = str('era');
+      const eraLabel = eraRaw ? getLocalizedEraName(locale, eraRaw) : '';
+      return isVi
+        ? count && eraLabel
+          ? `Không thể phá dỡ Nhà ở khi đang có ${count} dân làng ${eraLabel} sinh sống.`
+          : count
+            ? `Không thể phá dỡ Nhà ở khi đang có ${count} dân làng sinh sống.`
+            : 'Không thể phá dỡ Nhà ở khi vẫn còn dân làng sinh sống.'
+        : count && eraLabel
+          ? `Cannot demolish Dwelling while ${count} ${eraLabel} villagers live in it.`
+          : count
+            ? `Cannot demolish Dwelling while ${count} villagers live in it.`
+            : 'Cannot demolish Dwelling while villagers still live in it.';
+    }
     case 'CIV_NO_VILLAGE_CAVE':
       return isVi
         ? 'Bạn cần xây Hang trú ẩn trước khi tuyển dân làng.'
@@ -961,11 +1018,11 @@ function translateByErrorCode(
       const capacity = str('capacity');
       return isVi
         ? current && capacity
-          ? `Làng đã đạt sức chứa tối đa (${current}/${capacity}). Hãy nâng cấp Hang trú ẩn để thêm chỗ.`
-          : 'Làng đã đạt sức chứa tối đa. Hãy nâng cấp Hang trú ẩn để thêm chỗ.'
+          ? `Nhà ở đã đạt sức chứa tối đa (${current}/${capacity}). Hãy nâng cấp Nhà ở để thêm chỗ.`
+          : 'Nhà ở đã đạt sức chứa tối đa. Hãy nâng cấp Nhà ở để thêm chỗ.'
         : current && capacity
-          ? `Village capacity reached (${current}/${capacity}). Upgrade your Rock Shelter to house more villagers.`
-          : 'Village capacity reached. Upgrade your Rock Shelter to house more villagers.';
+          ? `Dwelling capacity reached (${current}/${capacity}). Upgrade your Dwelling to house more villagers.`
+          : 'Dwelling capacity reached. Upgrade your Dwelling to house more villagers.';
     }
     case 'CIV_VILLAGER_INSUFFICIENT_COINS': {
       const cost = str('cost');

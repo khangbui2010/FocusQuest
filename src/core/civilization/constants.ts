@@ -3,6 +3,8 @@
  * Milestone ERA-3a: Unified 10-line model + 12-lane O4 sub-caps & combined caps.
  */
 
+import type { CivilizationEra } from './buildingTypes.ts';
+
 export const INITIAL_GRID_WIDTH = 8;
 export const INITIAL_GRID_HEIGHT = 8;
 
@@ -27,7 +29,7 @@ export const INITIAL_ORIGIN_Y = 0;
 export const BUILDING_UPGRADE_PLAYER_LEVEL_STEP = 1;
 export const BUILDING_DEMOLISH_REFUND_RATE = 0.5;
 
-// Milestone ERA-3a: Unified 10-line placement caps & dynamic active construction slots (4 -> 6)
+// Milestone ERA-3a: Unified 10-line placement caps & dynamic active construction slots (4 -> 14)
 export const MAX_PROVISIONS_BUILDINGS = 4; // Hướng A: 4/4/4 across Stone/Bronze/Iron (no slotCostMult)
 export const MAX_DWELLING_BUILDINGS = 1;
 export const MAX_WISDOM_BUILDINGS = 2;
@@ -40,8 +42,14 @@ export const MAX_AQUEDUCT_BUILDINGS = 2;
 export const MAX_GUILDHOUSE_BUILDINGS = 1;
 
 export const BASE_ACTIVE_CONSTRUCTION_JOBS = 4;
+/** Iron Age Council Lv.2 active slot count (kept for Era 1-3 design_numbers parity) */
 export const MAX_ACTIVE_CONSTRUCTION_JOBS_WITH_COUNCIL = 6;
+/** 11-Era Council active slot ceiling (4 base + 10 Council levels at Interplanetary) */
+export const MAX_ACTIVE_CONSTRUCTION_JOBS_CAP = 14;
 export const MIN_CONSTRUCTION_DURATION_SECONDS = 60;
+/** ERA-5b: Job duration caps applied from Era 4 (CLASSICAL) onward */
+export const MAX_SINGLE_UPGRADE_JOB_MINUTES = 360;
+export const MAX_ERA_MATCHED_PLACE_JOB_MINUTES = 480;
 
 // Legacy placement limit aliases preserved for compatibility with existing callers/tests
 export const MAX_ECONOMY_EFFECT_BUILDINGS = MAX_PROVISIONS_BUILDINGS;
@@ -98,12 +106,40 @@ export function resolveDefaultEraAdvanceEnabled(): boolean {
 
 export const ERA_ADVANCE_ENABLED: boolean = resolveDefaultEraAdvanceEnabled();
 
-// Era CoinBonus combined caps (+150% Stone / +250% Bronze / +350% Iron)
+// Era CoinBonus combined caps (+150% Stone / +250% Bronze / +350% Iron / +475%..+2300% Era 4-11)
 export const STONE_AGE_COIN_BONUS_CAP = 1.5;
 export const BRONZE_AGE_COIN_BONUS_CAP = 2.5;
 export const IRON_AGE_COIN_BONUS_CAP = 3.5;
 
-// Milestone ERA-3a: O4 Building sub-caps & Combined Building+Villager lane caps
+export const ERA_COIN_BONUS_CAPS: Readonly<Record<CivilizationEra, number>> = Object.freeze({
+  STONE_AGE: STONE_AGE_COIN_BONUS_CAP,
+  BRONZE_AGE: BRONZE_AGE_COIN_BONUS_CAP,
+  IRON_AGE: IRON_AGE_COIN_BONUS_CAP,
+  CLASSICAL: 4.75,
+  MEDIEVAL: 6.25,
+  RENAISSANCE: 8.0,
+  INDUSTRIAL: 10.0,
+  EARLY_MODERN: 12.5,
+  MODERN: 15.5,
+  FUTURISTIC: 19.0,
+  INTERPLANETARY: 23.0,
+});
+
+export const ERA_BAND_WIDTHS: Readonly<Record<CivilizationEra, number>> = Object.freeze({
+  STONE_AGE: 5,
+  BRONZE_AGE: 5,
+  IRON_AGE: 5,
+  CLASSICAL: 7,
+  MEDIEVAL: 8,
+  RENAISSANCE: 9,
+  INDUSTRIAL: 11,
+  EARLY_MODERN: 12,
+  MODERN: 14,
+  FUTURISTIC: 16,
+  INTERPLANETARY: 18,
+});
+
+// Milestone ERA-3a: O4 Building sub-caps & Combined Building+Villager lane caps (Era 1-3 baseline)
 export const BUILDING_UPGRADE_COST_DISCOUNT_CAP = 0.25;
 export const COMBINED_UPGRADE_COST_DISCOUNT_CAP = 0.45;
 export const BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP = 0.1;
@@ -124,6 +160,63 @@ export const BUILDING_EXPAND_TIME_REDUCTION_CAP = 0.25;
 export const BUILDING_ALL_JOB_TIME_REDUCTION_CAP = 0.15;
 export const COMBINED_JOB_TIME_REDUCTION_CAP = 0.4;
 export const COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP = 0.5;
+
+export interface EraO4LaneCaps {
+  readonly coinBonus: number;
+  readonly upgradeCostBuildingCap: number;
+  readonly upgradeCostCombinedCap: number;
+  readonly ironHeavyBuildingCap: number;
+  readonly ironHeavyCombinedCap: number;
+  readonly buildCostBuildingCap: number;
+  readonly buildCostCombinedCap: number;
+  readonly landCostBuildingCap: number;
+  readonly landCostCombinedCap: number;
+  readonly recruitCostBuildingCap: number;
+  readonly recruitCostCombinedCap: number;
+  readonly jobTimeCombinedCap: number;
+  readonly allJobTimeBuildingCap: number;
+}
+
+function makeEraO4Caps(
+  coinBonus: number,
+  eraScaleFactor: number,
+  upgradeCostCombined: number,
+  ironHeavyCombined: number,
+  buildCostCombined: number,
+  landCostCombined: number,
+  recruitCostCombined: number,
+  jobTimeCombined: number
+): EraO4LaneCaps {
+  return Object.freeze({
+    coinBonus,
+    upgradeCostBuildingCap: Math.round(BUILDING_UPGRADE_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    upgradeCostCombinedCap: upgradeCostCombined,
+    ironHeavyBuildingCap: BUILDING_IRON_HEAVY_UPGRADE_DISCOUNT_CAP,
+    ironHeavyCombinedCap: ironHeavyCombined,
+    buildCostBuildingCap: Math.round(BUILDING_BUILD_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    buildCostCombinedCap: buildCostCombined,
+    landCostBuildingCap: Math.round(BUILDING_LAND_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    landCostCombinedCap: landCostCombined,
+    recruitCostBuildingCap: Math.round(BUILDING_RECRUIT_COST_DISCOUNT_CAP * eraScaleFactor * 10000) / 10000,
+    recruitCostCombinedCap: recruitCostCombined,
+    jobTimeCombinedCap: jobTimeCombined,
+    allJobTimeBuildingCap: BUILDING_ALL_JOB_TIME_REDUCTION_CAP,
+  });
+}
+
+export const ERA_O4_LANE_CAPS: Readonly<Record<CivilizationEra, EraO4LaneCaps>> = Object.freeze({
+  STONE_AGE: makeEraO4Caps(STONE_AGE_COIN_BONUS_CAP, 1, 0.45, 0.45, 0.35, 0.45, 0.35, 0.4),
+  BRONZE_AGE: makeEraO4Caps(BRONZE_AGE_COIN_BONUS_CAP, 1, 0.45, 0.45, 0.35, 0.45, 0.35, 0.4),
+  IRON_AGE: makeEraO4Caps(IRON_AGE_COIN_BONUS_CAP, 1, 0.45, 0.5, 0.35, 0.45, 0.35, 0.5),
+  CLASSICAL: makeEraO4Caps(ERA_COIN_BONUS_CAPS.CLASSICAL, 1.15, 0.5, 0.55, 0.4, 0.5, 0.4, 0.55),
+  MEDIEVAL: makeEraO4Caps(ERA_COIN_BONUS_CAPS.MEDIEVAL, 1.3, 0.55, 0.6, 0.45, 0.55, 0.45, 0.6),
+  RENAISSANCE: makeEraO4Caps(ERA_COIN_BONUS_CAPS.RENAISSANCE, 1.45, 0.6, 0.65, 0.5, 0.6, 0.5, 0.65),
+  INDUSTRIAL: makeEraO4Caps(ERA_COIN_BONUS_CAPS.INDUSTRIAL, 1.5, 0.6, 0.65, 0.5, 0.6, 0.5, 0.65),
+  EARLY_MODERN: makeEraO4Caps(ERA_COIN_BONUS_CAPS.EARLY_MODERN, 1.5, 0.6, 0.65, 0.5, 0.6, 0.5, 0.65),
+  MODERN: makeEraO4Caps(ERA_COIN_BONUS_CAPS.MODERN, 1.5, 0.6, 0.65, 0.5, 0.6, 0.5, 0.65),
+  FUTURISTIC: makeEraO4Caps(ERA_COIN_BONUS_CAPS.FUTURISTIC, 1.5, 0.6, 0.65, 0.5, 0.6, 0.5, 0.65),
+  INTERPLANETARY: makeEraO4Caps(ERA_COIN_BONUS_CAPS.INTERPLANETARY, 1.5, 0.6, 0.65, 0.5, 0.6, 0.5, 0.65),
+});
 
 // Bronze Age villager recruitment & role buff constants (ERA-4b retune: 60 * 1.24^n)
 export const BRONZE_VILLAGER_BASE_RECRUIT_COST = 60;

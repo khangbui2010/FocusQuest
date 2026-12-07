@@ -69,10 +69,10 @@ test('Core 5C-1 (Policy & Constants): category upgradeability, refund rate, and 
 
 test('Core 5C-1 (Catalog & Refunds): exact cumulative Coins spent & 50% demolish refund across unified Stone Age lines', () => {
   const hearth = getBuildingDefinition('line_hearth')!;
-  assert.equal(calculateTotalBuildingCoinsSpent(hearth, 1), 2);
-  assert.equal(calculateBuildingDemolishRefund(hearth, 1), 1);
-  assert.equal(calculateTotalBuildingCoinsSpent(hearth, 3), 2 + 2 + 2);
-  assert.equal(calculateBuildingDemolishRefund(hearth, 3), 3);
+  assert.equal(calculateTotalBuildingCoinsSpent(hearth, 1), 6);
+  assert.equal(calculateBuildingDemolishRefund(hearth, 1), 3);
+  assert.equal(calculateTotalBuildingCoinsSpent(hearth, 3), 6 + 7 + 9);
+  assert.equal(calculateBuildingDemolishRefund(hearth, 3), 11);
 
   const monument = getBuildingDefinition('line_monument')!;
   assert.equal(calculateBuildingDemolishRefund(monument, 1), 5);

@@ -61,7 +61,7 @@ test('5C-2c-1b Background Migration v8 + Persistence: migrates legacy Bronze bui
   const runner = new MigrationRunner(adapter);
   const migRes = await runner.runMigrations();
   assert.equal(migRes.currentVersion, CURRENT_SCHEMA_VERSION);
-  assert.equal(CURRENT_SCHEMA_VERSION, 9);
+  assert.equal(CURRENT_SCHEMA_VERSION, 10);
 
   const storage = new StorageManager(adapter);
   const coord = new CivilizationCoordinator(storage);
@@ -98,9 +98,9 @@ test('5C-2c-1b Background Coordinator Cross-Chunk Placement: places Council Hall
         { id: 'cave_1', definitionId: 'line_dwelling', level: 6, position: cavePos, placedAt: 1 },
       ],
       villagers: [
-        { id: 'v1', role: 'crafter', recruitedAt: 1 },
-        { id: 'v2', role: 'elder', recruitedAt: 2 },
-        { id: 'v3', role: 'woodworker', recruitedAt: 3 },
+        { id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 },
+        { id: 'v2', era: 'STONE_AGE', role: 'elder', recruitedAt: 2 },
+        { id: 'v3', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 3 },
       ],
       founderRole: 'crafter',
       jobs: [],
@@ -167,10 +167,10 @@ test('5C-2c-1b Background Coordinator Upgrades: enforces Stone Lv.5 cap, Bronze 
       ],
       // 5 Elders -> -30% upgrade discount cap
       villagers: [
-        { id: 'e1', role: 'elder', recruitedAt: 1 },
-        { id: 'e2', role: 'elder', recruitedAt: 2 },
-        { id: 'e3', role: 'elder', recruitedAt: 3 },
-        { id: 'e4', role: 'elder', recruitedAt: 4 },
+        { id: 'e1', era: 'STONE_AGE', role: 'elder', recruitedAt: 1 },
+        { id: 'e2', era: 'STONE_AGE', role: 'elder', recruitedAt: 2 },
+        { id: 'e3', era: 'STONE_AGE', role: 'elder', recruitedAt: 3 },
+        { id: 'e4', era: 'STONE_AGE', role: 'elder', recruitedAt: 4 },
       ],
       founderRole: 'elder',
       jobs: [],
@@ -218,9 +218,9 @@ test('5C-2c-1b Background Coordinator Cancel & Remove: 100% vs 50% cancel refund
         { id: 'cn_done', definitionId: 'line_council', level: 1, position: { x: 0, y: 0 }, placedAt: 2 },
       ],
       villagers: [
-        { id: 'v1', role: 'crafter', recruitedAt: 1 },
-        { id: 'v2', role: 'woodworker', recruitedAt: 2 },
-        { id: 'v3', role: 'elder', recruitedAt: 3 },
+        { id: 'v1', era: 'STONE_AGE', role: 'crafter', recruitedAt: 1 },
+        { id: 'v2', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 2 },
+        { id: 'v3', era: 'STONE_AGE', role: 'elder', recruitedAt: 3 },
       ],
       founderRole: 'crafter', // 4 crew total
       jobs: [],

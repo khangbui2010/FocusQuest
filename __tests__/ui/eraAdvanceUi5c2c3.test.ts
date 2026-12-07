@@ -197,7 +197,7 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
   // Verify FocusSceneArea reactive Era tool skin transition (STONE_AGE -> BRONZE_AGE)
   const sceneCivBase = {
     ...createInitialCivilizationState(),
-    villagers: [{ id: 'v_cr', role: 'crafter' as const, recruitedAt: 10 }],
+    villagers: [{ id: 'v_cr', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 10 }],
     founderRole: null,
   };
   const stoneFocusHtml = renderWithLocale(

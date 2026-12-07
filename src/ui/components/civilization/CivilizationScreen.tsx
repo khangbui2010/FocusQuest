@@ -18,9 +18,7 @@ import {
   AnyVillager,
   RetiredVillagerRecord,
   VILLAGE_DWELLING_DEFINITION_ID,
-  findBronzeLonghouse,
-  findIronHall,
-  findVillageCave,
+  findDwellingForEra,
 } from '../../../core/civilization/villager.ts';
 import { calculatePlayerLevel } from '../../../core/economy/levelSystem.ts';
 import { PlayerEconomy } from '../../../types/economy.ts';
@@ -46,8 +44,7 @@ import {
 import {
   AnyVillagerRole,
   VillagerRole,
-  isBronzeVillagerRole,
-  isIronVillagerRole,
+  getVillagerRoleEra,
 } from './spriteRegistry.ts';
 import { CivilizationHeader } from './CivilizationHeader.tsx';
 import { MapGridView } from './MapGridView.tsx';
@@ -243,8 +240,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       const gridMap = GridMap.fromSnapshot(nextCivState.grid);
       let plan = null;
 
-      if (isBronzeVillagerRole(villager.role)) {
-        const longhouse = findBronzeLonghouse(nextCivState.buildings, nextCivState.jobs);
+      const roleEra = getVillagerRoleEra(villager.role);
+      if (roleEra === 'BRONZE_AGE') {
+        const longhouse = findDwellingForEra(nextCivState.buildings, 'BRONZE_AGE', nextCivState.jobs);
         if (!longhouse) return;
         if (
           cam &&
@@ -264,8 +262,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           buildings: nextCivState.buildings,
           gridMap,
         });
-      } else if (isIronVillagerRole(villager.role)) {
-        const ironHall = findIronHall(nextCivState.buildings, nextCivState.jobs);
+      } else if (roleEra === 'IRON_AGE') {
+        const ironHall = findDwellingForEra(nextCivState.buildings, 'IRON_AGE', nextCivState.jobs);
         if (!ironHall) return;
         if (
           cam &&
@@ -286,7 +284,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           gridMap,
         });
       } else {
-        const cave = findVillageCave(nextCivState.buildings, nextCivState.jobs);
+        const cave = findDwellingForEra(nextCivState.buildings, 'STONE_AGE', nextCivState.jobs);
         if (!cave) return;
         if (cam && !isCaveVisibleInViewport({ cave, ...cam })) {
           return;
@@ -348,9 +346,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
       const gridMap = GridMap.fromSnapshot(nextCivState.grid);
       const dwelling =
-        findIronHall(nextCivState.buildings, nextCivState.jobs) ??
-        findBronzeLonghouse(nextCivState.buildings, nextCivState.jobs) ??
-        findVillageCave(nextCivState.buildings, nextCivState.jobs);
+        findDwellingForEra(nextCivState.buildings, 'IRON_AGE', nextCivState.jobs) ??
+        findDwellingForEra(nextCivState.buildings, 'BRONZE_AGE', nextCivState.jobs) ??
+        findDwellingForEra(nextCivState.buildings, 'STONE_AGE', nextCivState.jobs);
       const preferredStart = dwelling
         ? { x: dwelling.position.x + 1, y: dwelling.position.y + 3 }
         : null;
@@ -714,8 +712,6 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         projectedCivState?.jobs ?? civState?.jobs,
         civState?.villagers,
         civState?.founderRole,
-        civState?.bronzeVillagers,
-        civState?.ironVillagers,
         civState?.founderRetired
       ),
     [projectedCivState, civState]
@@ -1313,8 +1309,6 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         placedBuildings={civState?.buildings ?? []}
         placedJobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
         villagers={civState?.villagers ?? []}
-        bronzeVillagers={civState?.bronzeVillagers ?? []}
-        ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         founderRetired={civState?.founderRetired ?? false}
         totalCrew={crewSummary.totalCrew}
@@ -1337,8 +1331,6 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         onCancelJob={handleCancelJob}
         jobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
         villagers={civState?.villagers ?? []}
-        bronzeVillagers={civState?.bronzeVillagers ?? []}
-        ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         founderRetired={civState?.founderRetired ?? false}
         founderLifecycle={civState?.founderLifecycle ?? null}
@@ -1371,8 +1363,6 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         currentEra={civState?.era ?? 'STONE_AGE'}
         buildings={civState?.buildings ?? []}
         villagers={civState?.villagers ?? []}
-        bronzeVillagers={civState?.bronzeVillagers ?? []}
-        ironVillagers={civState?.ironVillagers ?? []}
         founderRole={civState?.founderRole ?? null}
         founderRetired={civState?.founderRetired ?? false}
         onConfirm={handleConfirmExpandLand}
