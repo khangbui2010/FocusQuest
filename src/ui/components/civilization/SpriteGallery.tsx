@@ -7,6 +7,7 @@ import {
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
   BRONZE_VILLAGER_ROLES,
   CLASSICAL_VILLAGER_ROLES,
+  MEDIEVAL_VILLAGER_ROLES,
   CLOCK_TILE_INDEX,
   CONSTRUCTION_SPRITE_STAGES,
   ClockTileIcon,
@@ -1285,6 +1286,108 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                                       <div className="rounded bg-[#84c669] flex items-center justify-center overflow-hidden border border-slate-300 dark:border-slate-700">
                                         <div
                                           data-testid={`classical-villager-sprite-${role}-${animName}-${scale}x`}
+                                          className={`block select-none ${animClass}`}
+                                          style={{
+                                            width: `${sizePx}px`,
+                                            height: `${sizePx}px`,
+                                            backgroundImage: sheetUrl
+                                              ? `url('${sheetUrl}')`
+                                              : undefined,
+                                            backgroundRepeat: 'no-repeat',
+                                            backgroundSize: `${sheetSizePx}px ${sheetSizePx}px`,
+                                            backgroundPosition: `0px -${anim.row * sizePx}px`,
+                                            imageRendering: 'pixelated',
+                                            pointerEvents: 'none',
+                                            filter: visual?.cssFilter,
+                                            animation: `fq-villager-steps-${anim.frames} ${anim.durationMs}ms steps(${anim.frames}) infinite`,
+                                            ['--villager-end-x' as string]: `-${anim.frames * sizePx}px`,
+                                            ['--villager-duration' as string]: `${anim.durationMs}ms`,
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        }
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 7f. Medieval Villagers (knight, scribe, master_carpenter) */}
+          <div data-testid="gallery-medieval-villagers-section" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  Medieval Specialist Villagers (Knight, Scribe, Master Carpenter)
+                </h3>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  Era 5 Medieval villager roles styled with knighthood/guildmaster tint filters over Stone sheets pending custom 64×64 sheets.
+                </p>
+              </div>
+              <span className="text-[10px] font-mono text-slate-500">
+                16×16 cells · 4×4 sheet · CSS filter placeholder
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {MEDIEVAL_VILLAGER_ROLES.map((role) => {
+                const visual = getVillagerVisualSpec('MEDIEVAL', role);
+                const sheetUrl = visual?.sheetUrl;
+                return (
+                  <div
+                    key={role}
+                    data-testid={`gallery-medieval-villager-${role}`}
+                    className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 p-3 space-y-3 bg-indigo-50/30 dark:bg-indigo-950/20"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold capitalize text-slate-900 dark:text-slate-100">
+                        {role.replace('_', ' ')}
+                      </h4>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[9px] font-mono">
+                        Placeholder
+                      </span>
+                    </div>
+
+                    <div className="space-y-2">
+                      {(['idle', 'walk_down', 'walk_right', 'walk_left'] as readonly VillagerAnimationName[]).map(
+                        (animName) => {
+                          const anim = VILLAGER_ANIMATIONS[animName];
+                          const animClass =
+                            anim.frames === 2 ? 'fq-villager-anim-2' : 'fq-villager-anim-4';
+                          return (
+                            <div
+                              key={animName}
+                              className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                            >
+                              <div>
+                                <span className="text-[11px] font-mono font-medium text-slate-700 dark:text-slate-300">
+                                  {animName}
+                                </span>
+                                <div className="text-[9px] text-slate-400 font-mono">
+                                  {animName === 'idle' ? '2 frames · 1200ms' : '4 frames · 600ms'}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-3">
+                                {[2, 4].map((scale) => {
+                                  const sizePx = VILLAGER_CELL_PX * scale;
+                                  const sheetSizePx =
+                                    VILLAGER_CELL_PX * VILLAGER_SHEET_COLUMNS * scale;
+                                  return (
+                                    <div key={scale} className="flex flex-col items-center">
+                                      <span className="text-[8px] font-mono text-slate-400">
+                                        {`${scale}× (${sizePx}px)`}
+                                      </span>
+                                      <div className="rounded bg-[#84c669] flex items-center justify-center overflow-hidden border border-slate-300 dark:border-slate-700">
+                                        <div
+                                          data-testid={`medieval-villager-sprite-${role}-${animName}-${scale}x`}
                                           className={`block select-none ${animClass}`}
                                           style={{
                                             width: `${sizePx}px`,

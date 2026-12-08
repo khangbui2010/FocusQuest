@@ -1,90 +1,68 @@
-# BÁO CÁO NGHIỆM THU — P8.1 — CHU KỲ NGÀY ĐÊM & NGUỒN SÁNG CÔNG TRÌNH (`VIS-1`)
+PHASE 7.4 — Era 5 Medieval (ERA-5c-2)
 
-> **Tính chất milestone:** **Thuần hình ảnh 100%** — Không sửa công thức `RewardEngine`, giá/hiệu ứng công trình, thời gian job, vòng đời dân làng, `Quests`, `Awards` (`20`), `EraRules`, hay `CURRENT_SCHEMA_VERSION = 10` (`fq_civilization: v5`). **Zero Passive Income** được bảo toàn tuyệt đối.
-> **Trạng thái công tắc Era & Cô lập `dist/`:** **`ERA_ADVANCE_ENABLED = false`** mặc định trong production `dist/` (`33` tệp / `1,720,077 B`, `0 B` mã `src/dev/`, `0` `jsxDEV`, `0` audio cục bộ); bản QA `VITE_ERA_ADVANCE=true npm run build` PASS (`1809` modules).
-> **Trạng thái kiểm định:** **`npm run lint` = `0` lỗi**, **`npm test` = `915 / 915 PASS` trên `153` tệp** (`0` fail, `0` skipped; `+15` ca mới cho `P8.1`), **Benchmark `30` công trình / `5,000` ticks = `0.0353 ms/tick`** (`1` lần vẽ `<canvas>` suốt `60s` nền ổn định; `19` lần vẽ lượng tử hóa qua `18s` chuyển pha).
-
----
-
-## 1. TỔNG QUAN KIẾN TRÚC & TỆP ĐÃ TẠO / CẬP NHẬT
-
-### 1.1. Tài liệu thiết kế & Đặc tả
-- [`docs/design_day_night.md`](./docs/design_day_night.md): Chốt đặc tả đồng hồ `24` phút, `6` thời điểm, quy tắc `fq_sky_clock`, nguồn sáng `7` dòng công trình, quy tắc tối ưu `<canvas>`, `FocusSceneArea`, `SettingsModal`, và công cụ Dev Preview.
-
-### 1.2. Lõi thuần (`src/core/visuals/` & `buildingCatalog.ts`)
-- `src/core/visuals/dayNightCycle.ts`: Bảng `SKY_PHASES` (`6` pha), `DAY_CYCLE_DURATION_MS = 1_440_000`, `MAX_SKY_DARKNESS = 0.6`, `PHASE_TRANSITION_WINDOW_MS = 18_000`, `getTimeOfDay`, `resolveSkyState`, `getPhaseAnchorMs`.
-- `src/core/visuals/buildingLights.ts`: `MAX_LIGHT_RADIUS_TILES = 4.2`, `resolveActiveBuildingLights`, `isCellIlluminated` (kiểm tra vùng mở đất `unlockedChunks`, loại trừ job `place`, kiểm tra `activeResidents > 0` cho `line_dwelling`, kẹp bán kính/cường độ theo cấp tối đa `15`).
-- `src/core/visuals/skyClock.ts`: `SkyClockController` (`SKY_CLOCK_SAVE_INTERVAL_MS = 8_000`, `SKY_CLOCK_LEASE_TTL_MS = 12_000`, `MAX_CLOCK_TICK_STEP_MS = 15_000`) chỉ đếm khi `visibilityState === 'visible'` và `skyMode === 'clock'`, đồng bộ qua `BroadcastChannel('fq_sky_clock_sync')` + `chrome.storage.onChanged`, `0` `setInterval` trong Service Worker.
-- `src/core/civilization/buildingTypes.ts` & `src/core/civilization/buildingCatalog.ts`: Bổ sung `BuildingLightSourceSpec` & gán `lightSource` cho `7` dòng công trình.
-
-### 1.3. Lưu trữ, Message Protocol, Dịch lỗi & DevTools
-- `src/storage/storageKeys.ts`: Thêm `SKY_CLOCK: 'fq_sky_clock'` (độc lập hoàn toàn khỏi `fq_schema_version = 10` và `fq_civilization: v5`).
-- `src/types/storageSchema.ts`: Thêm `UserSettings.skyMode?: 'clock' | 'always_day'`.
-- `src/types/messages.ts`, `src/types/errors.ts`, `src/background/messageHandler.ts`, `src/ui/services/extensionClient.ts`: Thêm `SET_SKY_MODE` + `INVALID_SKY_MODE` (`ALL_KNOWN_ERROR_CODES = 155`).
-- `src/i18n/errorTranslator.ts`, `src/i18n/locales/{en,vi}.ts`: Bổ sung khóa EN/VI cho `P8.1` (`1,184` khóa parity `100%`, `5/5` guard).
-- `src/ui/services/devRuntimeBridge.ts`, `src/dev/devStateHelpers.ts`, `src/dev/DevGodModePanel.tsx`: Thêm mục `Sky Preview (P8.1)` (`Clock`, `morning`–`dawn`, `+2m Sky`, `+6m Sky`, `Reset 0m`) và bảo toàn `skyMode` trong `sanitizeImportedBundle`, cô lập 100% trong `src/dev/`.
-
-### 1.4. Giao diện Popup (`src/ui/` & `src/index.css`)
-- `src/index.css`: Keyframe `.fq-light-flicker` nhẹ cho đốm lửa, tự tắt khi `@media (prefers-reduced-motion: reduce)`.
-- `src/ui/utils/skyI18n.ts` & `src/ui/hooks/useSkyClock.ts`: Nhãn thời điểm EN/VI và React hook nối `SkyClockController` + Dev Sky Preview override.
-- `src/ui/components/civilization/MapLightingOverlay.tsx`: Lớp phủ tối 2D `<canvas>` (`z-[14]`, `pointer-events-none`) dùng `destination-out` khoét sáng + lớp warm glow clamp alpha `<= 0.42`, lượng tử hóa qua `computeLightingRenderSignature` (không chạy `requestAnimationFrame` vẽ lại mỗi frame).
-- `src/ui/components/civilization/MapGridView.tsx` & `CivilizationScreen.tsx`: Gắn `MapLightingOverlay`, `data-lit="true"` cho dân đứng trong vùng sáng ban đêm, và `map-sky-hud` ở góc trên phải (tự nhường chỗ khi mở `Expansion Banner`).
-- `src/ui/components/FocusSceneArea.tsx` & `TimerView.tsx`: Đồng bộ pha bầu trời (`data-sky-phase`, `data-sky-mode`), giữ nguyên độ tương phản chip HUD (`z-10`) và quầng sáng trại khi trời tối.
-- `src/ui/components/SettingsModal.tsx`, `src/ui/components/Header.tsx`, `src/App.tsx`: Thêm nút `settings-btn` trên Header, modal Cài đặt (`Ngôn ngữ`, `Âm thanh chuông`, `Chu kỳ Bầu trời: Theo chu kỳ | Luôn ban ngày`), và nút bật/tắt nhanh `sky-mode-toggle-btn` hoạt động kể cả khi đang chạy phiên Focus.
+> **Trạng thái nghiệm thu:** **HOÀN TẤT CODE, TEST & BUILD — CHƯA KIỂM CHỨNG THỦ CÔNG TRÊN CHROME THẬT (`ERA_ADVANCE_ENABLED = false` MẶC ĐỊNH).**
+> - **Kiểm định thực tế:** `npm run lint` (`tsc --noEmit`) = **`0` lỗi** · `compile_applet` = **PASS** · `npm test` = **`925 / 925 PASS` trên `155` tệp** (`0` fail, `0` skipped; `+2` tệp mới `medievalEra5c2.test.ts` + `medievalEra5c2Ui.test.ts`) · `VITE_ERA_ADVANCE=true npm run build` = **PASS (`1810` modules)** · `npm run clean && npm run build` (`ERA_ADVANCE=false` mặc định) = **PASS (`33` tệp / `1,778,116 B` trong `dist/`, `0 B` mã `src/dev/` & `jsxDEV`, `0` audio cục bộ)**.
+> - **Bất biến giữ nguyên 100%:** Không sửa công thức thưởng, giá/thời gian/kinh tế Era 1–4 (`era1to3GoldenBaseline.json` không đổi), `Zero Passive Income`, `All-or-Nothing`, Schema **`v10`** (`fq_civilization: v5`), và `ERA_ADVANCE_ENABLED = false` mặc định.
 
 ---
 
-## 2. CHU KỲ 6 THỜI ĐIỂM (`24` PHÚT THỰC = `1,440,000 ms`) & BẢNG NGUỒN SÁNG `7` CÔNG TRÌNH
+## 1. ĐỐI SOÁT HIỆN TRẠNG & PHẠM VI TRIỂN KHAI (`CHẶNG 0 → CHẶNG 3`)
 
-### 2.1. Bảng `6` Thời điểm Bầu trời (`src/core/visuals/dayNightCycle.ts`)
-| # | Pha (`SkyPhaseId`) | Tên (`VI` / `EN`) | Thời lượng | Khoảng `wrappedMs` | Độ tối | Tông sáng | Hệ số đèn |
-|---:|---|---|---:|---|---:|---|---:|
-| 1 | `morning` | Buổi sáng / *Morning* | `4.8m` (`288,000 ms`) | `[0, 288,000)` | `0.00` | `#ffffff` (`0.00`) | `0.00` |
-| 2 | `afternoon` | Buổi chiều / *Afternoon* | `4.8m` (`288,000 ms`) | `[288,000, 576,000)` | `0.05` | `#f59e0b` (`0.06`) | `0.00` |
-| 3 | `dusk` | Hoàng hôn / *Dusk* | `2.4m` (`144,000 ms`) | `[576,000, 720,000)` | `0.25` | `#ea580c` (`0.14`) | `0.55` |
-| 4 | `evening` | Buổi tối / *Evening* | `3.2m` (`192,000 ms`) | `[720,000, 912,000)` | `0.45` | `#1e3a8a` (`0.22`) | `0.85` |
-| 5 | `night` | Trời đêm / *Night* | `6.4m` (`384,000 ms`) | `[912,000, 1,296,000)` | `0.58` | `#0b132b` (`0.28`) | `1.00` |
-| 6 | `dawn` | Bình minh / *Dawn* | `2.4m` (`144,000 ms`) | `[1,296,000, 1,440,000)` | `0.25` | `#fb7185` (`0.14`) | `0.35` |
-
-- `PHASE_TRANSITION_WINDOW_MS = 18,000 ms` cuối mỗi pha nội suy bằng `smoothstep(t)`; `MAX_SKY_DARKNESS = 0.60` giúp bản đồ ban đêm vẫn rõ nét.
-
-### 2.2. Bảng Nguồn sáng Công trình (`src/core/civilization/buildingCatalog.ts` & `buildingLights.ts`)
-| Dòng công trình | Vai trò ánh sáng | Bán kính `Lv.1` | Màu | Cường độ | Flicker | Bật từ pha | Điều kiện đặc biệt |
-|---|---|---:|---|---:|:---:|---|---|
-| `line_hearth` | Lửa trại / Lò | `2.8` ô | `#ff9238` | `0.92` | Có | `dusk` | Tầm sáng lớn nhất Stone |
-| `line_monument` | Đuốc bia đá | `1.5` ô | `#ffb35c` | `0.55` | Có | `evening` | Chiếu sáng điểm nhấn |
-| `line_dwelling` | Cửa hang / Cửa sổ | `2.0` ô | `#ffbe6b` | `0.62` | Không | `dusk` | Chỉ sáng khi `activeResidents > 0` |
-| `line_workshop` | Lò rèn / Xưởng | `2.3` ô | `#ff7438` | `0.78` | Có | `dusk` | Ánh lò rèn cam đỏ |
-| `line_guildhouse` | Đuốc & Lò Hội quán | `2.4` ô | `#ff8547` | `0.75` | Có | `evening` | Nguồn sáng trung tâm công nghiệp |
-| `line_amphitheater` | Vòng đuốc Đấu trường | `2.6` ô | `#ffa94d` | `0.76` | Có | `dusk` | Ánh đuốc Cổ Đại |
-| `line_academy` | Đèn dầu Học viện | `2.1` ô | `#ffd178` | `0.64` | Không | `evening` | Ánh đèn dầu ấm |
-
-- Công thức mở rộng theo cấp có trần: `effectiveRadius = min(4.2, radiusTiles * (1 + min(level - 1, 15) * 0.025))`, `effectiveIntensity = min(1.0, intensity * (1 + min(level - 1, 15) * 0.015))`.
-- Công trình đang có job `place` chưa hoàn thành hoặc nằm ngoài `unlockedChunks` bị loại hoàn toàn khỏi danh sách đèn bật.
+### 1.1. Kết quả đối soát với tài liệu thiết kế (`docs/design_era_4_6.md`, `ERA_ASSET_PLAN.md`, `design_numbers.json`)
+- **Phí & thông số Era 5 (`MEDIEVAL`):**
+  - Chuyển `CLASSICAL → MEDIEVAL`: **`24,500 Coins + 5,100 phút Focus hoàn tất`**; `MEDIEVAL → RENAISSANCE`: **`37,500 Coins + 8,280 phút`** lưu ở dữ liệu tham chiếu (`RENAISSANCE` giữ `implemented: false`).
+  - Trần `CoinBonus`: **`+625%`**; bề rộng Band 5 = **`8` cấp**; hệ số trần phụ công trình `bScale = 1.30`; các trần làn `O4` Era 5: `UPGRADE_COST 55%`, `IRON_HEAVY 60%`, `BUILD_COST 45%`, `LAND_COST 55%`, `RECRUIT_COST 45%`, `JOB_TIME 60%` (giữ sàn `60s`).
+- **Điểm chênh nhỏ giữa tài liệu `docs/design_era_4_6.md` & triển khai chốt (đã kiểm tra & giữ đồng bộ):**
+  - Bảng §3.1 của `docs/design_era_4_6.md` từng ghi tóm tắt `maxPaid = 10` trong tiêu đề chung Era 4–6, khớp với sức chứa thực tế Band 5 của `line_dwelling` tại §2.2 (`Lv.23–30`, lịch `[2, 2, 1, 1, 1, 1, 1, 1]` = **`10` chỗ dân Medieval**, `maxPerRole = 4` cho mỗi vai trò `knight`, `scribe`, `master_carpenter`).
+  - Ở `docs/ERA_ASSET_PLAN.md` §5.2 từng đề xuất 2 lựa chọn (ghép Tiny Town trực tiếp hoặc dùng placeholder theo `UNIFIED_LINE_SPRITE_BANDS`); trong bản Beta `ERA-5c-2`, toàn bộ **`14` skin Medieval** (12 dòng kế thừa Band 5 + `line_windmill`, `line_keep`) được nối qua `PLACEHOLDER_BUILDING_SKINS` bảo đảm khớp footprint `1:1` (`38` slot giữ chỗ tổng catalog, `0` lỗi tải), còn `3` vai trò dân Trung Cổ tái sử dụng sheet `64×64` với filter CSS `hue-rotate(15deg)` + role badge (`0` file PNG mới).
 
 ---
 
-## 3. KIỂM ĐỊNH KỸ THUẬT, BENCHMARK HIỆU NĂNG & QUẢN LÝ TÀI LIỆU
+## 2. CHI TIẾT THAY ĐỔI THEO TỪNG CHẶNG
 
-### 3.1. Kết quả Benchmark & Kiểm định Lệnh
+### 2.1. Chặng 1 — Lõi & Dữ liệu Era 5 (`src/core/`, `src/background/`, `src/storage/`, `src/types/`)
+- **Kích hoạt `MEDIEVAL` trong `ERA_CONFIG_TABLE` (`src/core/civilization/eraRules.ts`, `constants.ts`):**
+  - Chuyển `MEDIEVAL.implemented` từ `false` → **`true`**; giữ `RENAISSANCE` trở lên là `implemented: false` (`getEraAdvanceRequirements('MEDIEVAL')` trả `null`, `ADVANCE_ERA` tại `MEDIEVAL` trả `ERA_TARGET_INVALID`).
+  - Giữ nguyên `ERA_ADVANCE_ENABLED = false` mặc định qua `__FQ_ERA_ADVANCE_ENABLED__`.
+- **14 Dòng Công trình & Band 5 (`src/core/civilization/buildingCatalog.ts`, `src/core/visuals/buildingLights.ts`):**
+  - Mở Band 5 cho `12` dòng sẵn có (`Lv.23–30` cho 5 dòng Stone, `Lv.18–25` Survey/Workshop, `Lv.4` `line_council` mở **`8` slot job** và `baseCost 998C / 480m`, `Lv.13–20` Aqueduct/Guildhouse, `Lv.8–15` Amphitheater/Academy; `line_provisions` giữ `4/4/4/4/4`, `line_dwelling` giữ `crewRequired = 0`).
+  - Bổ sung **`line_windmill`** (`2×2`, `lim = 2`, `maxLv = 8`, `baseCost = 220C`, `240m`, `*COIN_BONUS + BUILD_COST_DISCOUNT + BUILD_TIME_REDUCTION`) và **`line_keep`** (`3×3`, `lim = 1`, `maxLv = 8`, `baseCost = 280C`, `240m`, `*ALL_JOB_TIME_REDUCTION + IRON_HEAVY_UPGRADE_DISCOUNT + LAND_COST_DISCOUNT + COIN_BONUS`, gắn `lightSource` tương thích `P8.1`). Tổng toàn bản đồ tối đa **`14` dòng / `27` công trình / `131` ô**.
+- **Dân làng Trung Cổ & Cô lập `master_carpenter` (`src/core/civilization/villager.ts`, `villagerBuffs.ts`, `civilizationBonusHelper.ts`, `jobs.ts`):**
+  - Bổ sung vai trò `knight` (`+5%/người`, trần `+20% CoinBonus`), `scribe` (`-5%/người`, trần `-20% BuildCost`), **`master_carpenter` (`-5%/người`, trần `-20% UPGRADE_TIME_REDUCTION` — tách riêng tuyệt đối, KHÔNG giảm thời gian `place` hay `expand`)**, cộng thưởng **Hội Trung Cổ (`+15% CoinBonus`)**; thang tuyển `180 × 1.12^n`; `VILLAGER_ERA_REGISTRY.MEDIEVAL` đọc đúng `dwellingMinLevel = 23`, `dwellingMaxLevel = 30`, `slotsPerLevelSchedule = [2, 2, 1, 1, 1, 1, 1, 1]`.
+- **Thống kê ROI, Mở khóa & Thành tựu (`src/core/stats/medievalRoi.ts`, `src/ui/utils/focusStatUnlock.ts`, `src/core/awards/{awardsCatalog,awardsEngine}.ts`):**
+  - Thêm `computeMedievalRollingRoi` tính ROI 4 tuần gần nhất & phân rã đóng góp theo từng Era, mở khóa khi xây xong `line_keep` (`MEDIEVAL_ROI_STAT_ID = 'focus_metric_medieval_roi'`).
+  - Thêm `2` thành tựu Trung Cổ (`medieval_guild_lord`, `medieval_citadel` → **`22` thành tựu tổng cộng**) + mở rộng `focus_streak` tier `6` (`100` ngày, `availableFrom: 'MEDIEVAL'`).
+
+### 2.2. Chặng 2 — Giao diện, Sprite, Stats, i18n & DevTools (`src/ui/`, `src/i18n/`, `src/dev/`)
+- **Catalog, Chi tiết & Chuyển Era (`BuildingCatalogPanel.tsx`, `BuildingDetailsModal.tsx`, `EraAdvanceModal.tsx`, `CivilizationScreen.tsx`):**
+  - Thêm tab thứ `5` (`MEDIEVAL`) trên `BuildingCatalogPanel` (với icon `Wind`/`Castle` và thẻ mở khóa `MEDIEVAL_ROI_STAT_ID`) và trên `BuildingDetailsModal` (`line_dwelling`, khóa ở `< Lv.23` kèm xem trước slot `Lv.22→23`, tuyển `knight`/`scribe`/`master_carpenter`, bảng `medieval-hall-buff-summary`, chặn phá khi còn dân Trung Cổ).
+  - `EraAdvanceModal` hỗ trợ `CLASSICAL → MEDIEVAL` (`24,500C + 5,100m`) và hiển thị màn đã đạt đỉnh bản phát hành hiện tại (`civ.era.renaissanceComingLater`) khi ở `MEDIEVAL`.
+- **Asset Placeholder, VillagerSprite & Gallery (`spriteRegistry.ts`, `VillagerSprite.tsx`, `SpriteGallery.tsx`):**
+  - Thêm `MEDIEVAL` vào `BuildingSpriteBand` & `UNIFIED_LINE_SPRITE_BANDS` với `14` slot giữ chỗ khớp `1:1` footprint (`38` tổng `PLACEHOLDER_BUILDING_SKINS`), `VillagerSprite` áp tint `hue-rotate(15deg)`, và `SpriteGallery` bổ sung Mục `7f` (`gallery-medieval-villagers-section`).
+- **Thống kê, Trợ giúp, Song ngữ & DevTools (`StatsView.tsx`, `App.tsx`, `RewardHelpModal.tsx`, `src/i18n/`, `src/dev/`):**
+  - `App.tsx` truyền `civilizationState` vào `StatsView.tsx` để render `stats-medieval-roi-card` khi đủ điều kiện `line_keep`.
+  - `RewardHelpModal.tsx` cập nhật quy tắc dân Trung Cổ & trần `+625%`.
+  - Đồng bộ `1,271 / 1,271` khóa EN/VI qua `src/i18n/locales/{en,vi}.ts` (`i18nStaticGuard` `5/5` PASS).
+  - `src/dev/` bổ sung preset `medieval_ready` & `medieval_started`, mở rộng `DEV_MEET_ERA_REQUIREMENTS` tới `'MEDIEVAL'`, `applyDevRecruitFree` với `'mv_dev'`, nút tuyển dân Trung Cổ và badge sẵn sàng trong `DevGodModePanel.tsx`.
+
+### 2.3. Chặng 3 — Mô phỏng, Tài liệu, Build QA/Prod & Xoay vòng Báo cáo
+- **Kiểm định Script Mô phỏng (`npx tsx scripts/simulateEra5.ts`, `simulateEra4.ts`, `simulateEra2.ts`):**
+  - `simulateEra5.ts` xác nhận `Lv.110` hợp lệ, `Era 4–6 Max Step Ratio = 1.15× <= 1.30×`, `All Monotonic = YES`; ở `2h/ngày`: `OPTIMAL_BALANCED` đạt `C→M: +24.0d (d54)` / `M→R: +31.5d (d86)`, `OPTIMAL_AGGRESSIVE` đạt `C→M: +23.0d (d51)` / `M→R: +31.0d (d82)`; `RetireDip MEDI = 10%`; anti-skip `5–25m/d` đều `d>600`.
+  - `simulateEra4.ts` (`d5 / +8d / +14d`) và `simulateEra2.ts` giữ nguyên xanh, `0` sai lệch Era 1–4.
+- **Xoay vòng báo cáo (`docs/WORKFLOW.md`) & Đồng bộ tài liệu:**
+  - Chuyển `/respond.md` (`P8.1 / VIS-1`) → `docs/reports/report_p8_1_vis1.md`; lưu trữ `docs/reports/report_qa_era3.md` → `docs/reports_archive/report_qa_era3.md` (`#68` trong `docs/reports_archive/INDEX.md`; khối digest `[P6.7]` đã có sẵn tại `docs/MILESTONE_DIGEST.md`).
+  - Cập nhật `docs/ROADMAP.md`, `PROJECT_STATUS.md`, `ARCHITECTURE.md`, `docs/MILESTONE_DIGEST.md` (`[P7.4]`), `docs/QA_ERA_ADVANCE.md` (`Ca 7`), và giữ `docs/design_numbers.json` ở trạng thái `MEDIEVAL_IMPLEMENTED_IN_ERA5C2`.
+
+---
+
+## 3. BẢNG KIỂM ĐỊNH KỸ THUẬT CUỐI CÙNG
+
 | Hạng mục | Lệnh / Phạm vi đo | Kết quả | Chi tiết |
 |---|---|---|---|
-| **Typecheck / Lint** | `npm run lint` (`tsc --noEmit`) | **PASS (`0` lỗi)** | Toàn bộ `src/`, `src/dev/`, `__tests__/`, `scripts/` |
-| **Test Suite** | `npm test` | **PASS (`915 / 915`)** | **`153` tệp** (`+4` tệp mới: `dayNightCycle` `5`, `buildingLights` `2`, `skyClockTracker` `4`, `dayNightUi` `4`), `0` fail, `0` skipped |
-| **Benchmark Lighting Core** | `30` công trình × `5,000` ticks | **`0.0353 ms/tick`** | Tổng `176.35 ms`; hoàn toàn không đáng kể ở popup `1s`/lần |
-| **Benchmark `<canvas>` Redraw** | Lượng tử hóa `computeLightingRenderSignature` | **`1` lần / `60s` nền ổn định** | **`19` lần vẽ** qua `18s` cửa sổ `smoothstep`; **`0`** rAF redraw mỗi frame |
-| **QA Build** | `npm run clean && VITE_ERA_ADVANCE=true npm run build` | **PASS (`1809` modules)** | Bản QA bật công tắc Era để test Ca 1–6 |
-| **Production Build** | `npm run clean && npm run build` | **PASS (`ERA_ADVANCE=false`)** | **`33` tệp / `1,720,077 B`** trong `dist/`; `0 B` `src/dev/` / `jsxDEV` / MP3 |
-| **i18n & ErrorCodes** | `i18nStaticGuard` + `errorCodesAndTranslator` | **PASS (`100%`)** | **`1,184` khóa EN/VI** (`5/5` subtests), **`155` `ErrorCode`s** |
-
-### 3.2. Xoay vòng Tài liệu (`docs/WORKFLOW.md`)
-- Lưu trữ `docs/reports/report_era3.md` → `docs/reports_archive/report_era3.md` (`67` tệp lưu trữ trong `docs/reports_archive/INDEX.md`).
-- Lưu báo cáo `ERA-5c-1` (`/respond.md` trước) → `docs/reports/report_era5c1.md` (`6` bản tại `docs/reports/`: `report_qa_era3`, `report_era4a`, `report_era4b`, `report_era5a`, `report_era5b`, `report_era5c1`).
-- Đã cập nhật `docs/design_day_night.md`, `docs/ROADMAP.md`, `PROJECT_STATUS.md`, `ARCHITECTURE.md`, `docs/MILESTONE_DIGEST.md`, `docs/QA_ERA_ADVANCE.md`, và `docs/test_inventory.md`.
-
----
-
-## 4. HƯỚNG DẪN XEM TRÊN WEB PREVIEW & CHROME THẬT
-
-- **Web Preview (`npm run dev`):** Mở thanh `GOD MODE` → **`Sky Preview (P8.1)`** để bấm trực tiếp `Morning`, `Afternoon`, `Dusk`, `Evening`, `Night`, `Dawn`, `+2m Sky`, `+6m Sky`, `Reset 0m`, hoặc dùng nút mặt trời/mặt trăng & bánh răng Cài đặt để đổi `Theo chu kỳ / Luôn ban ngày`.
-- **Chrome thật (`>= 116`):** Nạp `dist/` vào `chrome://extensions` và chạy **Ca 6** trong [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (chưa kiểm chứng thủ công trên Chrome thật trong phiên làm việc tự động này).
+| **Typecheck / Lint** | `npm run lint` (`tsc --noEmit`) & `lint_applet` | **PASS (`0` lỗi)** | Sạch toàn bộ `src/`, `src/dev/`, `__tests__/`, `scripts/` |
+| **Compile Applet** | `compile_applet` | **PASS** | Biên dịch sạch không lỗi |
+| **Full Test Suite** | `npm test` | **PASS (`925 / 925`)** | **`155` tệp** (`+10` ca mới `medievalEra5c2` + `medievalEra5c2Ui`), `0` fail, `0` skipped |
+| **i18n & ErrorCodes** | `i18nStaticGuard` + `errorCodesAndTranslator` | **PASS (`100%`)** | **`1,271` khóa EN/VI** (`5/5` subtests), **`155` `ErrorCode`s** |
+| **QA Flag Build** | `npm run clean && VITE_ERA_ADVANCE=true npm run build` | **PASS (`1810` modules)** | Tạo gói QA bật công tắc Era cho `Ca 1–7` |
+| **Production Build (`dist/`)** | `npm run clean && npm run build` | **PASS (`ERA_ADVANCE=false`)** | **`33` tệp / `1,778,116 B`**; xác minh trực tiếp trong `dist/background.js` & chunks `_e = () => !1` (`false`), `0` chuỗi `GOD MODE`, `0` `jsxDEV`, `0` MP3 |
+| **Simulators** | `simulateEra5.ts`, `simulateEra4.ts`, `simulateEra2.ts` | **PASS (`EXIT 0`)** | Nhịp Medieval `+23.0d–+24.0d` (vào) / `+31.0d–+31.5d` (ra), chống nhảy cóc đạt chuẩn |

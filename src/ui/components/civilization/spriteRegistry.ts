@@ -200,11 +200,35 @@ export function getClassicalVillagerSheetUrl(role: string): string | null {
   return CLASSICAL_VILLAGER_SHEETS[role];
 }
 
+export const MEDIEVAL_VILLAGER_ROLES = ['knight', 'scribe', 'master_carpenter'] as const;
+export type MedievalVillagerRole = (typeof MEDIEVAL_VILLAGER_ROLES)[number];
+
+export const MEDIEVAL_VILLAGER_SHEETS: Readonly<Record<MedievalVillagerRole, string>> = Object.freeze({
+  knight: '/assets/sprites/villagers/smith.png',
+  scribe: '/assets/sprites/villagers/elder.png',
+  master_carpenter: '/assets/sprites/villagers/mason.png',
+});
+
+export function isMedievalVillagerRole(role: unknown): role is MedievalVillagerRole {
+  return (
+    typeof role === 'string' &&
+    (MEDIEVAL_VILLAGER_ROLES as readonly string[]).includes(role)
+  );
+}
+
+export function getMedievalVillagerSheetUrl(role: string): string | null {
+  if (!isMedievalVillagerRole(role)) {
+    return null;
+  }
+  return MEDIEVAL_VILLAGER_SHEETS[role];
+}
+
 export const ALL_VILLAGER_ROLES = [
   ...VILLAGER_ROLES,
   ...BRONZE_VILLAGER_ROLES,
   ...IRON_VILLAGER_ROLES,
   ...CLASSICAL_VILLAGER_ROLES,
+  ...MEDIEVAL_VILLAGER_ROLES,
 ] as const;
 export type AnyVillagerRole = (typeof ALL_VILLAGER_ROLES)[number];
 
@@ -218,6 +242,7 @@ export const VILLAGER_ROLES_BY_ERA: Readonly<Record<CivilizationEra, readonly An
     map.BRONZE_AGE = BRONZE_VILLAGER_ROLES;
     map.IRON_AGE = IRON_VILLAGER_ROLES;
     map.CLASSICAL = CLASSICAL_VILLAGER_ROLES;
+    map.MEDIEVAL = MEDIEVAL_VILLAGER_ROLES;
     return Object.freeze(map as Record<CivilizationEra, readonly AnyVillagerRole[]>);
   })();
 
@@ -226,6 +251,7 @@ export function getVillagerRoleEra(role: unknown): CivilizationEra | null {
   if (isBronzeVillagerRole(role)) return 'BRONZE_AGE';
   if (isIronVillagerRole(role)) return 'IRON_AGE';
   if (isClassicalVillagerRole(role)) return 'CLASSICAL';
+  if (isMedievalVillagerRole(role)) return 'MEDIEVAL';
   return null;
 }
 
@@ -289,6 +315,19 @@ export const VILLAGER_VISUAL_REGISTRY: Readonly<
       ])
     )
   ),
+  MEDIEVAL: Object.freeze(
+    Object.fromEntries(
+      MEDIEVAL_VILLAGER_ROLES.map((role) => [
+        role,
+        Object.freeze({
+          era: 'MEDIEVAL' as const,
+          role,
+          sheetUrl: MEDIEVAL_VILLAGER_SHEETS[role],
+          cssFilter: 'sepia(0.28) hue-rotate(15deg) saturate(1.12) contrast(1.08)',
+        }),
+      ])
+    )
+  ),
 });
 
 export function getVillagerVisualSpec(
@@ -313,7 +352,8 @@ export function isAnyVillagerRole(role: unknown): role is AnyVillagerRole {
     isVillagerRole(role) ||
     isBronzeVillagerRole(role) ||
     isIronVillagerRole(role) ||
-    isClassicalVillagerRole(role)
+    isClassicalVillagerRole(role) ||
+    isMedievalVillagerRole(role)
   );
 }
 
@@ -323,7 +363,8 @@ export function getAnyVillagerSheetUrl(role: string): string | null {
     getVillagerSheetUrl(role) ??
     getBronzeVillagerSheetUrl(role) ??
     getIronVillagerSheetUrl(role) ??
-    getClassicalVillagerSheetUrl(role)
+    getClassicalVillagerSheetUrl(role) ??
+    getMedievalVillagerSheetUrl(role)
   );
 }
 
@@ -372,7 +413,7 @@ export interface TerrainTileSelection {
   readonly sheetPath: string;
 }
 
-export type BuildingSpriteBand = 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL';
+export type BuildingSpriteBand = 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL' | 'MEDIEVAL';
 
 export interface LineSpriteResolution {
   readonly lineId: string;
@@ -463,6 +504,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Classical Public Granary',
       constructionSourceId: 'stone_age_foraging_post',
     },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 23,
+      maxLevel: 30,
+      slotKey: 'line_provisions:MEDIEVAL',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Kho Thóc Phong Kiến',
+      expectedNameEn: 'Medieval Tithe Barn',
+      constructionSourceId: 'stone_age_foraging_post',
+    },
   ],
   line_dwelling: [
     {
@@ -511,6 +564,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Biệt Thự Cổ Đại',
       expectedNameEn: 'Classical Domus',
+      constructionSourceId: 'stone_age_study_cave',
+    },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 23,
+      maxLevel: 30,
+      slotKey: 'line_dwelling:MEDIEVAL',
+      spriteId: 'iron_quarry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Trang Viên Trung Cổ',
+      expectedNameEn: 'Medieval Manor House',
       constructionSourceId: 'stone_age_study_cave',
     },
   ],
@@ -563,6 +628,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Classical Library',
       constructionSourceId: 'stone_age_elder_hut',
     },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 23,
+      maxLevel: 30,
+      slotKey: 'line_wisdom:MEDIEVAL',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Tu Viện Chép Sách',
+      expectedNameEn: 'Medieval Scriptorium',
+      constructionSourceId: 'stone_age_elder_hut',
+    },
   ],
   line_hearth: [
     {
@@ -608,6 +685,17 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Lò Nung Cẩm Thạch',
       expectedNameEn: 'Classical Kiln',
+    },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 23,
+      maxLevel: 30,
+      slotKey: 'line_hearth:MEDIEVAL',
+      spriteId: 'stone_age_campfire',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Lò Bễ Trung Cổ',
+      expectedNameEn: 'Medieval Forge Hearth',
     },
   ],
   line_monument: [
@@ -659,6 +747,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Classical Obelisk',
       constructionSourceId: 'stone_age_totem',
     },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 23,
+      maxLevel: 30,
+      slotKey: 'line_monument:MEDIEVAL',
+      spriteId: 'stone_age_totem',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Tháp Chuông Trung Cổ',
+      expectedNameEn: 'Medieval Belfry Pillar',
+      constructionSourceId: 'stone_age_totem',
+    },
   ],
   line_survey: [
     {
@@ -695,6 +795,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Văn Phòng Địa Bạ Cổ Đại',
       expectedNameEn: 'Classical Census Bureau',
+      constructionSourceId: 'bronze_scribe_hall',
+    },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 18,
+      maxLevel: 25,
+      slotKey: 'line_survey:MEDIEVAL',
+      spriteId: 'bronze_scribe_hall',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Phủ Địa Chính Trung Cổ',
+      expectedNameEn: 'Medieval Reeve Chancery',
       constructionSourceId: 'bronze_scribe_hall',
     },
   ],
@@ -735,6 +847,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Classical Stoneworks',
       constructionSourceId: 'bronze_craft_workshop',
     },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 18,
+      maxLevel: 25,
+      slotKey: 'line_workshop:MEDIEVAL',
+      spriteId: 'iron_foundry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Xưởng Thợ Cả Trung Cổ',
+      expectedNameEn: 'Medieval Masterwright Guild',
+      constructionSourceId: 'bronze_craft_workshop',
+    },
   ],
   line_council: [
     {
@@ -773,6 +897,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Classical Curia',
       constructionSourceId: 'bronze_town_hall',
     },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 4,
+      maxLevel: 4,
+      slotKey: 'line_council:MEDIEVAL',
+      spriteId: 'iron_senate',
+      isPlaceholder: true,
+      footprint: { width: 4, height: 3 },
+      expectedNameVi: 'Hội Đồng Lãnh Chúa',
+      expectedNameEn: 'Medieval Royal Council',
+      constructionSourceId: 'bronze_town_hall',
+    },
   ],
   line_aqueduct: [
     {
@@ -797,6 +933,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Hệ Thống Cống Vòm',
       expectedNameEn: 'Grand Roman Aqueduct',
+      constructionSourceId: 'iron_aqueduct',
+    },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 13,
+      maxLevel: 20,
+      slotKey: 'line_aqueduct:MEDIEVAL',
+      spriteId: 'iron_aqueduct',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Kênh Đào & Cổng Đá',
+      expectedNameEn: 'Medieval Stone Canal',
       constructionSourceId: 'iron_aqueduct',
     },
   ],
@@ -825,6 +973,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Classical Forum Guild',
       constructionSourceId: 'iron_guildhouse',
     },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 13,
+      maxLevel: 20,
+      slotKey: 'line_guildhouse:MEDIEVAL',
+      spriteId: 'iron_guildhouse',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Thương Hội Phường Trung Cổ',
+      expectedNameEn: 'Medieval Charter Guildhall',
+      constructionSourceId: 'iron_guildhouse',
+    },
   ],
   line_amphitheater: [
     {
@@ -837,6 +997,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Đấu Trường Cổ / Giảng Đài',
       expectedNameEn: 'Classical Amphitheater',
+      constructionSourceId: 'bronze_scribe_hall',
+    },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 8,
+      maxLevel: 15,
+      slotKey: 'line_amphitheater:MEDIEVAL',
+      spriteId: 'bronze_scribe_hall',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Sân Đấu Kỵ Sĩ',
+      expectedNameEn: 'Medieval Tournament Yard',
       constructionSourceId: 'bronze_scribe_hall',
     },
   ],
@@ -852,6 +1024,46 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameVi: 'Học Viện Cổ Điển',
       expectedNameEn: 'Classical Academy',
       constructionSourceId: 'iron_foundry',
+    },
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 8,
+      maxLevel: 15,
+      slotKey: 'line_academy:MEDIEVAL',
+      spriteId: 'iron_foundry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Tu Viện Thư Viện',
+      expectedNameEn: 'Medieval Abbey College',
+      constructionSourceId: 'iron_foundry',
+    },
+  ],
+  line_windmill: [
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 1,
+      maxLevel: 8,
+      slotKey: 'line_windmill:MEDIEVAL',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Cối Xay Gió Trung Cổ',
+      expectedNameEn: 'Medieval Windmill',
+      constructionSourceId: 'stone_age_foraging_post',
+    },
+  ],
+  line_keep: [
+    {
+      bandId: 'MEDIEVAL',
+      minLevel: 1,
+      maxLevel: 8,
+      slotKey: 'line_keep:MEDIEVAL',
+      spriteId: 'iron_guildhouse',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Thành Trì Trung Cổ',
+      expectedNameEn: 'Medieval Keep',
+      constructionSourceId: 'iron_guildhouse',
     },
   ],
 };

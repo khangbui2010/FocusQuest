@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất: **915/915 (153 tệp)**, schema **v10**, civ **v5**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất: **925/925 (155 tệp)**, schema **v10**, civ **v5**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -63,8 +63,8 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.1 | Thiết kế Era 4–6 + khung tới Era 11 | ERA-5a | ✅ |
 | P7.2 | Refactor đa Era (11 Era, dân hợp nhất, schema v10) | ERA-5b | ✅🧪 |
 | P7.3 | **Era 4 Classical (Cổ Đại)** + cân lại giá Lửa trại (B: 6 / ×1,20) | ERA-5c-1 | ✅🧪 |
-| P7.4 | Era 5 Medieval (Trung Cổ, art Tiny Town) | ERA-5c-2 | 🔄 kế tiếp |
-| P7.5 | Era 6 Renaissance (Phục Hưng) | ERA-5c-3 | ⏳ |
+| P7.4 | **Era 5 Medieval (Trung Cổ)** (`line_windmill`, `line_keep`, `925/925`) | ERA-5c-2 | ✅🧪 |
+| P7.5 | Era 6 Renaissance (Phục Hưng) | ERA-5c-3 | 🔄 kế tiếp |
 | P7.6 | Nâng nhiều cấp (+N), gợi ý "Hiệu quả thu nhập cao" cho Casual | ERA-5d | ⏳ |
 
 Nhịp mục tiêu (người tối ưu 2 giờ/ngày): Stone 5, Bronze 8, Iron 14, Classical 21–24, Medieval ~30, Renaissance ~40 ngày. Phí: Iron→Classical 12.100C+2.820m; Classical→Medieval 24.500C+5.100m; Medieval→Renaissance 37.500C+8.280m; Renaissance→Industrial 55.000C+12.480m.

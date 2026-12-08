@@ -467,7 +467,9 @@ export function createDevBackgroundController(
         case 'DEV_MEET_ERA_REQUIREMENTS': {
           const rawTarget = (payload as { targetEra?: unknown } | undefined)?.targetEra;
           const targetEra =
-            rawTarget === 'CLASSICAL'
+            rawTarget === 'MEDIEVAL'
+              ? 'MEDIEVAL'
+              : rawTarget === 'CLASSICAL'
               ? 'CLASSICAL'
               : rawTarget === 'IRON_AGE'
               ? 'IRON_AGE'

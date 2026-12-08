@@ -311,6 +311,31 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           buildings: nextCivState.buildings,
           gridMap,
         });
+      } else if (roleEra === 'MEDIEVAL') {
+        const medievalHall = findDwellingForEra(
+          nextCivState.buildings,
+          'MEDIEVAL',
+          nextCivState.jobs
+        );
+        if (!medievalHall) return;
+        if (
+          cam &&
+          !isBuildingVisibleInViewport({
+            building: medievalHall,
+            footprint:
+              medievalHall.definitionId === VILLAGE_DWELLING_DEFINITION_ID
+                ? { width: 3, height: 3 }
+                : { width: 4, height: 2 },
+            ...cam,
+          })
+        ) {
+          return;
+        }
+        plan = computeVillagerIronHallEntryPlan({
+          ironHall: medievalHall,
+          buildings: nextCivState.buildings,
+          gridMap,
+        });
       } else {
         const cave = findDwellingForEra(nextCivState.buildings, 'STONE_AGE', nextCivState.jobs);
         if (!cave) return;
@@ -374,6 +399,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
       const gridMap = GridMap.fromSnapshot(nextCivState.grid);
       const dwelling =
+        findDwellingForEra(nextCivState.buildings, 'MEDIEVAL', nextCivState.jobs) ??
         findDwellingForEra(nextCivState.buildings, 'CLASSICAL', nextCivState.jobs) ??
         findDwellingForEra(nextCivState.buildings, 'IRON_AGE', nextCivState.jobs) ??
         findDwellingForEra(nextCivState.buildings, 'BRONZE_AGE', nextCivState.jobs) ??

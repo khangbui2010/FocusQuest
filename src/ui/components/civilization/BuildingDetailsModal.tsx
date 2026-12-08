@@ -49,6 +49,14 @@ import {
   IRON_VILLAGER_MAX_PER_ROLE,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
+  MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
+  MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
+  MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE,
+  MEDIEVAL_VILLAGER_MAX_PER_ROLE,
+  MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
+  MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
   MIN_CONSTRUCTION_DURATION_SECONDS,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
@@ -66,6 +74,7 @@ import { getEffectiveMaxLevel } from '../../../core/civilization/eraRules.ts';
 import {
   applyDurationDiscount,
   getClassicalVillagerBuffSummary,
+  getMedievalVillagerBuffSummary,
   getVillagerBuffSummary,
 } from '../../../core/civilization/villagerBuffs.ts';
 import {
@@ -100,6 +109,8 @@ import {
   ClockTileIcon,
   IRON_VILLAGER_ROLES,
   IronVillagerRole,
+  MEDIEVAL_VILLAGER_ROLES,
+  MedievalVillagerRole,
   PixelSprite,
   VILLAGER_ROLES,
   VillagerRole,
@@ -127,6 +138,7 @@ import {
   ERA_PRODUCTIVITY_STAT_ID,
   IRON_DEEP_PRESET_FEATURE_ID,
   IRON_MASTERY_STAT_ID,
+  MEDIEVAL_ROI_STAT_ID,
   STREAK_ANALYSIS_STAT_ID,
 } from '../../utils/focusStatUnlock.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
@@ -161,15 +173,18 @@ export interface BuildingDetailsModalProps {
 function getDefaultDwellingTab(
   building: BuildingInstance | null | undefined,
   currentEra: CivilizationEra
-): 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL' {
+): 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL' | 'MEDIEVAL' {
   if (
     building &&
-    currentEra === 'CLASSICAL' &&
     (building.definitionId === VILLAGE_DWELLING_DEFINITION_ID ||
-      building.definitionId === 'stone_age_study_cave') &&
-    building.level >= 16
+      building.definitionId === 'stone_age_study_cave')
   ) {
-    return 'CLASSICAL';
+    if (currentEra === 'MEDIEVAL' && building.level >= 23) {
+      return 'MEDIEVAL';
+    }
+    if (currentEra === 'CLASSICAL' && building.level >= 16) {
+      return 'CLASSICAL';
+    }
   }
   return 'STONE';
 }
@@ -205,14 +220,16 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const [inFlightBuildingId, setInFlightBuildingId] = useState<string | null>(null);
   const inFlightLockRef = useRef<string | null>(null);
   const cancelJobLockRef = useRef<string | null>(null);
-  const [dwellingTab, setDwellingTab] = useState<'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL'>(() =>
-    getDefaultDwellingTab(building, currentEra)
-  );
+  const [dwellingTab, setDwellingTab] = useState<
+    'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL' | 'MEDIEVAL'
+  >(() => getDefaultDwellingTab(building, currentEra));
   const [selectedRole, setSelectedRole] = useState<VillagerRole>('elder');
   const [selectedBronzeRole, setSelectedBronzeRole] = useState<BronzeVillagerRole>('smith');
   const [selectedIronRole, setSelectedIronRole] = useState<IronVillagerRole>('metallurgist');
   const [selectedClassicalRole, setSelectedClassicalRole] =
     useState<ClassicalVillagerRole>('philosopher');
+  const [selectedMedievalRole, setSelectedMedievalRole] =
+    useState<MedievalVillagerRole>('knight');
   const [isRecruitInFlight, setIsRecruitInFlight] = useState(false);
   const [previewBandId, setPreviewBandId] = useState<string | null>(null);
   const recruitLockRef = useRef<boolean>(false);
@@ -289,6 +306,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     Boolean(founderRetired)
   );
   const classicalBuffSummary = getClassicalVillagerBuffSummary(villagers);
+  const medievalBuffSummary = getMedievalVillagerBuffSummary(villagers);
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
@@ -321,6 +339,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const isLonghouse = isUnifiedDwelling || def?.id === LEGACY_BRONZE_LONGHOUSE_ID;
   const isIronHall = isUnifiedDwelling || def?.id === LEGACY_IRON_HALL_ID;
   const isClassicalHall = isUnifiedDwelling;
+  const isMedievalHall = isUnifiedDwelling;
   const isLegacyLonghouse = def?.id === LEGACY_BRONZE_LONGHOUSE_ID;
   const isLegacyIronHall = def?.id === LEGACY_IRON_HALL_ID;
   const longhouseSlots = isLonghouse ? getVillagerCapacityForEra(building, 'BRONZE_AGE') : 0;
@@ -328,15 +347,20 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const classicalHallSlots = isClassicalHall
     ? getVillagerCapacityForEra(building, 'CLASSICAL')
     : 0;
+  const medievalHallSlots = isMedievalHall
+    ? getVillagerCapacityForEra(building, 'MEDIEVAL')
+    : 0;
   const caveCapacity = isCave ? getVillagerCapacityForEra(building, 'STONE_AGE') : 0;
   const stoneVillagers = getVillagersForEra(villagers, 'STONE_AGE');
   const bronzeVillagersForEra = getVillagersForEra(villagers, 'BRONZE_AGE');
   const ironVillagersForEra = getVillagersForEra(villagers, 'IRON_AGE');
   const classicalVillagersForEra = getVillagersForEra(villagers, 'CLASSICAL');
+  const medievalVillagersForEra = getVillagersForEra(villagers, 'MEDIEVAL');
   const currentVillagerCount = stoneVillagers.length;
   const currentBronzeCount = bronzeVillagersForEra.length;
   const currentIronCount = ironVillagersForEra.length;
   const currentClassicalCount = classicalVillagersForEra.length;
+  const currentMedievalCount = medievalVillagersForEra.length;
   const isUpgradeBusy = isSubmitting || inFlightBuildingId === building.id;
   const isCancellingAnyJob = cancellingJobId !== null;
   const isAnyBusy = isUpgradeBusy || isRecruitInFlight || isCancellingAnyJob;
@@ -358,11 +382,14 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       : isLegacyIronHall && currentIronCount > 0);
   const classicalBlocksDemolish =
     isClassicalHall && currentEra === 'CLASSICAL' && currentClassicalCount > 0;
+  const medievalBlocksDemolish =
+    isMedievalHall && currentEra === 'MEDIEVAL' && currentMedievalCount > 0;
   const blockingVillagerCountForDemolish =
     (stoneBlocksDemolish ? currentVillagerCount : 0) +
     (bronzeBlocksDemolish ? currentBronzeCount : 0) +
     (ironBlocksDemolish ? currentIronCount : 0) +
-    (classicalBlocksDemolish ? currentClassicalCount : 0);
+    (classicalBlocksDemolish ? currentClassicalCount : 0) +
+    (medievalBlocksDemolish ? currentMedievalCount : 0);
   const canDemolish = blockingVillagerCountForDemolish === 0;
   const reducedMotion = prefersReducedMotion();
   const showUpgradeSuccess = upgradeSuccessLevel === building.level;
@@ -440,9 +467,23 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         lifetimeRecruitedCount: normalizedHistory.CLASSICAL,
       })
     : null;
+  const medievalRecruitEval = isMedievalHall
+    ? evaluateVillagerRecruitmentForEra({
+        dwellingBuilding: placeJob || building.level < 23 ? undefined : building,
+        villagers,
+        founderRole,
+        founderRetired: Boolean(founderRetired),
+        playerCoins,
+        role: selectedMedievalRole,
+        currentEra,
+        recruitDiscountRate: effectSummary.recruitCostDiscount,
+        lifetimeRecruitedCount: normalizedHistory.MEDIEVAL,
+      })
+    : null;
   const selectedBronzeRoleLabel = getLocalizedVillagerRoleName(locale, selectedBronzeRole);
   const selectedIronRoleLabel = getLocalizedVillagerRoleName(locale, selectedIronRole);
   const selectedClassicalRoleLabel = getLocalizedVillagerRoleName(locale, selectedClassicalRole);
+  const selectedMedievalRoleLabel = getLocalizedVillagerRoleName(locale, selectedMedievalRole);
 
   const showCaveSection =
     !placeJob && Boolean(recruitEval) && (isUnifiedDwelling ? dwellingTab === 'STONE' : isCave);
@@ -460,6 +501,12 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     isUnifiedDwelling &&
     dwellingTab === 'CLASSICAL' &&
     building.level >= 16;
+  const showMedievalHallSection =
+    !placeJob &&
+    Boolean(medievalRecruitEval) &&
+    isUnifiedDwelling &&
+    dwellingTab === 'MEDIEVAL' &&
+    building.level >= 23;
 
   const canTriggerRecruit =
     (showCaveSection && Boolean(onRecruitVillager) && Boolean(recruitEval?.canRecruit) && !isAnyBusy) ||
@@ -474,6 +521,10 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     (showClassicalHallSection &&
       Boolean(onRecruitVillager) &&
       Boolean(classicalRecruitEval?.canRecruit) &&
+      !isAnyBusy) ||
+    (showMedievalHallSection &&
+      Boolean(onRecruitVillager) &&
+      Boolean(medievalRecruitEval?.canRecruit) &&
       !isAnyBusy);
 
   const handleUpgradeClick = async () => {
@@ -503,6 +554,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         ? selectedIronRole
         : showClassicalHallSection && classicalRecruitEval?.canRecruit
         ? selectedClassicalRole
+        : showMedievalHallSection && medievalRecruitEval?.canRecruit
+        ? selectedMedievalRole
         : null;
     if (!activeRole) return;
     if (recruitLockRef.current) return;
@@ -681,7 +734,9 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
               </div>
               <div
                 className={`grid ${
-                  def.skinBands.length >= 4
+                  def.skinBands.length >= 5
+                    ? 'grid-cols-5'
+                    : def.skinBands.length === 4
                     ? 'grid-cols-4'
                     : def.skinBands.length === 2
                     ? 'grid-cols-2'
@@ -982,6 +1037,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                             ? t('civ.details.effectAmphitheater')
                             : u.unlockId === CLASSICAL_CONSISTENCY_STAT_ID
                             ? t('civ.details.effectAcademy')
+                            : u.unlockId === MEDIEVAL_ROI_STAT_ID
+                            ? t('civ.details.effectKeep')
                             : u.unlockId === STREAK_ANALYSIS_STAT_ID
                             ? t('civ.details.effectFocusSupport')
                             : t('civ.details.effectFocusSupport')}
@@ -1016,15 +1073,15 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             </div>
           )}
 
-          {/* Unified Dwelling 4-Pool Switcher (Stone Lv.1-5 / Bronze Lv.6-10 / Iron Lv.11-15 / Classical Lv.16-22) */}
+          {/* Unified Dwelling 5-Pool Switcher (Stone Lv.1-5 / Bronze Lv.6-10 / Iron Lv.11-15 / Classical Lv.16-22 / Medieval Lv.23-30) */}
           {isUnifiedDwelling && !placeJob && (
             <div data-testid="dwelling-tier-tabs" className="space-y-1.5">
-              <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
                   data-testid="dwelling-tier-tab-STONE"
                   onClick={() => setDwellingTab('STONE')}
-                  className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                  className={`py-1 px-1 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
                     dwellingTab === 'STONE'
                       ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-2xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -1039,7 +1096,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   type="button"
                   data-testid="dwelling-tier-tab-BRONZE"
                   onClick={() => setDwellingTab('BRONZE')}
-                  className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                  className={`py-1 px-1 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
                     dwellingTab === 'BRONZE'
                       ? 'bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 shadow-2xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -1054,7 +1111,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   type="button"
                   data-testid="dwelling-tier-tab-IRON"
                   onClick={() => setDwellingTab('IRON')}
-                  className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                  className={`py-1 px-1 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
                     dwellingTab === 'IRON'
                       ? 'bg-white dark:bg-slate-900 text-cyan-700 dark:text-cyan-300 shadow-2xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -1069,7 +1126,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   type="button"
                   data-testid="dwelling-tier-tab-CLASSICAL"
                   onClick={() => setDwellingTab('CLASSICAL')}
-                  className={`py-1 px-1.5 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                  className={`py-1 px-1 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
                     dwellingTab === 'CLASSICAL'
                       ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 shadow-2xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -1078,6 +1135,21 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   {t('civ.details.dwellingTierTabClassical', {
                     current: currentClassicalCount,
                     cap: classicalHallSlots,
+                  })}
+                </button>
+                <button
+                  type="button"
+                  data-testid="dwelling-tier-tab-MEDIEVAL"
+                  onClick={() => setDwellingTab('MEDIEVAL')}
+                  className={`py-1 px-1 rounded-lg text-[10px] font-semibold truncate transition-colors cursor-pointer ${
+                    dwellingTab === 'MEDIEVAL'
+                      ? 'bg-white dark:bg-slate-900 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {t('civ.details.dwellingTierTabMedieval', {
+                    current: currentMedievalCount,
+                    cap: medievalHallSlots,
                   })}
                 </button>
               </div>
@@ -1104,6 +1176,14 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   className="p-2.5 rounded-xl border border-rose-200/90 dark:border-rose-800/60 bg-rose-50/50 dark:bg-rose-950/20 text-[10px] text-rose-800 dark:text-rose-300"
                 >
                   {t('civ.details.dwellingClassicalNeedLevel', { level: building.level })}
+                </div>
+              )}
+              {dwellingTab === 'MEDIEVAL' && building.level < 23 && (
+                <div
+                  data-testid="dwelling-medieval-need-level"
+                  className="p-2.5 rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/20 text-[10px] text-indigo-800 dark:text-indigo-300"
+                >
+                  {t('civ.details.dwellingMedievalNeedLevel', { level: building.level })}
                 </div>
               )}
             </div>
@@ -1362,6 +1442,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 {(currentEra === 'BRONZE_AGE' ||
                   currentEra === 'IRON_AGE' ||
                   currentEra === 'CLASSICAL' ||
+                  currentEra === 'MEDIEVAL' ||
                   currentBronzeCount > 0) && (
                   <div className="pt-1 mt-1 border-t border-indigo-100 dark:border-indigo-900/50 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
@@ -1422,6 +1503,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 )}
                 {(currentEra === 'IRON_AGE' ||
                   currentEra === 'CLASSICAL' ||
+                  currentEra === 'MEDIEVAL' ||
                   currentIronCount > 0) && (
                   <div className="pt-1 mt-1 border-t border-indigo-100 dark:border-indigo-900/50 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
@@ -1480,7 +1562,9 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                     </div>
                   </div>
                 )}
-                {(currentEra === 'CLASSICAL' || currentClassicalCount > 0) && (
+                {(currentEra === 'CLASSICAL' ||
+                  currentEra === 'MEDIEVAL' ||
+                  currentClassicalCount > 0) && (
                   <div className="pt-1 mt-1 border-t border-indigo-100 dark:border-indigo-900/50 space-y-1">
                     <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
                       <span>
@@ -1542,6 +1626,357 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                     </div>
                   </div>
                 )}
+                {(currentEra === 'MEDIEVAL' || currentMedievalCount > 0) && (
+                  <div className="pt-1 mt-1 border-t border-indigo-100 dark:border-indigo-900/50 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                      <span>
+                        {t('civ.details.buffKnightRow', {
+                          count: medievalBuffSummary.medievalCounts.knight,
+                          bonus: formatRewardAmount(medievalBuffSummary.knightCoinBonus * 100),
+                        })}
+                      </span>
+                      {medievalBuffSummary.knightAtCap && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                          {t('civ.details.buffCapBadge')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                      <span>
+                        {t('civ.details.buffScribeRow', {
+                          count: medievalBuffSummary.medievalCounts.scribe,
+                          discount: formatRewardAmount(
+                            medievalBuffSummary.scribeBuildDiscountRate * 100
+                          ),
+                        })}
+                      </span>
+                      {medievalBuffSummary.scribeAtCap && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                          {t('civ.details.buffCapBadge')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                      <span>
+                        {t('civ.details.buffMasterCarpenterRow', {
+                          count: medievalBuffSummary.medievalCounts.master_carpenter,
+                          discount: formatRewardAmount(
+                            medievalBuffSummary.masterCarpenterUpgradeTimeDiscountRate * 100
+                          ),
+                        })}
+                      </span>
+                      {medievalBuffSummary.masterCarpenterAtCap && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                          {t('civ.details.buffCapBadge')}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={
+                        medievalBuffSummary.hasMedievalGuild
+                          ? 'font-semibold text-emerald-700 dark:text-emerald-300 pt-0.5'
+                          : 'text-slate-500 dark:text-slate-400 pt-0.5'
+                      }
+                    >
+                      {medievalBuffSummary.hasMedievalGuild
+                        ? t('civ.details.buffMedievalGuildActive', {
+                            bonus: formatRewardAmount(MEDIEVAL_VILLAGER_GUILD_COIN_BONUS * 100),
+                          })
+                        : t('civ.details.buffMedievalGuildInactive', {
+                            bonus: formatRewardAmount(MEDIEVAL_VILLAGER_GUILD_COIN_BONUS * 100),
+                          })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Medieval Specialists & Recruitment (Medieval Lv.23-30) */}
+          {showMedievalHallSection && medievalRecruitEval && (
+            <div
+              data-testid="medieval-hall-village-section"
+              className="p-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                  {t('civ.details.medievalHallVillageTitle')}
+                </div>
+                <span
+                  data-testid="medieval-hall-capacity-counter"
+                  className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums"
+                >
+                  {t('civ.details.medievalHallCapacityCounter', {
+                    current: currentMedievalCount,
+                    capacity: medievalHallSlots,
+                  })}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {MEDIEVAL_VILLAGER_ROLES.map((role) => {
+                  const roleLabel = t(`civ.villager.role.${role}`);
+                  const roleCount = medievalBuffSummary.medievalCounts[role];
+                  const isRoleFull = roleCount >= MEDIEVAL_VILLAGER_MAX_PER_ROLE;
+                  const isSelected = selectedMedievalRole === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      data-testid={`recruit-role-${role}`}
+                      aria-label={t('civ.details.selectRoleAria', { role: roleLabel })}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedMedievalRole(role)}
+                      className={`p-1.5 rounded-lg border flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-indigo-100/90 dark:bg-indigo-900/50 border-indigo-500 text-indigo-950 dark:text-indigo-100 shadow-2xs'
+                          : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-300'
+                      }`}
+                    >
+                      <VillagerSprite
+                        role={role}
+                        animation="idle"
+                        scale={2}
+                        reducedMotion={true}
+                      />
+                      <span className="text-[10px] font-medium truncate max-w-full">
+                        {roleLabel}
+                      </span>
+                      <span
+                        data-testid={`medieval-role-count-${role}`}
+                        className={`text-[9px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${
+                          isRoleFull
+                            ? 'bg-indigo-200/80 dark:bg-indigo-900/70 text-indigo-900 dark:text-indigo-200'
+                            : 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        {t('civ.details.medievalRoleCount', {
+                          count: roleCount,
+                          cap: MEDIEVAL_VILLAGER_MAX_PER_ROLE,
+                        })}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                data-testid="selected-medieval-role-buff-preview"
+                className="text-[10px] text-indigo-800 dark:text-indigo-300 bg-white/80 dark:bg-slate-900/50 border border-indigo-200/70 dark:border-indigo-800/50 rounded-lg px-2 py-1"
+              >
+                {selectedMedievalRole === 'knight'
+                  ? t('civ.details.roleBuff.knight', {
+                      rate: Math.round(MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE * 100),
+                      cap: Math.round(MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP * 100),
+                    })
+                  : selectedMedievalRole === 'scribe'
+                  ? t('civ.details.roleBuff.scribe', {
+                      rate: Math.round(MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE * 100),
+                      cap: Math.round(MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP * 100),
+                    })
+                  : t('civ.details.roleBuff.master_carpenter', {
+                      rate: Math.round(
+                        MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE * 100
+                      ),
+                      cap: Math.round(
+                        MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP * 100
+                      ),
+                    })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="min-w-0 text-[10px]">
+                  {medievalRecruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED' ? (
+                    <span
+                      data-testid="recruit-era-locked-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.medievalHallEraLockedHint')}
+                    </span>
+                  ) : medievalRecruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED' ? (
+                    <span
+                      data-testid="recruit-capacity-full-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.medievalHallRecruitFullHint')}
+                    </span>
+                  ) : medievalRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED' ? (
+                    <span
+                      data-testid="recruit-role-cap-hint"
+                      className="text-amber-700 dark:text-amber-400 font-medium leading-snug block"
+                    >
+                      {t('civ.details.medievalHallRoleCapHint', {
+                        role: selectedMedievalRoleLabel,
+                        count:
+                          medievalRecruitEval.roleCount ?? MEDIEVAL_VILLAGER_MAX_PER_ROLE,
+                        cap: MEDIEVAL_VILLAGER_MAX_PER_ROLE,
+                      })}
+                    </span>
+                  ) : medievalRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
+                    <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
+                      {t('civ.details.recruitNeedCoins', {
+                        cost: formatCompactCoins(medievalRecruitEval.cost),
+                        shortfall: formatCompactCoins(medievalRecruitEval.shortfallCoins ?? 0),
+                      })}
+                    </span>
+                  ) : (
+                    <span className="text-slate-600 dark:text-slate-300 tabular-nums inline-flex items-center gap-1 flex-wrap">
+                      {medievalRecruitEval.discountRate &&
+                        medievalRecruitEval.discountRate > 0 &&
+                        medievalRecruitEval.baseCost &&
+                        medievalRecruitEval.baseCost > medievalRecruitEval.cost && (
+                          <>
+                            <span
+                              data-testid="recruit-base-cost-strike"
+                              className="line-through text-slate-400 dark:text-slate-500"
+                            >
+                              {formatCompactCoins(medievalRecruitEval.baseCost)}
+                            </span>
+                            <span
+                              data-testid="recruit-discount-badge"
+                              className="px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-semibold"
+                            >
+                              {t('civ.details.recruitDiscountBadge', {
+                                rate: formatRewardAmount(medievalRecruitEval.discountRate * 100),
+                              })}
+                            </span>
+                          </>
+                        )}
+                      <span>
+                        {t('civ.details.medievalHallRecruitCostLabel', {
+                          cost: formatCompactCoins(medievalRecruitEval.cost),
+                        })}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="recruit-villager-btn"
+                  disabled={!canTriggerRecruit}
+                  onClick={handleRecruitClick}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-md whitespace-nowrap shrink-0 transition-colors ${
+                    canTriggerRecruit
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                  }`}
+                >
+                  <span>
+                    {isRecruitInFlight
+                      ? t('civ.details.recruitingBtn')
+                      : medievalRecruitEval.reason === 'CIV_VILLAGER_ERA_LOCKED'
+                      ? t('civ.details.medievalEraLockedBtn')
+                      : medievalRecruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED'
+                      ? t('civ.details.recruitFullBtn')
+                      : medievalRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
+                      ? t('civ.details.medievalRoleFullBtn')
+                      : t('civ.details.recruitBtn', {
+                          cost: formatCompactCoins(medievalRecruitEval.cost),
+                        })}
+                  </span>
+                </button>
+              </div>
+
+              {recruitSuccessRole && (
+                <div
+                  data-testid="recruit-villager-success"
+                  className={`flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 ${
+                    reducedMotion ? '' : 'animate-pulse'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t('civ.details.recruitSuccess', {
+                      role: t(`civ.villager.role.${recruitSuccessRole}`),
+                    })}
+                  </span>
+                </div>
+              )}
+
+              {recruitError && (
+                <div
+                  role="alert"
+                  data-testid="recruit-villager-error"
+                  className="flex items-start gap-1.5 text-[10px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-lg px-2 py-1"
+                >
+                  <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                  <span>
+                    {localizeErrorMessage(
+                      locale,
+                      recruitError.message,
+                      recruitError.code,
+                      recruitError.params
+                    )}
+                  </span>
+                </div>
+              )}
+
+              <div
+                data-testid="medieval-hall-buff-summary"
+                className="p-2 rounded-lg bg-white/90 dark:bg-slate-900/60 border border-indigo-200/70 dark:border-indigo-800/50 space-y-1 text-[10px] tabular-nums"
+              >
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {t('civ.details.buffSummaryTitle')}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                  <span>
+                    {t('civ.details.buffKnightRow', {
+                      count: medievalBuffSummary.medievalCounts.knight,
+                      bonus: formatRewardAmount(medievalBuffSummary.knightCoinBonus * 100),
+                    })}
+                  </span>
+                  {medievalBuffSummary.knightAtCap && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                      {t('civ.details.buffCapBadge')}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                  <span>
+                    {t('civ.details.buffScribeRow', {
+                      count: medievalBuffSummary.medievalCounts.scribe,
+                      discount: formatRewardAmount(
+                        medievalBuffSummary.scribeBuildDiscountRate * 100
+                      ),
+                    })}
+                  </span>
+                  {medievalBuffSummary.scribeAtCap && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                      {t('civ.details.buffCapBadge')}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
+                  <span>
+                    {t('civ.details.buffMasterCarpenterRow', {
+                      count: medievalBuffSummary.medievalCounts.master_carpenter,
+                      discount: formatRewardAmount(
+                        medievalBuffSummary.masterCarpenterUpgradeTimeDiscountRate * 100
+                      ),
+                    })}
+                  </span>
+                  {medievalBuffSummary.masterCarpenterAtCap && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
+                      {t('civ.details.buffCapBadge')}
+                    </span>
+                  )}
+                </div>
+                <div
+                  className={
+                    medievalBuffSummary.hasMedievalGuild
+                      ? 'font-semibold text-emerald-700 dark:text-emerald-300 pt-0.5'
+                      : 'text-slate-500 dark:text-slate-400 pt-0.5'
+                  }
+                >
+                  {medievalBuffSummary.hasMedievalGuild
+                    ? t('civ.details.buffMedievalGuildActive', {
+                        bonus: formatRewardAmount(MEDIEVAL_VILLAGER_GUILD_COIN_BONUS * 100),
+                      })
+                    : t('civ.details.buffMedievalGuildInactive', {
+                        bonus: formatRewardAmount(MEDIEVAL_VILLAGER_GUILD_COIN_BONUS * 100),
+                      })}
+                </div>
               </div>
             </div>
           )}
@@ -2738,7 +3173,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         </div>
                       )}
                     {isClassicalHall &&
-                      (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) >= 16 && (
+                      (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) >= 16 &&
+                      (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) <= 22 && (
                         <div
                           data-testid="classical-hall-upgrade-slots-preview"
                           className="text-indigo-700 dark:text-indigo-400 font-medium"
@@ -2751,6 +3187,24 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                                 definitionId: building.definitionId,
                               },
                               'CLASSICAL'
+                            ),
+                          })}
+                        </div>
+                      )}
+                    {isMedievalHall &&
+                      (upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1) >= 23 && (
+                        <div
+                          data-testid="medieval-hall-upgrade-slots-preview"
+                          className="text-indigo-700 dark:text-indigo-400 font-medium"
+                        >
+                          {t('civ.details.upgradeMedievalHallPreview', {
+                            current: medievalHallSlots,
+                            next: getVillagerCapacityForEra(
+                              {
+                                level: upgradeEval.nextLevel ?? upgradeEval.currentLevel + 1,
+                                definitionId: building.definitionId,
+                              },
+                              'MEDIEVAL'
                             ),
                           })}
                         </div>
@@ -2916,6 +3370,16 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 >
                   {t('civ.details.demolishBlockedClassicalHall', {
                     count: currentClassicalCount,
+                  })}
+                </div>
+              )}
+              {medievalBlocksDemolish && (
+                <div
+                  data-testid="demolish-blocked-medieval-villagers-hint"
+                  className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg px-2 py-1"
+                >
+                  {t('civ.details.demolishBlockedMedievalHall', {
+                    count: currentMedievalCount,
                   })}
                 </div>
               )}

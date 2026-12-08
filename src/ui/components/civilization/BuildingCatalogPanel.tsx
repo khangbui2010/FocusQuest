@@ -23,6 +23,8 @@ import {
   Pickaxe,
   Ship,
   Shield,
+  Wind,
+  Castle,
   AlertTriangle,
 } from 'lucide-react';
 import {
@@ -74,6 +76,7 @@ import {
   IRON_DEEP_PRESET_FEATURE_ID,
   IRON_HOUSING_FEATURE_ID,
   IRON_MASTERY_STAT_ID,
+  MEDIEVAL_ROI_STAT_ID,
 } from '../../utils/focusStatUnlock.ts';
 
 export interface BuildingCatalogPanelProps {
@@ -94,7 +97,7 @@ export interface BuildingCatalogPanelProps {
 }
 
 type CategoryFilter = 'ALL' | BuildingCategory;
-export type CatalogEraTab = 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL';
+export type CatalogEraTab = 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL' | 'MEDIEVAL';
 
 const FILTER_TABS: readonly { id: CategoryFilter; labelKey: TranslationKey }[] = [
   { id: 'ALL', labelKey: 'civ.catalog.filter.all' },
@@ -149,6 +152,10 @@ export function renderBuildingIcon(iconIdentifier: string, className = 'w-4 h-4'
       return <Ship className={className} />;
     case 'shield':
       return <Shield className={className} />;
+    case 'wind':
+      return <Wind className={className} />;
+    case 'castle':
+      return <Castle className={className} />;
     case 'hammer':
     default:
       return <Hammer className={className} />;
@@ -193,6 +200,8 @@ function getEffectSummary(
             laneParts.push(t('civ.catalog.effect.ironMastery'));
           } else if (unlock.unlockId === CLASSICAL_CONSISTENCY_STAT_ID) {
             laneParts.push(t('civ.catalog.effect.classicalConsistencyStat'));
+          } else if (unlock.unlockId === MEDIEVAL_ROI_STAT_ID) {
+            laneParts.push(t('civ.catalog.effect.medievalRoiStat'));
           } else {
             laneParts.push(t('civ.catalog.effect.streakInsights'));
           }
@@ -258,10 +267,13 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const isBronzeUnlocked = isEraUnlocked(currentEra, 'BRONZE_AGE');
   const isIronUnlocked = isEraUnlocked(currentEra, 'IRON_AGE');
   const isClassicalUnlocked = isEraUnlocked(currentEra, 'CLASSICAL');
+  const isMedievalUnlocked = isEraUnlocked(currentEra, 'MEDIEVAL');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
     initialEraTab ??
-    (isClassicalUnlocked
+    (isMedievalUnlocked
+      ? 'MEDIEVAL'
+      : isClassicalUnlocked
       ? 'CLASSICAL'
       : isIronUnlocked
       ? 'IRON_AGE'
@@ -272,10 +284,17 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const prevBronzeUnlockedRef = useRef<boolean>(isBronzeUnlocked);
   const prevIronUnlockedRef = useRef<boolean>(isIronUnlocked);
   const prevClassicalUnlockedRef = useRef<boolean>(isClassicalUnlocked);
+  const prevMedievalUnlockedRef = useRef<boolean>(isMedievalUnlocked);
 
   useEffect(() => {
     if (!isBronzeUnlocked) {
       setSelectedEra('STONE_AGE');
+    } else if (!prevMedievalUnlockedRef.current && isMedievalUnlocked) {
+      setSelectedEra('MEDIEVAL');
+    } else if (!isMedievalUnlocked && selectedEra === 'MEDIEVAL') {
+      setSelectedEra(
+        isClassicalUnlocked ? 'CLASSICAL' : isIronUnlocked ? 'IRON_AGE' : 'BRONZE_AGE'
+      );
     } else if (!prevClassicalUnlockedRef.current && isClassicalUnlocked) {
       setSelectedEra('CLASSICAL');
     } else if (!isClassicalUnlocked && selectedEra === 'CLASSICAL') {
@@ -290,7 +309,8 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
     prevBronzeUnlockedRef.current = isBronzeUnlocked;
     prevIronUnlockedRef.current = isIronUnlocked;
     prevClassicalUnlockedRef.current = isClassicalUnlocked;
-  }, [isBronzeUnlocked, isIronUnlocked, isClassicalUnlocked, selectedEra]);
+    prevMedievalUnlockedRef.current = isMedievalUnlocked;
+  }, [isBronzeUnlocked, isIronUnlocked, isClassicalUnlocked, isMedievalUnlocked, selectedEra]);
 
   if (!isOpen) return null;
 
@@ -304,12 +324,17 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   });
   const effectiveEraTab: CatalogEraTab = !isBronzeUnlocked
     ? 'STONE_AGE'
-    : !isIronUnlocked && (selectedEra === 'IRON_AGE' || selectedEra === 'CLASSICAL')
+    : !isIronUnlocked &&
+      (selectedEra === 'IRON_AGE' || selectedEra === 'CLASSICAL' || selectedEra === 'MEDIEVAL')
     ? 'BRONZE_AGE'
-    : !isClassicalUnlocked && selectedEra === 'CLASSICAL'
+    : !isClassicalUnlocked && (selectedEra === 'CLASSICAL' || selectedEra === 'MEDIEVAL')
     ? 'IRON_AGE'
+    : !isMedievalUnlocked && selectedEra === 'MEDIEVAL'
+    ? 'CLASSICAL'
     : selectedEra;
-  const visibleEraTabs: readonly CatalogEraTab[] = isClassicalUnlocked
+  const visibleEraTabs: readonly CatalogEraTab[] = isMedievalUnlocked
+    ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL', 'MEDIEVAL'] as const)
+    : isClassicalUnlocked
     ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL'] as const)
     : isIronUnlocked
     ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE'] as const)
@@ -367,7 +392,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             <div
               data-testid="catalog-era-tabs"
               className={`grid ${
-                isClassicalUnlocked
+                isMedievalUnlocked
+                  ? 'grid-cols-5'
+                  : isClassicalUnlocked
                   ? 'grid-cols-4'
                   : isIronUnlocked
                   ? 'grid-cols-3'
@@ -380,7 +407,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                   type="button"
                   data-testid={`catalog-era-tab-${eraTab}`}
                   onClick={() => setSelectedEra(eraTab)}
-                  className={`py-1 px-2 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
+                  className={`py-1 px-1.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
                     effectiveEraTab === eraTab
                       ? 'bg-white dark:bg-slate-800 text-amber-800 dark:text-amber-200 shadow-2xs'
                       : 'text-amber-900/70 dark:text-amber-300/70 hover:text-amber-900 dark:hover:text-amber-200'
@@ -392,7 +419,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                     ? t('civ.catalog.era.BRONZE_AGE')
                     : eraTab === 'IRON_AGE'
                     ? t('civ.catalog.era.IRON_AGE')
-                    : t('civ.catalog.era.CLASSICAL')}
+                    : eraTab === 'CLASSICAL'
+                    ? t('civ.catalog.era.CLASSICAL')
+                    : t('civ.catalog.era.MEDIEVAL')}
                 </button>
               ))}
             </div>

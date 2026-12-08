@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   Coins,
+  Crown,
   Flame,
   Landmark,
   Lock,
@@ -15,7 +16,9 @@ import {
   ScrollText,
 } from 'lucide-react';
 import { BuildingInstance } from '../../core/civilization/buildingTypes.ts';
+import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import { ConstructionJob } from '../../core/civilization/jobs.ts';
+import { computeMedievalRoiSummary } from '../../core/stats/medievalRoi.ts';
 import {
   aggregateDayStats,
   aggregateMonthStats,
@@ -33,11 +36,12 @@ import {
   getCivilizationStateClient,
   getDailyStatsClient,
 } from '../services/extensionClient.ts';
-import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
+import { getLocalizedBuildingName, getLocalizedEraName } from '../utils/buildingI18n.ts';
 import {
   CLASSICAL_CONSISTENCY_STAT_ID,
   ERA_PRODUCTIVITY_STAT_ID,
   IRON_MASTERY_STAT_ID,
+  MEDIEVAL_ROI_STAT_ID,
   STREAK_ANALYSIS_STAT_ID,
   getUnlockingBuildingDefinition,
   hasFocusStatUnlock,
@@ -61,6 +65,7 @@ export interface StatsViewProps {
   todayStats: DailyStatRecord | null;
   buildings?: readonly BuildingInstance[];
   jobs?: readonly ConstructionJob[];
+  civilizationState?: CivilizationState | null;
   initialAllDailyStats?: Record<string, DailyStatRecord> | null;
   initialPeriod?: StatsPeriodMode;
   initialPeriodKey?: string;
@@ -82,6 +87,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
   todayStats,
   buildings,
   jobs,
+  civilizationState,
   initialAllDailyStats = null,
   initialPeriod = 'day',
   initialPeriodKey,
@@ -127,6 +133,9 @@ export const StatsView: React.FC<StatsViewProps> = ({
   const [fetchedJobs, setFetchedJobs] = useState<readonly ConstructionJob[]>(
     jobs ?? []
   );
+  const [fetchedCivState, setFetchedCivState] = useState<CivilizationState | null>(
+    civilizationState ?? null
+  );
   const [isLoading, setIsLoading] = useState<boolean>(initialAllDailyStats === null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -152,11 +161,14 @@ export const StatsView: React.FC<StatsViewProps> = ({
         );
       }
 
-      if (buildings === undefined) {
+      if (buildings === undefined || civilizationState === undefined) {
         const civRes = await getCivilizationStateClient();
         if (isMountedRef.current && civRes.success && civRes.data) {
-          setFetchedBuildings(civRes.data.buildings);
-          setFetchedJobs(civRes.data.jobs ?? []);
+          setFetchedCivState(civRes.data);
+          if (buildings === undefined) {
+            setFetchedBuildings(civRes.data.buildings);
+            setFetchedJobs(civRes.data.jobs ?? []);
+          }
         }
       }
     } catch {
@@ -168,7 +180,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
         setIsLoading(false);
       }
     }
-  }, [buildings, locale, t]);
+  }, [buildings, civilizationState, locale, t]);
 
   useEffect(() => {
     if (initialAllDailyStats !== null) {
@@ -257,6 +269,37 @@ export const StatsView: React.FC<StatsViewProps> = ({
     classicalConsistencyBuildingDef ?? 'line_academy',
     undefined,
     classicalConsistencyUnlockLevel
+  );
+  const isMedievalRoiUnlocked = hasFocusStatUnlock(
+    effectiveBuildings,
+    MEDIEVAL_ROI_STAT_ID,
+    effectiveJobs
+  );
+  const medievalRoiBuildingDef = getUnlockingBuildingDefinition(MEDIEVAL_ROI_STAT_ID);
+  const medievalRoiUnlockLevel =
+    medievalRoiBuildingDef?.functionalUnlocks?.find((u) => u.unlockId === MEDIEVAL_ROI_STAT_ID)
+      ?.level ?? 1;
+  const medievalRoiBuildingName = getLocalizedBuildingName(
+    locale,
+    medievalRoiBuildingDef ?? 'line_keep',
+    undefined,
+    medievalRoiUnlockLevel
+  );
+  const effectiveCivState = civilizationState !== undefined ? civilizationState : fetchedCivState;
+  const medievalRoiSummary = useMemo(
+    () =>
+      computeMedievalRoiSummary(
+        effectiveDailyStats,
+        todayDateKey,
+        effectiveCivState ?? {
+          era: isMedievalRoiUnlocked ? 'MEDIEVAL' : 'STONE_AGE',
+          buildings: effectiveBuildings,
+          villagers: [],
+          jobs: effectiveJobs,
+        },
+        effectiveJobs
+      ),
+    [effectiveBuildings, effectiveCivState, effectiveDailyStats, effectiveJobs, isMedievalRoiUnlocked, todayDateKey]
   );
   const eraProductivity = useMemo(() => {
     let totalFocusMinutes = 0;
@@ -1176,6 +1219,157 @@ export const StatsView: React.FC<StatsViewProps> = ({
             {t('stats.classicalConsistency.lockedHint', {
               building: classicalConsistencyBuildingName,
             })}
+          </p>
+        )}
+      </section>
+
+      {/* Medieval Focus ROI & Era Contributions Card (Keep FOCUS_STAT_UNLOCK gate) */}
+      <section
+        data-testid="stats-medieval-roi-card"
+        data-unlocked={isMedievalRoiUnlocked ? 'true' : 'false'}
+        className={`rounded-lg border p-3 space-y-2 ${
+          isMedievalRoiUnlocked
+            ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-200/90 dark:border-slate-700/80'
+            : 'bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-800 opacity-85'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+            {isMedievalRoiUnlocked ? (
+              <Crown className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            ) : (
+              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            )}
+            <span>{t('stats.medievalRoi.title')}</span>
+          </div>
+          <span
+            className={`text-[11px] font-semibold ${
+              isMedievalRoiUnlocked
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {isMedievalRoiUnlocked
+              ? t('stats.medievalRoi.unlockedBadge')
+              : t('stats.medievalRoi.lockedBadge')}
+          </span>
+        </div>
+
+        {isMedievalRoiUnlocked ? (
+          <div className="space-y-2 pt-0.5">
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {t('stats.medievalRoi.coinsPerHourLabel')}
+                </div>
+                <div
+                  data-testid="stats-medieval-roi-cph"
+                  className="text-sm font-bold font-mono text-amber-700 dark:text-amber-300 tabular-nums"
+                >
+                  {medievalRoiSummary.totalFocusMinutes28 > 0
+                    ? t('stats.medievalRoi.coinsPerHourValue', {
+                        rate: formatRewardAmount(medievalRoiSummary.currentCoinsPerHour),
+                        unit: t('timer.liveReward.coinUnit'),
+                      })
+                    : t('stats.medievalRoi.noDataValue')}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {t('stats.medievalRoi.activeBonusLabel')}
+                </div>
+                <div
+                  data-testid="stats-medieval-roi-bonus"
+                  className="text-sm font-bold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums"
+                >
+                  {`+${formatRewardAmount(medievalRoiSummary.activeCoinBonusRate * 100)}%`}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  {t('stats.medievalRoi.total28Label')}
+                </div>
+                <div
+                  data-testid="stats-medieval-roi-total28"
+                  className="text-xs font-bold font-mono text-slate-900 dark:text-slate-100 tabular-nums mt-0.5"
+                >
+                  {t('stats.medievalRoi.total28Value', {
+                    mins: formatRewardAmount(medievalRoiSummary.totalFocusMinutes28),
+                    coins: `${formatRewardAmount(medievalRoiSummary.totalCoinsEarned28)} ${t(
+                      'timer.liveReward.coinUnit'
+                    )}`,
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div data-testid="stats-medieval-roi-weeks" className="space-y-1">
+              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                {t('stats.medievalRoi.weeklyTitle')}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {medievalRoiSummary.weeklyCycles.map((wk) => (
+                  <div
+                    key={wk.weekIndex}
+                    data-testid={`stats-medieval-roi-week-${wk.weekIndex}`}
+                    className="px-2 py-1 rounded bg-white/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-between gap-1 text-[10px] tabular-nums"
+                  >
+                    <span className="text-slate-600 dark:text-slate-300 truncate">
+                      {t('stats.medievalRoi.weekLabel', {
+                        week: wk.weekIndex,
+                        start: wk.startISO.slice(5),
+                        end: wk.endISO.slice(5),
+                      })}
+                    </span>
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-100 shrink-0">
+                      {t('stats.medievalRoi.weekStatsValue', {
+                        mins: formatRewardAmount(wk.focusMinutes),
+                        rate: `${formatRewardAmount(wk.coinsPerHour)} ${t(
+                          'timer.liveReward.coinUnit'
+                        )}`,
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div data-testid="stats-medieval-roi-era-contribs" className="space-y-1">
+              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                {t('stats.medievalRoi.eraContribTitle')}
+              </div>
+              <div className="space-y-1">
+                {medievalRoiSummary.eraContributions.map((row) => (
+                  <div
+                    key={row.era}
+                    data-testid={`stats-medieval-roi-era-${row.era}`}
+                    className="px-2 py-1 rounded bg-white/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-700/70 flex items-center justify-between gap-2 text-[10px] tabular-nums"
+                  >
+                    <span className="text-slate-700 dark:text-slate-300 truncate">
+                      {t('stats.medievalRoi.eraRowLabel', {
+                        era: getLocalizedEraName(locale, row.era),
+                        count: row.buildingCount,
+                        levels: row.totalLevels,
+                      })}
+                    </span>
+                    <span className="font-mono font-semibold text-amber-700 dark:text-amber-300 shrink-0">
+                      {t('stats.medievalRoi.eraInvestedValue', {
+                        coins: `${formatRewardAmount(row.coinsInvested)} ${t(
+                          'timer.liveReward.coinUnit'
+                        )}`,
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p
+            data-testid="stats-medieval-roi-locked-hint"
+            className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed"
+          >
+            {t('stats.medievalRoi.lockedHint', { building: medievalRoiBuildingName })}
           </p>
         )}
       </section>

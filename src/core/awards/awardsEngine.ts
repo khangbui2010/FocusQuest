@@ -20,7 +20,11 @@ import {
   getVillagersForEra,
   normalizeRecruitedHistory,
 } from '../civilization/villager.ts';
-import { getVillagerRoleCounts, hasIronGuildSynergy } from '../civilization/villagerBuffs.ts';
+import {
+  getVillagerRoleCounts,
+  hasIronGuildSynergy,
+  hasMedievalGuildSynergy,
+} from '../civilization/villagerBuffs.ts';
 import { calculatePlayerLevel } from '../economy/levelSystem.ts';
 import { getActiveQuestDefinitions } from '../quests/questEngine.ts';
 import { QuestState } from '../../types/quests.ts';
@@ -205,6 +209,10 @@ export function computeAwardMetrics(
       sum + (typeof b.level === 'number' && Number.isFinite(b.level) && b.level >= 1 ? Math.floor(b.level) : 0),
     0
   );
+  const hasCompletedMedievalKeep = completedIronBuildings.some(
+    (b) => b.definitionId === 'line_keep'
+  );
+  const totalUnlockedChunks = context.civilization.grid?.chunks?.length ?? INITIAL_CHUNK_COUNT;
 
   const metrics: Record<string, number> = {
     focus_hours: lifetimeMinutes,
@@ -228,6 +236,8 @@ export function computeAwardMetrics(
     classical_patron:
       hasClassicalAmphitheater && hasClassicalAcademy && hasClassicalVillager ? 1 : 0,
     classical_scribe_master: totalCompletedBuildingLevels,
+    medieval_guild_lord: hasMedievalGuildSynergy(context.civilization.villagers) ? 1 : 0,
+    medieval_citadel: hasCompletedMedievalKeep && totalUnlockedChunks >= 10 ? 1 : 0,
   };
 
   if (metricOverrides) {

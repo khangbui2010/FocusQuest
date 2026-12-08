@@ -163,13 +163,14 @@ test('ERA-5b Chặng 1: Canonical 11-Era order, band widths [5,5,5,7,8,9,11,12,1
     assert.equal(ERA_CONFIG_TABLE[era].upgradeCap, expectedCumulativeCaps[idx]);
   });
 
-  // Implementation flags: Era 1-4 implemented, Era 5-11 unimplemented in ERA-5c-1
+  // Implementation flags: Era 1-5 implemented, Era 6-11 unimplemented in ERA-5c-2
   assert.equal(isEraImplemented('STONE_AGE'), true);
   assert.equal(isEraImplemented('BRONZE_AGE'), true);
   assert.equal(isEraImplemented('IRON_AGE'), true);
   assert.equal(isEraImplemented('CLASSICAL'), true);
-  for (const era of CIVILIZATION_ERAS.slice(4)) {
-    assert.equal(isEraImplemented(era), false, `${era} must stay unimplemented in ERA-5c-1`);
+  assert.equal(isEraImplemented('MEDIEVAL'), true);
+  for (const era of CIVILIZATION_ERAS.slice(5)) {
+    assert.equal(isEraImplemented(era), false, `${era} must stay unimplemented in ERA-5c-2`);
   }
 });
 
@@ -218,18 +219,18 @@ test('ERA-5b Chặng 1: Data-driven CoinBonus caps, O4 caps, and Era Advance fee
     minTotalFocusMinutes: 12480,
   });
 
-  // Iron -> Classical is now enabled; advancing from Classical to unimplemented Medieval remains blocked
-  assert.deepStrictEqual(getEraAdvanceRequirements('IRON_AGE'), {
-    ...ERA_ADVANCE_FEE_DATA.IRON_AGE!,
+  // Classical -> Medieval is now enabled; advancing from Medieval to unimplemented Renaissance remains blocked
+  assert.deepStrictEqual(getEraAdvanceRequirements('CLASSICAL'), {
+    ...ERA_ADVANCE_FEE_DATA.CLASSICAL!,
     minPlayerLevel: 1,
     minLandExpansions: 0,
     buildingRequirements: [],
     villagerRequirements: [],
   });
-  assert.equal(getEraAdvanceRequirements('CLASSICAL'), null);
-  const classicalCiv = { ...createInitialCivilizationState(), era: 'CLASSICAL' as const };
+  assert.equal(getEraAdvanceRequirements('MEDIEVAL'), null);
+  const medievalCiv = { ...createInitialCivilizationState(), era: 'MEDIEVAL' as const };
   assert.throws(
-    () => applyEraAdvance(classicalCiv, 'CLASSICAL', 'MEDIEVAL', 5500),
+    () => applyEraAdvance(medievalCiv, 'MEDIEVAL', 'RENAISSANCE', 9000),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 });
@@ -264,7 +265,7 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
     assert.deepStrictEqual(def.footprint, gb.footprint);
     assert.equal(def.baseCost, gb.baseCost);
     assert.equal(getEffectiveMaxLevel(def, 'IRON_AGE'), gb.maxLevel);
-    assert.equal(def.maxLevel, gb.maxLevel + (gb.id === 'line_council' ? 1 : 7));
+    assert.equal(def.maxLevel, gb.maxLevel + (gb.id === 'line_council' ? 2 : 15));
 
     for (const up of gb.upgrades) {
       assert.equal(calculateUpgradeCost(def, up.fromLevel), up.cost, `${gb.id} cost Lv.${up.fromLevel}`);

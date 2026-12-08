@@ -39,7 +39,9 @@ import {
 import {
   AnyVillagerRole,
   BRONZE_VILLAGER_ROLES,
+  CLASSICAL_VILLAGER_ROLES,
   IRON_VILLAGER_ROLES,
+  MEDIEVAL_VILLAGER_ROLES,
   VILLAGER_ROLES,
   VILLAGER_ROLES_BY_ERA,
   VillagerRole,
@@ -566,7 +568,9 @@ export function applyDevRecruitFree(
       ? 'bv_dev'
       : targetEra === 'IRON_AGE'
       ? 'iv_dev'
-      : 'cv_dev';
+      : targetEra === 'CLASSICAL'
+      ? 'cv_dev'
+      : 'mv_dev';
   const idSet = new Set(allVillagers.map((v) => v.id));
   let seq = eraVillagers.length + 1;
   let vId = `${idPrefix}_${nowMs}_${seq}`;
@@ -644,7 +648,7 @@ export function applyDevMeetEraRequirements(params: {
   civ: CivilizationState;
   economy: PlayerEconomy;
   dailyStats: Record<string, DailyStatRecord>;
-  targetEra?: 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL';
+  targetEra?: 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL' | 'MEDIEVAL';
   nowMs?: number;
 }): {
   civ: CivilizationState;
@@ -654,7 +658,9 @@ export function applyDevMeetEraRequirements(params: {
   const nowMs = params.nowMs ?? Date.now();
   const targetEra = params.targetEra ?? 'BRONZE_AGE';
   const stayEra: CivilizationEra =
-    targetEra === 'CLASSICAL'
+    targetEra === 'MEDIEVAL'
+      ? 'CLASSICAL'
+      : targetEra === 'CLASSICAL'
       ? 'IRON_AGE'
       : targetEra === 'IRON_AGE'
       ? 'BRONZE_AGE'
@@ -1836,6 +1842,195 @@ export function buildDevPresetState(
     const totalXP = getMinimumXpForLevel(42);
     return {
       economy: { focusCoins: 18000, totalXP, level: calculatePlayerLevel(totalXP) },
+      civ: finalized,
+      questState: createInitialQuestState(safeNow),
+      dailyStats,
+    };
+  }
+
+  if (presetId === 'medieval_ready') {
+    const dailyStats = buildDailyStatsSeries(safeNow, 48, (offset) =>
+      offset === 0 ? 150 : 120 + (Math.abs(offset) % 4) * 15
+    );
+    let baseCiv: CivilizationState = {
+      ...createInitialCivilizationState(),
+      era: 'CLASSICAL',
+      founderRole: 'crafter',
+      founderRetired: true,
+      founderLifecycle: {
+        recruitedAtFocusMinutes: 0,
+        graceStartedAtFocusMinutes: 480,
+        retiresAtFocusMinutes: 900,
+      },
+      recruitedHistory: {
+        STONE_AGE: 4,
+        BRONZE_AGE: 3,
+        IRON_AGE: 3,
+        CLASSICAL: 3,
+        MEDIEVAL: 0,
+      },
+      eraAdvancedAtMinutes: { BRONZE_AGE: 480, IRON_AGE: 2100, CLASSICAL: 3600 },
+    };
+    baseCiv = applyDevUnlockLand(baseCiv, 14, safeNow);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_dwelling', safeNow);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_hearth', safeNow + 1);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_wisdom', safeNow + 2);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_provisions', safeNow + 3);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_workshop', safeNow + 4);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_aqueduct', safeNow + 5);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_guildhouse', safeNow + 6);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_amphitheater', safeNow + 7);
+    baseCiv = applyDevPlaceFreeBuilding(baseCiv, 'line_academy', safeNow + 8);
+    baseCiv = {
+      ...baseCiv,
+      buildings: baseCiv.buildings.map((b) =>
+        b.definitionId === 'line_dwelling' ? { ...b, level: 22 } : b
+      ),
+    };
+    for (let i = 0; i < CLASSICAL_VILLAGER_ROLES.length; i += 1) {
+      baseCiv = applyDevRecruitFree(baseCiv, CLASSICAL_VILLAGER_ROLES[i], safeNow + 10 + i);
+    }
+    const eraResult = applyDevMeetEraRequirements({
+      civ: baseCiv,
+      economy: {
+        focusCoins: 28000,
+        totalXP: getMinimumXpForLevel(52),
+        level: 52,
+      },
+      dailyStats,
+      targetEra: 'MEDIEVAL',
+      nowMs: safeNow,
+    });
+    const questState = applyDevCompleteAllQuests(createInitialQuestState(safeNow), safeNow);
+    return {
+      economy: eraResult.economy,
+      civ: eraResult.civ,
+      questState,
+      dailyStats: eraResult.dailyStats,
+    };
+  }
+
+  if (presetId === 'medieval_started') {
+    const dailyStats = buildDailyStatsSeries(safeNow, 56, (offset) =>
+      offset === 0 ? 150 : 105 + (Math.abs(offset) % 5) * 20
+    );
+    const lifetimeFocusMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
+    const medievalGraceAnchor = Math.max(0, lifetimeFocusMinutes - 180);
+
+    let civ: CivilizationState = {
+      ...createInitialCivilizationState(),
+      era: 'CLASSICAL',
+      founderRole: 'crafter',
+      founderRetired: true,
+      founderLifecycle: {
+        recruitedAtFocusMinutes: 0,
+        graceStartedAtFocusMinutes: 480,
+        retiresAtFocusMinutes: 900,
+      },
+      eraAdvancedAtMinutes: { BRONZE_AGE: 480, IRON_AGE: 2100, CLASSICAL: 3600 },
+    };
+    civ = applyDevUnlockLand(civ, 16, safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_dwelling', safeNow);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_hearth', safeNow + 10);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_wisdom', safeNow + 11);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 12);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_provisions', safeNow + 13);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_survey', safeNow + 15);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_council', safeNow + 16);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_workshop', safeNow + 17);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_aqueduct', safeNow + 18);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_guildhouse', safeNow + 19);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_amphitheater', safeNow + 20);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_academy', safeNow + 21);
+
+    civ = {
+      ...civ,
+      buildings: civ.buildings.map((b) =>
+        b.definitionId === 'line_dwelling' ? { ...b, level: 22 } : b
+      ),
+    };
+
+    for (let i = 0; i < CLASSICAL_VILLAGER_ROLES.length; i += 1) {
+      civ = applyDevRecruitFree(civ, CLASSICAL_VILLAGER_ROLES[i], safeNow + 25 + i);
+    }
+
+    // Advance cleanly into MEDIEVAL so Classical cohort sits in Elder Quarters (grace window active)
+    civ = assignStaggeredGraceOnEraAdvance(
+      { ...civ, era: 'MEDIEVAL' },
+      'MEDIEVAL',
+      medievalGraceAnchor
+    );
+
+    civ = applyDevPlaceFreeBuilding(civ, 'line_windmill', safeNow + 32);
+    civ = applyDevPlaceFreeBuilding(civ, 'line_keep', safeNow + 33);
+
+    const gridMap = GridMap.fromSnapshot(civ.grid);
+    const upgradedBuildings = civ.buildings.map((b) => {
+      if (b.definitionId === 'line_dwelling') {
+        return { ...b, level: 25 };
+      }
+      if (b.definitionId === 'line_provisions' || b.definitionId === 'line_wisdom') {
+        return { ...b, level: 24 };
+      }
+      if (b.definitionId === 'line_hearth') {
+        return { ...b, level: 23 };
+      }
+      if (b.definitionId === 'line_workshop') {
+        return { ...b, level: 18 };
+      }
+      if (b.definitionId === 'line_aqueduct') {
+        return { ...b, level: 12 };
+      }
+      if (b.definitionId === 'line_amphitheater' || b.definitionId === 'line_academy') {
+        return { ...b, level: 9 };
+      }
+      if (b.definitionId === 'line_windmill' || b.definitionId === 'line_keep') {
+        return { ...b, level: 2 };
+      }
+      return { ...b };
+    });
+
+    const medievalVillagers: Villager[] = MEDIEVAL_VILLAGER_ROLES.map((role, idx) => ({
+      id: `mv_dev_${role}_${safeNow}`,
+      era: 'MEDIEVAL',
+      role,
+      recruitedAt: safeNow + 40 + idx,
+      recruitedAtFocusMinutes: medievalGraceAnchor + (idx + 1) * 30,
+    }));
+
+    const withMedieval: CivilizationState = {
+      ...civ,
+      era: 'MEDIEVAL',
+      villagers: [...(civ.villagers ?? []), ...medievalVillagers],
+      recruitedHistory: {
+        STONE_AGE: 4,
+        BRONZE_AGE: 3,
+        IRON_AGE: 3,
+        CLASSICAL: CLASSICAL_VILLAGER_ROLES.length,
+        MEDIEVAL: medievalVillagers.length,
+      },
+      eraAdvancedAtMinutes: {
+        ...(civ.eraAdvancedAtMinutes ?? {}),
+        BRONZE_AGE: 480,
+        IRON_AGE: 2100,
+        CLASSICAL: 3600,
+        MEDIEVAL: medievalGraceAnchor,
+      },
+    };
+
+    const finalized = finalizeBuildingsAndJobs(
+      withMedieval,
+      gridMap,
+      upgradedBuildings,
+      [],
+      withMedieval.villagers ?? [],
+      withMedieval.founderRole,
+      safeNow
+    );
+
+    const totalXP = getMinimumXpForLevel(56);
+    return {
+      economy: { focusCoins: 32000, totalXP, level: calculatePlayerLevel(totalXP) },
       civ: finalized,
       questState: createInitialQuestState(safeNow),
       dailyStats,

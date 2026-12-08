@@ -5,7 +5,7 @@
     "eraAdvanceEnabled": false
   },
   "unifiedModel": {
-    "buildingLinesCount": 12,
+    "buildingLinesCount": 14,
     "totalMaxBuildings": 21,
     "totalMaxBuildingCells": 96,
     "placeGrossCoins": 926,
@@ -186,6 +186,38 @@
       "classicalGuildCoinBonus": 0.15
     }
   },
+  "medieval": {
+    "buildingTypesCount": 2,
+    "maxCumulativeBuildings": 27,
+    "maxCumulativeBuildingCells": 131,
+    "coinBonusCapRate": 6.25,
+    "entryFloor": 1,
+    "upgradeCap": 30,
+    "dwellingSlotsRange": "23..30",
+    "dwellingMedievalSlotsSchedule": [2, 2, 1, 1, 1, 1, 1, 1],
+    "dwellingMedievalMaxSlots": 10,
+    "advanceRequirementsFromClassical": {
+      "feeCoins": 24500,
+      "minTotalFocusMinutes": 5100
+    },
+    "villagerRecruitment": {
+      "baseCost": 180,
+      "costRatio": 1.12,
+      "maxPaidVillagers": 10,
+      "maxPerRole": 4,
+      "costs_n0to9": [180, 202, 226, 253, 283, 317, 355, 398, 446, 499],
+      "total_n0to9": 3159
+    },
+    "villagerBuffs": {
+      "knightCoinBonusRate": 0.05,
+      "knightCoinBonusCap": 0.2,
+      "scribeBuildDiscountRate": 0.05,
+      "scribeBuildDiscountCap": 0.2,
+      "masterCarpenterUpgradeTimeDiscountRate": 0.05,
+      "masterCarpenterUpgradeTimeDiscountCap": 0.2,
+      "medievalGuildCoinBonus": 0.15
+    }
+  },
   "era4aProposed": {
     "status": "IMPLEMENTED_IN_ERA4B",
     "gracePolicy": {
@@ -236,7 +268,7 @@
     }
   },
   "era5aProposed": {
-    "status": "CLASSICAL_IMPLEMENTED_IN_ERA5C1",
+    "status": "MEDIEVAL_IMPLEMENTED_IN_ERA5C2",
     "canonical11ErasOrder": [
       "STONE_AGE",
       "BRONZE_AGE",

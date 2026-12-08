@@ -72,6 +72,7 @@ export const STONE_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freez
       { tier: 3, threshold: 14, availableFrom: 'STONE_AGE' },
       { tier: 4, threshold: 30, availableFrom: 'STONE_AGE' },
       { tier: 5, threshold: 60, availableFrom: 'STONE_AGE' },
+      { tier: 6, threshold: 100, availableFrom: 'MEDIEVAL' },
     ],
   },
   {
@@ -309,10 +310,36 @@ export const CLASSICAL_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.f
   },
 ]);
 
+export const MEDIEVAL_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
+  {
+    id: 'medieval_guild_lord',
+    category: 'civilization',
+    order: 21,
+    titleKey: 'awards.items.medieval_guild_lord.title',
+    descriptionKey: 'awards.items.medieval_guild_lord.desc',
+    icon: { kind: 'tile', pack: 'tiny-dungeon', tileIndex: 97 },
+    unit: 'boolean',
+    availableFrom: 'MEDIEVAL',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'MEDIEVAL' }],
+  },
+  {
+    id: 'medieval_citadel',
+    category: 'civilization',
+    order: 22,
+    titleKey: 'awards.items.medieval_citadel.title',
+    descriptionKey: 'awards.items.medieval_citadel.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 116 },
+    unit: 'boolean',
+    availableFrom: 'MEDIEVAL',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'MEDIEVAL' }],
+  },
+]);
+
 export const ALL_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
   ...STONE_AGE_AWARDS_CATALOG,
   ...IRON_AGE_AWARDS_CATALOG,
   ...CLASSICAL_AGE_AWARDS_CATALOG,
+  ...MEDIEVAL_AGE_AWARDS_CATALOG,
 ]);
 
 export function getAwardDefinition(

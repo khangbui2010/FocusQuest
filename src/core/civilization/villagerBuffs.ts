@@ -10,6 +10,7 @@ import {
   isBronzeVillagerRole,
   isClassicalVillagerRole,
   isIronVillagerRole,
+  isMedievalVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import {
@@ -35,6 +36,13 @@ import {
   IRON_VILLAGER_GUILD_COIN_BONUS,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_RATE,
+  MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
+  MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
+  MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE,
+  MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
+  MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -84,6 +92,26 @@ export interface ClassicalVillagerBuffSummary {
   readonly oratorAtCap: boolean;
   readonly legionAllJobTimeDiscountRate: number;
   readonly legionAtCap: boolean;
+}
+
+export interface MedievalVillagerRoleCounts {
+  readonly knight: number;
+  readonly scribe: number;
+  readonly master_carpenter: number;
+  readonly total: number;
+}
+
+export interface MedievalVillagerBuffSummary {
+  readonly medievalCounts: MedievalVillagerRoleCounts;
+  readonly knightCoinBonus: number;
+  readonly knightAtCap: boolean;
+  readonly hasMedievalGuild: boolean;
+  readonly medievalGuildCoinBonus: number;
+  readonly totalCoinBonus: number;
+  readonly scribeBuildDiscountRate: number;
+  readonly scribeAtCap: boolean;
+  readonly masterCarpenterUpgradeTimeDiscountRate: number;
+  readonly masterCarpenterAtCap: boolean;
 }
 
 export interface VillagerBuffSummary {
@@ -264,6 +292,38 @@ export function getClassicalVillagerRoleCounts(
 }
 
 /**
+ * Counts valid Medieval Era villagers by role from unified `villagers[]`.
+ */
+export function getMedievalVillagerRoleCounts(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): MedievalVillagerRoleCounts {
+  let knight = 0;
+  let scribe = 0;
+  let master_carpenter = 0;
+
+  if (Array.isArray(villagers)) {
+    for (const v of villagers) {
+      if (!v || typeof v !== 'object') continue;
+      if (resolveVillagerEra(v) !== 'MEDIEVAL' || !isMedievalVillagerRole(v.role)) continue;
+      if (v.role === 'knight') {
+        knight += 1;
+      } else if (v.role === 'scribe') {
+        scribe += 1;
+      } else if (v.role === 'master_carpenter') {
+        master_carpenter += 1;
+      }
+    }
+  }
+
+  return {
+    knight,
+    scribe,
+    master_carpenter,
+    total: knight + scribe + master_carpenter,
+  };
+}
+
+/**
  * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker.
  */
 export function hasCompleteTribeSynergy(
@@ -306,6 +366,20 @@ export function hasClassicalGuildSynergy(
     classicalCounts.philosopher >= 1 &&
     classicalCounts.orator >= 1 &&
     classicalCounts.legion_engineer >= 1
+  );
+}
+
+/**
+ * Checks whether the settlement has at least 1 knight, 1 scribe, and 1 master_carpenter.
+ */
+export function hasMedievalGuildSynergy(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): boolean {
+  const medievalCounts = getMedievalVillagerRoleCounts(villagers);
+  return (
+    medievalCounts.knight >= 1 &&
+    medievalCounts.scribe >= 1 &&
+    medievalCounts.master_carpenter >= 1
   );
 }
 
@@ -453,6 +527,51 @@ export function getClassicalVillagerBuffSummary(
 }
 
 /**
+ * Computes Medieval Era villager buffs & Guild (+15%) cleanly without altering VillagerBuffSummary keys.
+ * NOTE: master_carpenter reduces ONLY upgrade job duration (UPGRADE_TIME_REDUCTION), NEVER build or expand time.
+ */
+export function getMedievalVillagerBuffSummary(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): MedievalVillagerBuffSummary {
+  const medievalCounts = getMedievalVillagerRoleCounts(villagers);
+  const knightCoinBonus = Math.min(
+    MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
+    roundRate(medievalCounts.knight * MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE)
+  );
+  const hasMedievalGuild =
+    medievalCounts.knight >= 1 &&
+    medievalCounts.scribe >= 1 &&
+    medievalCounts.master_carpenter >= 1;
+  const medievalGuildCoinBonus = hasMedievalGuild ? MEDIEVAL_VILLAGER_GUILD_COIN_BONUS : 0;
+  const scribeBuildDiscountRate = Math.min(
+    MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
+    roundRate(medievalCounts.scribe * MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE)
+  );
+  const masterCarpenterUpgradeTimeDiscountRate = Math.min(
+    MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP,
+    roundRate(
+      medievalCounts.master_carpenter *
+        MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE
+    )
+  );
+
+  return {
+    medievalCounts,
+    knightCoinBonus,
+    knightAtCap: knightCoinBonus >= MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
+    hasMedievalGuild,
+    medievalGuildCoinBonus,
+    totalCoinBonus: roundRate(knightCoinBonus + medievalGuildCoinBonus),
+    scribeBuildDiscountRate,
+    scribeAtCap: scribeBuildDiscountRate >= MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
+    masterCarpenterUpgradeTimeDiscountRate,
+    masterCarpenterAtCap:
+      masterCarpenterUpgradeTimeDiscountRate >=
+      MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP,
+  };
+}
+
+/**
  * Extracts additive CoinBonus descriptors from unified `villagers[]` (+ optional Founder).
  */
 export function extractVillagerCoinBonuses(
@@ -462,6 +581,7 @@ export function extractVillagerCoinBonuses(
 ): readonly CoinBonus[] {
   const summary = getVillagerBuffSummary(villagers, founderRole, founderRetired);
   const classicalSummary = getClassicalVillagerBuffSummary(villagers);
+  const medievalSummary = getMedievalVillagerBuffSummary(villagers);
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {
@@ -525,6 +645,22 @@ export function extractVillagerCoinBonuses(
       id: 'villager:classicalGuild',
       source: 'OTHER',
       rate: classicalSummary.classicalGuildCoinBonus,
+    });
+  }
+
+  if (medievalSummary.knightCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:knight',
+      source: 'OTHER',
+      rate: medievalSummary.knightCoinBonus,
+    });
+  }
+
+  if (medievalSummary.medievalGuildCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:medievalGuild',
+      source: 'OTHER',
+      rate: medievalSummary.medievalGuildCoinBonus,
     });
   }
 

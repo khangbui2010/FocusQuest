@@ -404,7 +404,12 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         )}
 
         {effectiveTab === 'stats' && (
-          <StatsView todayStats={todayStats} buildings={civBuildings} jobs={civState?.jobs} />
+          <StatsView
+            todayStats={todayStats}
+            buildings={civBuildings}
+            jobs={civState?.jobs}
+            civilizationState={civState}
+          />
         )}
       </main>
 
