@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.1 — CHU KỲ NGÀY ĐÊM & NGUỒN SÁNG)
+# TEST INVENTORY — FOCUS QUEST (P7.5 — NÂNG NHIỀU CẤP +N & GỢI Ý HIỆU QUẢ THU NHẬP)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`153`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại (`P8.1`):** **`153`** tệp | **`911`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`915`** ca kiểm thử thực thi (`915 PASS / 0 FAIL`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`158`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại (`P7.5`):** **`158`** tệp | **`929`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`933`** ca kiểm thử thực thi (`933 PASS / 0 FAIL`).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `36` | `248` | `252` | `+4` | `252 / 252 PASS` |
-| `__tests__/core/` | `48` | `333` | `333` | `0` | `333 / 333 PASS` |
+| `__tests__/background/` | `37` | `250` | `254` | `+4` | `254 / 254 PASS` |
+| `__tests__/core/` | `50` | `341` | `341` | `0` | `341 / 341 PASS` |
 | `__tests__/storage/` | `15` | `46` | `46` | `0` | `46 / 46 PASS` |
 | `__tests__/integration/` | `2` | `6` | `6` | `0` | `6 / 6 PASS` |
-| `__tests__/ui/` | `52` | `278` | `278` | `0` | `278 / 278 PASS` |
-| **Tổng toàn repo** | **`153`** | **`911`** | **`915`** | **`+4`** | **`915 / 915 PASS`** |
+| `__tests__/ui/` | `54` | `286` | `286` | `0` | `286 / 286 PASS` |
+| **Tổng toàn repo** | **`158`** | **`929`** | **`933`** | **`+4`** | **`933 / 933 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -41,7 +41,9 @@
 | **ERA-4b** | `145` | `877` | `881` | `881` | Thêm `eraLifecycleCoordinator4b` (`1`), `eraLifecycle4b` (`3`), `v9Migration` (`2`), `era4bUi` (`4`) + `+1` trong `errorCodesAndTranslator` → `877` tĩnh / `881` runtime |
 | **ERA-5b** | `147` | `886` | `890` | `890` | Thêm `era5bMultiEraFramework` (`6`), `v10Migration` (`3`) → `886` tĩnh / `890` runtime |
 | **ERA-5c-1** | `149` | `896` | `900` | `900` | Thêm `classicalEra5c1` (`5`), `classicalEra5c1Ui` (`5`) → `896` tĩnh / `900` runtime |
-| **P8.1 (Hiện tại)** | **`153`** | **`911`** | **`915`** | **`915`** | Thêm `dayNightCycle` (`5`), `buildingLights` (`2`), `skyClockTracker` (`4`), `dayNightUi` (`4`) → `911` tĩnh / `915` runtime |
+| **P8.1** | `153` | `911` | `915` | `915` | Thêm `dayNightCycle` (`5`), `buildingLights` (`2`), `skyClockTracker` (`4`), `dayNightUi` (`4`) → `911` tĩnh / `915` runtime |
+| **P7.4 (ERA-5c-2)** | `155` | `921` | `925` | `925` | Thêm `medievalEra5c2` (`5`), `medievalEra5c2Ui` (`5`) → `921` tĩnh / `925` runtime |
+| **P7.5 (Hiện tại)** | **`158`** | **`929`** | **`933`** | **`933`** | Thêm `upgradeBuildingToLevel` (`2`), `multiLevelUpgrade` (`3`), `multiLevelUpgradeUi` (`3`) → `929` tĩnh / `933` runtime |
 
 ---
 

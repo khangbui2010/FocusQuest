@@ -223,6 +223,12 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
             <p className="text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed font-medium bg-amber-50/60 dark:bg-amber-950/30 p-2 rounded-lg border border-amber-200/60 dark:border-amber-900/40">
               ⚡ <strong>{t('help.capLead')}</strong> {t('help.capBody')}
             </p>
+            <p
+              data-testid="help-casual-efficiency-tip"
+              className="text-[11px] text-indigo-700 dark:text-indigo-300 leading-relaxed bg-indigo-50/60 dark:bg-indigo-950/30 p-2 rounded-lg border border-indigo-200/60 dark:border-indigo-900/40"
+            >
+              {t('help.casualEfficiencyTip')}
+            </p>
           </section>
 
           {/* Section 4: Civilization CoinBonus & Zero Passive Income */}

@@ -33,6 +33,7 @@ import {
   placeBuildingClient,
   removeBuildingClient,
   upgradeBuildingClient,
+  upgradeBuildingToLevelClient,
   expandLandClient,
   recruitVillagerClient,
   cancelConstructionJobClient,
@@ -144,6 +145,10 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
   const [upgradeModalError, setUpgradeModalError] = useState<UiErrorPayload | null>(null);
   const [upgradeSuccessLevel, setUpgradeSuccessLevel] = useState<number | null>(null);
+  const [upgradeSuccessRange, setUpgradeSuccessRange] = useState<{
+    readonly fromLevel: number;
+    readonly targetLevel: number;
+  } | null>(null);
   const [recruitModalError, setRecruitModalError] = useState<UiErrorPayload | null>(null);
   const [recruitSuccessRole, setRecruitSuccessRole] = useState<AnyVillagerRole | null>(null);
   const [founderModalError, setFounderModalError] = useState<UiErrorPayload | null>(null);
@@ -921,6 +926,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     setErrorMsg(null);
     setUpgradeModalError(null);
     setUpgradeSuccessLevel(null);
+    setUpgradeSuccessRange(null);
     try {
       const res = await upgradeBuildingClient({ buildingId, expectedLevel });
       if (!isMountedRef.current) return;
@@ -929,6 +935,57 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         setEconomy(res.data.economy);
         setInspectedBuilding(res.data.building);
         setUpgradeSuccessLevel(res.data.newLevel);
+        setUpgradeSuccessRange({
+          fromLevel: expectedLevel,
+          targetLevel: res.data.newLevel,
+        });
+        await Promise.all([refreshEraAdvanceStatus(), onStateMutated?.()]);
+      } else {
+        setUpgradeModalError({
+          message: res.error || 'Could not upgrade building.',
+          code: res.errorCode ?? 'CIV_UPGRADE_REQUEST_FAILED',
+          params: res.errorParams,
+        });
+      }
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      setUpgradeModalError(
+        toUiErrorPayload(err, 'CIV_UPGRADE_REQUEST_FAILED', 'Upgrade request failed.')
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
+    }
+  };
+
+  const handleUpgradeBuildingToLevel = async (
+    buildingId: string,
+    expectedLevel: number,
+    targetLevel: number
+  ) => {
+    if (isSubmitting || isExpansionFlowActive(flowStateRef.current)) return;
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    setUpgradeModalError(null);
+    setUpgradeSuccessLevel(null);
+    setUpgradeSuccessRange(null);
+    try {
+      const res = await upgradeBuildingToLevelClient({
+        buildingId,
+        expectedLevel,
+        targetLevel,
+      });
+      if (!isMountedRef.current) return;
+      if (res.success && res.data) {
+        setCivState(res.data.civilizationState);
+        setEconomy(res.data.economy);
+        setInspectedBuilding(res.data.building);
+        setUpgradeSuccessLevel(res.data.targetLevel);
+        setUpgradeSuccessRange({
+          fromLevel: res.data.fromLevel,
+          targetLevel: res.data.targetLevel,
+        });
         await Promise.all([refreshEraAdvanceStatus(), onStateMutated?.()]);
       } else {
         setUpgradeModalError({
@@ -1378,11 +1435,13 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           setInspectedBuilding(null);
           setUpgradeModalError(null);
           setUpgradeSuccessLevel(null);
+          setUpgradeSuccessRange(null);
           setRecruitModalError(null);
           setRecruitSuccessRole(null);
         }}
         onRemove={handleRemoveBuilding}
         onUpgrade={handleUpgradeBuilding}
+        onUpgradeToLevel={handleUpgradeBuildingToLevel}
         onRecruitVillager={handleRecruitVillager}
         onCancelJob={handleCancelJob}
         jobs={projectedCivState?.jobs ?? civState?.jobs ?? []}
@@ -1397,6 +1456,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         currentEra={civState?.era ?? 'STONE_AGE'}
         upgradeError={upgradeModalError}
         upgradeSuccessLevel={upgradeSuccessLevel}
+        upgradeSuccessRange={upgradeSuccessRange}
         recruitError={recruitModalError}
         recruitSuccessRole={recruitSuccessRole}
         isSubmitting={isSubmitting}

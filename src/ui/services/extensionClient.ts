@@ -6,6 +6,7 @@ import {
   PlaceBuildingPayload,
   RemoveBuildingPayload,
   UpgradeBuildingPayload,
+  UpgradeBuildingToLevelPayload,
   ExpandLandPayload,
   RecruitVillagerPayload,
   CancelConstructionJobPayload,
@@ -14,6 +15,7 @@ import {
   PlaceBuildingResponseData,
   RemoveBuildingResponseData,
   UpgradeBuildingResponseData,
+  UpgradeBuildingToLevelResponseData,
   ExpandLandResponseData,
   RecruitVillagerResponseData,
   CancelConstructionJobResponseData,
@@ -104,6 +106,7 @@ import {
   evaluateBuildingUnlockRequirements,
   evaluateBuildingUpgrade,
 } from '../../core/civilization/buildingUpgrade.ts';
+import { evaluateMultiLevelUpgradePlan } from '../../core/civilization/multiLevelUpgrade.ts';
 import {
   LEGACY_DWELLING_IDS_BY_ERA,
   VILLAGE_CAVE_DEFINITION_ID,
@@ -2663,6 +2666,225 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       };
     }
 
+    case 'UPGRADE_BUILDING_TO_LEVEL': {
+      const payload = (message as { payload: UpgradeBuildingToLevelPayload }).payload;
+      if (
+        !payload ||
+        typeof payload !== 'object' ||
+        typeof payload.buildingId !== 'string' ||
+        !payload.buildingId.trim() ||
+        typeof payload.expectedLevel !== 'number' ||
+        !Number.isInteger(payload.expectedLevel) ||
+        payload.expectedLevel < 1 ||
+        typeof payload.targetLevel !== 'number' ||
+        !Number.isInteger(payload.targetLevel) ||
+        payload.targetLevel <= payload.expectedLevel
+      ) {
+        return {
+          success: false,
+          error:
+            'UPGRADE_BUILDING_TO_LEVEL requires valid buildingId, expectedLevel, and targetLevel > expectedLevel.',
+          errorCode: 'CIV_INVALID_UPGRADE_PAYLOAD',
+        };
+      }
+
+      const instance = mockCivilizationState.buildings.find((b) => b.id === payload.buildingId);
+      if (!instance) {
+        return {
+          success: false,
+          error: `Building "${payload.buildingId}" not found.`,
+          errorCode: 'BUILDING_NOT_FOUND',
+          errorParams: { buildingId: payload.buildingId },
+        };
+      }
+
+      const definition = getBuildingDefinition(instance.definitionId);
+      if (!definition) {
+        return {
+          success: false,
+          error: `Building "${payload.buildingId}" not found.`,
+          errorCode: 'BUILDING_NOT_FOUND',
+          errorParams: { buildingId: payload.buildingId },
+        };
+      }
+
+      const playerLevel = Math.min(
+        mockState.economy.level ?? calculatePlayerLevel(mockState.economy.totalXP),
+        calculatePlayerLevel(mockState.economy.totalXP)
+      );
+
+      const existingJobs = mockCivilizationState.jobs ?? [];
+      const totalCrew = getTotalVillagerCount(
+        mockCivilizationState.villagers,
+        mockCivilizationState.founderRole,
+        mockCivilizationState.founderRetired
+      );
+      const upgradeEffectSummary = getCivilizationEffectSummary(mockCivilizationState);
+
+      const plan = evaluateMultiLevelUpgradePlan({
+        instance,
+        definition,
+        civilization: mockCivilizationState,
+        currentEra: mockCivilizationState.era,
+        playerLevel,
+        playerCoins: mockState.economy.focusCoins,
+        expectedLevel: payload.expectedLevel,
+        targetLevel: payload.targetLevel,
+        effectSummary: upgradeEffectSummary,
+        jobs: existingJobs,
+        totalVillagers: totalCrew,
+      });
+
+      if (!plan.validContext) {
+        switch (plan.contextFailureReason) {
+          case 'BUILDING_UNDER_CONSTRUCTION':
+            return {
+              success: false,
+              error: 'This building is still under construction and cannot be upgraded yet.',
+              errorCode: 'CIV_BUILDING_UNDER_CONSTRUCTION',
+              errorParams: { buildingId: instance.id, buildingName: definition.name },
+            };
+          case 'LEVEL_MISMATCH':
+            return {
+              success: false,
+              error: `Building level changed concurrently (expected Lv. ${payload.expectedLevel}, current Lv. ${plan.fromLevel}). Please try again.`,
+              errorCode: 'BUILDING_LEVEL_MISMATCH',
+              errorParams: {
+                buildingId: instance.id,
+                expectedLevel: payload.expectedLevel,
+                currentLevel: plan.fromLevel,
+              },
+            };
+          case 'NON_UPGRADEABLE_CATEGORY':
+            return {
+              success: false,
+              error: `Building "${definition.name}" keeps its fixed effect and cannot be upgraded.`,
+              errorCode: 'CIV_UPGRADE_NOT_SUPPORTED',
+              errorParams: { buildingName: definition.name },
+            };
+          case 'BUILDING_MAX_LEVEL':
+            return {
+              success: false,
+              error: `Building "${definition.name}" is already at max level (Lv. ${plan.effectiveMaxLevel}).`,
+              errorCode: 'BUILDING_MAX_LEVEL',
+              errorParams: { buildingName: definition.name, maxLevel: plan.effectiveMaxLevel },
+            };
+          case 'ERA_LOCKED':
+            return {
+              success: false,
+              error: `Upgrading "${definition.name}" requires Era ${definition.era}.`,
+              errorCode: 'CIV_UPGRADE_ERA_LOCKED',
+              errorParams: { buildingName: definition.name, requiredEra: definition.era },
+            };
+          default:
+            return {
+              success: false,
+              error: `Building "${payload.buildingId}" not found.`,
+              errorCode: 'BUILDING_NOT_FOUND',
+              errorParams: { buildingId: payload.buildingId },
+            };
+        }
+      }
+
+      if (payload.targetLevel > plan.effectiveMaxLevel) {
+        return {
+          success: false,
+          error: `Target Lv.${payload.targetLevel} for "${definition.name}" exceeds the current Era cap (Lv.${plan.effectiveMaxLevel}).`,
+          errorCode: 'CIV_UPGRADE_TARGET_EXCEEDS_MAX',
+          errorParams: {
+            buildingName: definition.name,
+            targetLevel: payload.targetLevel,
+            maxLevel: plan.effectiveMaxLevel,
+          },
+        };
+      }
+
+      if (!plan.canUpgrade) {
+        if (plan.failureReason === 'PLAYER_LEVEL_REQUIRED') {
+          const failingStep =
+            plan.selectedSteps.find((s) => !s.playerLevelMet) ??
+            plan.selectedSteps[plan.selectedSteps.length - 1];
+          const reqLevel = failingStep?.requiredPlayerLevel ?? plan.maxRequiredPlayerLevel;
+          return {
+            success: false,
+            error: `Upgrading "${definition.name}" requires Player Level ${reqLevel} (current: Lv. ${playerLevel}).`,
+            errorCode: 'UPGRADE_PLAYER_LEVEL_REQUIRED',
+            errorParams: {
+              buildingName: definition.name,
+              requiredLevel: reqLevel,
+              currentLevel: playerLevel,
+            },
+          };
+        }
+        if (plan.failureReason === 'NOT_ENOUGH_VILLAGERS') {
+          const failingCrewStep =
+            plan.selectedSteps.find((s) => !s.villagersMet) ??
+            plan.selectedSteps[plan.selectedSteps.length - 1];
+          const reqCrew = failingCrewStep?.crewRequired ?? plan.maxCrewRequired;
+          return {
+            success: false,
+            error: `Requires at least ${reqCrew} villagers for this job (currently ${totalCrew}).`,
+            errorCode: 'CIV_NOT_ENOUGH_VILLAGERS',
+            errorParams: { requiredCrew: reqCrew, totalVillagers: totalCrew },
+          };
+        }
+        return {
+          success: false,
+          error: `Insufficient coins: building "${definition.name}" costs ${plan.totalCost} Coins (current balance: ${mockState.economy.focusCoins})`,
+          errorCode: 'CIV_INSUFFICIENT_BUILDING_COINS',
+          errorParams: {
+            buildingName: definition.name,
+            cost: plan.totalCost,
+            balance: mockState.economy.focusCoins,
+          },
+        };
+      }
+
+      const batchNonce = Math.random().toString(36).slice(2, 6);
+      const createdRawJobs: ConstructionJob[] = plan.selectedSteps.map((step, idx) => ({
+        id: `job_${now}_${batchNonce}_${idx}_${step.targetLevel}`,
+        kind: 'upgrade',
+        status: 'PENDING',
+        definitionId: definition.id,
+        buildingId: instance.id,
+        targetLevel: step.targetLevel,
+        crewRequired: step.crewRequired,
+        totalSeconds: step.durationSeconds,
+        remainingSeconds: step.durationSeconds,
+        paidCoins: step.cost,
+        createdAt: now,
+      }));
+      const nextJobs = assignJobsFifo(
+        [...existingJobs, ...createdRawJobs],
+        totalCrew,
+        upgradeEffectSummary.maxActiveJobs
+      ).jobs;
+      const createdIdSet = new Set(createdRawJobs.map((j) => j.id));
+      const finalCreatedJobs = nextJobs.filter((j) => createdIdSet.has(j.id));
+
+      mockState.economy.focusCoins -= plan.totalCost;
+      mockCivilizationState = {
+        ...mockCivilizationState,
+        jobs: nextJobs,
+        lastUpdated: now,
+      };
+
+      const resData: UpgradeBuildingToLevelResponseData = {
+        civilizationState: mockCivilizationState,
+        economy: { ...mockState.economy },
+        building: instance,
+        fromLevel: plan.fromLevel,
+        targetLevel: plan.selectedTargetLevel,
+        totalCost: plan.totalCost,
+        createdJobs: finalCreatedJobs,
+      };
+
+      return {
+        success: true,
+        data: resData as unknown as T,
+      };
+    }
+
     case 'EXPAND_LAND': {
       const payload = (message as { payload: ExpandLandPayload }).payload;
       if (!payload || typeof payload !== 'object') {
@@ -3801,6 +4023,18 @@ export async function upgradeBuildingClient(
 ): Promise<MessageResponse<UpgradeBuildingResponseData>> {
   return sendExtensionMessage<UpgradeBuildingResponseData>({
     action: 'UPGRADE_BUILDING',
+    payload,
+  });
+}
+
+/**
+ * Typed client helper: upgrade an existing building through multiple levels (+N) atomically.
+ */
+export async function upgradeBuildingToLevelClient(
+  payload: UpgradeBuildingToLevelPayload
+): Promise<MessageResponse<UpgradeBuildingToLevelResponseData>> {
+  return sendExtensionMessage<UpgradeBuildingToLevelResponseData>({
+    action: 'UPGRADE_BUILDING_TO_LEVEL',
     payload,
   });
 }

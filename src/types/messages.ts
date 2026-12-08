@@ -44,6 +44,7 @@ export type MessageAction =
   | 'PLACE_BUILDING'
   | 'REMOVE_BUILDING'
   | 'UPGRADE_BUILDING'
+  | 'UPGRADE_BUILDING_TO_LEVEL'
   | 'EXPAND_LAND'
   | 'RECRUIT_VILLAGER'
   | 'CANCEL_CONSTRUCTION_JOB'
@@ -116,6 +117,12 @@ export interface RemoveBuildingPayload {
 export interface UpgradeBuildingPayload {
   buildingId: string;
   expectedLevel: number;
+}
+
+export interface UpgradeBuildingToLevelPayload {
+  buildingId: string;
+  expectedLevel: number;
+  targetLevel: number;
 }
 
 export interface ExpandLandPayload {
@@ -202,6 +209,16 @@ export interface UpgradeBuildingResponseData {
   newLevel: number;
   cost: number;
   job?: ConstructionJob;
+}
+
+export interface UpgradeBuildingToLevelResponseData {
+  civilizationState: CivilizationState;
+  economy: PlayerEconomy;
+  building: BuildingInstance;
+  fromLevel: number;
+  targetLevel: number;
+  totalCost: number;
+  createdJobs: readonly ConstructionJob[];
 }
 
 export interface ExpandLandResponseData {
@@ -291,6 +308,7 @@ export type ExtensionMessage =
   | { action: 'PLACE_BUILDING'; payload: PlaceBuildingPayload }
   | { action: 'REMOVE_BUILDING'; payload: RemoveBuildingPayload }
   | { action: 'UPGRADE_BUILDING'; payload: UpgradeBuildingPayload }
+  | { action: 'UPGRADE_BUILDING_TO_LEVEL'; payload: UpgradeBuildingToLevelPayload }
   | { action: 'EXPAND_LAND'; payload: ExpandLandPayload }
   | { action: 'RECRUIT_VILLAGER'; payload: RecruitVillagerPayload }
   | { action: 'CANCEL_CONSTRUCTION_JOB'; payload: CancelConstructionJobPayload }

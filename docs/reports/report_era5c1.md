@@ -41,7 +41,7 @@ Theo yêu cầu minh bạch ranh giới Era 1–3, ngoài **2 thay đổi có ch
 
 | Hạng mục | Trước (`ERA-5b` Golden) | Sau (`ERA-5c-1` Live) | Vị trí & Ghi chú kiểm chứng |
 |---|---|---|---|
-| **`line_hearth`** | `baseCost = 2`, `mult = 1.04` (`2..3C`) | **`baseCost = 6`, `mult = 1.20`** (`6..30C` Lv1–15) | `buildingCatalog.ts:423-424`, đã cập nhật `era1to3GoldenBaseline.json:1031`, `design_numbers.json`, `design_unified_buildings.md` |
+| **`line_hearth`** | `baseCost = 2`, `mult = 1.04` (`2..3C`) | **`baseCost = 6`, `mult = 1.20`** (`6C` đặt `Lv.1`; nâng `Lv.1→15`: `7..77C` *(đã đính chính từ ghi chú nhầm `6..30C` ở P7.5)*) | `buildingCatalog.ts:423-424`, đã cập nhật `era1to3GoldenBaseline.json:1031`, `design_numbers.json`, `design_unified_buildings.md` |
 | **`IRON_AGE` Advance & `maxLevel`** | `getEraAdvanceRequirements('IRON_AGE') === null`; `def.maxLevel` dừng ở Band 3 (`15/10/2/5`) | `getEraAdvanceRequirements('IRON_AGE')` trả **`{ feeCoins: 12100, minTotalFocusMinutes: 2820 }`**; `def.maxLevel` cộng thêm Band 4 (`+7`, hoặc `+1` với `line_council`) | `eraRules.ts` (`implemented: true` cho `CLASSICAL`), giữ nguyên `getEffectiveMaxLevel(def, 'IRON_AGE')` khớp Golden (`era5bMultiEraFramework.test.ts` PASS) |
 
 ---

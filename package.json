@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "lint": "tsc --noEmit",
+    "export:sprites": "tsx tools/export-sprites.ts",
     "test": "tsx --test __tests__/background/*.test.ts __tests__/core/*.test.ts __tests__/storage/*.test.ts __tests__/integration/*.test.ts __tests__/ui/*.test.ts"
   },
   "dependencies": {

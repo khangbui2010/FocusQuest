@@ -54,10 +54,12 @@ import {
   evaluateBuildingUnlockRequirements,
   evaluateBuildingUpgrade,
 } from '../core/civilization/buildingUpgrade.ts';
+import { evaluateMultiLevelUpgradePlan } from '../core/civilization/multiLevelUpgrade.ts';
 import {
   PlaceBuildingPayload,
   RemoveBuildingPayload,
   UpgradeBuildingPayload,
+  UpgradeBuildingToLevelPayload,
   ExpandLandPayload,
   RecruitVillagerPayload,
   CancelConstructionJobPayload,
@@ -66,6 +68,7 @@ import {
   PlaceBuildingResponseData,
   RemoveBuildingResponseData,
   UpgradeBuildingResponseData,
+  UpgradeBuildingToLevelResponseData,
   ExpandLandResponseData,
   RecruitVillagerResponseData,
   CancelConstructionJobResponseData,
@@ -801,6 +804,243 @@ export class CivilizationCoordinator {
       newLevel: tx.result.nextLevel,
       cost: tx.result.cost,
       job: tx.result.job,
+    };
+  }
+
+  /**
+   * Atomically queues chained upgrade jobs (`expectedLevel -> targetLevel`) under StorageMutex.
+   * Uses the exact per-level cost, discount, crew, duration caps, and FIFO rules as N sequential
+   * `upgradeBuilding` calls, committing all Coins & jobs in a single atomic batch write.
+   */
+  async upgradeBuildingToLevel(
+    payload: UpgradeBuildingToLevelPayload
+  ): Promise<UpgradeBuildingToLevelResponseData> {
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !isValidBuildingId(payload.buildingId) ||
+      typeof payload.expectedLevel !== 'number' ||
+      !Number.isInteger(payload.expectedLevel) ||
+      payload.expectedLevel < 1 ||
+      typeof payload.targetLevel !== 'number' ||
+      !Number.isInteger(payload.targetLevel) ||
+      payload.targetLevel <= payload.expectedLevel
+    ) {
+      throw new AppError(
+        'CIV_INVALID_UPGRADE_PAYLOAD',
+        'UPGRADE_BUILDING_TO_LEVEL requires valid buildingId, expectedLevel, and targetLevel > expectedLevel.'
+      );
+    }
+
+    const tx = await this.storage.executeCivilizationTransaction<{
+      building: BuildingInstance;
+      fromLevel: number;
+      targetLevel: number;
+      totalCost: number;
+      createdJobs: readonly ConstructionJob[];
+    }>(({ economy, civilization }) => {
+      const instance = civilization.buildings.find((b) => b.id === payload.buildingId);
+      if (!instance) {
+        throw new AppError(
+          'BUILDING_NOT_FOUND',
+          `Building "${payload.buildingId}" not found.`,
+          { buildingId: payload.buildingId }
+        );
+      }
+
+      const definition = getBuildingDefinition(instance.definitionId);
+      if (!definition) {
+        throw new AppError(
+          'BUILDING_NOT_FOUND',
+          `Building "${payload.buildingId}" not found.`,
+          { buildingId: payload.buildingId }
+        );
+      }
+
+      const playerLevel = Math.min(
+        economy.level ?? calculatePlayerLevel(economy.totalXP),
+        calculatePlayerLevel(economy.totalXP)
+      );
+
+      const existingJobs = civilization.jobs ?? [];
+      const totalCrew = getTotalVillagerCount(
+        civilization.villagers,
+        civilization.founderRole,
+        civilization.founderRetired
+      );
+      const effectSummary = getCivilizationEffectSummary(civilization);
+
+      const plan = evaluateMultiLevelUpgradePlan({
+        instance,
+        definition,
+        civilization,
+        currentEra: civilization.era,
+        playerLevel,
+        playerCoins: economy.focusCoins,
+        expectedLevel: payload.expectedLevel,
+        targetLevel: payload.targetLevel,
+        effectSummary,
+        jobs: existingJobs,
+        totalVillagers: totalCrew,
+      });
+
+      if (!plan.validContext) {
+        switch (plan.contextFailureReason) {
+          case 'BUILDING_UNDER_CONSTRUCTION':
+            throw new AppError(
+              'CIV_BUILDING_UNDER_CONSTRUCTION',
+              'This building is still under construction and cannot be upgraded yet.',
+              { buildingId: instance.id, buildingName: definition.name }
+            );
+          case 'LEVEL_MISMATCH':
+            throw new AppError(
+              'BUILDING_LEVEL_MISMATCH',
+              `Building level changed concurrently (expected Lv. ${payload.expectedLevel}, current Lv. ${plan.fromLevel}). Please try again.`,
+              {
+                buildingId: instance.id,
+                expectedLevel: payload.expectedLevel,
+                currentLevel: plan.fromLevel,
+              }
+            );
+          case 'NON_UPGRADEABLE_CATEGORY':
+            throw new AppError(
+              'CIV_UPGRADE_NOT_SUPPORTED',
+              `Building "${definition.name}" keeps its fixed effect and cannot be upgraded.`,
+              { buildingName: definition.name }
+            );
+          case 'BUILDING_MAX_LEVEL':
+            throw new AppError(
+              'BUILDING_MAX_LEVEL',
+              `Building "${definition.name}" is already at max level (Lv. ${plan.effectiveMaxLevel}).`,
+              { buildingName: definition.name, maxLevel: plan.effectiveMaxLevel }
+            );
+          case 'ERA_LOCKED':
+            throw new AppError(
+              'CIV_UPGRADE_ERA_LOCKED',
+              `Upgrading "${definition.name}" requires Era ${definition.era}.`,
+              { buildingName: definition.name, requiredEra: definition.era }
+            );
+          default:
+            throw new AppError(
+              'BUILDING_NOT_FOUND',
+              `Building "${payload.buildingId}" not found.`,
+              { buildingId: payload.buildingId }
+            );
+        }
+      }
+
+      if (payload.targetLevel > plan.effectiveMaxLevel) {
+        throw new AppError(
+          'CIV_UPGRADE_TARGET_EXCEEDS_MAX',
+          `Target Lv.${payload.targetLevel} for "${definition.name}" exceeds the current Era cap (Lv.${plan.effectiveMaxLevel}).`,
+          {
+            buildingName: definition.name,
+            targetLevel: payload.targetLevel,
+            maxLevel: plan.effectiveMaxLevel,
+          }
+        );
+      }
+
+      if (!plan.canUpgrade) {
+        if (plan.failureReason === 'PLAYER_LEVEL_REQUIRED') {
+          const failingStep =
+            plan.selectedSteps.find((s) => !s.playerLevelMet) ??
+            plan.selectedSteps[plan.selectedSteps.length - 1];
+          const reqLevel = failingStep?.requiredPlayerLevel ?? plan.maxRequiredPlayerLevel;
+          throw new AppError(
+            'UPGRADE_PLAYER_LEVEL_REQUIRED',
+            `Upgrading "${definition.name}" requires Player Level ${reqLevel} (current: Lv. ${playerLevel}).`,
+            {
+              buildingName: definition.name,
+              requiredLevel: reqLevel,
+              currentLevel: playerLevel,
+            }
+          );
+        }
+
+        if (plan.failureReason === 'NOT_ENOUGH_VILLAGERS') {
+          const failingCrewStep =
+            plan.selectedSteps.find((s) => !s.villagersMet) ??
+            plan.selectedSteps[plan.selectedSteps.length - 1];
+          const reqCrew = failingCrewStep?.crewRequired ?? plan.maxCrewRequired;
+          throw new AppError(
+            'CIV_NOT_ENOUGH_VILLAGERS',
+            `Requires at least ${reqCrew} villagers for this job (currently ${totalCrew}).`,
+            {
+              requiredCrew: reqCrew,
+              totalVillagers: totalCrew,
+            }
+          );
+        }
+
+        throw new AppError(
+          'CIV_INSUFFICIENT_BUILDING_COINS',
+          `Insufficient coins: building "${definition.name}" costs ${plan.totalCost} Coins (current balance: ${economy.focusCoins})`,
+          {
+            buildingName: definition.name,
+            cost: plan.totalCost,
+            balance: economy.focusCoins,
+          }
+        );
+      }
+
+      const now = Date.now();
+      const batchNonce = Math.random().toString(36).slice(2, 6);
+      const createdRawJobs: ConstructionJob[] = plan.selectedSteps.map((step, idx) => ({
+        id: `job_${now}_${batchNonce}_${idx}_${step.targetLevel}`,
+        kind: 'upgrade',
+        status: 'PENDING',
+        definitionId: definition.id,
+        buildingId: instance.id,
+        targetLevel: step.targetLevel,
+        crewRequired: step.crewRequired,
+        totalSeconds: step.durationSeconds,
+        remainingSeconds: step.durationSeconds,
+        paidCoins: step.cost,
+        createdAt: now,
+      }));
+
+      const nextJobs = assignJobsFifo(
+        [...existingJobs, ...createdRawJobs],
+        totalCrew,
+        effectSummary.maxActiveJobs
+      ).jobs;
+      const createdIdSet = new Set(createdRawJobs.map((j) => j.id));
+      const finalCreatedJobs = nextJobs.filter((j) => createdIdSet.has(j.id));
+
+      const nextCivilization: CivilizationState = {
+        ...civilization,
+        villagers: civilization.villagers ?? [],
+        jobs: nextJobs,
+        lastUpdated: now,
+      };
+
+      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+
+      return {
+        result: {
+          building: instance,
+          fromLevel: plan.fromLevel,
+          targetLevel: plan.selectedTargetLevel,
+          totalCost: plan.totalCost,
+          createdJobs: finalCreatedJobs,
+        },
+        nextCivilization,
+        deductCoins: plan.totalCost,
+        onCommitted: () => {
+          this.cachedBonuses = nextBonuses;
+        },
+      };
+    });
+
+    return {
+      civilizationState: tx.civilization,
+      economy: tx.economy,
+      building: tx.result.building,
+      fromLevel: tx.result.fromLevel,
+      targetLevel: tx.result.targetLevel,
+      totalCost: tx.result.totalCost,
+      createdJobs: tx.result.createdJobs,
     };
   }
 

@@ -22,6 +22,8 @@ import {
   calculateBuildingDemolishRefund,
   evaluateBuildingUpgrade,
 } from '../../../core/civilization/buildingUpgrade.ts';
+import { createInitialCivilizationState } from '../../../core/civilization/civilizationState.ts';
+import { evaluateMultiLevelUpgradePlan } from '../../../core/civilization/multiLevelUpgrade.ts';
 import {
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
   BRONZE_VILLAGER_GUILD_COIN_BONUS,
@@ -151,6 +153,11 @@ export interface BuildingDetailsModalProps {
   onClose: () => void;
   onRemove: (instanceId: string) => Promise<void>;
   onUpgrade?: (instanceId: string, expectedLevel: number) => Promise<void>;
+  onUpgradeToLevel?: (
+    instanceId: string,
+    expectedLevel: number,
+    targetLevel: number
+  ) => Promise<void>;
   onRecruitVillager?: (role: AnyVillagerRole) => Promise<void>;
   onCancelJob?: (jobId: string) => Promise<void>;
   jobs?: readonly ConstructionJob[];
@@ -165,9 +172,11 @@ export interface BuildingDetailsModalProps {
   currentEra?: CivilizationEra;
   upgradeError?: UiErrorPayload | null;
   upgradeSuccessLevel?: number | null;
+  upgradeSuccessRange?: { readonly fromLevel: number; readonly targetLevel: number } | null;
   recruitError?: UiErrorPayload | null;
   recruitSuccessRole?: AnyVillagerRole | null;
   isSubmitting?: boolean;
+  initialTargetUpgradeLevel?: number | null;
 }
 
 function getDefaultDwellingTab(
@@ -195,6 +204,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   onClose,
   onRemove,
   onUpgrade,
+  onUpgradeToLevel,
   onRecruitVillager,
   onCancelJob,
   jobs = [],
@@ -209,9 +219,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   currentEra = 'STONE_AGE',
   upgradeError = null,
   upgradeSuccessLevel = null,
+  upgradeSuccessRange = null,
   recruitError = null,
   recruitSuccessRole = null,
   isSubmitting = false,
+  initialTargetUpgradeLevel = null,
 }) => {
   const { locale, t } = useTranslation();
   const [confirmDemolish, setConfirmDemolish] = useState(false);
@@ -220,6 +232,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const [inFlightBuildingId, setInFlightBuildingId] = useState<string | null>(null);
   const inFlightLockRef = useRef<string | null>(null);
   const cancelJobLockRef = useRef<string | null>(null);
+  const [targetUpgradeLevel, setTargetUpgradeLevel] = useState<number | null>(
+    initialTargetUpgradeLevel
+  );
+  const [confirmMultiUpgrade, setConfirmMultiUpgrade] = useState(false);
+  const [showMultiBreakdown, setShowMultiBreakdown] = useState(false);
   const [dwellingTab, setDwellingTab] = useState<
     'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL' | 'MEDIEVAL'
   >(() => getDefaultDwellingTab(building, currentEra));
@@ -237,6 +254,9 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   useEffect(() => {
     setConfirmDemolish(false);
     setConfirmCancelBuild(false);
+    setConfirmMultiUpgrade(false);
+    setShowMultiBreakdown(false);
+    setTargetUpgradeLevel(initialTargetUpgradeLevel ?? null);
     setCancellingJobId(null);
     cancelJobLockRef.current = null;
     setInFlightBuildingId(null);
@@ -245,7 +265,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     setPreviewBandId(null);
     setIsRecruitInFlight(false);
     recruitLockRef.current = false;
-  }, [building?.id]);
+  }, [building?.id, initialTargetUpgradeLevel]);
 
   if (!building) return null;
 
@@ -361,10 +381,55 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const currentIronCount = ironVillagersForEra.length;
   const currentClassicalCount = classicalVillagersForEra.length;
   const currentMedievalCount = medievalVillagersForEra.length;
+  const fromLevel = upgradeEval.currentLevel;
+  const remainingLevels = Math.max(0, maxLevel - fromLevel);
+  const defaultTargetLevel = Math.min(maxLevel, fromLevel + 1);
+  const resolvedTargetLevel =
+    targetUpgradeLevel !== null &&
+    targetUpgradeLevel > fromLevel &&
+    targetUpgradeLevel <= maxLevel
+      ? targetUpgradeLevel
+      : defaultTargetLevel;
+
+  const effectiveCivilizationForPlan = {
+    ...createInitialCivilizationState(),
+    era: currentEra,
+    buildings: effectiveBuildings,
+    villagers,
+    jobs,
+    founderRole,
+    founderRetired: Boolean(founderRetired),
+  };
+
+  const multiUpgradePlan =
+    def &&
+    !placeJob &&
+    upgradeEval.isCategoryUpgradeable &&
+    upgradeEval.reason !== 'BUILDING_MAX_LEVEL' &&
+    remainingLevels >= 1
+      ? evaluateMultiLevelUpgradePlan({
+          instance: building,
+          definition: def,
+          civilization: effectiveCivilizationForPlan,
+          currentEra,
+          playerLevel,
+          playerCoins,
+          targetLevel: resolvedTargetLevel,
+          effectSummary,
+          jobs,
+          totalVillagers: totalCrew,
+        })
+      : null;
+
+  const isMultiStepMode = Boolean(multiUpgradePlan && multiUpgradePlan.stepsCount > 1);
+  const supportsMultiLevelSubmit = Boolean(onUpgradeToLevel);
+
   const isUpgradeBusy = isSubmitting || inFlightBuildingId === building.id;
   const isCancellingAnyJob = cancellingJobId !== null;
   const isAnyBusy = isUpgradeBusy || isRecruitInFlight || isCancellingAnyJob;
-  const canTriggerUpgrade = Boolean(onUpgrade) && upgradeEval.canUpgrade && !isAnyBusy;
+  const canTriggerUpgrade = isMultiStepMode
+    ? supportsMultiLevelSubmit && Boolean(multiUpgradePlan?.canUpgrade) && !isAnyBusy
+    : Boolean(onUpgrade) && upgradeEval.canUpgrade && !isAnyBusy;
   const demolishRefund = calculateBuildingDemolishRefund(def, building.level, {
     placeJob,
     upgradeJobs,
@@ -392,7 +457,12 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     (medievalBlocksDemolish ? currentMedievalCount : 0);
   const canDemolish = blockingVillagerCountForDemolish === 0;
   const reducedMotion = prefersReducedMotion();
-  const showUpgradeSuccess = upgradeSuccessLevel === building.level;
+  const showMultiQueuedSuccess = Boolean(
+    upgradeSuccessRange &&
+      upgradeSuccessRange.targetLevel > upgradeSuccessRange.fromLevel &&
+      upgradeJobs.some((j) => j.targetLevel === upgradeSuccessRange.targetLevel)
+  );
+  const showUpgradeSuccess = upgradeSuccessLevel === building.level || showMultiQueuedSuccess;
 
   const elderResidents =
     isUnifiedDwelling || isCave || isLonghouse || isIronHall
@@ -527,7 +597,22 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       Boolean(medievalRecruitEval?.canRecruit) &&
       !isAnyBusy);
 
+  const handleSelectTargetLevel = (nextTarget: number) => {
+    const clamped = Math.max(
+      Math.min(maxLevel, fromLevel + 1),
+      Math.min(maxLevel, Math.floor(nextTarget))
+    );
+    setConfirmMultiUpgrade(false);
+    setTargetUpgradeLevel(clamped);
+  };
+
   const handleUpgradeClick = async () => {
+    if (isMultiStepMode && multiUpgradePlan) {
+      if (!onUpgradeToLevel || !multiUpgradePlan.canUpgrade || isAnyBusy) return;
+      setConfirmMultiUpgrade(true);
+      return;
+    }
+
     if (!onUpgrade || !upgradeEval.canUpgrade || isAnyBusy) return;
     if (inFlightLockRef.current === building.id) return;
 
@@ -535,6 +620,27 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     setInFlightBuildingId(building.id);
     try {
       await onUpgrade(building.id, upgradeEval.currentLevel);
+    } finally {
+      if (inFlightLockRef.current === building.id) {
+        inFlightLockRef.current = null;
+      }
+      setInFlightBuildingId(null);
+    }
+  };
+
+  const handleConfirmMultiUpgrade = async () => {
+    if (!multiUpgradePlan || !onUpgradeToLevel || !multiUpgradePlan.canUpgrade || isAnyBusy) return;
+    if (inFlightLockRef.current === building.id) return;
+
+    inFlightLockRef.current = building.id;
+    setInFlightBuildingId(building.id);
+    try {
+      await onUpgradeToLevel(
+        building.id,
+        multiUpgradePlan.fromLevel,
+        multiUpgradePlan.selectedTargetLevel
+      );
+      setConfirmMultiUpgrade(false);
     } finally {
       if (inFlightLockRef.current === building.id) {
         inFlightLockRef.current = null;
@@ -596,6 +702,24 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     upgradeBtnLabel = t('civ.details.upgradeMaxBadge');
   } else if (isUpgradeBusy) {
     upgradeBtnLabel = t('civ.details.upgradingBtn');
+  } else if (isMultiStepMode && multiUpgradePlan) {
+    if (multiUpgradePlan.failureReason === 'PLAYER_LEVEL_REQUIRED') {
+      upgradeBtnLabel = t('civ.details.upgradeNeedLevelShort', {
+        required: multiUpgradePlan.maxRequiredPlayerLevel,
+      });
+    } else if (multiUpgradePlan.failureReason === 'NOT_ENOUGH_VILLAGERS') {
+      upgradeBtnLabel = t('civ.details.upgradeNeedVillagersShort', {
+        required: multiUpgradePlan.maxCrewRequired,
+      });
+    } else if (multiUpgradePlan.failureReason === 'INSUFFICIENT_COINS') {
+      upgradeBtnLabel = t('civ.catalog.needCoins', {
+        cost: formatCompactCoins(multiUpgradePlan.totalCost),
+      });
+    } else {
+      upgradeBtnLabel = t('civ.details.multiUpgradeBtn', {
+        steps: multiUpgradePlan.stepsCount,
+      });
+    }
   } else if (upgradeEval.reason === 'PLAYER_LEVEL_REQUIRED') {
     upgradeBtnLabel = t('civ.details.upgradeNeedLevelShort', {
       required: upgradeEval.requiredPlayerLevel,
@@ -2959,14 +3083,115 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {/* Upgrade Section (Milestone 5C-1 + 5E-1 Queue/Crew) */}
           <div
             data-testid="building-upgrade-section"
-            className={`p-2.5 rounded-xl border space-y-1.5 ${
+            className={`p-2.5 rounded-xl border space-y-2 ${
               showUpgradeSuccess
                 ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
                 : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+            {upgradeEval.isCategoryUpgradeable &&
+              upgradeEval.reason !== 'BUILDING_UNDER_CONSTRUCTION' &&
+              upgradeEval.reason !== 'BUILDING_MAX_LEVEL' &&
+              remainingLevels > 1 && (
+                <div
+                  data-testid="multi-upgrade-controls"
+                  className="p-2 rounded-lg bg-white dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 shrink-0">
+                      {t('civ.details.upgradeTargetLabel')}
+                    </span>
+                    <div className="flex items-center gap-1 min-w-0">
+                      <button
+                        type="button"
+                        data-testid="upgrade-target-dec-btn"
+                        aria-label={t('civ.details.upgradeTargetDecAria')}
+                        disabled={isAnyBusy || resolvedTargetLevel <= fromLevel + 1}
+                        onClick={() => handleSelectTargetLevel(resolvedTargetLevel - 1)}
+                        className="w-6 h-6 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      >
+                        -
+                      </button>
+                      <select
+                        data-testid="upgrade-target-select"
+                        aria-label={t('civ.details.upgradeTargetSelectAria')}
+                        disabled={isAnyBusy}
+                        value={resolvedTargetLevel}
+                        onChange={(e) => handleSelectTargetLevel(Number(e.target.value))}
+                        className="h-6 px-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[10px] font-semibold text-slate-800 dark:text-slate-100 tabular-nums cursor-pointer"
+                      >
+                        {Array.from({ length: remainingLevels }, (_, idx) => {
+                          const lv = fromLevel + 1 + idx;
+                          const steps = lv - fromLevel;
+                          return (
+                            <option key={lv} value={lv}>
+                              {t('civ.details.upgradeTargetOption', { level: lv, steps })}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <button
+                        type="button"
+                        data-testid="upgrade-target-inc-btn"
+                        aria-label={t('civ.details.upgradeTargetIncAria')}
+                        disabled={isAnyBusy || resolvedTargetLevel >= maxLevel}
+                        onClick={() => handleSelectTargetLevel(resolvedTargetLevel + 1)}
+                        className="w-6 h-6 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1">
+                    <button
+                      type="button"
+                      data-testid="upgrade-preset-1"
+                      disabled={isAnyBusy}
+                      aria-pressed={resolvedTargetLevel === fromLevel + 1}
+                      onClick={() => handleSelectTargetLevel(fromLevel + 1)}
+                      className={`py-1 px-1.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer tabular-nums ${
+                        resolvedTargetLevel === fromLevel + 1
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                      }`}
+                    >
+                      {t('civ.details.upgradePresetPlus1')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="upgrade-preset-5"
+                      disabled={isAnyBusy || fromLevel + 5 > maxLevel}
+                      aria-pressed={resolvedTargetLevel === fromLevel + 5}
+                      onClick={() => handleSelectTargetLevel(fromLevel + 5)}
+                      className={`py-1 px-1.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed tabular-nums ${
+                        resolvedTargetLevel === fromLevel + 5
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                      }`}
+                    >
+                      {t('civ.details.upgradePresetPlus5')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="upgrade-preset-max"
+                      disabled={isAnyBusy}
+                      aria-pressed={resolvedTargetLevel === maxLevel}
+                      onClick={() => handleSelectTargetLevel(maxLevel)}
+                      className={`py-1 px-1.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer tabular-nums ${
+                        resolvedTargetLevel === maxLevel
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                      }`}
+                    >
+                      {t('civ.details.upgradePresetMax')}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
                   {t('civ.details.upgradeTitle')}
                 </div>
@@ -2982,6 +3207,258 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 ) : upgradeEval.reason === 'BUILDING_MAX_LEVEL' ? (
                   <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">
                     {t('civ.details.upgradeMax')}
+                  </div>
+                ) : isMultiStepMode && multiUpgradePlan ? (
+                  <div data-testid="multi-upgrade-preview" className="space-y-1 text-[10px] tabular-nums">
+                    <div
+                      data-testid="multi-upgrade-summary"
+                      className="text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1.5 flex-wrap"
+                    >
+                      <span>
+                        {t('civ.details.multiUpgradeSummary', {
+                          target: multiUpgradePlan.selectedTargetLevel,
+                          steps: multiUpgradePlan.stepsCount,
+                          cost: formatCompactCoins(multiUpgradePlan.totalCost),
+                        })}
+                      </span>
+                      {multiUpgradePlan.totalBaseCost > multiUpgradePlan.totalCost && (
+                        <span
+                          data-testid="multi-upgrade-base-cost-strike"
+                          className="line-through text-slate-400 dark:text-slate-500"
+                        >
+                          {formatCompactCoins(multiUpgradePlan.totalBaseCost)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {t('civ.details.multiUpgradeCrewDuration', {
+                        crew: multiUpgradePlan.maxCrewRequired,
+                        minutes: formatJobDurationMinutes(multiUpgradePlan.totalDurationSeconds),
+                      })}
+                    </div>
+
+                    {multiUpgradePlan.effectDeltas.map((delta) => {
+                      if (delta.lane === 'COIN_BONUS') {
+                        return (
+                          <div
+                            key={delta.lane}
+                            className="text-emerald-700 dark:text-emerald-400 font-medium"
+                          >
+                            {t('civ.details.upgradeBonusPreview', {
+                              current: formatRewardAmount(delta.beforeLineRaw * 100),
+                              next: formatRewardAmount(delta.afterLineRaw * 100),
+                            })}
+                          </div>
+                        );
+                      }
+                      if (delta.lane === 'ACTIVE_JOB_SLOTS') {
+                        return (
+                          <div
+                            key={delta.lane}
+                            className="text-indigo-700 dark:text-indigo-400 font-medium"
+                          >
+                            {t('civ.details.upgradeSlotsPreview', {
+                              current: Math.round(delta.beforeLineRaw),
+                              next: Math.round(delta.afterLineRaw),
+                            })}
+                          </div>
+                        );
+                      }
+                      if (delta.lane === 'ALL_JOB_TIME_REDUCTION') {
+                        return (
+                          <div
+                            key={delta.lane}
+                            className="text-indigo-700 dark:text-indigo-400 font-medium"
+                          >
+                            {t('civ.details.upgradeAllJobTimeLinePreview', {
+                              current: formatRewardAmount(delta.beforeLineRaw * 100),
+                              next: formatRewardAmount(delta.afterLineRaw * 100),
+                            })}
+                          </div>
+                        );
+                      }
+                      if (delta.lane === 'IRON_HEAVY_UPGRADE_DISCOUNT') {
+                        return (
+                          <div
+                            key={delta.lane}
+                            className="text-indigo-700 dark:text-indigo-400 font-medium"
+                          >
+                            {t('civ.details.upgradeIronHeavyLinePreview', {
+                              current: formatRewardAmount(delta.beforeLineRaw * 100),
+                              next: formatRewardAmount(delta.afterLineRaw * 100),
+                            })}
+                          </div>
+                        );
+                      }
+                      const matchedEff = def?.lineEffects?.find((e) => e.lane === delta.lane);
+                      if (!matchedEff) return null;
+                      return (
+                        <div
+                          key={delta.lane}
+                          className="text-indigo-700 dark:text-indigo-400 font-medium"
+                        >
+                          {`${getLocalizedEffectLabel(locale, matchedEff.labelKey)}: ${t(
+                            'civ.details.upgradeDiscountLinePreview',
+                            {
+                              current: formatRewardAmount(delta.beforeLineRaw * 100),
+                              next: formatRewardAmount(delta.afterLineRaw * 100),
+                            }
+                          )}`}
+                        </div>
+                      );
+                    })}
+
+                    {multiUpgradePlan.dwellingPoolDeltas.map((pool) => {
+                      const poolParams = {
+                        current: pool.beforeCapacity,
+                        next: pool.afterCapacity,
+                      };
+                      const label =
+                        pool.era === 'STONE_AGE'
+                          ? t('civ.details.upgradeCaveCapacityPreview', poolParams)
+                          : pool.era === 'BRONZE_AGE'
+                          ? t('civ.details.upgradeLonghousePreview', poolParams)
+                          : pool.era === 'IRON_AGE'
+                          ? t('civ.details.upgradeIronHallPreview', poolParams)
+                          : pool.era === 'CLASSICAL'
+                          ? t('civ.details.upgradeClassicalHallPreview', poolParams)
+                          : t('civ.details.upgradeMedievalHallPreview', poolParams);
+                      return (
+                        <div
+                          key={pool.era}
+                          className="text-indigo-700 dark:text-indigo-400 font-medium"
+                        >
+                          {label}
+                        </div>
+                      );
+                    })}
+
+                    {multiUpgradePlan.failureReason === 'PLAYER_LEVEL_REQUIRED' && (
+                      <div className="space-y-1">
+                        <div className="text-amber-600 dark:text-amber-400 font-medium">
+                          {t('civ.details.upgradeNeedLevel', {
+                            required: multiUpgradePlan.maxRequiredPlayerLevel,
+                          })}
+                        </div>
+                        {multiUpgradePlan.maxGateReachableLevel > fromLevel && (
+                          <button
+                            type="button"
+                            data-testid="apply-max-gate-btn"
+                            onClick={() =>
+                              handleSelectTargetLevel(multiUpgradePlan.maxGateReachableLevel)
+                            }
+                            className="px-2 py-1 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[10px] font-semibold text-amber-800 dark:text-amber-200 hover:border-amber-500 cursor-pointer"
+                          >
+                            {t('civ.details.multiUpgradeMaxGateBtn', {
+                              level: multiUpgradePlan.maxGateReachableLevel,
+                              steps: multiUpgradePlan.maxGateReachableLevel - fromLevel,
+                            })}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {multiUpgradePlan.failureReason === 'NOT_ENOUGH_VILLAGERS' && (
+                      <div className="text-amber-600 dark:text-amber-400 font-medium">
+                        {t('civ.details.upgradeNeedVillagers', {
+                          required: multiUpgradePlan.maxCrewRequired,
+                          current: totalCrew,
+                        })}
+                      </div>
+                    )}
+
+                    {multiUpgradePlan.failureReason === 'INSUFFICIENT_COINS' &&
+                      multiUpgradePlan.shortfallCoins > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-rose-600 dark:text-rose-400 font-medium">
+                            {t('civ.details.upgradeNeedCoins', {
+                              shortfall: formatCompactCoins(multiUpgradePlan.shortfallCoins),
+                            })}
+                          </div>
+                          {multiUpgradePlan.maxAffordableLevel > fromLevel && (
+                            <button
+                              type="button"
+                              data-testid="apply-max-affordable-btn"
+                              onClick={() =>
+                                handleSelectTargetLevel(multiUpgradePlan.maxAffordableLevel)
+                              }
+                              className="px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-300 dark:border-indigo-700 text-[10px] font-semibold text-indigo-700 dark:text-indigo-200 hover:border-indigo-500 cursor-pointer"
+                            >
+                              {t('civ.details.multiUpgradeMaxAffordableBtn', {
+                                level: multiUpgradePlan.maxAffordableLevel,
+                                steps: multiUpgradePlan.maxAffordableSteps,
+                                cost: formatCompactCoins(multiUpgradePlan.maxAffordableCost),
+                              })}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                    {multiUpgradePlan.clampedLanesAtTarget.length > 0 && (
+                      <div
+                        data-testid="upgrade-clamp-warning"
+                        className="mt-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 text-[10px] font-medium text-amber-800 dark:text-amber-200 flex items-start gap-1 tabular-nums"
+                      >
+                        <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                        <div className="space-y-0.5">
+                          {multiUpgradePlan.effectDeltas
+                            .filter((d) => d.isClampedAtTarget)
+                            .map((d) => {
+                              const matchedEff = def?.lineEffects?.find((e) => e.lane === d.lane);
+                              const laneName = matchedEff
+                                ? getLocalizedEffectLabel(locale, matchedEff.labelKey)
+                                : d.lane;
+                              const capStr =
+                                d.lane === 'COIN_BONUS'
+                                  ? `+${formatRewardAmount((d.combinedCap ?? 0) * 100)}%`
+                                  : `-${formatRewardAmount((d.combinedCap ?? 0) * 100)}%`;
+                              return (
+                                <div key={d.lane}>
+                                  {t('civ.details.upgradeClampWarning', {
+                                    lane: laneName,
+                                    cap: capStr,
+                                  })}
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        data-testid="multi-upgrade-breakdown-toggle"
+                        onClick={() => setShowMultiBreakdown((prev) => !prev)}
+                        className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      >
+                        {showMultiBreakdown || multiUpgradePlan.stepsCount <= 5
+                          ? t('civ.details.multiUpgradeBreakdownHide')
+                          : t('civ.details.multiUpgradeBreakdownShow')}
+                      </button>
+                      {(showMultiBreakdown || multiUpgradePlan.stepsCount <= 5) && (
+                        <div
+                          data-testid="multi-upgrade-breakdown-list"
+                          className="mt-1 max-h-24 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 divide-y divide-slate-100 dark:divide-slate-800"
+                        >
+                          {multiUpgradePlan.selectedSteps.map((st) => (
+                            <div
+                              key={st.targetLevel}
+                              className="px-2 py-1 text-[9px] font-mono text-slate-600 dark:text-slate-300 tabular-nums"
+                            >
+                              {t('civ.details.multiUpgradeStepRow', {
+                                from: st.fromLevel,
+                                to: st.targetLevel,
+                                cost: formatCompactCoins(st.cost),
+                                minutes: formatJobDurationMinutes(st.durationSeconds),
+                                crew: st.crewRequired,
+                              })}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-0.5 text-[10px] tabular-nums">
@@ -3277,21 +3754,69 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 )}
               </div>
 
-              <button
-                type="button"
-                data-testid="building-upgrade-btn"
-                disabled={!canTriggerUpgrade}
-                onClick={handleUpgradeClick}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-md whitespace-nowrap shrink-0 transition-colors ${
-                  canTriggerUpgrade
-                    ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
-                }`}
-              >
-                <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{upgradeBtnLabel}</span>
-              </button>
+              {!confirmMultiUpgrade && (
+                <button
+                  type="button"
+                  data-testid="building-upgrade-btn"
+                  disabled={!canTriggerUpgrade}
+                  onClick={handleUpgradeClick}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-md whitespace-nowrap shrink-0 transition-colors ${
+                    canTriggerUpgrade
+                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                  }`}
+                >
+                  <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{upgradeBtnLabel}</span>
+                </button>
+              )}
             </div>
+
+            {confirmMultiUpgrade && isMultiStepMode && multiUpgradePlan && (
+              <div
+                data-testid="multi-upgrade-confirm-box"
+                className="p-2.5 rounded-lg bg-indigo-50/90 dark:bg-indigo-950/40 border border-indigo-300 dark:border-indigo-700 space-y-2 text-[10px]"
+              >
+                <div className="font-semibold text-indigo-900 dark:text-indigo-100">
+                  {t('civ.details.multiUpgradeConfirmTitle', {
+                    steps: multiUpgradePlan.stepsCount,
+                    from: multiUpgradePlan.fromLevel,
+                    target: multiUpgradePlan.selectedTargetLevel,
+                  })}
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 leading-snug">
+                  {t('civ.details.multiUpgradeConfirmBody', {
+                    cost: formatCompactCoins(multiUpgradePlan.totalCost),
+                    steps: multiUpgradePlan.stepsCount,
+                    minutes: formatJobDurationMinutes(multiUpgradePlan.totalDurationSeconds),
+                  })}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="cancel-multi-upgrade-btn"
+                    disabled={isAnyBusy}
+                    onClick={() => setConfirmMultiUpgrade(false)}
+                    className="py-1.5 px-2 text-[10px] font-medium text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md cursor-pointer"
+                  >
+                    {t('civ.details.cancelBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="confirm-multi-upgrade-btn"
+                    disabled={!canTriggerUpgrade}
+                    onClick={() => void handleConfirmMultiUpgrade()}
+                    className="py-1.5 px-2 text-[10px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md cursor-pointer disabled:opacity-50 tabular-nums"
+                  >
+                    {isUpgradeBusy
+                      ? t('civ.details.upgradingBtn')
+                      : t('civ.details.multiUpgradeConfirmPayBtn', {
+                          cost: formatCompactCoins(multiUpgradePlan.totalCost),
+                        })}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {showUpgradeSuccess && (
               <div
@@ -3301,7 +3826,16 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('civ.details.upgradeSuccess', { level: building.level })}</span>
+                <span>
+                  {showMultiQueuedSuccess && upgradeSuccessRange
+                    ? t('civ.details.multiUpgradeQueuedSuccess', {
+                        steps:
+                          upgradeSuccessRange.targetLevel - upgradeSuccessRange.fromLevel,
+                        from: upgradeSuccessRange.fromLevel,
+                        target: upgradeSuccessRange.targetLevel,
+                      })
+                    : t('civ.details.upgradeSuccess', { level: building.level })}
+                </span>
               </div>
             )}
 

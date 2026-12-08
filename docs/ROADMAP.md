@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất: **925/925 (155 tệp)**, schema **v10**, civ **v5**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất: **934/934 (159 tệp)**, schema **v10**, civ **v5**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -62,19 +62,20 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 |---|---|---|---|
 | P7.1 | Thiết kế Era 4–6 + khung tới Era 11 | ERA-5a | ✅ |
 | P7.2 | Refactor đa Era (11 Era, dân hợp nhất, schema v10) | ERA-5b | ✅🧪 |
-| P7.3 | **Era 4 Classical (Cổ Đại)** + cân lại giá Lửa trại (B: 6 / ×1,20) | ERA-5c-1 | ✅🧪 |
+| P7.3 | **Era 4 Classical (Cổ Đại)** + cân lại giá Lửa trại (`line_hearth` `6C / ×1,20`) | ERA-5c-1 | ✅🧪 |
 | P7.4 | **Era 5 Medieval (Trung Cổ)** (`line_windmill`, `line_keep`, `925/925`) | ERA-5c-2 | ✅🧪 |
-| P7.5 | Era 6 Renaissance (Phục Hưng) | ERA-5c-3 | 🔄 kế tiếp |
-| P7.6 | Nâng nhiều cấp (+N), gợi ý "Hiệu quả thu nhập cao" cho Casual | ERA-5d | ⏳ |
+| P7.5 | **Nâng nhiều cấp (+N)** & gợi ý **"Hiệu quả thu nhập"** cho Casual (`933/933`) | ERA-5d | ✅🧪 |
+| P7.6 | **Era 6 Renaissance (Phục Hưng)** | ERA-5c-3 | 🔄 kế tiếp |
 
 Nhịp mục tiêu (người tối ưu 2 giờ/ngày): Stone 5, Bronze 8, Iron 14, Classical 21–24, Medieval ~30, Renaissance ~40 ngày. Phí: Iron→Classical 12.100C+2.820m; Classical→Medieval 24.500C+5.100m; Medieval→Renaissance 37.500C+8.280m; Renaissance→Industrial 55.000C+12.480m.
 
 ## PHASE 8 — KHÔNG KHÍ & HÌNH ẢNH 🔄
 | Mã chuẩn | Nội dung | Ghi chú | Trạng thái |
 |---|---|---|---|
-| P8.1 | Chu kỳ ngày đêm + nguồn sáng công trình | VIS-1; đồng hồ riêng `fq_sky_clock`, 24 phút thực = 1 ngày game, chỉ chạy khi popup mở; thuần hình ảnh | ✅ 🧪 |
+| P8.1 | Chu kỳ ngày đêm + nguồn sáng công trình | VIS-1; đồng hồ riêng `fq_sky_clock`, 24 phút thực = 1 ngày game, chỉ chạy khi popup mở; thuần hình ảnh | ✅🧪 |
+| P8.2a | **Công cụ xuất toàn bộ sprite (`ART-1`)** | `npm run export:sprites` (chỉ-đọc `tools/` → `exports/`): `1×`/`x4/` PNG, contact sheets, `manifest.json`/`MANIFEST.md`, `.zip` | ✅ |
 | P8.2 | Sprite: 12 sprite còn nợ (bắt đầu Stone `line_provisions` 2×2), làm lại Iron theo phong cách Cận Đông, icon Awards | Claude vẽ, AI Studio gắn theo đợt | ⏳ |
-| P8.3 | Sprite Era 4–6 thay placeholder, dân làng riêng nếu cần | Sau P7.3–P7.5 | ⏳ |
+| P8.3 | Sprite Era 4–6 thay placeholder, dân làng riêng nếu cần | Sau P7.3–P7.6 | ⏳ |
 
 ## PHASE 9 — CỔNG BETA ⏳
 | Mã chuẩn | Nội dung |

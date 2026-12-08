@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **68 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **70 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 68 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 70 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -77,16 +77,18 @@
 | 66 | *(xoay vòng từ `docs/reports/`)* | `report_era2c.md` | Milestone ERA-2c (`2026-12-03`) | Thiết kế công trình nhiều hiệu ứng & đường cong mượt, `847` tests |
 | 67 | *(xoay vòng từ `docs/reports/`)* | `report_era3.md` | Milestone ERA-3 Hướng A (`2026-12-04`) | Hiện thực hóa 10 dòng thống nhất, `v8`, chuyển Era `2` điều kiện, `864` tests |
 | 68 | *(xoay vòng từ `docs/reports/`)* | `report_qa_era3.md` | Bản vá QA sau ERA-3 (`2026-12-06`) | Phút Give Up (`completedFocusMinutes`), chốt `coinBonusRateApplied`, phòng vệ R1/R2, `870` tests |
+| 69 | *(xoay vòng từ `docs/reports/`)* | `report_era4a.md` | Milestone ERA-4a (`2026-12-06`) | Thiết kế Vòng đời dân (`STAGGERED_240_420`) & đặt mới theo Era (`870` tests) |
+| 70 | *(xoay vòng từ `docs/reports/`)* | `report_era4b.md` | Milestone ERA-4b (`2026-12-06`) | Cài đặt Vòng đời dân, đặt mới `startLevel`, retune `5d/8d/14d`, schema `v9` (`881` tests) |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của P7.4):**
-  1. [`docs/reports/report_era4a.md`](../reports/report_era4a.md) (`ERA-4a`, `870` tests)
-  2. [`docs/reports/report_era4b.md`](../reports/report_era4b.md) (`ERA-4b`, `881` tests)
-  3. [`docs/reports/report_era5a.md`](../reports/report_era5a.md) (`ERA-5a`, `881` tests)
-  4. [`docs/reports/report_era5b.md`](../reports/report_era5b.md) (`ERA-5b`, `890` tests)
-  5. [`docs/reports/report_era5c1.md`](../reports/report_era5c1.md) (`ERA-5c-1`, `900` tests)
-  6. [`docs/reports/report_p8_1_vis1.md`](../reports/report_p8_1_vis1.md) (`P8.1 / VIS-1`, `915` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của P8.2a):**
+  1. [`docs/reports/report_era5a.md`](../reports/report_era5a.md) (`ERA-5a`, `881` tests)
+  2. [`docs/reports/report_era5b.md`](../reports/report_era5b.md) (`ERA-5b`, `890` tests)
+  3. [`docs/reports/report_era5c1.md`](../reports/report_era5c1.md) (`ERA-5c-1`, `900` tests)
+  4. [`docs/reports/report_p8_1_vis1.md`](../reports/report_p8_1_vis1.md) (`P8.1 / VIS-1`, `915` tests)
+  5. [`docs/reports/report_era5c2.md`](../reports/report_era5c2.md) (`P7.4 / ERA-5c-2`, `925` tests)
+  6. [`docs/reports/report_era5d.md`](../reports/report_era5d.md) (`P7.5 / ERA-5d`, `933` tests)

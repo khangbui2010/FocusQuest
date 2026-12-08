@@ -6,7 +6,11 @@ import {
   SessionSnapshot,
   SessionStatus,
 } from '../../types/session.ts';
-import { MultiplierRules } from './multiplierRules.ts';
+import {
+  MultiplierRules,
+  SESSION_MULTIPLIER_TIERS,
+  SessionMultiplierTier,
+} from './multiplierRules.ts';
 import { DEFAULT_REWARD_CONFIG } from './rewardEngine.ts';
 import {
   getFrozenSessionFocusMinutes,
@@ -437,3 +441,137 @@ export function getSessionRewardPreviewFromSnapshot(
     interruptedReason: session.interruptedReason,
   });
 }
+
+export interface DurationEfficiencyHintInput {
+  readonly targetMinutes: number;
+  readonly coinBonusRate?: number;
+  readonly unlockedPresets?: readonly number[];
+}
+
+export interface DurationEfficiencyHint {
+  readonly targetMinutes: number;
+  readonly currentTier: SessionMultiplierTier;
+  readonly currentMultiplier: number;
+  readonly coinsPerMinute: number;
+  readonly xpPerMinute: number;
+  readonly nextTier: SessionMultiplierTier | null;
+  readonly minutesToNextTier: number | null;
+  readonly nextTierCoinsPerMinute: number | null;
+  readonly isAtMaxMultiplierTier: boolean;
+  readonly unlockedPresets: readonly number[];
+  readonly bestUnlockedPresetMinutes: number | null;
+  readonly bestUnlockedPresetMultiplier: number | null;
+  readonly bestUnlockedPresetCoinsPerMinute: number | null;
+  readonly isBestUnlockedSelected: boolean;
+}
+
+/**
+ * Pure display-only efficiency helper for Casual focus planning (P7.5 / ERA-5d).
+ * Reads dynamically from SESSION_MULTIPLIER_TIERS, MultiplierRules, and getSessionRewardPreview
+ * with zero hardcoded thresholds or reward rates.
+ */
+export function getDurationEfficiencyHint(
+  input: DurationEfficiencyHintInput
+): DurationEfficiencyHint {
+  const safeTargetMinutes = Math.max(
+    1,
+    Math.floor(Number.isFinite(input.targetMinutes) ? input.targetMinutes : 25)
+  );
+  const bonusRate = normalizeBonusRate(input.coinBonusRate);
+
+  const currentPreview = getSessionRewardPreview({
+    mode: 'COUNTDOWN',
+    status: 'IDLE',
+    targetMinutes: safeTargetMinutes,
+    coinBonusRate: bonusRate,
+  });
+
+  const tiers = SESSION_MULTIPLIER_TIERS;
+
+  let currentIdx = 0;
+  for (let i = 0; i < tiers.length; i += 1) {
+    const tier = tiers[i];
+    if (
+      safeTargetMinutes >= tier.minMinutes &&
+      (tier.maxMinutes === null || safeTargetMinutes <= tier.maxMinutes)
+    ) {
+      currentIdx = i;
+      break;
+    }
+  }
+  const currentTier = tiers[currentIdx];
+  const nextTier = currentIdx + 1 < tiers.length ? tiers[currentIdx + 1] : null;
+  const minutesToNextTier = nextTier ? Math.max(0, nextTier.minMinutes - safeTargetMinutes) : null;
+  let nextTierCoinsPerMinute: number | null = null;
+  if (nextTier) {
+    const nextPreview = getSessionRewardPreview({
+      mode: 'COUNTDOWN',
+      status: 'IDLE',
+      targetMinutes: nextTier.minMinutes,
+      coinBonusRate: bonusRate,
+    });
+    nextTierCoinsPerMinute =
+      nextPreview.eligibleMinutes > 0 ? nextPreview.coins / nextPreview.eligibleMinutes : 0;
+  }
+
+  const uniquePresets = Array.from(
+    new Set(
+      (input.unlockedPresets ?? []).filter(
+        (m): m is number => typeof m === 'number' && Number.isFinite(m) && m >= 5
+      )
+    )
+  ).sort((a, b) => a - b);
+
+  let bestUnlockedPresetMinutes: number | null = null;
+  let bestUnlockedPresetMultiplier: number | null = null;
+  let bestUnlockedPresetCoinsPerMinute: number | null = null;
+
+  for (const presetMins of uniquePresets) {
+    const presetPreview = getSessionRewardPreview({
+      mode: 'COUNTDOWN',
+      status: 'IDLE',
+      targetMinutes: presetMins,
+      coinBonusRate: bonusRate,
+    });
+    const presetCoinsPerMinute =
+      presetPreview.eligibleMinutes > 0
+        ? presetPreview.coins / presetPreview.eligibleMinutes
+        : 0;
+    if (
+      bestUnlockedPresetCoinsPerMinute === null ||
+      presetCoinsPerMinute > bestUnlockedPresetCoinsPerMinute + 1e-9 ||
+      (Math.abs(presetCoinsPerMinute - bestUnlockedPresetCoinsPerMinute) <= 1e-9 &&
+        bestUnlockedPresetMinutes !== null &&
+        presetMins > bestUnlockedPresetMinutes)
+    ) {
+      bestUnlockedPresetMinutes = presetMins;
+      bestUnlockedPresetMultiplier = presetPreview.multiplier;
+      bestUnlockedPresetCoinsPerMinute = presetCoinsPerMinute;
+    }
+  }
+
+  return {
+    targetMinutes: safeTargetMinutes,
+    currentTier,
+    currentMultiplier: currentPreview.multiplier,
+    coinsPerMinute:
+      currentPreview.eligibleMinutes > 0
+        ? currentPreview.coins / currentPreview.eligibleMinutes
+        : 0,
+    xpPerMinute:
+      currentPreview.eligibleMinutes > 0
+        ? currentPreview.xp / currentPreview.eligibleMinutes
+        : 0,
+    nextTier,
+    minutesToNextTier,
+    nextTierCoinsPerMinute,
+    isAtMaxMultiplierTier: nextTier === null,
+    unlockedPresets: uniquePresets,
+    bestUnlockedPresetMinutes,
+    bestUnlockedPresetMultiplier,
+    bestUnlockedPresetCoinsPerMinute,
+    isBestUnlockedSelected:
+      bestUnlockedPresetMinutes !== null && safeTargetMinutes === bestUnlockedPresetMinutes,
+  };
+}
+

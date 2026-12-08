@@ -455,6 +455,30 @@ export class MessageHandler {
           return { success: true, data: result };
         }
 
+        case 'UPGRADE_BUILDING_TO_LEVEL': {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.buildingId !== 'string' ||
+            !msg.payload.buildingId.trim() ||
+            typeof msg.payload.expectedLevel !== 'number' ||
+            !Number.isInteger(msg.payload.expectedLevel) ||
+            msg.payload.expectedLevel < 1 ||
+            typeof msg.payload.targetLevel !== 'number' ||
+            !Number.isInteger(msg.payload.targetLevel) ||
+            msg.payload.targetLevel <= msg.payload.expectedLevel
+          ) {
+            return {
+              success: false,
+              error:
+                'UPGRADE_BUILDING_TO_LEVEL requires valid buildingId, expectedLevel, and targetLevel > expectedLevel.',
+              errorCode: 'CIV_INVALID_UPGRADE_PAYLOAD',
+            };
+          }
+          const result = await this.civilizationCoordinator.upgradeBuildingToLevel(msg.payload);
+          return { success: true, data: result };
+        }
+
         case 'EXPAND_LAND': {
           if (!msg.payload || typeof msg.payload !== 'object') {
             return {

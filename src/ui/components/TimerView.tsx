@@ -37,6 +37,7 @@ import {
 } from '../../core/timer/timeCalculator.ts';
 import { DEFAULT_REWARD_CONFIG } from '../../core/reward/rewardEngine.ts';
 import {
+  getDurationEfficiencyHint,
   getSessionRewardPreview,
   getSessionRewardPreviewFromSnapshot,
 } from '../../core/reward/rewardPreview.ts';
@@ -51,6 +52,7 @@ import { CivilizationState } from '../../core/civilization/civilizationState.ts'
 import {
   BRONZE_COUNCIL_PRESETS,
   CLASSICAL_MARATHON_PRESETS,
+  DEFAULT_DURATION_PRESETS,
   DurationPresetChips,
   IRON_DEEP_PRESETS,
 } from './DurationPresetChips.tsx';
@@ -1201,6 +1203,48 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const estimatedCoins = setupPreview.coins;
   const estimatedXp = setupPreview.xp;
 
+  const unlockedDurationPresets = useMemo(() => {
+    const merged = [...DEFAULT_DURATION_PRESETS];
+    if (
+      hasFocusFeatureUnlock(
+        effectiveCivState?.buildings,
+        BRONZE_COUNCIL_PRESET_FEATURE_ID,
+        effectiveCivState?.jobs
+      )
+    ) {
+      merged.push(...BRONZE_COUNCIL_PRESETS);
+    }
+    if (
+      hasFocusFeatureUnlock(
+        effectiveCivState?.buildings,
+        IRON_DEEP_PRESET_FEATURE_ID,
+        effectiveCivState?.jobs
+      )
+    ) {
+      merged.push(...IRON_DEEP_PRESETS);
+    }
+    if (
+      hasFocusFeatureUnlock(
+        effectiveCivState?.buildings,
+        CLASSICAL_MARATHON_PRESET_FEATURE_ID,
+        effectiveCivState?.jobs
+      )
+    ) {
+      merged.push(...CLASSICAL_MARATHON_PRESETS);
+    }
+    return Array.from(new Set(merged)).sort((a, b) => a - b);
+  }, [effectiveCivState?.buildings, effectiveCivState?.jobs]);
+
+  const durationEfficiencyHint = useMemo(
+    () =>
+      getDurationEfficiencyHint({
+        targetMinutes,
+        coinBonusRate: activeBonusRate,
+        unlockedPresets: unlockedDurationPresets,
+      }),
+    [targetMinutes, activeBonusRate, unlockedDurationPresets]
+  );
+
   const allowedCount = activeProfile?.allowedDomains.length || 0;
 
   const hoursDisplay = String(Math.floor(targetMinutes / 60)).padStart(2, '0');
@@ -1436,6 +1480,89 @@ export const TimerView: React.FC<TimerViewProps> = ({
                   </>
                 )}
               </div>
+            </div>
+
+            {/* Casual Duration Efficiency Hint (display-only) */}
+            <div
+              data-testid="duration-efficiency-hint"
+              className="bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/70 dark:border-indigo-800/50 rounded-lg p-2.5 text-[11px] space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-indigo-800 dark:text-indigo-200 tabular-nums">
+                  {t('timer.setup.efficiencyBadge', {
+                    multiplier: durationEfficiencyHint.currentMultiplier.toFixed(1),
+                    coinsPerMin: formatRewardAmount(durationEfficiencyHint.coinsPerMinute),
+                  })}
+                </span>
+                {!durationEfficiencyHint.isAtMaxMultiplierTier &&
+                  durationEfficiencyHint.nextTier &&
+                  durationEfficiencyHint.nextTier.minMinutes <= 180 && (
+                    <button
+                      type="button"
+                      data-testid="efficiency-jump-next-tier-btn"
+                      disabled={isLoading}
+                      onClick={() => setTargetMinutes(durationEfficiencyHint.nextTier!.minMinutes)}
+                      className="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-40 tabular-nums"
+                    >
+                      {t('timer.setup.efficiencyJumpNextBtn', {
+                        minutes: durationEfficiencyHint.nextTier.minMinutes,
+                      })}
+                    </button>
+                  )}
+              </div>
+
+              {durationEfficiencyHint.isAtMaxMultiplierTier ? (
+                <div className="text-[10px] text-emerald-700 dark:text-emerald-300 font-medium tabular-nums">
+                  {t('timer.setup.efficiencyMaxTier', {
+                    multiplier: durationEfficiencyHint.currentMultiplier.toFixed(1),
+                  })}
+                </div>
+              ) : (
+                durationEfficiencyHint.nextTier &&
+                durationEfficiencyHint.minutesToNextTier !== null && (
+                  <div className="text-[10px] text-slate-600 dark:text-slate-300 tabular-nums">
+                    {t('timer.setup.efficiencyNextTier', {
+                      minutes: durationEfficiencyHint.minutesToNextTier,
+                      nextMultiplier: durationEfficiencyHint.nextTier.multiplier.toFixed(1),
+                      nextCoinsPerMin: formatRewardAmount(
+                        durationEfficiencyHint.nextTierCoinsPerMinute ?? 0
+                      ),
+                    })}
+                  </div>
+                )
+              )}
+
+              {durationEfficiencyHint.bestUnlockedPresetMinutes !== null &&
+                durationEfficiencyHint.bestUnlockedPresetMultiplier !== null &&
+                (durationEfficiencyHint.isBestUnlockedSelected ? (
+                  <div
+                    data-testid="efficiency-best-selected"
+                    className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums"
+                  >
+                    {t('timer.setup.efficiencyBestSelected', {
+                      minutes: durationEfficiencyHint.bestUnlockedPresetMinutes,
+                      multiplier: durationEfficiencyHint.bestUnlockedPresetMultiplier.toFixed(1),
+                    })}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="efficiency-best-preset-btn"
+                    disabled={isLoading}
+                    onClick={() =>
+                      setTargetMinutes(durationEfficiencyHint.bestUnlockedPresetMinutes!)
+                    }
+                    className="w-full text-left px-2 py-1 rounded bg-white/80 dark:bg-slate-900/60 border border-indigo-200 dark:border-indigo-800/70 hover:border-indigo-400 dark:hover:border-indigo-500 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 transition-colors cursor-pointer disabled:opacity-40 tabular-nums"
+                  >
+                    {t('timer.setup.efficiencyBestPresetBtn', {
+                      minutes: durationEfficiencyHint.bestUnlockedPresetMinutes,
+                      multiplier: durationEfficiencyHint.bestUnlockedPresetMultiplier.toFixed(1),
+                      coinsPerMin: formatRewardAmount(
+                        durationEfficiencyHint.bestUnlockedPresetCoinsPerMinute ?? 0
+                      ),
+                    })}
+                  </button>
+                ))}
             </div>
           </div>
         )}

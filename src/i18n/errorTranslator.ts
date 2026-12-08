@@ -122,6 +122,7 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'BUILDING_LEVEL_MISMATCH',
   'CIV_UPGRADE_NOT_SUPPORTED',
   'CIV_UPGRADE_ERA_LOCKED',
+  'CIV_UPGRADE_TARGET_EXCEEDS_MAX',
   'CIV_INVALID_EXPAND_PAYLOAD',
   'CIV_EXPAND_UNSUPPORTED_FIELDS',
   'CIV_INVALID_EXPAND_ORIGIN_TYPE',
@@ -904,6 +905,14 @@ function translateByErrorCode(
       return isVi
         ? `Nâng cấp "${bName}" yêu cầu Thời đại ${reqEra}.`
         : `Upgrading "${bName}" requires Era ${reqEra || str('requiredEra')}.`;
+    }
+    case 'CIV_UPGRADE_TARGET_EXCEEDS_MAX': {
+      const bName = resolveBuildingDisplayByRawName(locale, str('buildingName', 'Building'));
+      const maxLv = str('maxLevel', '?');
+      const targetLv = str('targetLevel', '?');
+      return isVi
+        ? `Cấp mục tiêu Lv.${targetLv} của "${bName}" vượt quá giới hạn Thời đại hiện tại (Lv.${maxLv}).`
+        : `Target Lv.${targetLv} for "${bName}" exceeds the current Era cap (Lv.${maxLv}).`;
     }
     case 'CIV_INVALID_EXPAND_PAYLOAD':
       return isVi ? 'Dữ liệu mở rộng đất không hợp lệ.' : 'EXPAND_LAND requires payload object.';

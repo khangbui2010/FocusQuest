@@ -1,68 +1,76 @@
-PHASE 7.4 — Era 5 Medieval (ERA-5c-2)
+PHASE 8.2a — Xuất toàn bộ sprite của extension ra file ảnh (ART-1)
 
-> **Trạng thái nghiệm thu:** **HOÀN TẤT CODE, TEST & BUILD — CHƯA KIỂM CHỨNG THỦ CÔNG TRÊN CHROME THẬT (`ERA_ADVANCE_ENABLED = false` MẶC ĐỊNH).**
-> - **Kiểm định thực tế:** `npm run lint` (`tsc --noEmit`) = **`0` lỗi** · `compile_applet` = **PASS** · `npm test` = **`925 / 925 PASS` trên `155` tệp** (`0` fail, `0` skipped; `+2` tệp mới `medievalEra5c2.test.ts` + `medievalEra5c2Ui.test.ts`) · `VITE_ERA_ADVANCE=true npm run build` = **PASS (`1810` modules)** · `npm run clean && npm run build` (`ERA_ADVANCE=false` mặc định) = **PASS (`33` tệp / `1,778,116 B` trong `dist/`, `0 B` mã `src/dev/` & `jsxDEV`, `0` audio cục bộ)**.
-> - **Bất biến giữ nguyên 100%:** Không sửa công thức thưởng, giá/thời gian/kinh tế Era 1–4 (`era1to3GoldenBaseline.json` không đổi), `Zero Passive Income`, `All-or-Nothing`, Schema **`v10`** (`fq_civilization: v5`), và `ERA_ADVANCE_ENABLED = false` mặc định.
-
----
-
-## 1. ĐỐI SOÁT HIỆN TRẠNG & PHẠM VI TRIỂN KHAI (`CHẶNG 0 → CHẶNG 3`)
-
-### 1.1. Kết quả đối soát với tài liệu thiết kế (`docs/design_era_4_6.md`, `ERA_ASSET_PLAN.md`, `design_numbers.json`)
-- **Phí & thông số Era 5 (`MEDIEVAL`):**
-  - Chuyển `CLASSICAL → MEDIEVAL`: **`24,500 Coins + 5,100 phút Focus hoàn tất`**; `MEDIEVAL → RENAISSANCE`: **`37,500 Coins + 8,280 phút`** lưu ở dữ liệu tham chiếu (`RENAISSANCE` giữ `implemented: false`).
-  - Trần `CoinBonus`: **`+625%`**; bề rộng Band 5 = **`8` cấp**; hệ số trần phụ công trình `bScale = 1.30`; các trần làn `O4` Era 5: `UPGRADE_COST 55%`, `IRON_HEAVY 60%`, `BUILD_COST 45%`, `LAND_COST 55%`, `RECRUIT_COST 45%`, `JOB_TIME 60%` (giữ sàn `60s`).
-- **Điểm chênh nhỏ giữa tài liệu `docs/design_era_4_6.md` & triển khai chốt (đã kiểm tra & giữ đồng bộ):**
-  - Bảng §3.1 của `docs/design_era_4_6.md` từng ghi tóm tắt `maxPaid = 10` trong tiêu đề chung Era 4–6, khớp với sức chứa thực tế Band 5 của `line_dwelling` tại §2.2 (`Lv.23–30`, lịch `[2, 2, 1, 1, 1, 1, 1, 1]` = **`10` chỗ dân Medieval**, `maxPerRole = 4` cho mỗi vai trò `knight`, `scribe`, `master_carpenter`).
-  - Ở `docs/ERA_ASSET_PLAN.md` §5.2 từng đề xuất 2 lựa chọn (ghép Tiny Town trực tiếp hoặc dùng placeholder theo `UNIFIED_LINE_SPRITE_BANDS`); trong bản Beta `ERA-5c-2`, toàn bộ **`14` skin Medieval** (12 dòng kế thừa Band 5 + `line_windmill`, `line_keep`) được nối qua `PLACEHOLDER_BUILDING_SKINS` bảo đảm khớp footprint `1:1` (`38` slot giữ chỗ tổng catalog, `0` lỗi tải), còn `3` vai trò dân Trung Cổ tái sử dụng sheet `64×64` với filter CSS `hue-rotate(15deg)` + role badge (`0` file PNG mới).
+> **Trạng thái nghiệm thu:** **HOÀN TẤT CÔNG CỤ CHỈ-ĐỌC, TEST & BUILD SẠCH — KHÔNG SỬA GAME LOGIC / SCHEMA / `src/` / `public/` (`ERA_ADVANCE_ENABLED = false`).**
+> - **Lệnh chạy 1 dòng:** `npm run export:sprites` (`~1.92s` thực thi lõi / `~3.54s` cả khởi động Node+tsx; không cần Chrome, không cần mạng, 0 dependency ngoài).
+> - **Gói xuất nén:** `exports/focusquest_sprites.zip` (**`928,150 B`**, **`1,016` tệp**: `500` ảnh `1×` + `500` ảnh `x4/` nearest-neighbor + `14` contact sheet PNG + `manifest.json` + `MANIFEST.md`), `0` ảnh 0 pixel.
+> - **Kiểm định thực tế:** `npm run lint` (`tsc --noEmit`) = **`0` lỗi** · `npm test` = **`934 / 934 PASS` trên `159` tệp** (`+1` tệp mới `__tests__/integration/spriteExport.test.ts`) · `npm run clean && npm run build` = **PASS (`33` tệp / `1,816,825 B` trong `dist/`, `0` tệp từ `exports/`, `ERA_ADVANCE_ENABLED = false`)**.
+> - **Xoay vòng báo cáo (`docs/WORKFLOW.md`):** Chuyển `/respond.md` (`P7.5 / ERA-5d`) → `docs/reports/report_era5d.md` và `docs/reports/report_era4b.md` → `docs/reports_archive/report_era4b.md` (`70` báo cáo lưu trữ).
 
 ---
 
-## 2. CHI TIẾT THAY ĐỔI THEO TỪNG CHẶNG
+## 1. CHẶNG 0 — BẢNG KIỂM KÊ TOÀN BỘ NGUỒN HÌNH ẢNH
 
-### 2.1. Chặng 1 — Lõi & Dữ liệu Era 5 (`src/core/`, `src/background/`, `src/storage/`, `src/types/`)
-- **Kích hoạt `MEDIEVAL` trong `ERA_CONFIG_TABLE` (`src/core/civilization/eraRules.ts`, `constants.ts`):**
-  - Chuyển `MEDIEVAL.implemented` từ `false` → **`true`**; giữ `RENAISSANCE` trở lên là `implemented: false` (`getEraAdvanceRequirements('MEDIEVAL')` trả `null`, `ADVANCE_ERA` tại `MEDIEVAL` trả `ERA_TARGET_INVALID`).
-  - Giữ nguyên `ERA_ADVANCE_ENABLED = false` mặc định qua `__FQ_ERA_ADVANCE_ENABLED__`.
-- **14 Dòng Công trình & Band 5 (`src/core/civilization/buildingCatalog.ts`, `src/core/visuals/buildingLights.ts`):**
-  - Mở Band 5 cho `12` dòng sẵn có (`Lv.23–30` cho 5 dòng Stone, `Lv.18–25` Survey/Workshop, `Lv.4` `line_council` mở **`8` slot job** và `baseCost 998C / 480m`, `Lv.13–20` Aqueduct/Guildhouse, `Lv.8–15` Amphitheater/Academy; `line_provisions` giữ `4/4/4/4/4`, `line_dwelling` giữ `crewRequired = 0`).
-  - Bổ sung **`line_windmill`** (`2×2`, `lim = 2`, `maxLv = 8`, `baseCost = 220C`, `240m`, `*COIN_BONUS + BUILD_COST_DISCOUNT + BUILD_TIME_REDUCTION`) và **`line_keep`** (`3×3`, `lim = 1`, `maxLv = 8`, `baseCost = 280C`, `240m`, `*ALL_JOB_TIME_REDUCTION + IRON_HEAVY_UPGRADE_DISCOUNT + LAND_COST_DISCOUNT + COIN_BONUS`, gắn `lightSource` tương thích `P8.1`). Tổng toàn bản đồ tối đa **`14` dòng / `27` công trình / `131` ô**.
-- **Dân làng Trung Cổ & Cô lập `master_carpenter` (`src/core/civilization/villager.ts`, `villagerBuffs.ts`, `civilizationBonusHelper.ts`, `jobs.ts`):**
-  - Bổ sung vai trò `knight` (`+5%/người`, trần `+20% CoinBonus`), `scribe` (`-5%/người`, trần `-20% BuildCost`), **`master_carpenter` (`-5%/người`, trần `-20% UPGRADE_TIME_REDUCTION` — tách riêng tuyệt đối, KHÔNG giảm thời gian `place` hay `expand`)**, cộng thưởng **Hội Trung Cổ (`+15% CoinBonus`)**; thang tuyển `180 × 1.12^n`; `VILLAGER_ERA_REGISTRY.MEDIEVAL` đọc đúng `dwellingMinLevel = 23`, `dwellingMaxLevel = 30`, `slotsPerLevelSchedule = [2, 2, 1, 1, 1, 1, 1, 1]`.
-- **Thống kê ROI, Mở khóa & Thành tựu (`src/core/stats/medievalRoi.ts`, `src/ui/utils/focusStatUnlock.ts`, `src/core/awards/{awardsCatalog,awardsEngine}.ts`):**
-  - Thêm `computeMedievalRollingRoi` tính ROI 4 tuần gần nhất & phân rã đóng góp theo từng Era, mở khóa khi xây xong `line_keep` (`MEDIEVAL_ROI_STAT_ID = 'focus_metric_medieval_roi'`).
-  - Thêm `2` thành tựu Trung Cổ (`medieval_guild_lord`, `medieval_citadel` → **`22` thành tựu tổng cộng**) + mở rộng `focus_streak` tier `6` (`100` ngày, `availableFrom: 'MEDIEVAL'`).
-
-### 2.2. Chặng 2 — Giao diện, Sprite, Stats, i18n & DevTools (`src/ui/`, `src/i18n/`, `src/dev/`)
-- **Catalog, Chi tiết & Chuyển Era (`BuildingCatalogPanel.tsx`, `BuildingDetailsModal.tsx`, `EraAdvanceModal.tsx`, `CivilizationScreen.tsx`):**
-  - Thêm tab thứ `5` (`MEDIEVAL`) trên `BuildingCatalogPanel` (với icon `Wind`/`Castle` và thẻ mở khóa `MEDIEVAL_ROI_STAT_ID`) và trên `BuildingDetailsModal` (`line_dwelling`, khóa ở `< Lv.23` kèm xem trước slot `Lv.22→23`, tuyển `knight`/`scribe`/`master_carpenter`, bảng `medieval-hall-buff-summary`, chặn phá khi còn dân Trung Cổ).
-  - `EraAdvanceModal` hỗ trợ `CLASSICAL → MEDIEVAL` (`24,500C + 5,100m`) và hiển thị màn đã đạt đỉnh bản phát hành hiện tại (`civ.era.renaissanceComingLater`) khi ở `MEDIEVAL`.
-- **Asset Placeholder, VillagerSprite & Gallery (`spriteRegistry.ts`, `VillagerSprite.tsx`, `SpriteGallery.tsx`):**
-  - Thêm `MEDIEVAL` vào `BuildingSpriteBand` & `UNIFIED_LINE_SPRITE_BANDS` với `14` slot giữ chỗ khớp `1:1` footprint (`38` tổng `PLACEHOLDER_BUILDING_SKINS`), `VillagerSprite` áp tint `hue-rotate(15deg)`, và `SpriteGallery` bổ sung Mục `7f` (`gallery-medieval-villagers-section`).
-- **Thống kê, Trợ giúp, Song ngữ & DevTools (`StatsView.tsx`, `App.tsx`, `RewardHelpModal.tsx`, `src/i18n/`, `src/dev/`):**
-  - `App.tsx` truyền `civilizationState` vào `StatsView.tsx` để render `stats-medieval-roi-card` khi đủ điều kiện `line_keep`.
-  - `RewardHelpModal.tsx` cập nhật quy tắc dân Trung Cổ & trần `+625%`.
-  - Đồng bộ `1,271 / 1,271` khóa EN/VI qua `src/i18n/locales/{en,vi}.ts` (`i18nStaticGuard` `5/5` PASS).
-  - `src/dev/` bổ sung preset `medieval_ready` & `medieval_started`, mở rộng `DEV_MEET_ERA_REQUIREMENTS` tới `'MEDIEVAL'`, `applyDevRecruitFree` với `'mv_dev'`, nút tuyển dân Trung Cổ và badge sẵn sàng trong `DevGodModePanel.tsx`.
-
-### 2.3. Chặng 3 — Mô phỏng, Tài liệu, Build QA/Prod & Xoay vòng Báo cáo
-- **Kiểm định Script Mô phỏng (`npx tsx scripts/simulateEra5.ts`, `simulateEra4.ts`, `simulateEra2.ts`):**
-  - `simulateEra5.ts` xác nhận `Lv.110` hợp lệ, `Era 4–6 Max Step Ratio = 1.15× <= 1.30×`, `All Monotonic = YES`; ở `2h/ngày`: `OPTIMAL_BALANCED` đạt `C→M: +24.0d (d54)` / `M→R: +31.5d (d86)`, `OPTIMAL_AGGRESSIVE` đạt `C→M: +23.0d (d51)` / `M→R: +31.0d (d82)`; `RetireDip MEDI = 10%`; anti-skip `5–25m/d` đều `d>600`.
-  - `simulateEra4.ts` (`d5 / +8d / +14d`) và `simulateEra2.ts` giữ nguyên xanh, `0` sai lệch Era 1–4.
-- **Xoay vòng báo cáo (`docs/WORKFLOW.md`) & Đồng bộ tài liệu:**
-  - Chuyển `/respond.md` (`P8.1 / VIS-1`) → `docs/reports/report_p8_1_vis1.md`; lưu trữ `docs/reports/report_qa_era3.md` → `docs/reports_archive/report_qa_era3.md` (`#68` trong `docs/reports_archive/INDEX.md`; khối digest `[P6.7]` đã có sẵn tại `docs/MILESTONE_DIGEST.md`).
-  - Cập nhật `docs/ROADMAP.md`, `PROJECT_STATUS.md`, `ARCHITECTURE.md`, `docs/MILESTONE_DIGEST.md` (`[P7.4]`), `docs/QA_ERA_ADVANCE.md` (`Ca 7`), và giữ `docs/design_numbers.json` ở trạng thái `MEDIEVAL_IMPLEMENTED_IN_ERA5C2`.
+| Nhóm hình ảnh | Đường dẫn nguồn | Định dạng | Kích thước ô / gốc | Số lượng thật trong code | Cách load / render trong code |
+|---|---|---|---|---:|---|
+| **Công trình (14 dòng / 5 Era)** | `src/ui/components/civilization/spriteData.ts`, `bronzeSpriteData.ts`, `ironSpriteData.ts`, `spriteRegistry.ts` (`UNIFIED_LINE_SPRITE_BANDS`) | `PixelSpriteMatrix` (`string[]`, bảng màu 26 hex Tiny Town) | `16×16` (`1×1`), `32×32` (`2×2`), `48×48` (`3×3`), `48×32` (`3×2`), `32×48` (`2×3`), `64×48` (`4×3`) | `49` Band Slots (`11` final + `38` placeholder) + `8` raw matrix `_legacy` | `PixelSprite` gộp RLE `<rect>` SVG; `getBuildingSprite(lineId, level)` |
+| **Khung thi công 4 giai đoạn** | `src/ui/components/civilization/constructionSpriteData.ts`, `bronzeConstructionSpriteData.ts`, `ironConstructionSpriteData.ts` | `PixelSpriteMatrix[4]` (`_c0.._c3`) | `16×16` .. `64×48` | `25` công trình × `4` giai đoạn = `100` | `getConstructionStageSprite(baseId, progress)` |
+| **Dân làng (5 Era hiện có)** | `public/assets/sprites/villagers/{elder,crafter,woodworker,smith,merchant,mason}.png` + `spriteRegistry.ts` (`VILLAGER_VISUAL_REGISTRY`) | PNG RGBA 8-bit spritesheet (`64×64`) + CSS `filter` cho Era 3–5 | `16×16` / frame (`4` cột × `4` hàng, dùng `14` frame/role) | `15` vai trò (`3` mỗi Era × `5` Era) = `15` sheets + `210` frames (`9` role dùng tint CSS) | `VillagerSprite.tsx` (`backgroundImage` + `pixelated` + CSS `filter`) |
+| **Địa hình & Đường** | `public/assets/sprites/kenney-tiny-town/tilemap_packed.png` + `src/ui/components/civilization/terrainDecor.ts` | PNG Indexed Palette 8-bit (`192×176`, lưới `12×11`) | `16×16` / ô | `17` ô (`3` cỏ + `13` đất `3×3` + `1` đá rêu) + mẫu đất `48×48` + clearing tối `0.44` | `MapGridView.tsx` dựng bitmap nền `<canvas>` + `TileImage`; chưa có hệ thống đường riêng (`VIS-3`) |
+| **Cây, Đá & Trang trí rừng** | `tilemap_packed.png` + `terrainDecor.ts` (`UNLOCKED_MICRO_DECOR_TILES`, `FOREST_UNIT_TEMPLATES`, `RETIRED_CONE_TILES`) | PNG Indexed (`192×176`) ghép khối `M1..M6` | `16×16` (props), `16×32` (`M1..M2`), `32×32` (`M3..M4`), `48×48` (`M5..M6`) | `7` props đơn + `6` cụm cây đa ô `M1..M6` + `2` cây nón nghỉ dùng (`#27`, `#28`) = `15` | `MapGridView.tsx` vẽ `<canvas>` rừng & `TileImage` |
+| **Icon Công cụ Era & Đồng hồ** | `public/assets/sprites/era/tool_skins_16.png` (`64×48`), `public/assets/sprites/clock_tiles_16.png` (`48×16`) | PNG RGBA 8-bit | `16×16` | `12` tool skins (`3` tier Era × `4` tool) + `3` đồng hồ (`clock`, `hourglass`, `stopwatch`) | `TileImage` (`CLOCK_TILE_INDEX`) + `getEraToolSkinSpec` |
+| **Icon Awards (22 thành tựu)** | `src/core/awards/awardsCatalog.ts` (`ALL_AWARDS_CATALOG`) + Tiny Town (`#17..118`), Tiny Dungeon (`#86..109`), `clock_tiles_16.png`, `tool_skins_16.png` | PNG cắt từ packed sheets | `16×16` | `22` (thêm `tool_*` phản ứng theo Era) | `AwardIcon.tsx` cắt qua CSS `backgroundPosition` |
+| **Hiệu ứng (Khói/Lửa/Ánh sáng Đêm/Rào)** | `ConstructionFence.tsx` (SVG), `MapLightingOverlay.tsx` + `buildingLights.ts` (`<canvas>`), `FocusSceneArea.tsx` (CSS sparks) | Vector SVG / `<canvas>` 2D / CSS runtime | Preview raster hóa `32×32` / `48×48` / `64×64` | `4` preview (`fence 2×2`, `fence 3×3`, `night halo`, `campfire sparks`) | Render SVG/Canvas/CSS trực tiếp lúc chạy |
+| **Logo / Icon Extension** | `public/icons/icon{16,32,48,128}.png` & `public/icons/icon.svg` | PNG RGBA (`16/32/48/128`) + SVG vector | `16`, `32`, `48`, `128` (+ raster `128×128` SVG) | `5` | `manifest.json` + trình duyệt Chrome |
+| **Icon UI & Tiền tệ (React Vector)** | `lucide-react` (`Coins`, `Award`, `Shield`, `Settings`, `ScrollText`, `Timer`, `Map`, `Trophy`, `BarChart3`...) | Inline SVG component (`npm lucide-react`) | Vector (`14–20px`) | Toàn bộ UI shell / Header / Navbar | Import từ `lucide-react` (không dùng file ảnh rời) |
 
 ---
 
-## 3. BẢNG KIỂM ĐỊNH KỸ THUẬT CUỐI CÙNG
+## 2. CÔNG CỤ XUẤT, TỐC ĐỘ THỰC THI & GÓI ZIP
 
-| Hạng mục | Lệnh / Phạm vi đo | Kết quả | Chi tiết |
-|---|---|---|---|
-| **Typecheck / Lint** | `npm run lint` (`tsc --noEmit`) & `lint_applet` | **PASS (`0` lỗi)** | Sạch toàn bộ `src/`, `src/dev/`, `__tests__/`, `scripts/` |
-| **Compile Applet** | `compile_applet` | **PASS** | Biên dịch sạch không lỗi |
-| **Full Test Suite** | `npm test` | **PASS (`925 / 925`)** | **`155` tệp** (`+10` ca mới `medievalEra5c2` + `medievalEra5c2Ui`), `0` fail, `0` skipped |
-| **i18n & ErrorCodes** | `i18nStaticGuard` + `errorCodesAndTranslator` | **PASS (`100%`)** | **`1,271` khóa EN/VI** (`5/5` subtests), **`155` `ErrorCode`s** |
-| **QA Flag Build** | `npm run clean && VITE_ERA_ADVANCE=true npm run build` | **PASS (`1810` modules)** | Tạo gói QA bật công tắc Era cho `Ca 1–7` |
-| **Production Build (`dist/`)** | `npm run clean && npm run build` | **PASS (`ERA_ADVANCE=false`)** | **`33` tệp / `1,778,116 B`**; xác minh trực tiếp trong `dist/background.js` & chunks `_e = () => !1` (`false`), `0` chuỗi `GOD MODE`, `0` `jsxDEV`, `0` MP3 |
-| **Simulators** | `simulateEra5.ts`, `simulateEra4.ts`, `simulateEra2.ts` | **PASS (`EXIT 0`)** | Nhịp Medieval `+23.0d–+24.0d` (vào) / `+31.0d–+31.5d` (ra), chống nhảy cóc đạt chuẩn |
+- **Lệnh CLI:** `npm run export:sprites` (chạy `tsx tools/export-sprites.ts`).
+- **Module mới thêm (100% nằm trong `tools/` + `__tests__/`, ngoài `src/`):**
+  - `tools/export-sprites.ts`: điều phối toàn bộ quy trình Đọc registry → Rasterize/Slice → Scale `x4/` nearest-neighbor → Contact Sheets → `manifest.json` + `MANIFEST.md` → `focusquest_sprites.zip`.
+  - `tools/lib/pngCodec.ts`: bộ giải mã/mã hóa PNG thuần TS (`zlib`), scale `4×` nearest-neighbor, bộ lọc màu W3C CSS Filter Effects (`sepia`, `hue-rotate`, `saturate`, `contrast`) cho dân làng Era 3–5, bitmap font `5×7`.
+  - `tools/lib/vectorRenderers.ts`: raster hóa `PixelSpriteMatrix`, `ConstructionFence`, hào quang ngày/đêm `P8.1`, tia lửa trại `FocusSceneArea`, và `public/icons/icon.svg`.
+  - `tools/lib/zipWriter.ts`: đóng gói ZIP chuẩn (`deflateRawSync` + CRC32).
+  - `tools/lib/registryBridge.ts`: cầu nối đọc trực tiếp các hằng/registry từ `src/`.
+- **Thời gian thực thi đo được:** `1,917 ms` xử lý toàn bộ 1,000 PNG + 14 sheets + ZIP (`~3.54s` tính cả khởi động `npm run`).
+- **Tệp nén tổng:** `exports/focusquest_sprites.zip` (**`928,150 B`**), chứa **`1,016` tệp**:
+  - `exports/sprites/` (`500` file PNG `1×` + `500` file PNG `x4/` + `manifest.json` + `MANIFEST.md`), phân chia theo cây `buildings/<era>/<line>/`, `buildings/_construction/`, `buildings/_legacy/`, `placeholders/<era>/`, `villagers/<era>/`, `terrain/`, `decor/`, `icons/`, `effects/`, `extension_icons/`.
+  - `exports/sheets/` (`14` contact sheet nền caro có nhãn `id + kích thước + trạng thái`, viền đỏ `PLACEHOLDER`, viền cam `RETIRED`/`LEGACY`): `buildings_{stone,bronze,iron,classical,medieval}.png`, `buildings_legacy_and_construction.png`, `villagers_{stone,bronze,iron,classical,medieval}.png`, `terrain_decor.png`, `icons.png`, `ALL_overview.png`.
+
+---
+
+## 3. TỔNG HỢP MANIFEST THEO ERA (`exports/sprites/MANIFEST.md`)
+
+| Era (`UNIFIED_BUILDING_LINES`) | Final | Placeholder | Thiếu (`sprite === null`) | Tổng Band Slot | Ghi chú |
+|---|---:|---:|---:|---:|---|
+| **STONE** | `4` | `1` | `0` | `5` | `1` placeholder (`line_provisions` `2×2` chờ thay `stone_age_granary`) |
+| **BRONZE** | `3` | `5` | `0` | `8` | `5` placeholder chờ thay |
+| **IRON** | `4` | `6` | `0` | `10` | `6` placeholder chờ làm lại Cận Đông / Iron |
+| **CLASSICAL** | `0` | `12` | `0` | `12` | `100%` dùng sprite fallback khớp footprint `1:1` |
+| **MEDIEVAL** | `0` | `14` | `0` | `14` | `100%` dùng sprite fallback khớp footprint `1:1` |
+| **TỔNG (`5` Era hiện có)** | **`11`** | **`38`** | **`0`** | **`49`** | Khớp **`12` (Era 1–3) + `12` (Era 4) + `14` (Era 5) = `38` placeholders** |
+
+- **Các nhóm khác:** `8` ma trận `_legacy` chưa gán Band, `100` khung thi công (`25 × 4` giai đoạn), `225` file dân làng (`15` vai trò × `1` sheet + `14` animation frame), `19` địa hình/đất `3×3`, `15` cây/props (`M1..M6` + `2` nón retired), `15` icon đồng hồ & công cụ Era, `22` icon Awards, `4` preview hiệu ứng lập trình, `5` icon Extension (`16/32/48/128/svg_128`).
+
+---
+
+## 4. XÁC NHẬN AN TOÀN HỆ THỐNG & KIỂM ĐỊNH
+
+- **Không sửa logic game, schema (`v10`), `src/` hay `public/`:** Chỉ thêm mới file trong `tools/`, `exports/` (nằm trực tiếp tại thư mục gốc để xem/tải ra ngoài, không ẩn trong `.gitignore`), `__tests__/integration/spriteExport.test.ts`, thêm `"export:sprites"` trong `package.json`, và cập nhật tài liệu xoay vòng (`docs/`).
+- **`dist/` sạch tuyệt đối:** `npm run clean && npm run build` giữ đúng **`33` tệp (`1,816,825 B`)**, **`ERA_ADVANCE_ENABLED = false`**, **`0` tệp từ `exports/` lọt vào gói Chrome**.
+- **Test tự động & Lint:**
+  - `npm test`: **`934 / 934 PASS` (`159` tệp, `0` fail, `0` skipped)** — gồm bài test mới `__tests__/integration/spriteExport.test.ts` kiểm tra từng PNG `1×`/`x4/`, chữ ký PNG, kích thước `4×`, pixel alpha `> 0`, contact sheets, parity registry sống, và tính hợp lệ của `.zip`.
+  - `npm run lint`, `compile_applet`, `lint_applet`: **PASS (`0` lỗi)**.
+
+---
+
+## 5. CÁC ĐIỂM BẤT THƯỜNG PHÁT HIỆN KHI KIỂM KÊ
+
+1. **`public/assets/sprites/villagers.zip` không tồn tại trên đĩa:** Tài liệu cũ (`CREDITS.md`) từng nhắc đến gói này nhưng thực tế chỉ có `6` file PNG lẻ trong `public/assets/sprites/villagers/`.
+2. **`9/15` vai trò dân làng dùng CSS `filter` tái sử dụng sheet cũ (`status: derived`):** Toàn bộ dân Iron (`hue-rotate(190deg)`), Classical (`sepia(0.45) hue-rotate(-15deg)...`), và Medieval (`hue-rotate(15deg)`) đều tái dùng 6 PNG của Stone/Bronze; script đã tái tạo đúng bộ lọc W3C để xuất riêng từng file giúp dễ xem khi đặt vẽ dân làng mới ở `P8.3`.
+3. **Trùng hình nội bộ ở `38` slot placeholder & `14` Band Slots của Medieval/Classical:** Nhiều tier cao dùng chung cùng 1 sprite fallback (cùng footprint) trong lúc chờ vẽ riêng; đều đã gắn viền đỏ **`PLACEHOLDER`** trên contact sheet và xuất thêm bản sao trong `exports/sprites/placeholders/<era>/`.
+4. **Phát hiện `8` ma trận công trình `_legacy` không còn được `UNIFIED_LINE_SPRITE_BANDS` dùng trực tiếp** (ví dụ `stone_age_elder_tree_shrine`, `stone_age_foraging_post`, `stone_age_artisan_workshop`, `bronze_age_clay_pit`, `iron_age_bloomery_furnace`...) và **`2` tile cây nón `#27/#28` đã nghỉ dùng (`RETIRED_CONE_TILES`)**: đã xuất tách riêng sang `buildings/_legacy/` và gắn nhãn vàng `RETIRED`/`LEGACY` để phân biệt rõ với art đang hoạt động.
+5. **Chưa có hệ thống tile Đường riêng (`VIS-3` chưa triển khai):** Bản đồ hiện mới dùng các ô đất `3×3` của Tiny Town (`#12–14`, `#24–26`, `#36–42`).
+6. **Icon UI/tiền tệ (`Coins`, `Award`, `Shield`, `Settings`, `5` tab Navbar):** Hiện render hoàn toàn qua SVG inline của thư viện `lucide-react` chứ không phải file ảnh cục bộ nên không có file PNG rời trong `public/` (đã ghi chú rõ trong `MANIFEST.md` & `manifest.json`).
