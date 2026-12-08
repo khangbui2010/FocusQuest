@@ -89,7 +89,7 @@ test('5E-1 Stage B Stage Mapping: getConstructionStageIndex & getConstructionSpr
   assert.equal(getConstructionStageIndex(10, 0), 0);
 
   const stage2 = getConstructionSprite('line_provisions', 1800, 3600, 1);
-  assert.equal(stage2?.id, 'stone_age_foraging_post_construction_2');
+  assert.equal(stage2?.id, 'stone_line_provisions_l1_5_construction_2');
 });
 
 test('5E-1 Stage B Live Projection Helpers: active focus ticking, pause freeze, Pomodoro break exclusion, countdown & refund preview', () => {

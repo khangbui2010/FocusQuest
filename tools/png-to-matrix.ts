@@ -1,0 +1,415 @@
+/**
+ * Focus Quest — Deterministic PNG -> PixelSpriteMatrix Converter (PHASE 8.2b / ART-2)
+ *
+ * Converts artist-drawn 1x pixel-art PNGs from art_src/batch1/sprites/*.png into
+ * TypeScript PixelSpriteMatrix definitions constrained to TINY_TOWN_PALETTE.
+ *
+ * Stop / Validation Rules:
+ * - Image dimensions MUST equal footprint.width * 16 x footprint.height * 16 exactly.
+ * - Alpha 0 maps to '.'.
+ * - Any pixel whose RGB hex is outside TINY_TOWN_PALETTE (or semi-transparent 0 < a < 255)
+ *   is counted and nearest-mapped in RGB space; if out-of-palette pixels exceed 2% of
+ *   total pixels in ANY sprite, conversion aborts without writing output.
+ * - Deterministic output: sorted slot order, canonical row encoding, reproducible byte-for-byte.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { decodePng, parseHexRgba } from './lib/pngCodec.ts';
+import {
+  PixelSpriteMatrix,
+  TINY_TOWN_PALETTE,
+  validatePixelSpriteData,
+} from '../src/ui/components/civilization/spriteData.ts';
+
+export interface Batch1SlotSpec {
+  readonly spriteId: string;
+  readonly lineId: string;
+  readonly bandId: 'STONE' | 'BRONZE' | 'IRON';
+  readonly levelRange: string;
+  readonly footprint: { readonly width: number; readonly height: number };
+  readonly pngRelativePath: string;
+}
+
+export const BATCH1_SLOT_SPECS: readonly Batch1SlotSpec[] = Object.freeze([
+  {
+    spriteId: 'stone_line_provisions_l1_5',
+    lineId: 'line_provisions',
+    bandId: 'STONE',
+    levelRange: 'L1-5',
+    footprint: { width: 2, height: 2 },
+    pngRelativePath: 'art_src/batch1/sprites/stone_line_provisions_l1_5.png',
+  },
+  {
+    spriteId: 'bronze_line_provisions_l6_10',
+    lineId: 'line_provisions',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 2, height: 2 },
+    pngRelativePath: 'art_src/batch1/sprites/bronze_line_provisions_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_dwelling_l6_10',
+    lineId: 'line_dwelling',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 3, height: 3 },
+    pngRelativePath: 'art_src/batch1/sprites/bronze_line_dwelling_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_wisdom_l6_10',
+    lineId: 'line_wisdom',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 2, height: 2 },
+    pngRelativePath: 'art_src/batch1/sprites/bronze_line_wisdom_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_hearth_l6_10',
+    lineId: 'line_hearth',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 1, height: 1 },
+    pngRelativePath: 'art_src/batch1/sprites/bronze_line_hearth_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_monument_l6_10',
+    lineId: 'line_monument',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 1, height: 1 },
+    pngRelativePath: 'art_src/batch1/sprites/bronze_line_monument_l6_10.png',
+  },
+  {
+    spriteId: 'iron_line_provisions_l11_15',
+    lineId: 'line_provisions',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 2, height: 2 },
+    pngRelativePath: 'art_src/batch1/sprites/iron_line_provisions_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_dwelling_l11_15',
+    lineId: 'line_dwelling',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 3, height: 3 },
+    pngRelativePath: 'art_src/batch1/sprites/iron_line_dwelling_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_wisdom_l11_15',
+    lineId: 'line_wisdom',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 2, height: 2 },
+    pngRelativePath: 'art_src/batch1/sprites/iron_line_wisdom_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_hearth_l11_15',
+    lineId: 'line_hearth',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 1, height: 1 },
+    pngRelativePath: 'art_src/batch1/sprites/iron_line_hearth_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_monument_l11_15',
+    lineId: 'line_monument',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 1, height: 1 },
+    pngRelativePath: 'art_src/batch1/sprites/iron_line_monument_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_survey_l6_10',
+    lineId: 'line_survey',
+    bandId: 'IRON',
+    levelRange: 'L6-10',
+    footprint: { width: 2, height: 3 },
+    pngRelativePath: 'art_src/batch1/sprites/iron_line_survey_l6_10.png',
+  },
+]);
+
+export interface OutOfPalettePixel {
+  readonly x: number;
+  readonly y: number;
+  readonly hex: string;
+  readonly alpha: number;
+  readonly mappedChar: string;
+  readonly mappedHex: string;
+  readonly distance: number;
+}
+
+export interface SpriteConversionAudit {
+  readonly spriteId: string;
+  readonly lineId: string;
+  readonly bandId: string;
+  readonly width: number;
+  readonly height: number;
+  readonly totalPixels: number;
+  readonly opaquePixels: number;
+  readonly transparentPixels: number;
+  readonly semiTransparentPixels: number;
+  readonly outOfPaletteCount: number;
+  readonly outOfPalettePercent: number;
+  readonly uniqueCharsUsed: readonly string[];
+  readonly nearestMappedPixels: readonly OutOfPalettePixel[];
+  readonly matrix: PixelSpriteMatrix;
+}
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUTPUT_TS_PATH = path.join(
+  ROOT_DIR,
+  'src/ui/components/civilization/spriteDataBatch1.ts'
+);
+const MAX_OUT_OF_PALETTE_RATIO = 0.02;
+
+interface PaletteEntry {
+  readonly char: string;
+  readonly hex: string;
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+}
+
+const PALETTE_ENTRIES: readonly PaletteEntry[] = Object.entries(TINY_TOWN_PALETTE)
+  .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  .map(([char, hex]) => {
+    const [r, g, b] = parseHexRgba(hex);
+    return { char, hex: hex.toLowerCase(), r, g, b };
+  });
+
+const HEX_TO_CHAR = new Map<string, string>(
+  PALETTE_ENTRIES.map((entry) => [entry.hex, entry.char])
+);
+
+function toHex(r: number, g: number, b: number): string {
+  const h = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
+function findNearestPaletteEntry(r: number, g: number, b: number): {
+  entry: PaletteEntry;
+  distance: number;
+} {
+  let best = PALETTE_ENTRIES[0];
+  let bestDistSq = Number.POSITIVE_INFINITY;
+  for (const entry of PALETTE_ENTRIES) {
+    const dr = r - entry.r;
+    const dg = g - entry.g;
+    const db = b - entry.b;
+    const distSq = dr * dr + dg * dg + db * db;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      best = entry;
+    }
+  }
+  return { entry: best, distance: Math.round(Math.sqrt(bestDistSq) * 100) / 100 };
+}
+
+export function convertPngToPixelSprite(
+  spec: Batch1SlotSpec,
+  rootDir = ROOT_DIR
+): SpriteConversionAudit {
+  const absPngPath = path.join(rootDir, spec.pngRelativePath);
+  if (!fs.existsSync(absPngPath)) {
+    throw new Error(`Missing source PNG: ${spec.pngRelativePath}`);
+  }
+
+  const pngBytes = fs.readFileSync(absPngPath);
+  const img = decodePng(pngBytes);
+
+  const expectedWidth = spec.footprint.width * 16;
+  const expectedHeight = spec.footprint.height * 16;
+  if (img.width !== expectedWidth || img.height !== expectedHeight) {
+    throw new Error(
+      `Dimension mismatch for ${spec.spriteId}: expected ${expectedWidth}x${expectedHeight} ` +
+        `(footprint ${spec.footprint.width}x${spec.footprint.height}), got ${img.width}x${img.height}`
+    );
+  }
+
+  const rows: string[] = [];
+  const usedChars = new Set<string>();
+  const nearestMappedPixels: OutOfPalettePixel[] = [];
+  let opaquePixels = 0;
+  let transparentPixels = 0;
+  let semiTransparentPixels = 0;
+
+  for (let y = 0; y < img.height; y++) {
+    let row = '';
+    for (let x = 0; x < img.width; x++) {
+      const idx = (y * img.width + x) * 4;
+      const r = img.data[idx];
+      const g = img.data[idx + 1];
+      const b = img.data[idx + 2];
+      const a = img.data[idx + 3];
+
+      if (a === 0) {
+        row += '.';
+        transparentPixels++;
+        continue;
+      }
+
+      const hex = toHex(r, g, b);
+      const exactChar = a === 255 ? HEX_TO_CHAR.get(hex) : undefined;
+      if (exactChar) {
+        row += exactChar;
+        usedChars.add(exactChar);
+        opaquePixels++;
+        continue;
+      }
+
+      if (a < 255) {
+        semiTransparentPixels++;
+      } else {
+        opaquePixels++;
+      }
+
+      if (a < 128) {
+        row += '.';
+        nearestMappedPixels.push({
+          x,
+          y,
+          hex,
+          alpha: a,
+          mappedChar: '.',
+          mappedHex: 'transparent',
+          distance: 0,
+        });
+      } else {
+        const { entry, distance } = findNearestPaletteEntry(r, g, b);
+        row += entry.char;
+        usedChars.add(entry.char);
+        nearestMappedPixels.push({
+          x,
+          y,
+          hex,
+          alpha: a,
+          mappedChar: entry.char,
+          mappedHex: entry.hex,
+          distance,
+        });
+      }
+    }
+    rows.push(row);
+  }
+
+  const totalPixels = img.width * img.height;
+  const outOfPaletteCount = nearestMappedPixels.length;
+  const outOfPaletteRatio = totalPixels > 0 ? outOfPaletteCount / totalPixels : 0;
+  const outOfPalettePercent = Math.round(outOfPaletteRatio * 10000) / 100;
+
+  if (outOfPaletteRatio > MAX_OUT_OF_PALETTE_RATIO) {
+    throw new Error(
+      `Out-of-palette limit exceeded for ${spec.spriteId}: ${outOfPaletteCount}/${totalPixels} ` +
+        `(${outOfPalettePercent}%) > ${MAX_OUT_OF_PALETTE_RATIO * 100}%`
+    );
+  }
+
+  const matrix: PixelSpriteMatrix = Object.freeze({
+    id: spec.spriteId,
+    width: img.width,
+    height: img.height,
+    rows: Object.freeze(rows),
+    reusedTiles: Object.freeze([]),
+  });
+
+  const validation = validatePixelSpriteData(matrix);
+  if (!validation.valid) {
+    throw new Error(
+      `Generated matrix failed validation for ${spec.spriteId}: ${validation.errors.join('; ')}`
+    );
+  }
+
+  return {
+    spriteId: spec.spriteId,
+    lineId: spec.lineId,
+    bandId: spec.bandId,
+    width: img.width,
+    height: img.height,
+    totalPixels,
+    opaquePixels,
+    transparentPixels,
+    semiTransparentPixels,
+    outOfPaletteCount,
+    outOfPalettePercent,
+    uniqueCharsUsed: [...usedChars].sort(),
+    nearestMappedPixels,
+    matrix,
+  };
+}
+
+function renderSpriteDataBatch1Ts(audits: readonly SpriteConversionAudit[]): string {
+  const lines: string[] = [
+    '/**',
+    ' * Auto-generated by tools/png-to-matrix.ts (`npm run art:convert`).',
+    ' * Phase 8.2b (ART-2): 12 artist-drawn Batch 1 building sprites for Era 1-3.',
+    ' * Constrained strictly to TINY_TOWN_PALETTE (26 CC0 Tiny Town colors + "." transparent).',
+    ' * Source PNGs: art_src/batch1/sprites/*.png',
+    ' */',
+    '',
+    "import { PixelSpriteMatrix } from './spriteData.ts';",
+    '',
+    'export const BATCH1_SPRITE_DATA: Readonly<Record<string, PixelSpriteMatrix>> = Object.freeze({',
+  ];
+
+  for (const audit of audits) {
+    const m = audit.matrix;
+    lines.push(`  ${m.id}: Object.freeze({`);
+    lines.push(`    id: '${m.id}',`);
+    lines.push(`    width: ${m.width},`);
+    lines.push(`    height: ${m.height},`);
+    lines.push('    rows: Object.freeze([');
+    for (const row of m.rows) {
+      lines.push(`      '${row}',`);
+    }
+    lines.push('    ]),');
+    lines.push('    reusedTiles: Object.freeze([]),');
+    lines.push('  }),');
+  }
+
+  lines.push('});');
+  lines.push('');
+  return lines.join('\n');
+}
+
+export function runBatch1Conversion(options: { writeFile?: boolean } = {}): {
+  readonly audits: readonly SpriteConversionAudit[];
+  readonly outputPath: string;
+  readonly code: string;
+} {
+  const writeFile = options.writeFile ?? true;
+  const audits = BATCH1_SLOT_SPECS.map((spec) => convertPngToPixelSprite(spec, ROOT_DIR));
+  const code = renderSpriteDataBatch1Ts(audits);
+
+  if (writeFile) {
+    fs.writeFileSync(OUTPUT_TS_PATH, code, 'utf8');
+  }
+
+  return {
+    audits,
+    outputPath: OUTPUT_TS_PATH,
+    code,
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const result = runBatch1Conversion({ writeFile: true });
+  const summary = result.audits.map((a) => ({
+    spriteId: a.spriteId,
+    lineId: a.lineId,
+    bandId: a.bandId,
+    size: `${a.width}x${a.height}`,
+    totalPixels: a.totalPixels,
+    opaquePixels: a.opaquePixels,
+    transparentPixels: a.transparentPixels,
+    semiTransparentPixels: a.semiTransparentPixels,
+    outOfPaletteCount: a.outOfPaletteCount,
+    outOfPalettePercent: a.outOfPalettePercent,
+    paletteColorsUsed: a.uniqueCharsUsed.length,
+    nearestMappedPixels: a.nearestMappedPixels,
+  }));
+  console.log(JSON.stringify({ outputPath: path.relative(ROOT_DIR, result.outputPath), count: summary.length, summary }, null, 2));
+}

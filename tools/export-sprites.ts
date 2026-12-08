@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { UNIFIED_BUILDING_LINES, ERA_CONFIG_TABLE, CIVILIZATION_ERAS } from '../src/core/civilization/index.ts';
 import { ALL_AWARDS_CATALOG } from '../src/core/awards/awardsCatalog.ts';
 import {
+  BATCH1_SPRITE_DATA,
   BRONZE_AGE_SPRITE_DATA,
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
   CLOCK_TILE_INDEX,
@@ -46,7 +47,9 @@ import {
   VILLAGER_VISUAL_REGISTRY,
   getAllBuildingSpritesForLine,
   getAwardToolKind,
+  getBuildingSprite,
   getEraToolSkinSpec,
+  listBandConstructionDescriptors,
 } from './lib/registryBridge.ts';
 import {
   RgbaImage,
@@ -88,6 +91,7 @@ export interface ManifestEntry {
   readonly group:
     | 'building'
     | 'building_construction'
+    | 'building_construction_generated'
     | 'building_legacy'
     | 'villager'
     | 'terrain'
@@ -128,6 +132,9 @@ export interface ExportSummary {
   readonly finalBuildingsByEra: Record<string, number>;
   readonly villagerRoleCount: number;
   readonly villagerFrameCount: number;
+  readonly constructionManualFrames: number;
+  readonly constructionGeneratedFrames: number;
+  readonly constructionGeneratedBands: number;
   readonly awardCount: number;
   readonly sheetFiles: readonly string[];
   readonly zipPath: string;
@@ -390,7 +397,10 @@ export function runSpriteExport(): ExportSummary {
         finalBuildingsByEra[res.bandId] = (finalBuildingsByEra[res.bandId] ?? 0) + 1;
       }
 
-      const sourceFile = res.spriteId.startsWith('bronze_')
+      const isBatch1 = Boolean(BATCH1_SPRITE_DATA[res.spriteId]);
+      const sourceFile = isBatch1
+        ? 'src/ui/components/civilization/spriteDataBatch1.ts'
+        : res.spriteId.startsWith('bronze_')
         ? 'src/ui/components/civilization/bronzeSpriteData.ts'
         : res.spriteId.startsWith('iron_')
         ? 'src/ui/components/civilization/ironSpriteData.ts'
@@ -411,6 +421,8 @@ export function runSpriteExport(): ExportSummary {
         status,
         licenseNote: status === 'placeholder'
           ? `Project fallback (${res.fallbackSpriteId}); Tiny Town CC0 palette`
+          : isBatch1
+          ? 'Project original pixel art — Batch 1 (Tiny Town CC0 palette)'
           : 'Project original pixel art (Tiny Town CC0 palette)',
       });
 
@@ -504,6 +516,81 @@ export function runSpriteExport(): ExportSummary {
         }
       });
     }
+  }
+
+  // Export auto-generated 4-stage Construction matrices (ART-3: Batch 1 + all placeholders)
+  const bandDescriptors = listBandConstructionDescriptors();
+  const generatedDescriptors = bandDescriptors.filter((d) => d.mode === 'generated' && d.stages);
+  const generatedByBaseId = new Map<
+    string,
+    {
+      readonly spriteId: string;
+      readonly stages: NonNullable<(typeof generatedDescriptors)[number]['stages']>;
+      readonly slotKeys: string[];
+      readonly allPlaceholder: boolean;
+      readonly primaryEra: string;
+    }
+  >();
+
+  for (const desc of generatedDescriptors) {
+    if (!desc.stages) continue;
+    const existing = generatedByBaseId.get(desc.spriteId);
+    if (existing) {
+      existing.slotKeys.push(desc.slotKey);
+    } else {
+      generatedByBaseId.set(desc.spriteId, {
+        spriteId: desc.spriteId,
+        stages: desc.stages,
+        slotKeys: [desc.slotKey],
+        allPlaceholder: desc.isPlaceholder,
+        primaryEra: desc.bandId,
+      });
+    }
+  }
+
+  const generatedConstructionSheetItems: ContactSheetItem[] = [];
+  for (const gen of generatedByBaseId.values()) {
+    const allPh = generatedDescriptors
+      .filter((d) => d.spriteId === gen.spriteId)
+      .every((d) => d.isPlaceholder);
+
+    gen.stages.forEach((stageMatrix, stageIdx) => {
+      const img = rasterizePixelMatrix(stageMatrix, TINY_TOWN_PALETTE);
+      const rel = `buildings/_construction_generated/${sanitizeSegment(gen.spriteId)}_c${stageIdx}.png`;
+      const pair = trackPng(rel, img);
+      entries.push({
+        id: `${gen.spriteId}_generated_c${stageIdx}`,
+        group: 'building_construction_generated',
+        era: gen.primaryEra,
+        line: gen.slotKeys.join(', '),
+        variant: `generated_stage_${stageIdx}`,
+        footprint: `${Math.round(img.width / 16)}x${Math.round(img.height / 16)}`,
+        widthPx: img.width,
+        heightPx: img.height,
+        exportFile: pair.rel1x,
+        exportFile4x: pair.rel4x,
+        repoSource: 'src/ui/components/civilization/constructionGenerator.ts',
+        status: 'derived',
+        licenseNote: `Auto-generated stage ${stageIdx} from ${gen.spriteId} (Tiny Town palette; slots: ${gen.slotKeys.join(', ')})`,
+      });
+      generatedConstructionSheetItems.push({
+        labelId: `${gen.spriteId}`,
+        sublabel: `Stage ${stageIdx} (${img.width}x${img.height})`,
+        image: img,
+        status: 'derived',
+      });
+    });
+
+    const finalMatrix = getBuildingSprite(gen.spriteId);
+    const finalImg = finalMatrix
+      ? rasterizePixelMatrix(finalMatrix, TINY_TOWN_PALETTE)
+      : createImage(gen.stages[0].width, gen.stages[0].height);
+    generatedConstructionSheetItems.push({
+      labelId: `${gen.spriteId}`,
+      sublabel: allPh ? `FINAL [FALLBACK x${gen.slotKeys.length}]` : `FINAL (${finalImg.width}x${finalImg.height})`,
+      image: finalImg,
+      status: allPh ? 'placeholder' : 'final',
+    });
   }
 
   // =========================================================================
@@ -1011,9 +1098,20 @@ export function runSpriteExport(): ExportSummary {
     saveSheet(
       'buildings_legacy_and_construction.png',
       buildContactSheet(
-        `LEGACY RAW & SAMPLE CONSTRUCTION STAGES (${legacyAndConstructionItems.length})`,
+        `LEGACY RAW & HAND-DRAWN CONSTRUCTION STAGES (${legacyAndConstructionItems.length})`,
         legacyAndConstructionItems,
         { columns: 6, previewScale: 2, maxCellW: 128, maxCellH: 96 }
+      )
+    );
+  }
+
+  if (generatedConstructionSheetItems.length > 0) {
+    saveSheet(
+      'construction_generated.png',
+      buildContactSheet(
+        `GENERATED CONSTRUCTION STAGES c0..c3 + FINAL (${generatedByBaseId.size} sprites / ${generatedDescriptors.length} slots)`,
+        generatedConstructionSheetItems,
+        { columns: 5, previewScale: 2, maxCellW: 128, maxCellH: 104 }
       )
     );
   }
@@ -1075,6 +1173,10 @@ export function runSpriteExport(): ExportSummary {
   // 6. MANIFEST.JSON & MANIFEST.MD (Chặng 3)
   // =========================================================================
   const totalPlaceholders = PLACEHOLDER_BUILDING_SKINS.length;
+  const constructionManualFrames = entries.filter((x) => x.group === 'building_construction').length;
+  const constructionGeneratedFrames = entries.filter(
+    (x) => x.group === 'building_construction_generated'
+  ).length;
   const manifestJson = {
     generatedAt: new Date().toISOString(),
     generator: 'tools/export-sprites.ts',
@@ -1085,6 +1187,9 @@ export function runSpriteExport(): ExportSummary {
       placeholderBuildingsTotal: totalPlaceholders,
       placeholderByEra,
       finalBuildingsByEra,
+      constructionManualFrames,
+      constructionGeneratedFrames,
+      constructionGeneratedBands: generatedDescriptors.length,
       villagerRolesTotal: villagerRoleCount,
       villagerAnimationFramesTotal: villagerFrameCount,
       awardsTotal: ALL_AWARDS_CATALOG.length,
@@ -1148,7 +1253,8 @@ export function runSpriteExport(): ExportSummary {
     '',
     '### 2. Tổng hợp toàn bộ nhóm khác',
     `- **Ma trận công trình legacy chưa gán vào Band:** \`${entries.filter((x) => x.group === 'building_legacy').length}\` sprite (lưu tại \`buildings/_legacy/\`).`,
-    `- **Khung thi công 4 giai đoạn (\`_c0.._c3\`):** \`${entries.filter((x) => x.group === 'building_construction').length}\` khung (\`25\` công trình × \`4\` giai đoạn, lưu tại \`buildings/_construction/\`).`,
+    `- **Khung thi công vẽ tay (\`_c0.._c3\`):** \`${constructionManualFrames}\` khung (\`25\` công trình gốc × \`4\` giai đoạn, lưu tại \`buildings/_construction/\`).`,
+    `- **Khung thi công tự sinh (\`_c0.._c3\` — ART-3):** \`${constructionGeneratedFrames}\` khung (\`${generatedByBaseId.size}\` sprite gốc duy nhất × \`4\` giai đoạn, phủ \`${generatedDescriptors.length}\` slot Band gồm 12 Batch 1 + 26 placeholder, lưu tại \`buildings/_construction_generated/\`, contact sheet \`sheets/construction_generated.png\`).`,
     `- **Dân làng (\`5\` Era):** \`${villagerRoleCount}\` vai trò × \`14\` animation frame + \`1\` sheet = \`${entries.filter((x) => x.group === 'villager').length}\` file (\`9\` vai trò Iron/Classical/Medieval dùng CSS tint từ 6 sheet gốc).`,
     `- **Địa hình & Đường:** \`${entries.filter((x) => x.group === 'terrain').length}\` file (cỏ, đất \`3×3\`, đá rêu, mẫu clearing tối \`0.44\`; chưa có hệ thống đường riêng VIS-3).`,
     `- **Cây & Trang trí (\`M1..M6\` + props):** \`${entries.filter((x) => x.group === 'decor').length}\` file (gồm \`6\` cụm cây ghép đa ô + \`2\` cây nón \`27/28\` đã nghỉ dùng).`,
@@ -1163,8 +1269,8 @@ export function runSpriteExport(): ExportSummary {
     '# Focus Quest — Sprite Exports (`exports/`)',
     '',
     '- `focusquest_sprites.zip`: Full archive (`1×`, `x4/`, contact sheets, `manifest.json`, `MANIFEST.md`).',
-    '- `sheets/`: `14` PNG contact sheets with checkerboard background & red `PLACEHOLDER` highlights (`ALL_overview.png`, `buildings_*.png`, `villagers_*.png`, `terrain_decor.png`, `icons.png`).',
-    '- `sprites/`: `500` `1×` sprites + `500` `x4/` nearest-neighbor sprites + `manifest.json` + `MANIFEST.md`.',
+    `- \`sheets/\`: \`${writtenSheets.length}\` PNG contact sheets with checkerboard background & red \`PLACEHOLDER\` highlights (\`ALL_overview.png\`, \`construction_generated.png\`, \`buildings_*.png\`, \`villagers_*.png\`, \`terrain_decor.png\`, \`icons.png\`).`,
+    `- \`sprites/\`: \`${entries.length}\` \`1×\` sprites + \`${entries.length}\` \`x4/\` nearest-neighbor sprites + \`manifest.json\` + \`MANIFEST.md\`.`,
     '',
     'Regenerate anytime with `npm run export:sprites`.',
     '',
@@ -1201,6 +1307,9 @@ export function runSpriteExport(): ExportSummary {
     finalBuildingsByEra,
     villagerRoleCount,
     villagerFrameCount,
+    constructionManualFrames,
+    constructionGeneratedFrames,
+    constructionGeneratedBands: generatedDescriptors.length,
     awardCount: ALL_AWARDS_CATALOG.length,
     sheetFiles: writtenSheets,
     zipPath,

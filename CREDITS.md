@@ -44,3 +44,17 @@ No MP3 or binary audio files are bundled inside `public/` or `dist/`. The extens
 | # | Track ID | Title | Album | Duration | Filename |
 |---|---|---|---|---|---|
 | 11 | `ikkun-barradeen-whisper` | whisper | Free Stock Music | 1:06 (`66s`) | `ikkun-barradeen-whisper.mp3` |
+
+---
+
+## Visual & Pixel Art Credits
+
+### Kenney Tiny Town & Tiny Dungeon (`CC0-1.0`)
+- **Creator:** Kenney (https://kenney.nl/) — Tiny Town & Tiny Dungeon tile packs
+- **License:** **CC0 1.0 Universal** (https://creativecommons.org/publicdomain/zero/1.0/)
+- **Usage:** Terrain tiles, flora props, tool icons, villager base sprite sheets (`public/assets/sprites/`), and the 26-color `TINY_TOWN_PALETTE`.
+
+### Project Original Building & Construction Pixel Art
+- **Era 1–3 Batch 1 (`P8.2b / ART-2`, 12 building sprites in `src/ui/components/civilization/spriteDataBatch1.ts`):** Hand-drawn pixel art contributed by the Focus Quest project owner (`art_src/batch1/`), strictly constrained to the 26-color Kenney Tiny Town CC0 palette.
+- **Era 1–3 Base & Legacy Building Sprites (`spriteData.ts`, `bronzeSpriteData.ts`, `ironSpriteData.ts` + 4-stage construction matrices):** Focus Quest project-original pixel-art matrices constrained to `TINY_TOWN_PALETTE`.
+

@@ -16,6 +16,9 @@ import {
   IRON_AGE_SPRITE_DATA,
 } from './ironSpriteData.ts';
 import {
+  BATCH1_SPRITE_DATA,
+} from './spriteDataBatch1.ts';
+import {
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
   getConstructionSprite as getStoneConstructionSprite,
@@ -56,8 +59,15 @@ import {
 } from './constructionTools.ts';
 import { CellDecor, TERRAIN_DECOR_SEED, getCellDecor } from './terrainDecor.ts';
 import { VillagerSprite, VillagerSpriteProps } from './VillagerSprite.tsx';
+import {
+  DEFAULT_CONSTRUCTION_GENERATOR_CONFIG,
+  generateConstructionStages,
+  type ConstructionGeneratorConfig,
+} from './constructionGenerator.ts';
 
 export {
+  DEFAULT_CONSTRUCTION_GENERATOR_CONFIG,
+  generateConstructionStages,
   PixelSprite,
   TileImage,
   ClockTileIcon,
@@ -82,6 +92,7 @@ export {
   IRON_AGE_SPRITE_DATA,
   IRON_CONSTRUCTION_STAGE_COUNT,
   IRON_CONSTRUCTION_SPRITE_STAGES,
+  BATCH1_SPRITE_DATA,
   getCellDecor,
   TERRAIN_DECOR_SEED,
   VillagerSprite,
@@ -97,6 +108,7 @@ export type {
   CellDecor,
   VillagerSpriteProps,
 };
+export type { ConstructionGeneratorConfig };
 
 export const VILLAGER_CELL_PX = 16;
 export const VILLAGER_SHEET_COLUMNS = 4;
@@ -452,6 +464,7 @@ interface LineBandSpriteConfig {
   readonly expectedNameVi: string;
   readonly expectedNameEn: string;
   readonly constructionSourceId?: string;
+  readonly constructionMode?: 'hand_drawn' | 'generated';
 }
 
 const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSpriteConfig[]>> = {
@@ -461,36 +474,36 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_provisions:STONE',
-      spriteId: 'stone_age_foraging_post',
-      isPlaceholder: true,
+      spriteId: 'stone_line_provisions_l1_5',
+      isPlaceholder: false,
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Kho Lương Sàn',
       expectedNameEn: 'Stilt Granary',
-      constructionSourceId: 'stone_age_foraging_post',
+      constructionMode: 'generated',
     },
     {
       bandId: 'BRONZE',
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_provisions:BRONZE',
-      spriteId: 'bronze_market_stall',
-      isPlaceholder: true,
+      spriteId: 'bronze_line_provisions_l6_10',
+      isPlaceholder: false,
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Kho Ngũ Cốc Đồng',
       expectedNameEn: 'Bronze Granary',
-      constructionSourceId: 'stone_age_foraging_post',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
       minLevel: 11,
       maxLevel: 15,
       slotKey: 'line_provisions:IRON',
-      spriteId: 'iron_milestone_arch',
-      isPlaceholder: true,
+      spriteId: 'iron_line_provisions_l11_15',
+      isPlaceholder: false,
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Xưởng Tiếp Tế Sắt',
       expectedNameEn: 'Iron Supply Depot',
-      constructionSourceId: 'stone_age_foraging_post',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -502,7 +515,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Kho Lương Lớn Cổ Đại',
       expectedNameEn: 'Classical Public Granary',
-      constructionSourceId: 'stone_age_foraging_post',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -514,7 +527,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Kho Thóc Phong Kiến',
       expectedNameEn: 'Medieval Tithe Barn',
-      constructionSourceId: 'stone_age_foraging_post',
+      constructionMode: 'generated',
     },
   ],
   line_dwelling: [
@@ -535,24 +548,24 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_dwelling:BRONZE',
-      spriteId: 'bronze_irrigated_field',
-      isPlaceholder: true,
+      spriteId: 'bronze_line_dwelling_l6_10',
+      isPlaceholder: false,
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Nhà Dài Gạch',
       expectedNameEn: 'Mudbrick Longhouse',
-      constructionSourceId: 'stone_age_study_cave',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
       minLevel: 11,
       maxLevel: 15,
       slotKey: 'line_dwelling:IRON',
-      spriteId: 'iron_quarry',
-      isPlaceholder: true,
+      spriteId: 'iron_line_dwelling_l11_15',
+      isPlaceholder: false,
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Đại Sảnh Sắt',
       expectedNameEn: 'Iron Great Hall',
-      constructionSourceId: 'stone_age_study_cave',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -564,7 +577,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Biệt Thự Cổ Đại',
       expectedNameEn: 'Classical Domus',
-      constructionSourceId: 'stone_age_study_cave',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -576,7 +589,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Trang Viên Trung Cổ',
       expectedNameEn: 'Medieval Manor House',
-      constructionSourceId: 'stone_age_study_cave',
+      constructionMode: 'generated',
     },
   ],
   line_wisdom: [
@@ -597,24 +610,24 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_wisdom:BRONZE',
-      spriteId: 'bronze_apiary',
-      isPlaceholder: true,
+      spriteId: 'bronze_line_wisdom_l6_10',
+      isPlaceholder: false,
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Phòng Hiền Giả',
       expectedNameEn: "Bronze Scholar's Chamber",
-      constructionSourceId: 'stone_age_elder_hut',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
       minLevel: 11,
       maxLevel: 15,
       slotKey: 'line_wisdom:IRON',
-      spriteId: 'iron_milestone_arch',
-      isPlaceholder: true,
+      spriteId: 'iron_line_wisdom_l11_15',
+      isPlaceholder: false,
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Kho Biên Niên Sử',
       expectedNameEn: 'Iron Chronicle Archive',
-      constructionSourceId: 'stone_age_elder_hut',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -626,7 +639,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Thư Viện Cổ Đại',
       expectedNameEn: 'Classical Library',
-      constructionSourceId: 'stone_age_elder_hut',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -638,7 +651,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Tu Viện Chép Sách',
       expectedNameEn: 'Medieval Scriptorium',
-      constructionSourceId: 'stone_age_elder_hut',
+      constructionMode: 'generated',
     },
   ],
   line_hearth: [
@@ -658,22 +671,24 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_hearth:BRONZE',
-      spriteId: 'stone_age_campfire',
-      isPlaceholder: true,
+      spriteId: 'bronze_line_hearth_l6_10',
+      isPlaceholder: false,
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Lò Rèn Đồng',
       expectedNameEn: 'Bronze Kiln',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
       minLevel: 11,
       maxLevel: 15,
       slotKey: 'line_hearth:IRON',
-      spriteId: 'stone_age_campfire',
-      isPlaceholder: true,
+      spriteId: 'iron_line_hearth_l11_15',
+      isPlaceholder: false,
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Lò Luyện Kim Sắt',
       expectedNameEn: 'Iron Smelter',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -685,6 +700,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Lò Nung Cẩm Thạch',
       expectedNameEn: 'Classical Kiln',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -696,6 +712,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Lò Bễ Trung Cổ',
       expectedNameEn: 'Medieval Forge Hearth',
+      constructionMode: 'generated',
     },
   ],
   line_monument: [
@@ -716,24 +733,24 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_monument:BRONZE',
-      spriteId: 'stone_age_totem',
-      isPlaceholder: true,
+      spriteId: 'bronze_line_monument_l6_10',
+      isPlaceholder: false,
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Bia Đồng',
       expectedNameEn: 'Bronze Stele',
-      constructionSourceId: 'stone_age_totem',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
       minLevel: 11,
       maxLevel: 15,
       slotKey: 'line_monument:IRON',
-      spriteId: 'stone_age_totem',
-      isPlaceholder: true,
+      spriteId: 'iron_line_monument_l11_15',
+      isPlaceholder: false,
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Trụ Mốc Sắt',
       expectedNameEn: 'Iron Milestone Pillar',
-      constructionSourceId: 'stone_age_totem',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -745,7 +762,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Cột Đài Tưởng Niệm',
       expectedNameEn: 'Classical Obelisk',
-      constructionSourceId: 'stone_age_totem',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -757,7 +774,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Tháp Chuông Trung Cổ',
       expectedNameEn: 'Medieval Belfry Pillar',
-      constructionSourceId: 'stone_age_totem',
+      constructionMode: 'generated',
     },
   ],
   line_survey: [
@@ -778,12 +795,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_survey:IRON',
-      spriteId: 'iron_watermill',
-      isPlaceholder: true,
+      spriteId: 'iron_line_survey_l6_10',
+      isPlaceholder: false,
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Sở Địa Bạ Sắt',
       expectedNameEn: 'Iron Registry Hall',
-      constructionSourceId: 'bronze_scribe_hall',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -795,7 +812,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Văn Phòng Địa Bạ Cổ Đại',
       expectedNameEn: 'Classical Census Bureau',
-      constructionSourceId: 'bronze_scribe_hall',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -807,7 +824,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Phủ Địa Chính Trung Cổ',
       expectedNameEn: 'Medieval Reeve Chancery',
-      constructionSourceId: 'bronze_scribe_hall',
+      constructionMode: 'generated',
     },
   ],
   line_workshop: [
@@ -845,7 +862,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Công Trường Cổ Đại',
       expectedNameEn: 'Classical Stoneworks',
-      constructionSourceId: 'bronze_craft_workshop',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -857,7 +874,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Xưởng Thợ Cả Trung Cổ',
       expectedNameEn: 'Medieval Masterwright Guild',
-      constructionSourceId: 'bronze_craft_workshop',
+      constructionMode: 'generated',
     },
   ],
   line_council: [
@@ -895,7 +912,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 4, height: 3 },
       expectedNameVi: 'Viện Nguyên Lão Cổ Đại',
       expectedNameEn: 'Classical Curia',
-      constructionSourceId: 'bronze_town_hall',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -907,7 +924,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 4, height: 3 },
       expectedNameVi: 'Hội Đồng Lãnh Chúa',
       expectedNameEn: 'Medieval Royal Council',
-      constructionSourceId: 'bronze_town_hall',
+      constructionMode: 'generated',
     },
   ],
   line_aqueduct: [
@@ -933,7 +950,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Hệ Thống Cống Vòm',
       expectedNameEn: 'Grand Roman Aqueduct',
-      constructionSourceId: 'iron_aqueduct',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -945,7 +962,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Kênh Đào & Cổng Đá',
       expectedNameEn: 'Medieval Stone Canal',
-      constructionSourceId: 'iron_aqueduct',
+      constructionMode: 'generated',
     },
   ],
   line_guildhouse: [
@@ -971,7 +988,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Thương Hội Đá Cẩm Thạch',
       expectedNameEn: 'Classical Forum Guild',
-      constructionSourceId: 'iron_guildhouse',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -983,7 +1000,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Thương Hội Phường Trung Cổ',
       expectedNameEn: 'Medieval Charter Guildhall',
-      constructionSourceId: 'iron_guildhouse',
+      constructionMode: 'generated',
     },
   ],
   line_amphitheater: [
@@ -997,7 +1014,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Đấu Trường Cổ / Giảng Đài',
       expectedNameEn: 'Classical Amphitheater',
-      constructionSourceId: 'bronze_scribe_hall',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -1009,7 +1026,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Sân Đấu Kỵ Sĩ',
       expectedNameEn: 'Medieval Tournament Yard',
-      constructionSourceId: 'bronze_scribe_hall',
+      constructionMode: 'generated',
     },
   ],
   line_academy: [
@@ -1023,7 +1040,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Học Viện Cổ Điển',
       expectedNameEn: 'Classical Academy',
-      constructionSourceId: 'iron_foundry',
+      constructionMode: 'generated',
     },
     {
       bandId: 'MEDIEVAL',
@@ -1035,7 +1052,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Tu Viện Thư Viện',
       expectedNameEn: 'Medieval Abbey College',
-      constructionSourceId: 'iron_foundry',
+      constructionMode: 'generated',
     },
   ],
   line_windmill: [
@@ -1049,7 +1066,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Cối Xay Gió Trung Cổ',
       expectedNameEn: 'Medieval Windmill',
-      constructionSourceId: 'stone_age_foraging_post',
+      constructionMode: 'generated',
     },
   ],
   line_keep: [
@@ -1063,14 +1080,14 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Thành Trì Trung Cổ',
       expectedNameEn: 'Medieval Keep',
-      constructionSourceId: 'iron_guildhouse',
+      constructionMode: 'generated',
     },
   ],
 };
 
 /**
- * Documented manifest of the 12 placeholder skin slots awaiting new pixel art
- * (see docs/ERA_ASSET_PLAN.md). Each fallback guarantees 1:1 footprint match.
+ * Documented manifest of the remaining placeholder skin slots awaiting dedicated pixel art
+ * (Classical 12 + Medieval 14 = 26; see docs/ERA_ASSET_PLAN.md). Each fallback guarantees 1:1 footprint match.
  */
 export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] = Object.freeze(
   Object.entries(UNIFIED_LINE_SPRITE_BANDS).flatMap(([lineId, bands]) =>
@@ -1093,6 +1110,7 @@ export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] 
 
 function lookupRawSpriteMatrix(spriteId: string): PixelSpriteMatrix | null {
   return (
+    BATCH1_SPRITE_DATA[spriteId] ??
     STONE_AGE_SPRITE_DATA[spriteId] ??
     BRONZE_AGE_SPRITE_DATA[spriteId] ??
     IRON_AGE_SPRITE_DATA[spriteId] ??
@@ -1252,6 +1270,100 @@ export function getIronConstructionSprite(
   return stages[stageIndex] ?? stages[0] ?? null;
 }
 
+const generatedConstructionCache = new Map<
+  string,
+  readonly [PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix]
+>();
+
+/**
+ * Returns memoized auto-generated 4-stage construction matrices for a given base sprite.
+ */
+export function getGeneratedConstructionStages(
+  baseSprite: PixelSpriteMatrix
+): readonly [PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix] {
+  const cached = generatedConstructionCache.get(baseSprite.id);
+  if (cached) {
+    return cached;
+  }
+  const generated = generateConstructionStages(baseSprite, {
+    footprint: {
+      width: Math.max(1, Math.round(baseSprite.width / 16)),
+      height: Math.max(1, Math.round(baseSprite.height / 16)),
+    },
+  });
+  generatedConstructionCache.set(baseSprite.id, generated);
+  return generated;
+}
+
+export interface BandConstructionDescriptor {
+  readonly lineId: string;
+  readonly bandId: BuildingSpriteBand;
+  readonly slotKey: string;
+  readonly spriteId: string;
+  readonly isPlaceholder: boolean;
+  readonly mode: 'generated' | 'hand_drawn' | 'instant';
+  readonly constructionSourceId?: string;
+  readonly stages:
+    | readonly [PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix]
+    | null;
+}
+
+function getHandDrawnStagesById(
+  sourceId: string
+): readonly [PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix] | null {
+  const raw =
+    CONSTRUCTION_SPRITE_STAGES[sourceId] ??
+    BRONZE_CONSTRUCTION_SPRITE_STAGES[sourceId] ??
+    IRON_CONSTRUCTION_SPRITE_STAGES[sourceId];
+  if (!raw || raw.length < 4) return null;
+  return [raw[0], raw[1], raw[2], raw[3]];
+}
+
+/**
+ * Resolves full construction descriptor (generated vs hand-drawn vs instant) across all 49 SkinBands.
+ */
+export function listBandConstructionDescriptors(): readonly BandConstructionDescriptor[] {
+  const descriptors: BandConstructionDescriptor[] = [];
+  for (const [lineId, bands] of Object.entries(UNIFIED_LINE_SPRITE_BANDS)) {
+    for (const band of bands) {
+      if (band.constructionMode === 'generated') {
+        const baseSprite = lookupRawSpriteMatrix(band.spriteId);
+        descriptors.push({
+          lineId,
+          bandId: band.bandId,
+          slotKey: band.slotKey,
+          spriteId: band.spriteId,
+          isPlaceholder: band.isPlaceholder,
+          mode: 'generated',
+          stages: baseSprite ? getGeneratedConstructionStages(baseSprite) : null,
+        });
+      } else if (band.constructionSourceId) {
+        descriptors.push({
+          lineId,
+          bandId: band.bandId,
+          slotKey: band.slotKey,
+          spriteId: band.spriteId,
+          isPlaceholder: band.isPlaceholder,
+          mode: 'hand_drawn',
+          constructionSourceId: band.constructionSourceId,
+          stages: getHandDrawnStagesById(band.constructionSourceId),
+        });
+      } else {
+        descriptors.push({
+          lineId,
+          bandId: band.bandId,
+          slotKey: band.slotKey,
+          spriteId: band.spriteId,
+          isPlaceholder: band.isPlaceholder,
+          mode: 'instant',
+          stages: null,
+        });
+      }
+    }
+  }
+  return descriptors;
+}
+
 /**
  * Unified 4-stage construction sprite resolver across unified line IDs and legacy IDs.
  */
@@ -1265,15 +1377,43 @@ export function getConstructionSprite(
     return null;
   }
   const band = findLineBandConfig(buildingId, level);
-  const lookupId = band ? band.constructionSourceId : buildingId;
-  if (!lookupId) {
-    return null;
+  if (band) {
+    if (band.constructionMode === 'generated') {
+      const baseSprite = lookupRawSpriteMatrix(band.spriteId);
+      if (!baseSprite) {
+        return null;
+      }
+      const stages = getGeneratedConstructionStages(baseSprite);
+      const stageIndex = getConstructionStageIndex(remaining, total);
+      return stages[stageIndex] ?? stages[0] ?? null;
+    }
+    const lookupId = band.constructionSourceId;
+    if (!lookupId) {
+      return null;
+    }
+    return (
+      getStoneConstructionSprite(lookupId, remaining, total) ??
+      getBronzeConstructionSprite(lookupId, remaining, total) ??
+      getIronConstructionSprite(lookupId, remaining, total)
+    );
   }
-  return (
-    getStoneConstructionSprite(lookupId, remaining, total) ??
-    getBronzeConstructionSprite(lookupId, remaining, total) ??
-    getIronConstructionSprite(lookupId, remaining, total)
-  );
+
+  const handDrawn =
+    getStoneConstructionSprite(buildingId, remaining, total) ??
+    getBronzeConstructionSprite(buildingId, remaining, total) ??
+    getIronConstructionSprite(buildingId, remaining, total);
+  if (handDrawn) {
+    return handDrawn;
+  }
+
+  const directBatch1 = BATCH1_SPRITE_DATA[buildingId];
+  if (directBatch1) {
+    const stages = getGeneratedConstructionStages(directBatch1);
+    const stageIndex = getConstructionStageIndex(remaining, total);
+    return stages[stageIndex] ?? stages[0] ?? null;
+  }
+
+  return null;
 }
 
 /**

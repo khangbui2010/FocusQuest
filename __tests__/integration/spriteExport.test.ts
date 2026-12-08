@@ -96,6 +96,14 @@ test('ART-1 sprite exporter runs deterministically, matches live registries, and
   assert.ok(summary.sheetFiles.includes('sheets/terrain_decor.png'));
   assert.ok(summary.sheetFiles.includes('sheets/icons.png'));
   assert.ok(summary.sheetFiles.includes('sheets/ALL_overview.png'));
+  assert.ok(summary.sheetFiles.includes('sheets/construction_generated.png'));
+  assert.equal(summary.constructionManualFrames, 100);
+  assert.equal(summary.constructionGeneratedBands, 38);
+  assert.ok(summary.constructionGeneratedFrames > 0);
+  assert.equal(
+    parsed.entries.filter((e) => e.group === 'building_construction_generated').length,
+    summary.constructionGeneratedFrames
+  );
 
   // 3. Validate every exported 1x PNG, x4/ PNG, and contact sheet on disk
   const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

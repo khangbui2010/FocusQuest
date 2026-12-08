@@ -263,7 +263,7 @@ test('MapGridView SSR (4a): renders Tiny Town grass tiles, building PixelSprites
   assert.equal(html.includes('<img'), false);
   // Stone Age building sprites rendered inline via PixelSprite
   assert.ok(html.includes('data-sprite-id="stone_age_campfire"'));
-  assert.ok(html.includes('data-sprite-id="stone_age_foraging_post"'));
+  assert.ok(html.includes('data-sprite-id="stone_line_provisions_l1_5"'));
   assert.ok(html.includes('Lv.2'), 'Provisions level badge must remain visible');
   // Unknown building renders safely with fallback Lucide hammer icon
   assert.ok(html.includes('title="unknown_future_era_building (Lv.1)"'));

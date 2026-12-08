@@ -1,4 +1,5 @@
 export {
+  BATCH1_SPRITE_DATA,
   BRONZE_AGE_SPRITE_DATA,
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
   CLOCK_TILE_INDEX,
@@ -15,7 +16,10 @@ export {
   VILLAGER_VISUAL_REGISTRY,
   getAllBuildingSpritesForLine,
   getAwardToolKind,
+  getBuildingSprite,
   getEraToolSkinSpec,
+  getGeneratedConstructionStages,
+  listBandConstructionDescriptors,
 } from '../../src/ui/components/civilization/spriteRegistry.ts';
 
 export {

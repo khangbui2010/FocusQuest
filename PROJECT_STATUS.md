@@ -1,11 +1,11 @@
 # FOCUS QUEST — PROJECT STATUS (SNAPSHOT)
 
-- **Cập nhật lần cuối:** `2026-12-07`
+- **Cập nhật lần cuối:** `2026-12-08`
 - **Mốc hiện tại & Trạng thái duyệt:**
-  - **Công cụ kiểm kê Art (`tools/`, `exports/`, ngoài bundle) — `P8.2a — Xuất toàn bộ sprite ra file ảnh (ART-1)` ✅:** Thêm script chỉ-đọc `npm run export:sprites` (`tools/export-sprites.ts`, 0 dependency ngoài) đọc động từ các registry thật (`UNIFIED_BUILDING_LINES`, `PLACEHOLDER_BUILDING_SKINS`, `VILLAGER_VISUAL_REGISTRY`, `ALL_AWARDS_CATALOG`, `REUSED_TINY_TOWN_TILES`, `FOREST_UNIT_TEMPLATES`...) xuất **`500`** mục manifest / **`1,000`** PNG (`1×` & `x4/` nearest-neighbor, `0` ảnh 0 pixel), **`14`** contact sheet nền caro đánh dấu đỏ **`38`** placeholder (`12 + 12 + 14`), `manifest.json`, `MANIFEST.md` & **`exports/focusquest_sprites.zip`** (`928,150 B`, `1,016` tệp). Không sửa `src/`, `public/`, logic, hay schema.
-  - **Mã sản phẩm (`src/`, `public/`, `dist/`) — `P7.5 — Nâng nhiều cấp (+N) & Gợi ý hiệu quả thu nhập (ERA-5d)` ✅🧪:** Mở rộng cơ chế hàng đợi nâng cấp nối tầng sẵn có thành giao dịch nguyên tử **`UPGRADE_BUILDING_TO_LEVEL`** (`expectedLevel` + `StorageMutex`), giữ nguyên **100% quy tắc kinh tế**, bảng xem trước + `+1/+5/MAX` + xác nhận 1 bước + gợi ý Casual (`TimerView`, `RewardHelpModal`). Kế thừa nguyên vẹn **P7.4 (`MEDIEVAL`)**, **P7.3 (`CLASSICAL`)**, và **P8.1** (Ngày Đêm `24m`). Schema **`v10` (`fq_civilization: v5`)**, **`ERA_ADVANCE_ENABLED = false`** mặc định.
-  - **Thiết kế gốc đang bám:** `docs/design_multilevel_upgrade.md` (`P7.5`) + `ERA-5a` (`docs/design_era_framework.md`, `docs/design_era_4_6.md`, `docs/ERA_ASSET_PLAN.md`, `docs/design_numbers.json`) + `docs/design_day_night.md` (`P8.1`).
-  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.2a / ART-1`) ở gốc + `6` báo cáo gần nhất tại `docs/reports/` (`era5a`, `era5b`, `era5c1`, `p8_1_vis1`, `era5c2`, `era5d`) + `70` báo cáo lưu trữ tại `docs/reports_archive/` (đã xoay vòng `report_era4b.md` và `report_era5d.md`).
+  - **Thiết kế Hệ thống Shop / Kho / Xây dựng / Đường / Nền theo Era (`docs/design_shop_inventory_build.md`) — `P7.7 (DESIGN-SHOP)` ✅ *(Chỉ Thiết kế + Mô phỏng, chờ duyệt Điểm mở 1–6 trước khi code `P7.8 / P7.9 / P8.4`)*:** Thiết kế hoàn chỉnh mô hình **Mua vào Kho (`PURCHASE_BUILDINGS`)**, **Popup Xây dựng ngang sát trên Navbar + Draft Persistence (`fq_build_draft`) + Xác nhận nguyên tử (`CONFIRM_PLACEMENTS`)**, **Hoàn `100%` Coins Kho khi Era Advance**, **Đường (`Path`) mở từ Bronze `0s / 0 thợ / 0 buff`, kéo vẽ liên tục & auto-tiling `4-bit`, Khóa Pan khi chọn item**, và **Nền theo Era (Hướng B)**. Không chỉnh sửa mã sản phẩm (`src/`, `public/`, `__tests__/`, `tools/`).
+  - **Khung thi công tự động (`src/ui/components/civilization/constructionGenerator.ts`) — `P8.2c (ART-3)` ✅🧪:** Sinh 4 giai đoạn `_c0.._c3` chuẩn `26` màu `TINY_TOWN_PALETTE` cho **`12` Batch 1** + **`26` placeholder Era 4–5** (`941 / 941` tests, `161` tệp).
+  - **Mã sản phẩm (`src/`, `public/`, `dist/`) — `P7.5` + `P8.1` + `P8.2b/c` ✅🧪:** Giữ nguyên **`941 / 941`** tests (`161` tệp), schema **`v10` (`fq_civilization: v5`)**, **`ERA_ADVANCE_ENABLED = false`** mặc định (`dist/` `33` tệp / `1,839,446 B`).
+  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P7.7 / DESIGN-SHOP`) ở gốc + `6` báo cáo gần nhất tại `docs/reports/` (`p8_1_vis1`, `era5c2`, `era5d`, `p8_2a_art1`, `p8_2b_art2`, `p8_2c_art3`) + `73` báo cáo lưu trữ tại `docs/reports_archive/` (đã xoay vòng `report_era5c1.md` và `report_p8_2c_art3.md`).
 
 ---
 
@@ -13,14 +13,14 @@
 
 | Hạng mục | Kết quả | Chi tiết chính |
 |---|---|---|
-| **Automated Tests (`npm test`)** | **PASS (`934 / 934`)** | `159` tệp kiểm thử (`+1` tệp mới `__tests__/integration/spriteExport.test.ts` + toàn bộ `P7.5`, `P7.4`, `P8.1`, Era 1–4); `0` fail, `0` skipped |
-| **Sprite Exporter (`npm run export:sprites`)** | **PASS (`~1.9s` lõi)** | `500` mục manifest (`1,000` PNG `1×`/`x4/`, `0` rỗng), `14` sheets, `exports/focusquest_sprites.zip` (`928,150 B`, `1,016` tệp) |
+| **Automated Tests (`npm test`)** | **PASS (`941 / 941`)** | `161` tệp kiểm thử (`+1` tệp mới `__tests__/ui/constructionGenerator.test.ts` gồm unit + 49-band audit + SSR `MapGridView`/`BuildingDetailsModal`/`FocusJobAssignmentCard`/`FocusSceneArea`/`SpriteGallery`); `0` fail, `0` skipped |
+| **Art Generator & Exporter (`export:sprites`)** | **PASS (`0%` lỗi màu)** | `constructionGenerator.ts` đạt `100%` xác định & hợp lệ bảng màu `TINY_TOWN_PALETTE`; `npm run export:sprites` xuất `577` mục (`1,154` PNG `1×`/`x4/`, `0` rỗng; `100` khung vẽ tay + `84` khung tự sinh), `15` contact sheets, `exports/focusquest_sprites.zip` (`1,100,920 B`) |
 | **Simulators & Golden Baseline** | **PASS (`simulateEra5 / 4 / 2`)** | `simulateEra5.ts` (`2h/d`): `OPTIMAL_BALANCED` `5.0d / +8.0d / +17.0d / +24.0d (d54) / +31.5d (d86)`, `OPTIMAL_AGGRESSIVE` `5.0d / +8.0d / +14.5d / +23.0d (d51) / +31.0d (d82)`, `Era 4–6 maxStep = 1.15× <= 1.30×`; `simulateEra4.ts`: `d5 / +8d / +14d`; `simulateEra2.ts` xanh |
-| **Production Build (`npm run build`)** | **PASS (`ERA_ADVANCE=false`)** | `33` tệp trong `dist/` (**`1,816,825 B`**, `0` tệp từ `exports/`), `0` mã `GOD MODE` / `jsxDEV`, `0` file audio (`devGodModeBuildIsolation5e2b.test.ts` PASS); `VITE_ERA_ADVANCE=true npm run build` PASS (`1811` modules) |
+| **Production Build (`npm run build`)** | **PASS (`ERA_ADVANCE=false`)** | `33` tệp trong `dist/` (**`1,839,446 B`**, `0` tệp từ `art_src/` hay `exports/`), `0` mã `GOD MODE` / `jsxDEV`, `0` file audio (`devGodModeBuildIsolation5e2b.test.ts` PASS); `VITE_ERA_ADVANCE=true npm run build` PASS (`1,813` modules) |
 | **Typecheck & Lint (`npm run lint`)** | **PASS (`0` lỗi toàn repo)** | Sạch `0` lỗi trên `src/`, `src/dev/`, `__tests__/`, `scripts/`, `tools/` |
 | **Storage Schema** | **`v10` (`fq_civilization: v5`)** | Giữ nguyên Schema `v10`; giữ khóa riêng `fq_sky_clock` & `UserSettings.skyMode?: 'clock' | 'always_day'` |
 | **Bản địa hóa & Lỗi** | **`1,300` khóa EN/VI · `156` `ErrorCode`s** | Bảo vệ `100%` parity bởi `i18nStaticGuard.test.ts` (`5/5` subtests) + `errorCodesAndTranslator.test.ts` (`0` khóa thô) |
-| **Chrome Unpacked (`>= 116`)** | **Đã duyệt tới `5B.5 / UX-6 / UX-5.1 / LOFI-2`** | Chuỗi `Stage 5C-1 → P7.5` **chưa kiểm chứng thủ công trên Chrome thật** |
+| **Chrome Unpacked (`>= 116`)** | **Đã duyệt tới `5B.5 / UX-6 / UX-5.1 / LOFI-2`** | Chuỗi `Stage 5C-1 → P8.2c` **chưa kiểm chứng thủ công trên Chrome thật** |
 
 ---
 
@@ -46,16 +46,17 @@
 
 ## 4. VIỆC CHỦ DỰ ÁN CẦN LÀM TAY
 
-1. **Nghiệm thu `Milestone P7.5` (trong `/respond.md`)** về nâng nhiều cấp `+N` (`UPGRADE_BUILDING_TO_LEVEL`, phím nhanh `+1/+5/MAX`, "nâng tối đa trong khả năng", xác nhận 1 bước) và gợi ý Casual `"Hiệu quả thu nhập"` (`TimerView` + `RewardHelpModal`).
-2. **Kiểm chứng thủ công trên Chrome thật (`>= 116`)** bản QA `VITE_ERA_ADVANCE=true npm run build` theo [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (Ca 1–8, bao gồm nâng nhiều cấp `+N`, hủy nối tầng, và gợi ý hiệu quả thu nhập Casual).
-3. **Đặt vẽ pixel art Band 1–3 (`12`), Classical (`12`) & Medieval (`14` slot, hoặc ghép Tiny Town)** theo [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md) (`38` slot trong `PLACEHOLDER_BUILDING_SKINS`) trước khi bật cờ `ERA_ADVANCE_ENABLED = true` ở production.
+1. **Duyệt thiết kế `P7.7` (`docs/design_shop_inventory_build.md` & `/respond.md`):** Chốt `6` Điểm mở (xử lý đặt nhà đè Đường, hoàn tiền khi tẩy Đường, kiểm tra phí Era Advance gồm hay chưa gồm hoàn Kho, Đường commit tức thì vs draft, Nền theo Era toàn map vs chunk mở khóa, giá Đường Era 2–6 & thứ tự ưu tiên `P7.6` vs `P7.8`).
+2. **Nghiệm thu `P8.2c` (`exports/sheets/construction_generated.png`) & Chrome QA thật (`>= 116`):** Kiểm tra trực quan `_c0.._c3` và luồng `Stage 5C-1 → P8.2c` trên bản QA `VITE_ERA_ADVANCE=true npm run build`.
+3. **Đợt vẽ tiếp theo (`P8.3` + chuẩn bị `P7.9`/`P8.4`):** Đặt vẽ **`26` placeholder** (`Classical: 12`, `Medieval: 14`) theo [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md); về sau bổ sung bộ `16` ô Đường/Era (`5` tấm `64×64`) cho `P7.9` và `~6–8` ô Nền/Era cho `P8.4` (hoặc dùng fallback 26 màu trước).
 
 ---
 
 ## 5. BACKLOG & BƯỚC TIẾP THEO
 
-1. **`P7.6` (`ERA-5c-3`) — Triển khai Era 6 (`RENAISSANCE` / Phục Hưng):** Mở khóa `implemented: true` cho `RENAISSANCE`, Band 6 (`Lv.31–39` cho dòng Stone), `line_printing_press` & `line_observatory` (`30` nhà / `148` ô), `3` vai trò dân Phục Hưng (`banker`, `humanist`, `inventor` + Hội `+20%`), trần `+800%`, phí `Medieval→Renaissance 37,500C + 8,280m`, và tính năng mở khóa từ `line_observatory`.
-2. **`P8.2–P8.3` & Phase 9 (`P9.1–P9.4`) — Pixel Art & Cổng Beta:** Hoàn thiện sprite theo `docs/ERA_ASSET_PLAN.md`, QA lớn và QA Chrome thật theo `docs/RELEASE_ERA_ADVANCE.md` trước khi bật `ERA_ADVANCE_ENABLED = true`.
+1. **`P7.6` (`ERA-5c-3`) — Triển khai Era 6 (`RENAISSANCE` / Phục Hưng):** Mở khóa `implemented: true` cho `RENAISSANCE`, Band 6 (`Lv.31–39`), `line_printing_press` & `line_observatory` (`30` nhà / `148` ô), `3` vai trò dân Phục Hưng (`banker`, `humanist`, `inventor` + Hội `+20%`), trần `+800%`, phí `37,500C + 8,280m`.
+2. **`P7.8` & `P7.9` (từ `P7.7`):** Triển khai Cửa hàng → Kho → Popup Xây dựng ngang + schema `v11` (`P7.8`) và Đường Auto-tiling + Drag Brush + Khóa Pan (`P7.9`) — có thể chạy trước hoặc ngay sau `P7.6` tùy Chủ dự án chốt.
+3. **`P8.3`, `P8.4` & Phase 9 (`P9.1–P9.4`):** Hoàn thiện **`26`** placeholder Classical/Medieval, Nền theo Era (`P8.4`), QA lớn và QA Chrome thật trước khi bật `ERA_ADVANCE_ENABLED = true`.
 
 ---
 
@@ -64,16 +65,17 @@
 | Tài liệu | Vai trò |
 |---|---|
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | **Roadmap chuẩn `P1..P11`** (nguồn sự thật thứ tự phát triển, trạng thái, số test/schema) |
-| [`respond.md`](./respond.md) | **Báo cáo nghiệm thu `PHASE 8.2a — Xuất toàn bộ sprite của extension ra file ảnh (ART-1)`** |
-| [`exports/sprites/MANIFEST.md`](./exports/sprites/MANIFEST.md) | **Bảng kiểm kê chi tiết `500` slot sprite/icon/effect** (tạo bởi `npm run export:sprites`) |
+| [`respond.md`](./respond.md) | **Báo cáo `PHASE 7.7 — Thiết kế Shop/Inventory/Build mode/Path/Nền theo Era (DESIGN-SHOP)`** |
+| [`docs/design_shop_inventory_build.md`](./docs/design_shop_inventory_build.md) | **Đặc tả chi tiết `P7.7`** (Schema `v11`, `PURCHASE_BUILDINGS`, `CONFIRM_PLACEMENTS`, Build Bar `400×600`, Đường 4-bit, Nền Era) |
+| [`exports/sprites/MANIFEST.md`](./exports/sprites/MANIFEST.md) | **Bảng kiểm kê chi tiết `577` mục sprite/construction/icon/effect** (tạo bởi `npm run export:sprites`) |
 | [`docs/design_multilevel_upgrade.md`](./docs/design_multilevel_upgrade.md) | **Kiểm toán & Đặc tả kỹ thuật `P7.5` (`+N` nối tầng, atomicity, gợi ý Casual)** |
 | [`docs/design_era_framework.md`](./docs/design_era_framework.md) & [`docs/design_era_4_6.md`](./docs/design_era_4_6.md) | **Khung mở rộng tới Era 11** & **Đặc tả chi tiết Era 4–6** (`Cổ Đại / Trung Cổ / Phục Hưng`) |
 | [`docs/design_day_night.md`](./docs/design_day_night.md) | Đặc tả **Chu kỳ Ngày Đêm 24 phút, `fq_sky_clock`, và nguồn sáng công trình** (`P8.1`) |
 | [`docs/design_era_lifecycle.md`](./docs/design_era_lifecycle.md) & [`scripts/simulateEra5.ts`](./scripts/simulateEra5.ts) | Đặc tả Vòng đời dân (`STAGGERED_240_420`) & Simulator Era 1–6 + kiểm định `Lv.110` |
-| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định, nhãn Phase `P<phase>.<bước>` & hằng số chốt từ Phase 1 → `P8.2a` |
+| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định, nhãn Phase `P<phase>.<bước>` & hằng số chốt từ Phase 1 → `P7.7` |
 | [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) | Quy ước quản lý `respond.md`, `docs/reports/` (6 bản gần nhất), `docs/reports_archive/` & digest |
-| [`docs/reports/`](./docs/reports/) | 6 báo cáo gần nhất (`ERA-5a`, `ERA-5b`, `ERA-5c-1`, `P8.1`, `P7.4 / ERA-5c-2`, `P7.5 / ERA-5d`) |
-| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ 70 báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
+| [`docs/reports/`](./docs/reports/) | 6 báo cáo gần nhất (`P8.1`, `P7.4 / ERA-5c-2`, `P7.5 / ERA-5d`, `P8.2a`, `P8.2b`, `P8.2c`) |
+| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ 73 báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
 | [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) & [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Đặc tả sản phẩm, kiến trúc Chrome MV3, Schema `v10`, lưu ý R1/R2 & Message Protocol |
 | [`docs/design_numbers.json`](./docs/design_numbers.json) & [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) | Nguồn chân lý số liệu (`MEDIEVAL_IMPLEMENTED_IN_ERA5C2`) & Kịch bản kiểm thử Ca 1–8 trên Chrome |
 | [`docs/design_unified_buildings.md`](./docs/design_unified_buildings.md) & [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md) | Đặc tả dòng công trình thống nhất & danh sách sprite Era 1–5 + khung Era 6–11 |

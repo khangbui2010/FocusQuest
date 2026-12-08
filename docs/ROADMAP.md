@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất: **934/934 (159 tệp)**, schema **v10**, civ **v5**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất: **941/941 (161 tệp)**, schema **v10**, civ **v5**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -66,6 +66,9 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.4 | **Era 5 Medieval (Trung Cổ)** (`line_windmill`, `line_keep`, `925/925`) | ERA-5c-2 | ✅🧪 |
 | P7.5 | **Nâng nhiều cấp (+N)** & gợi ý **"Hiệu quả thu nhập"** cho Casual (`933/933`) | ERA-5d | ✅🧪 |
 | P7.6 | **Era 6 Renaissance (Phục Hưng)** | ERA-5c-3 | 🔄 kế tiếp |
+| P7.7 | **Thiết kế Cửa hàng, Kho (Inventory), Chế độ Xây dựng, Đường & Nền theo Era** (`docs/design_shop_inventory_build.md`) | DESIGN-SHOP *(chỉ thiết kế)* | ✅ |
+| P7.8 | **Cửa hàng công trình, Kho (Inventory) & Chế độ Xây dựng ngang** (`fq_build_draft`, schema `v11` / civ `v6`, hoàn 100% khi Era Advance) | Từ P7.7 | ⏳ |
+| P7.9 | **Đường (`Path`)**, Auto-tiling `4-bit`, kéo vẽ `drag-to-paint`, Tẩy & Khóa Pan | Từ P7.7 | ⏳ |
 
 Nhịp mục tiêu (người tối ưu 2 giờ/ngày): Stone 5, Bronze 8, Iron 14, Classical 21–24, Medieval ~30, Renaissance ~40 ngày. Phí: Iron→Classical 12.100C+2.820m; Classical→Medieval 24.500C+5.100m; Medieval→Renaissance 37.500C+8.280m; Renaissance→Industrial 55.000C+12.480m.
 
@@ -74,8 +77,10 @@ Nhịp mục tiêu (người tối ưu 2 giờ/ngày): Stone 5, Bronze 8, Iron 1
 |---|---|---|---|
 | P8.1 | Chu kỳ ngày đêm + nguồn sáng công trình | VIS-1; đồng hồ riêng `fq_sky_clock`, 24 phút thực = 1 ngày game, chỉ chạy khi popup mở; thuần hình ảnh | ✅🧪 |
 | P8.2a | **Công cụ xuất toàn bộ sprite (`ART-1`)** | `npm run export:sprites` (chỉ-đọc `tools/` → `exports/`): `1×`/`x4/` PNG, contact sheets, `manifest.json`/`MANIFEST.md`, `.zip` | ✅ |
-| P8.2 | Sprite: 12 sprite còn nợ (bắt đầu Stone `line_provisions` 2×2), làm lại Iron theo phong cách Cận Đông, icon Awards | Claude vẽ, AI Studio gắn theo đợt | ⏳ |
-| P8.3 | Sprite Era 4–6 thay placeholder, dân làng riêng nếu cần | Sau P7.3–P7.6 | ⏳ |
+| P8.2b | **Tích hợp sprite Batch 1 (`ART-2`)** | Thay `12/12` placeholder Era 1–3 (`Stone 1, Bronze 5, Iron 6`) vào `spriteDataBatch1.ts` (`938/938`); còn `26` placeholder Classical + Medieval | ✅🧪 |
+| P8.2c | **Khung thi công tự động `_c0.._c3` (`ART-3`)** | Bộ sinh thuần xác định `constructionGenerator.ts` cho **12 Batch 1** (gồm `line_hearth` Bronze/Iron) + **26 placeholder** Era 4–5 (`941/941`, `0` khung vẽ tay mới) | ✅🧪 |
+| P8.3 | Sprite Era 4–6 thay `26` placeholder (`Classical 12`, `Medieval 14`) & dân làng riêng nếu cần | Sau P7.3–P7.6 | ⏳ |
+| P8.4 | **Nền bản đồ theo Era (Hướng B)** | Từ P7.7 (`ERA_GROUND_REGISTRY`, Era 1–6 + khung 7–11, hài hòa rừng tối `0.44` & ngày đêm `P8.1`) | ⏳ |
 
 ## PHASE 9 — CỔNG BETA ⏳
 | Mã chuẩn | Nội dung |

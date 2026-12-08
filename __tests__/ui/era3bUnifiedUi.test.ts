@@ -155,8 +155,8 @@ test('ERA-3b UI: BuildingDetailsModal SkinBand 3-tier preview tabs and formatCom
 
 test('ERA-3b UI: SkinBand sprites & FocusSceneArea shift across Stone Lv.1, Bronze Lv.6, Iron Lv.11', () => {
   assert.equal(getBuildingSpriteForLine('line_dwelling', 1)?.spriteId, 'stone_age_study_cave');
-  assert.equal(getBuildingSpriteForLine('line_dwelling', 6)?.spriteId, 'bronze_irrigated_field');
-  assert.equal(getBuildingSpriteForLine('line_dwelling', 11)?.spriteId, 'iron_quarry');
+  assert.equal(getBuildingSpriteForLine('line_dwelling', 6)?.spriteId, 'bronze_line_dwelling_l6_10');
+  assert.equal(getBuildingSpriteForLine('line_dwelling', 11)?.spriteId, 'iron_line_dwelling_l11_15');
   assert.notEqual(getBuildingSprite('line_dwelling', 1), getBuildingSprite('line_dwelling', 6));
   assert.notEqual(getBuildingSprite('line_dwelling', 6), getBuildingSprite('line_dwelling', 11));
 

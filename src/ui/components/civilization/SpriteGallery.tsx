@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { UNIFIED_BUILDING_LINES } from '../../../core/civilization/buildingCatalog.ts';
 import { REUSED_TINY_TOWN_TILES, STONE_AGE_SPRITE_DATA } from './spriteData.ts';
 import {
+  BATCH1_SPRITE_DATA,
   BRONZE_AGE_BUILDING_IDS,
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
   BRONZE_VILLAGER_ROLES,
@@ -310,7 +311,7 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                 {PLACEHOLDER_BUILDING_SKINS.length} Placeholder Skins Documented)
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Single-point (lineId, level) SkinBand resolution across Stone, Bronze, Iron, and Classical bands with matching-footprint placeholder fallbacks.
+                Single-point (lineId, level) SkinBand resolution across Stone, Bronze, Iron, Classical, and Medieval bands with matching-footprint placeholder fallbacks.
               </p>
             </div>
           </div>
@@ -348,7 +349,7 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                             </span>
                           ) : (
                             <span className="px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-[9px]">
-                              Reused
+                              {BATCH1_SPRITE_DATA[res.spriteId] ? 'Final Art' : 'Reused'}
                             </span>
                           )}
                         </div>

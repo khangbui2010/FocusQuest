@@ -47,29 +47,20 @@
 
 ---
 
-## 3. TỔNG HỢP KHỐI LƯỢNG SPRITE (`11` TÁI SỬ DỤNG + `12` VẼ MỚI = `23` SPRITE)
+## 3. TỔNG HỢP KHỐI LƯỢNG SPRITE (`11` TÁI SỬ DỤNG + `12` BATCH 1 ✅ = `23/23` ERA 1–3 HOÀN TẤT)
+
+> **Cập nhật `P8.2b / ART-2` (`2026-12-08`):** Toàn bộ **`12` sprite Batch 1** (do chủ dự án vẽ trong `art_src/batch1/sprites/*.png`, chuẩn 100% `26` màu `TINY_TOWN_PALETTE`, `0%` pixel ngoài bảng màu) đã chuyển qua `npm run art:convert` vào `src/ui/components/civilization/spriteDataBatch1.ts` và gắn vào `UNIFIED_LINE_SPRITE_BANDS`. Era 1–3 (`STONE`, `BRONZE`, `IRON`) hiện còn **`0` placeholder**; tổng số slot còn giữ chỗ toàn catalog giảm **`38 → 26`** (`CLASSICAL: 12`, `MEDIEVAL: 14`).
 
 1. **Tái sử dụng nguyên bản (`11` sprite hoàn thiện):**
    - **Stone (`4`):** `stone_age_study_cave` (`48×48`), `stone_age_elder_hut` (`32×32`), `stone_age_campfire` (`16×16`), `stone_age_totem` (`16×16`).
    - **Bronze (`3`):** `bronze_scribe_hall` (`32×48`), `bronze_craft_workshop` (`48×32`), `bronze_town_hall` (`64×48`).
    - **Iron (`4`):** `iron_foundry` (`48×32`), `iron_senate` (`64×48`), `iron_aqueduct` (`48×32`), `iron_guildhouse` (`48×48`).
-2. **Cần vẽ mới (`12` sprite hoàn thiện + `4` stage Stone `line_provisions`):**
-   - **Stone (`1`):** `line_provisions` Band 1 — *Kho Lương Sàn* (`32×32`, `2×2`) + tái sinh `4` giai đoạn thi công `0..3` thay cho `foraging_post`.
-   - **Bronze (`5`, phong cách gạch bùn Cận Đông mái bằng xà gỗ):**
-     - `line_provisions` Band 2 (*Kho Ngũ Cốc Đồng*, `32×32`, `2×2`)
-     - `line_dwelling` Band 2 (*Nhà Dài Gạch*, `48×48`, `3×3`)
-     - `line_wisdom` Band 2 (*Phòng Hiền Giả*, `32×32`, `2×2`)
-     - `line_hearth` Band 2 (*Lò Rèn Đồng*, `16×16`, `1×1`)
-     - `line_monument` Band 2 (*Bia Đồng*, `16×16`, `1×1`)
-   - **Iron (`6`, phong cách đá xám / mái ngói slate / chi tiết sắt):**
-     - `line_provisions` Band 3 (*Xưởng Tiếp Tế Sắt*, `32×32`, `2×2`)
-     - `line_dwelling` Band 3 (*Đại Sảnh Sắt*, `48×48`, `3×3`)
-     - `line_wisdom` Band 3 (*Kho Biên Niên Sử*, `32×32`, `2×2`)
-     - `line_hearth` Band 3 (*Lò Luyện Kim Sắt*, `16×16`, `1×1`)
-     - `line_monument` Band 3 (*Trụ Mốc Sắt*, `16×16`, `1×1`)
-     - `line_survey` Band 3 (*Sở Địa Bạ Sắt*, `32×48`, `2×3`)
-   - *(Mọi sprite `4×3` và `3×2` vẫn tái sử dụng 100%, không phải vẽ mới loại kích thước lớn nhất.)*
-3. **Sprite đưa sang kho tham chiếu / lưu trữ (`15` sprite không còn gán vào catalog mới):**
+2. **Batch 1 đã tích hợp (`12` sprite hoàn thiện — `spriteDataBatch1.ts` ✅):**
+   - **Stone (`1`):** `stone_line_provisions_l1_5` (`line_provisions` `Lv.1–5`, `32×32`, `2×2`).
+   - **Bronze (`5`):** `bronze_line_provisions_l6_10` (`32×32`), `bronze_line_dwelling_l6_10` (`48×48`), `bronze_line_wisdom_l6_10` (`32×32`), `bronze_line_hearth_l6_10` (`16×16`), `bronze_line_monument_l6_10` (`16×16`).
+   - **Iron (`6`):** `iron_line_provisions_l11_15` (`32×32`), `iron_line_dwelling_l11_15` (`48×48`), `iron_line_wisdom_l11_15` (`32×32`), `iron_line_hearth_l11_15` (`16×16`), `iron_line_monument_l11_15` (`16×16`), `iron_line_survey_l6_10` (`32×48`).
+   - **Cập nhật `P8.2c / ART-3` (`2026-12-08` ✅):** Bộ sinh thuần xác định `src/ui/components/civilization/constructionGenerator.ts` (`generateConstructionStages`, chỉ dùng 26 màu `TINY_TOWN_PALETTE`) đã tự động tạo 4 khung thi công `_c0.._c3` cho toàn bộ **`12` slot Batch 1** (bao gồm `line_hearth` Bronze/Iron) và **`26` placeholder Era 4–5** (`38` slot Band, `21` sprite gốc duy nhất), giữ nguyên `10` slot vẽ tay cũ và `line_hearth:STONE` (`0s`). Từ nay Era 4–6 chỉ cần sprite hoàn thiện (`0` khung thi công vẽ tay).
+3. **Sprite đưa sang kho tham chiếu / lưu trữ (`15` sprite không còn gán trực tiếp trong catalog mới, giữ nguyên ma trận gốc để tương thích ngược):**
    - Stone (`2`): `stone_age_foraging_post` (`2×2`), `stone_age_food_cache` (`2×3`, mẫu cho Kho Lương Sàn `2×2`).
    - Bronze (`7`): `bronze_longhouse` (`4×2`), `bronze_grain_silo` (`2×3`), `bronze_irrigated_field` (`3×3`), `bronze_watchtower` (`2×3`), `bronze_forge` (`3×2`), `bronze_market_stall` (`2×2`), `bronze_apiary` (`2×2`).
    - Iron (`6` — tính cả các biến thể lệch cỡ): `iron_hall` (`4×2`), `iron_chronicle_archive` (`3×2`), `iron_watermill` (`2×3`), `iron_milestone_arch` (`2×2`), `iron_quarry` (`3×3`), `iron_canal_wharf` (`3×2`).
@@ -80,8 +71,8 @@
 
 1. **Giữ nguyên tổng số sprite vẽ tay (`0` sprite bổ sung ngoài `12` sprite đã chốt):**
    - `line_hearth` khi đặt mới ở Bronze (`Lv.6`, `60m`) và Iron (`Lv.11`, `338m`) không còn xây tức thì `0s` như ở Stone (`Lv.1`), nên cần bộ `4` giai đoạn thi công (`0..3`) cho `line_hearth_bronze` (`16×16`) và `line_hearth_iron` (`16×16`), cùng `4` giai đoạn cho toàn bộ Band 2 (`Lv.6`) & Band 3 (`Lv.11`) của `line_provisions`, `line_dwelling`, `line_wisdom`, `line_monument`, `line_survey` (Band 3 Iron), `line_workshop` (đã có `iron_foundry_construction_0..3`), và `line_council` (đã có `iron_senate_construction_0..3`).
-   - Toàn bộ các stage `0..3` bổ sung này được **sinh tự động 100%** bằng script `gen_bronze_construction.py` ngay từ `12` ma trận sprite hoàn thiện vừa ghép — **không cần vẽ tay thêm bất kỳ khung hình nào**.
-   - Về code nối (`ERA-4b`): `getConstructionSprite(id, remaining, total, instance.level)` tại `src/ui/components/civilization/spriteRegistry.ts:760` đã hỗ trợ truyền `level`; chỉ cần cập nhật `constructionSourceId` trong `UNIFIED_LINE_SPRITE_BANDS` trỏ về các mảng stage `0..3` vừa sinh.
+   - Toàn bộ các stage `0..3` bổ sung này được **sinh tự động 100%** ngay tại runtime qua `constructionGenerator.ts` (`generateConstructionStages` từ chính `PixelSpriteMatrix` cuối) — **không cần vẽ tay bất kỳ khung thi công nào cho Batch 1 hay Era 4–6**.
+   - Về code nối: `getConstructionSprite(id, remaining, total, instance.level)` tại `src/ui/components/civilization/spriteRegistry.ts` tự động dùng `constructionMode: 'generated'` cho `12` slot Batch 1 + `26` placeholder Era 4–5.
 2. **Dân làng Trạng thái Ân hạn (`ELDER`) & Hiệu ứng Rời Map (`0` PNG mới):**
    - Dân trong thời gian ân hạn vẫn sử dụng nguyên `6` sheet `64×64` hiện hành (`elder`, `crafter`, `woodworker`, `smith`, `merchant`, `mason` + filter `hue-rotate(195deg)` cho Iron). Trạng thái Elder chỉ gắn badge/progress UI trên `VillagerSprite.tsx` / `VillagerPanel`.
    - Khi hết hạn ân hạn sau phiên Focus, UI phát animation **walk-off `1.5s`** bằng chính hàng **`walk_left` / `walk_right`** (`row 2 / row 3`, `4 frames × 150ms`) hướng về rìa bản đồ kết hợp `opacity: 1 → 0` (`prefers-reduced-motion`: fade trực tiếp `300ms`).
