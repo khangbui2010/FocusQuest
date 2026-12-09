@@ -42,7 +42,7 @@ import {
   EraAdvanceStatusResponseData,
 } from '../../src/types/messages.ts';
 
-function buildEligibleFixture(coins = 2200) {
+function buildEligibleFixture(coins = 1550) {
   const baseCiv = {
     ...createInitialCivilizationState(),
     founderRole: 'crafter' as const,
@@ -208,7 +208,7 @@ test('5C-2a coordinator: validates unmet requirements, coins-only shortfall, IEE
   assert.equal(Number(missingRes.errorParams?.missingCount), 2);
 
   // 2. Coins-only shortfall -> CIV_INSUFFICIENT_BUILDING_COINS with eraName
-  const shortCoinsFixture = buildEligibleFixture(2199.99);
+  const shortCoinsFixture = buildEligibleFixture(1549.99);
   await adapter.setMultiple({
     [STORAGE_KEYS.CIVILIZATION]: shortCoinsFixture.civ,
     [STORAGE_KEYS.ECONOMY]: shortCoinsFixture.economy,
@@ -237,7 +237,7 @@ test('5C-2a coordinator: validates unmet requirements, coins-only shortfall, IEE
   assert.ok(enShort.includes('Bronze Age'), `Expected Bronze Age in EN: ${enShort}`);
 
   // 3. Rollback on storage failure preserves STONE_AGE and exact balance
-  const exactFixture = buildEligibleFixture(2242.375);
+  const exactFixture = buildEligibleFixture(1592.375);
   await adapter.setMultiple({
     [STORAGE_KEYS.CIVILIZATION]: exactFixture.civ,
     [STORAGE_KEYS.ECONOMY]: exactFixture.economy,
@@ -250,9 +250,9 @@ test('5C-2a coordinator: validates unmet requirements, coins-only shortfall, IEE
   });
   assert.equal(failedWriteRes.success, false);
   assert.equal((await storage.getCivilizationState())?.era, 'STONE_AGE');
-  assert.equal((await storage.getEconomy()).focusCoins, 2242.375);
+  assert.equal((await storage.getEconomy()).focusCoins, 1592.375);
 
-  // 4. Concurrent double-advance -> exactly 1 succeeds, IEEE-754 exact 2242.375 -> 42.375, strict 2-key write
+  // 4. Concurrent double-advance -> exactly 1 succeeds, IEEE-754 exact 1592.375 -> 42.375, strict 2-key write
   adapter.setMultipleCalls = [];
   const [resA, resB] = await Promise.all([
     civCoordinator
@@ -271,7 +271,7 @@ test('5C-2a coordinator: validates unmet requirements, coins-only shortfall, IEE
   if (successes[0].ok) {
     assert.equal(successes[0].data.previousEra, 'STONE_AGE');
     assert.equal(successes[0].data.newEra, 'BRONZE_AGE');
-    assert.equal(successes[0].data.cost, 2200);
+    assert.equal(successes[0].data.cost, 1550);
     assert.equal(successes[0].data.economy.focusCoins, 42.375);
   }
   if (!failures[0].ok) {
@@ -304,13 +304,13 @@ test('5C-2a MessageHandler & extensionClient simulator parity', async () => {
   assert.equal(missingPayload.errorCode, 'ERA_TARGET_INVALID');
 
   // Simulator parity: default OFF -> ERA_ADVANCE_DISABLED, then enable for test -> BRONZE_AGE
-  const fixture = buildEligibleFixture(2315.25);
+  const fixture = buildEligibleFixture(1665.25);
   const previousCiv = fixture.civ;
   setMockEraAdvanceEnabledForTest(false);
   try {
     seedMockCivilizationForTest(fixture.civ, {
       ...fixture.economy,
-      focusCoins: 2315.25,
+      focusCoins: 1665.25,
     });
     const offStatus = await getEraAdvanceStatusClient();
     assert.equal(offStatus.success, true);
@@ -350,7 +350,7 @@ test('5C-2a MessageHandler & extensionClient simulator parity', async () => {
     assert.equal(badSim.success, false);
     assert.equal(badSim.errorCode, 'ERA_TARGET_INVALID');
 
-    // Happy-path simulator advance after earning >= 480 focus minutes
+    // Happy-path simulator advance after earning >= 420 focus minutes
     const realDateNow = Date.now;
     let fakeNow = 1_760_000_100_000;
     Date.now = () => fakeNow;
@@ -359,17 +359,17 @@ test('5C-2a MessageHandler & extensionClient simulator parity', async () => {
         action: 'START_SESSION',
         payload: {
           mode: 'COUNTDOWN',
-          targetMinutes: 480,
+          targetMinutes: 420,
           profileId: 'profile-study-research',
         },
       });
-      fakeNow += 481 * 60 * 1000;
+      fakeNow += 421 * 60 * 1000;
       await sendExtensionMessage({ action: 'GET_SESSION_STATE' });
       await sendExtensionMessage({ action: 'RESET_SESSION' });
 
       seedMockCivilizationForTest(fixture.civ, {
         ...fixture.economy,
-        focusCoins: 2315.25,
+        focusCoins: 1665.25,
       });
 
       const readyStatus = await getEraAdvanceStatusClient();
@@ -383,13 +383,13 @@ test('5C-2a MessageHandler & extensionClient simulator parity', async () => {
       assert.equal(simAdvance.success, true);
       assert.equal(simAdvance.data?.previousEra, 'STONE_AGE');
       assert.equal(simAdvance.data?.newEra, 'BRONZE_AGE');
-      assert.equal(simAdvance.data?.cost, 2200);
+      assert.equal(simAdvance.data?.cost, 1550);
       assert.equal(simAdvance.data?.economy.focusCoins, 115.25);
 
       const postStatus = await getEraAdvanceStatusClient();
       assert.equal(postStatus.data?.currentEra, 'BRONZE_AGE');
       assert.equal(postStatus.data?.nextEra, 'IRON_AGE');
-      assert.equal(postStatus.data?.feeCoins, 5500);
+      assert.equal(postStatus.data?.feeCoins, 4700);
     } finally {
       Date.now = realDateNow;
     }

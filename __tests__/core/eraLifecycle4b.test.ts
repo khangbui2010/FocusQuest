@@ -51,13 +51,13 @@ function readDesignNumbers(): Record<string, unknown> {
 test('ERA-4b Retune: Bronze->Iron requirements and Bronze/Iron villager cost tables match era4aProposed', () => {
   const bronzeReq = getEraAdvanceRequirements('STONE_AGE');
   assert.ok(bronzeReq);
-  assert.equal(bronzeReq.feeCoins, 2200);
-  assert.equal(bronzeReq.minTotalFocusMinutes, 480);
+  assert.equal(bronzeReq.feeCoins, 1550);
+  assert.equal(bronzeReq.minTotalFocusMinutes, 420);
 
   const ironReq = getEraAdvanceRequirements('BRONZE_AGE');
   assert.ok(ironReq);
-  assert.equal(ironReq.feeCoins, 5500);
-  assert.equal(ironReq.minTotalFocusMinutes, 1380);
+  assert.equal(ironReq.feeCoins, 4700);
+  assert.equal(ironReq.minTotalFocusMinutes, 1140);
 
   const bronzeCosts = Array.from({ length: 10 }, (_, n) => getBronzeVillagerRecruitCost(n));
   assert.deepStrictEqual(bronzeCosts, [60, 74, 92, 114, 142, 176, 218, 270, 335, 416]);
@@ -136,7 +136,7 @@ test('ERA-4b Placement: Era-matched startLevel, gross cost, duration, and line_d
 test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace buffs, Elder Quarters & crew survival', () => {
   const base = createInitialCivilizationState();
   assert.equal(base.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 5);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 6);
 
   const grid = GridMap.fromSnapshot(base.grid);
   grid.placeBuilding('dw_1', { x: 0, y: 0 }, { width: 3, height: 3 });

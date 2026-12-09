@@ -49,19 +49,6 @@ import { getActiveTimeScale, notifySimTick } from '../services/devRuntimeBridge.
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
-import {
-  BRONZE_COUNCIL_PRESETS,
-  CLASSICAL_MARATHON_PRESETS,
-  DEFAULT_DURATION_PRESETS,
-  DurationPresetChips,
-  IRON_DEEP_PRESETS,
-} from './DurationPresetChips.tsx';
-import {
-  BRONZE_COUNCIL_PRESET_FEATURE_ID,
-  CLASSICAL_MARATHON_PRESET_FEATURE_ID,
-  IRON_DEEP_PRESET_FEATURE_ID,
-  hasFocusFeatureUnlock,
-} from '../utils/focusStatUnlock.ts';
 import { FocusSceneArea, resolveFocusSceneState } from './FocusSceneArea.tsx';
 import { SkyState } from '../../core/visuals/dayNightCycle.ts';
 import { FocusJobAssignmentCard } from './FocusJobAssignmentCard.tsx';
@@ -521,6 +508,15 @@ export const TimerView: React.FC<TimerViewProps> = ({
       setIsExiting(false);
     }
   };
+
+  const durationEfficiencyHint = useMemo(
+    () =>
+      getDurationEfficiencyHint({
+        targetMinutes,
+        coinBonusRate: activeBonusRate,
+      }),
+    [targetMinutes, activeBonusRate]
+  );
 
   // -------------------------------------------------------------
   // STATE 1: COMPLETED, ABANDONED, or INTERRUPTED (Terminal Outcomes)
@@ -1203,48 +1199,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const estimatedCoins = setupPreview.coins;
   const estimatedXp = setupPreview.xp;
 
-  const unlockedDurationPresets = useMemo(() => {
-    const merged = [...DEFAULT_DURATION_PRESETS];
-    if (
-      hasFocusFeatureUnlock(
-        effectiveCivState?.buildings,
-        BRONZE_COUNCIL_PRESET_FEATURE_ID,
-        effectiveCivState?.jobs
-      )
-    ) {
-      merged.push(...BRONZE_COUNCIL_PRESETS);
-    }
-    if (
-      hasFocusFeatureUnlock(
-        effectiveCivState?.buildings,
-        IRON_DEEP_PRESET_FEATURE_ID,
-        effectiveCivState?.jobs
-      )
-    ) {
-      merged.push(...IRON_DEEP_PRESETS);
-    }
-    if (
-      hasFocusFeatureUnlock(
-        effectiveCivState?.buildings,
-        CLASSICAL_MARATHON_PRESET_FEATURE_ID,
-        effectiveCivState?.jobs
-      )
-    ) {
-      merged.push(...CLASSICAL_MARATHON_PRESETS);
-    }
-    return Array.from(new Set(merged)).sort((a, b) => a - b);
-  }, [effectiveCivState?.buildings, effectiveCivState?.jobs]);
-
-  const durationEfficiencyHint = useMemo(
-    () =>
-      getDurationEfficiencyHint({
-        targetMinutes,
-        coinBonusRate: activeBonusRate,
-        unlockedPresets: unlockedDurationPresets,
-      }),
-    [targetMinutes, activeBonusRate, unlockedDurationPresets]
-  );
-
   const allowedCount = activeProfile?.allowedDomains.length || 0;
 
   const hoursDisplay = String(Math.floor(targetMinutes / 60)).padStart(2, '0');
@@ -1323,39 +1277,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
                 <strong className="text-indigo-600 dark:text-indigo-400 font-semibold">{previewMultiplier}x</strong>
               </span>
             </div>
-
-            <DurationPresetChips
-              selectedMinutes={targetMinutes}
-              onSelectMinutes={setTargetMinutes}
-              councilPresets={
-                hasFocusFeatureUnlock(
-                  effectiveCivState?.buildings,
-                  BRONZE_COUNCIL_PRESET_FEATURE_ID,
-                  effectiveCivState?.jobs
-                )
-                  ? BRONZE_COUNCIL_PRESETS
-                  : undefined
-              }
-              ironPresets={
-                hasFocusFeatureUnlock(
-                  effectiveCivState?.buildings,
-                  IRON_DEEP_PRESET_FEATURE_ID,
-                  effectiveCivState?.jobs
-                )
-                  ? IRON_DEEP_PRESETS
-                  : undefined
-              }
-              classicalPresets={
-                hasFocusFeatureUnlock(
-                  effectiveCivState?.buildings,
-                  CLASSICAL_MARATHON_PRESET_FEATURE_ID,
-                  effectiveCivState?.jobs
-                )
-                  ? CLASSICAL_MARATHON_PRESETS
-                  : undefined
-              }
-              disabled={isLoading}
-            />
 
             {/* Dual Cluster HH : MM Duration Picker */}
             <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl p-4 flex flex-col items-center">
@@ -1531,38 +1452,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
                   </div>
                 )
               )}
-
-              {durationEfficiencyHint.bestUnlockedPresetMinutes !== null &&
-                durationEfficiencyHint.bestUnlockedPresetMultiplier !== null &&
-                (durationEfficiencyHint.isBestUnlockedSelected ? (
-                  <div
-                    data-testid="efficiency-best-selected"
-                    className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums"
-                  >
-                    {t('timer.setup.efficiencyBestSelected', {
-                      minutes: durationEfficiencyHint.bestUnlockedPresetMinutes,
-                      multiplier: durationEfficiencyHint.bestUnlockedPresetMultiplier.toFixed(1),
-                    })}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    data-testid="efficiency-best-preset-btn"
-                    disabled={isLoading}
-                    onClick={() =>
-                      setTargetMinutes(durationEfficiencyHint.bestUnlockedPresetMinutes!)
-                    }
-                    className="w-full text-left px-2 py-1 rounded bg-white/80 dark:bg-slate-900/60 border border-indigo-200 dark:border-indigo-800/70 hover:border-indigo-400 dark:hover:border-indigo-500 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 transition-colors cursor-pointer disabled:opacity-40 tabular-nums"
-                  >
-                    {t('timer.setup.efficiencyBestPresetBtn', {
-                      minutes: durationEfficiencyHint.bestUnlockedPresetMinutes,
-                      multiplier: durationEfficiencyHint.bestUnlockedPresetMultiplier.toFixed(1),
-                      coinsPerMin: formatRewardAmount(
-                        durationEfficiencyHint.bestUnlockedPresetCoinsPerMinute ?? 0
-                      ),
-                    })}
-                  </button>
-                ))}
             </div>
           </div>
         )}

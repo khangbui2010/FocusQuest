@@ -106,8 +106,8 @@ test('ERA-5c-2 Chặng 1: MEDIEVAL is implemented, RENAISSANCE+ remain unimpleme
   assert.ok(classicalReq, 'Classical -> Medieval advance requirements must be active');
   assert.equal(classicalReq.fromEra, 'CLASSICAL');
   assert.equal(classicalReq.nextEra, 'MEDIEVAL');
-  assert.equal(classicalReq.feeCoins, 24500);
-  assert.equal(classicalReq.minTotalFocusMinutes, 5100);
+  assert.equal(classicalReq.feeCoins, 18500);
+  assert.equal(classicalReq.minTotalFocusMinutes, 4200);
 
   assert.equal(getEraAdvanceRequirements('MEDIEVAL'), null);
 
@@ -130,12 +130,12 @@ test('ERA-5c-2 Chặng 1: MEDIEVAL is implemented, RENAISSANCE+ remain unimpleme
     founderRole: classicalCiv.founderRole,
     founderRetired: classicalCiv.founderRetired,
     playerLevel: 21,
-    totalFocusMinutes: 5099,
-    coins: 24499,
+    totalFocusMinutes: 4199,
+    coins: 18499,
   });
   assert.equal(evalNotReady.eligible, false);
   assert.equal(evalNotReady.nextEra, 'MEDIEVAL');
-  assert.equal(evalNotReady.feeCoins, 24500);
+  assert.equal(evalNotReady.feeCoins, 18500);
 
   const evalReady = evaluateEraAdvance({
     era: 'CLASSICAL',
@@ -144,22 +144,22 @@ test('ERA-5c-2 Chặng 1: MEDIEVAL is implemented, RENAISSANCE+ remain unimpleme
     founderRole: classicalCiv.founderRole,
     founderRetired: classicalCiv.founderRetired,
     playerLevel: 21,
-    totalFocusMinutes: 5100,
-    coins: 24500,
+    totalFocusMinutes: 4200,
+    coins: 18500,
   });
   assert.equal(evalReady.eligible, true);
   assert.equal(evalReady.nextEra, 'MEDIEVAL');
 
-  const medievalCiv = applyEraAdvance(classicalCiv, 'CLASSICAL', 'MEDIEVAL', 5100);
+  const medievalCiv = applyEraAdvance(classicalCiv, 'CLASSICAL', 'MEDIEVAL', 4200);
   assert.equal(medievalCiv.era, 'MEDIEVAL');
-  assert.equal(medievalCiv.eraAdvancedAtMinutes?.MEDIEVAL, 5100);
+  assert.equal(medievalCiv.eraAdvancedAtMinutes?.MEDIEVAL, 4200);
 
   // STAGGERED_240_420 places prior Classical villagers at +240.. and Founder strictly LAST
   const cv1 = medievalCiv.villagers!.find((v) => v.id === 'cv1')!;
   const cv2 = medievalCiv.villagers!.find((v) => v.id === 'cv2')!;
-  assert.equal(cv1.retiresAtFocusMinutes, 5100 + 240);
-  assert.equal(cv2.retiresAtFocusMinutes, 5100 + 260);
-  assert.equal(medievalCiv.founderLifecycle?.retiresAtFocusMinutes, 5100 + 280);
+  assert.equal(cv1.retiresAtFocusMinutes, 4200 + 240);
+  assert.equal(cv2.retiresAtFocusMinutes, 4200 + 260);
+  assert.equal(medievalCiv.founderLifecycle?.retiresAtFocusMinutes, 4200 + 280);
 
   assert.throws(
     () => applyEraAdvance(medievalCiv, 'MEDIEVAL', 'RENAISSANCE', 8500),

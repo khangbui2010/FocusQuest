@@ -4,11 +4,22 @@ import { CivilizationState } from '../../../core/civilization/civilizationState.
 import {
   BuildingDefinition,
   BuildingInstance,
+  DraftBuildingGhost,
 } from '../../../core/civilization/buildingTypes.ts';
-import { GridCoordinate, PlacementFailureReason } from '../../../core/civilization/types.ts';
+import { GridCoordinate } from '../../../core/civilization/types.ts';
 import { CHUNK_WIDTH, CHUNK_HEIGHT } from '../../../core/civilization/constants.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
 import { getBuildingDefinition, getLineTotalEffectAtLevel } from '../../../core/civilization/buildingCatalog.ts';
+import {
+  DraftGhostValidationReason,
+  validateDraftGhostAt,
+} from '../../../core/civilization/buildDraft.ts';
+import {
+  MAP_DRAG_THRESHOLD_PX,
+  MapPointerDragOrigin,
+  reduceMapPointerPan,
+  shouldLockMapPan,
+} from './mapPointerController.ts';
 import {
   Villager,
   getEffectiveVillagersForDisplay,
@@ -16,6 +27,7 @@ import {
 import { VILLAGER_WANDER_TICK_MS } from '../../../core/civilization/villagerWander.ts';
 import {
   ConstructionJob,
+  getEraMatchedPlaceJobSpec,
   getPlaceJobForBuilding,
   getUpgradeJobsForBuilding,
   isChunkClearing,
@@ -80,7 +92,7 @@ import {
 } from '../../utils/buildingI18n.ts';
 import { MAP_CELL_PX, MAP_RENDER_MULTIPLIER } from './civilizationScale.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
-import { SkyState, resolveSkyState } from '../../../core/visuals/dayNightCycle.ts';
+import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from '../../../core/visuals/dayNightCycle.ts';
 import { isCellIlluminated, resolveActiveBuildingLights } from '../../../core/visuals/buildingLights.ts';
 import { MapLightingOverlay } from './MapLightingOverlay.tsx';
 import { getSkyHudLabel } from '../../utils/skyI18n.ts';
@@ -115,6 +127,15 @@ export interface MapGridViewProps {
   onVillagerExitComplete?: (villagerId: string) => void;
   cameraViewportRef?: React.MutableRefObject<MapCameraViewportState | null>;
   skyState?: SkyState;
+  isBuildBarOpen?: boolean;
+  hasClosedBuildTrigger?: boolean;
+  draftGhosts?: readonly DraftBuildingGhost[];
+  selectedGhostId?: string | null;
+  conflictingGhostIds?: readonly string[];
+  onPlaceGhost?: (pos: GridCoordinate) => void;
+  onSelectGhost?: (ghostId: string | null) => void;
+  onDeleteGhost?: (ghostId: string) => void;
+  isPathToolActive?: boolean;
 }
 
 export const CELL_SIZE = MAP_CELL_PX;
@@ -127,11 +148,12 @@ const EXPANSION_MIN_ZOOM = 0.375;
 const MAX_ZOOM = 2.0;
 const ZOOM_STEP = 0.25;
 const WHEEL_ZOOM_STEP = 0.125;
-const DRAG_THRESHOLD_PX = 4;
 const EMPTY_VILLAGERS: readonly Villager[] = [];
 const EMPTY_JOBS: readonly ConstructionJob[] = [];
 const EMPTY_VILLAGER_ENTRIES: readonly ActiveVillagerEntry[] = [];
 const EMPTY_VILLAGER_EXITS: readonly ActiveVillagerExit[] = [];
+const EMPTY_DRAFT_GHOSTS: readonly DraftBuildingGhost[] = [];
+const EMPTY_STRING_ARRAY: readonly string[] = [];
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set<string>();
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -159,11 +181,12 @@ export function computeExpansionFitZoom(
 
 export function getPlacementPreviewLabel(
   isValid: boolean,
-  reason: PlacementFailureReason | undefined,
+  reason: DraftGhostValidationReason | undefined,
   t: ReturnType<typeof useTranslation>['t']
 ): string {
   if (isValid) return t('civ.map.placeValid');
   if (reason === 'CELL_OCCUPIED') return t('civ.map.placeOccupied');
+  if (reason === 'GHOST_OVERLAP') return t('civ.map.placeGhostOverlap');
   return t('civ.map.placeOutside');
 }
 
@@ -212,7 +235,7 @@ const GridCell = React.memo<GridCellProps>(
       <div
         data-cell-coord={`${x},${y}`}
         data-unlocked={isUnlocked ? 'true' : 'false'}
-        onMouseEnter={isPlacementMode ? () => onHover({ x, y }) : undefined}
+        onPointerEnter={isPlacementMode ? () => onHover({ x, y }) : undefined}
         onClick={
           isPlacementMode || clickableLocked
             ? () => onCellClick({ x, y }, isUnlocked)
@@ -263,17 +286,35 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   onVillagerExitComplete,
   cameraViewportRef,
   skyState,
+  isBuildBarOpen = false,
+  hasClosedBuildTrigger = false,
+  draftGhosts = EMPTY_DRAFT_GHOSTS,
+  selectedGhostId = null,
+  conflictingGhostIds = EMPTY_STRING_ARRAY,
+  onPlaceGhost,
+  onSelectGhost,
+  onDeleteGhost,
+  isPathToolActive = false,
 }) => {
   const { locale, t } = useTranslation();
   const effectiveJobs = projectedJobs ?? civilizationState.jobs ?? EMPTY_JOBS;
-  const effectiveSkyState = skyState ?? resolveSkyState(0, 'always_day');
+  const effectiveSkyState = skyState ?? resolveSkyState(DEFAULT_SKY_CLOCK_MS);
 
   const effectiveFlowState: ExpansionFlowState =
     expansionFlowState ?? (isExpansionMode ? 'EXPANSION_SELECTING' : 'NORMAL');
   const isExpansionActive = isExpansionFlowActive(effectiveFlowState) || isExpansionMode;
   const cameraLocked = isManualCameraLocked(effectiveFlowState);
+  const isPanLocked = shouldLockMapPan({
+    cameraLocked,
+    selectedBuildDef: placementDef,
+    isPathToolActive,
+  });
   const showCandidates = isExpansionCandidatesVisible(effectiveFlowState);
   const isExpansionSelecting = canSelectExpansionSlot(effectiveFlowState);
+  const conflictingGhostSet = useMemo(
+    () => new Set(conflictingGhostIds),
+    [conflictingGhostIds]
+  );
 
   const gridMap = useMemo(
     () => GridMap.fromSnapshot(civilizationState.grid),
@@ -610,22 +651,21 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   }, [syncCameraViewportRef]);
 
   const hasMovedRef = useRef<boolean>(false);
-  const dragStartRef = useRef<{
-    clientX: number;
-    clientY: number;
-    panX: number;
-    panY: number;
-  } | null>(null);
+  const dragStartRef = useRef<MapPointerDragOrigin | null>(null);
+  const capturedPointerIdRef = useRef<number | null>(null);
 
-  // Clear any in-progress drag immediately if camera becomes locked
+  // Clear any in-progress drag immediately if camera or pan becomes locked
   useEffect(() => {
-    if (cameraLocked) {
+    if (cameraLocked || isPanLocked) {
       dragStartRef.current = null;
+      capturedPointerIdRef.current = null;
       setIsDragging(false);
-      clearZoomTransitionTimer();
-      setIsZoomTransitionActive(false);
+      if (cameraLocked) {
+        clearZoomTransitionTimer();
+        setIsZoomTransitionActive(false);
+      }
     }
-  }, [cameraLocked, clearZoomTransitionTimer]);
+  }, [cameraLocked, isPanLocked, clearZoomTransitionTimer]);
 
   // UX-5.1 Persistent Camera Snapshot: capture without moving camera or changing zoom on entry;
   // clear cleanly on return to NORMAL without introducing any abrupt jump.
@@ -844,14 +884,14 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
 
   const placementValidation = useMemo(() => {
     if (!placementDef || !hoverCoord) return null;
-    if (
-      unrevealedChunkOrigin &&
-      doesFootprintOverlapChunkOrigin(hoverCoord, placementDef.footprint, unrevealedChunkOrigin)
-    ) {
-      return null;
-    }
-    return gridMap.canPlaceBuilding(hoverCoord, placementDef.footprint);
-  }, [gridMap, placementDef, hoverCoord, unrevealedChunkOrigin]);
+    return validateDraftGhostAt(
+      civilizationState,
+      draftGhosts,
+      hoverCoord,
+      placementDef,
+      unrevealedChunkOrigin
+    );
+  }, [civilizationState, draftGhosts, placementDef, hoverCoord, unrevealedChunkOrigin]);
 
   const activeMinZoom = isExpansionActive ? EXPANSION_MIN_ZOOM : MIN_ZOOM;
 
@@ -900,36 +940,74 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     [cameraLocked, triggerButtonZoomTransition]
   );
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || cameraLocked) return;
-    hasMovedRef.current = false;
-    clearZoomTransitionTimer();
-    setIsZoomTransitionActive(false);
-    setIsDragging(true);
-    dragStartRef.current = {
-      clientX: e.clientX,
-      clientY: e.clientY,
-      panX: pan.x,
-      panY: pan.y,
-    };
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const next = reduceMapPointerPan(
+      {
+        dragStart: dragStartRef.current,
+        hasMoved: hasMovedRef.current,
+        isDragging,
+        pan: panRef.current,
+      },
+      {
+        type: 'down',
+        button: e.button,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        panLocked: isPanLocked,
+      }
+    );
+    hasMovedRef.current = next.hasMoved;
+    dragStartRef.current = next.dragStart;
+    if (!isPanLocked && e.button === 0) {
+      clearZoomTransitionTimer();
+      setIsZoomTransitionActive(false);
+    }
+    setIsDragging(next.isDragging);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!dragStartRef.current || cameraLocked) return;
-    const dx = e.clientX - dragStartRef.current.clientX;
-    const dy = e.clientY - dragStartRef.current.clientY;
-    if (Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
-      hasMovedRef.current = true;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current || isPanLocked) return;
+    const prevMoved = hasMovedRef.current;
+    const next = reduceMapPointerPan(
+      {
+        dragStart: dragStartRef.current,
+        hasMoved: prevMoved,
+        isDragging,
+        pan: panRef.current,
+      },
+      {
+        type: 'move',
+        clientX: e.clientX,
+        clientY: e.clientY,
+        panLocked: isPanLocked,
+      }
+    );
+    hasMovedRef.current = next.hasMoved;
+    setIsDragging(next.isDragging);
+    if (!prevMoved && next.hasMoved && capturedPointerIdRef.current !== e.pointerId) {
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        capturedPointerIdRef.current = e.pointerId;
+      } catch {
+        // Safe fallback in environments without pointer capture
+      }
     }
-    if (hasMovedRef.current) {
-      setPan({
-        x: Math.round(dragStartRef.current.panX + dx),
-        y: Math.round(dragStartRef.current.panY + dy),
-      });
+    if (next.hasMoved && (next.pan.x !== panRef.current.x || next.pan.y !== panRef.current.y)) {
+      setPan({ x: next.pan.x, y: next.pan.y });
     }
   };
 
-  const handleMouseUpOrLeave = () => {
+  const handlePointerUpOrCancel = (e?: React.PointerEvent<HTMLDivElement>) => {
+    if (e && capturedPointerIdRef.current === e.pointerId) {
+      try {
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+        }
+      } catch {
+        // Ignore release errors
+      }
+    }
+    capturedPointerIdRef.current = null;
     dragStartRef.current = null;
     setIsDragging(false);
   };
@@ -964,21 +1042,23 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
         return;
       }
       if (!placementDef) return;
-      if (
-        unrevealedChunkOrigin &&
-        doesFootprintOverlapChunkOrigin(coord, placementDef.footprint, unrevealedChunkOrigin)
-      ) {
-        return;
-      }
-      const check = gridMap.canPlaceBuilding(coord, placementDef.footprint);
+      const check = validateDraftGhostAt(
+        civilizationState,
+        draftGhosts,
+        coord,
+        placementDef,
+        unrevealedChunkOrigin
+      );
       if (check.isValid) {
-        onPlaceBuilding(coord);
+        (onPlaceGhost ?? onPlaceBuilding)(coord);
       }
     },
     [
-      gridMap,
+      civilizationState,
+      draftGhosts,
       placementDef,
       isSubmitting,
+      onPlaceGhost,
       onPlaceBuilding,
       isExpansionSelecting,
       onInvalidExpansionClick,
@@ -998,21 +1078,22 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   return (
     <div
       ref={containerRef}
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUpOrLeave}
-      onMouseLeave={() => {
-        handleMouseUpOrLeave();
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUpOrCancel}
+      onPointerCancel={handlePointerUpOrCancel}
+      onPointerLeave={() => {
+        handlePointerUpOrCancel();
         setHoverCoord(null);
       }}
       onWheel={handleWheel}
       className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none bg-slate-100 dark:bg-slate-950 flex items-center justify-center ${
         cameraLocked
           ? 'cursor-default'
+          : placementDef || isPathToolActive
+          ? 'cursor-crosshair'
           : isDragging
           ? 'cursor-grabbing'
-          : placementDef
-          ? 'cursor-crosshair'
           : 'cursor-grab'
       }`}
     >
@@ -1025,6 +1106,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
         data-expansion-mode={isExpansionActive ? 'true' : 'false'}
         data-expansion-flow-state={effectiveFlowState}
         data-camera-locked={cameraLocked ? 'true' : 'false'}
+        data-pan-locked={isPanLocked ? 'true' : 'false'}
         data-camera-zoom={zoom}
         data-camera-pan-x={Math.round(pan.x)}
         data-camera-pan-y={Math.round(pan.y)}
@@ -1128,6 +1210,10 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                 data-expansion-candidate={`${slot.x},${slot.y}`}
                 aria-label={t('civ.expand.candidateAria', { x: slot.x, y: slot.y })}
                 disabled={slotDisabled}
+                onPointerDown={(e) => {
+                  hasMovedRef.current = false;
+                  e.stopPropagation();
+                }}
                 onMouseDown={(e) => {
                   hasMovedRef.current = false;
                   e.stopPropagation();
@@ -1174,6 +1260,10 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               data-clearing-status={job.status}
               aria-label={t('civ.job.clearingAria', { x: origin.x, y: origin.y })}
               disabled={clearingDisabled}
+              onPointerDown={(e) => {
+                hasMovedRef.current = false;
+                e.stopPropagation();
+              }}
               onMouseDown={(e) => {
                 hasMovedRef.current = false;
                 e.stopPropagation();
@@ -1298,6 +1388,10 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                 name: localizedName,
                 level: inst.level,
               })}
+              onPointerDown={(e) => {
+                hasMovedRef.current = false;
+                e.stopPropagation();
+              }}
               onMouseDown={(e) => {
                 hasMovedRef.current = false;
                 e.stopPropagation();
@@ -1305,7 +1399,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               onClick={(e) => {
                 e.stopPropagation();
                 if (hasMovedRef.current || isSubmitting || cameraLocked) return;
-                if (placementDef || isExpansionActive) return;
+                if (placementDef || isBuildBarOpen || isExpansionActive) return;
                 onInspectBuilding(inst);
               }}
               style={{ left, top, width, height }}
@@ -1542,6 +1636,89 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           reducedMotion={reducedMotion}
         />
 
+        {/* P7.8b Draft Building Ghosts Layer */}
+        {draftGhosts.length > 0 && (
+          <div data-testid="map-draft-ghosts-layer" className="absolute inset-0 z-[18] pointer-events-none">
+            {draftGhosts.map((ghost) => {
+              const def = getBuildingDefinition(ghost.definitionId);
+              if (!def) return null;
+              const startLevel = getEraMatchedPlaceJobSpec(def, civilizationState.era).startLevel;
+              const sprite = getBuildingSprite(ghost.definitionId, startLevel);
+              const left = (ghost.position.x - renderBox.minX) * CELL_SIZE;
+              const top = (ghost.position.y - renderBox.minY) * CELL_SIZE;
+              const width = def.footprint.width * CELL_SIZE;
+              const height = def.footprint.height * CELL_SIZE;
+              const isSelected = selectedGhostId === ghost.ghostId;
+              const isConflicting = conflictingGhostSet.has(ghost.ghostId);
+              const localizedName = getLocalizedBuildingName(locale, def, def.name, startLevel);
+
+              return (
+                <div
+                  key={ghost.ghostId}
+                  data-testid={`draft-ghost-${ghost.ghostId}`}
+                  data-ghost-id={ghost.ghostId}
+                  data-ghost-conflict={isConflicting ? 'true' : 'false'}
+                  data-ghost-selected={isSelected ? 'true' : 'false'}
+                  style={{ left, top, width, height }}
+                  className={`absolute pointer-events-auto box-border rounded-sm border-2 border-dashed flex items-center justify-center transition-colors ${
+                    isConflicting
+                      ? 'border-rose-500 bg-rose-500/25 ring-2 ring-rose-400/90'
+                      : isSelected
+                      ? 'border-amber-300 bg-amber-400/20 ring-2 ring-amber-300'
+                      : 'border-sky-300 bg-sky-500/15 hover:border-amber-200'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-label={t('civ.buildBar.selectGhostAria', { name: localizedName })}
+                    onPointerDown={(e) => {
+                      hasMovedRef.current = false;
+                      e.stopPropagation();
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (hasMovedRef.current || isSubmitting) return;
+                      onSelectGhost?.(ghost.ghostId);
+                    }}
+                    className="w-full h-full flex items-center justify-center opacity-60 cursor-pointer"
+                  >
+                    {sprite ? (
+                      <PixelSprite
+                        sprite={sprite}
+                        width={width}
+                        height={height}
+                        className="block w-full h-full pointer-events-none"
+                      />
+                    ) : (
+                      renderBuildingIcon(def.iconIdentifier, 'w-4 h-4')
+                    )}
+                  </button>
+
+                  {onDeleteGhost && (
+                    <button
+                      type="button"
+                      data-testid={`ghost-delete-${ghost.ghostId}`}
+                      aria-label={t('civ.buildBar.deleteGhostAria', { name: localizedName })}
+                      onPointerDown={(e) => {
+                        hasMovedRef.current = false;
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isSubmitting) return;
+                        onDeleteGhost(ghost.ghostId);
+                      }}
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white border border-white shadow-xs flex items-center justify-center text-[10px] font-bold leading-none cursor-pointer z-[19]"
+                    >
+                      {'×'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Placement Hover Footprint Preview */}
         {placementDef && hoverCoord && placementValidation && (
           <div
@@ -1594,30 +1771,28 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
         </span>
       </div>
 
-      {/* Purely Visual Time-of-Day Sky HUD */}
+      {/* Purely Visual 24h Time-of-Day Sky HUD */}
       {(() => {
         const skyLabel = getSkyHudLabel(effectiveSkyState, t);
-        const SkyPhaseIcon = effectiveSkyState.isAlwaysDay
-          ? Sun
-          : effectiveSkyState.phase === 'dusk'
-          ? Sunset
-          : effectiveSkyState.phase === 'dawn'
-          ? Sunrise
-          : effectiveSkyState.phase === 'evening' || effectiveSkyState.phase === 'night'
-          ? Moon
-          : Sun;
-        const iconColor = effectiveSkyState.isAlwaysDay
-          ? 'text-amber-500'
-          : effectiveSkyState.phase === 'night' || effectiveSkyState.phase === 'evening'
-          ? 'text-indigo-500 dark:text-indigo-300'
-          : effectiveSkyState.phase === 'dusk' || effectiveSkyState.phase === 'dawn'
-          ? 'text-orange-500'
-          : 'text-amber-500';
+        const SkyPhaseIcon =
+          effectiveSkyState.phase === 'dusk'
+            ? Sunset
+            : effectiveSkyState.phase === 'dawn'
+            ? Sunrise
+            : effectiveSkyState.phase === 'evening' || effectiveSkyState.phase === 'night'
+            ? Moon
+            : Sun;
+        const iconColor =
+          effectiveSkyState.phase === 'night' || effectiveSkyState.phase === 'evening'
+            ? 'text-indigo-500 dark:text-indigo-300'
+            : effectiveSkyState.phase === 'dusk' || effectiveSkyState.phase === 'dawn'
+            ? 'text-orange-500'
+            : 'text-amber-500';
         return (
           <div
             data-testid="map-sky-hud"
             data-sky-phase={effectiveSkyState.phase}
-            data-sky-mode={effectiveSkyState.isAlwaysDay ? 'always_day' : 'clock'}
+            data-game-time={skyLabel}
             aria-label={t('sky.hud.aria', { label: skyLabel })}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
@@ -1626,16 +1801,19 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
             } right-2 z-10 px-2 py-1 rounded-md bg-white/85 dark:bg-slate-900/85 backdrop-blur-sm border border-slate-200/80 dark:border-slate-700/80 text-[10px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1 pointer-events-auto transition-[top] duration-150`}
           >
             <SkyPhaseIcon className={`w-3 h-3 shrink-0 ${iconColor}`} />
-            <span>{skyLabel}</span>
+            <span className="font-mono tabular-nums">{skyLabel}</span>
           </div>
         );
       })()}
 
       {/* Floating Camera Controls Toolbar */}
       <div
+        onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="map-controls-toolbar absolute bottom-2.5 right-2.5 z-10 flex items-center gap-0.5 p-1 rounded-lg bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-md"
+        className={`map-controls-toolbar absolute ${
+          isBuildBarOpen ? 'bottom-[118px]' : hasClosedBuildTrigger ? 'bottom-12' : 'bottom-2.5'
+        } right-2.5 z-10 flex items-center gap-0.5 p-1 rounded-lg bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-md transition-[bottom] duration-150`}
       >
         <button
           type="button"

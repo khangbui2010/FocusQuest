@@ -1,0 +1,87 @@
+export type BuildKeyAction =
+  | 'NONE'
+  | 'CLOSE_ERA_MODAL'
+  | 'CLOSE_CLEARING_MODAL'
+  | 'CLOSE_BUILDING_DETAILS'
+  | 'CLOSE_EXPANSION_MODAL'
+  | 'CANCEL_EXPANSION'
+  | 'CLOSE_CATALOG'
+  | 'DESELECT_BUILD_ITEM'
+  | 'CLOSE_BUILD_BAR'
+  | 'DELETE_SELECTED_OR_LAST_GHOST'
+  | 'CONFIRM_BUILD_DRAFT';
+
+export interface BuildKeyboardContext {
+  readonly isEraModalOpen: boolean;
+  readonly isClearingModalOpen: boolean;
+  readonly isBuildingDetailsOpen: boolean;
+  readonly isExpansionModalOpen: boolean;
+  readonly canCancelExpansion: boolean;
+  readonly isCatalogOpen: boolean;
+  readonly isBuildBarOpen: boolean;
+  readonly selectedItemKey: string | null;
+  readonly selectedGhostId: string | null;
+  readonly draftGhostCount: number;
+  readonly isSubmitting: boolean;
+  readonly hasValidationBlocker: boolean;
+  readonly isTypingTarget: boolean;
+}
+
+export function isTypingElementTarget(target: EventTarget | null | undefined): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as { tagName?: string; isContentEditable?: boolean };
+  if (el.isContentEditable) return true;
+  const tag = typeof el.tagName === 'string' ? el.tagName.toUpperCase() : '';
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+export function resolveBuildKeyAction(
+  key: string,
+  ctx: BuildKeyboardContext
+): BuildKeyAction {
+  if (ctx.isTypingTarget) {
+    return 'NONE';
+  }
+
+  if (key === 'Escape') {
+    if (ctx.isEraModalOpen) return 'CLOSE_ERA_MODAL';
+    if (ctx.isClearingModalOpen) return 'CLOSE_CLEARING_MODAL';
+    if (ctx.isBuildingDetailsOpen) return 'CLOSE_BUILDING_DETAILS';
+    if (ctx.isExpansionModalOpen) return 'CLOSE_EXPANSION_MODAL';
+    if (ctx.canCancelExpansion) return 'CANCEL_EXPANSION';
+    if (ctx.isCatalogOpen) return 'CLOSE_CATALOG';
+    if (ctx.isBuildBarOpen) {
+      return ctx.selectedItemKey !== null ? 'DESELECT_BUILD_ITEM' : 'CLOSE_BUILD_BAR';
+    }
+    return 'NONE';
+  }
+
+  if (
+    !ctx.isBuildBarOpen ||
+    ctx.isEraModalOpen ||
+    ctx.isClearingModalOpen ||
+    ctx.isBuildingDetailsOpen ||
+    ctx.isExpansionModalOpen ||
+    ctx.canCancelExpansion ||
+    ctx.isCatalogOpen
+  ) {
+    return 'NONE';
+  }
+
+  if (key === 'Delete' || key === 'Backspace') {
+    if (ctx.isSubmitting) return 'NONE';
+    if (ctx.selectedGhostId !== null || ctx.draftGhostCount > 0) {
+      return 'DELETE_SELECTED_OR_LAST_GHOST';
+    }
+    return 'NONE';
+  }
+
+  if (key === 'Enter') {
+    if (!ctx.isSubmitting && ctx.draftGhostCount > 0 && !ctx.hasValidationBlocker) {
+      return 'CONFIRM_BUILD_DRAFT';
+    }
+    return 'NONE';
+  }
+
+  return 'NONE';
+}

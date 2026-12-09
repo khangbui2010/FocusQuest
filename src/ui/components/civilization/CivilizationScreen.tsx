@@ -1,17 +1,34 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AlertCircle, X } from 'lucide-react';
+import { AlertCircle, Hammer, X } from 'lucide-react';
 import { CivilizationState } from '../../../core/civilization/civilizationState.ts';
 import {
   BuildingDefinition,
   BuildingInstance,
+  BuildDraftState,
   CivilizationEra,
+  DraftBuildingGhost,
+  PATH_ITEM_ID,
 } from '../../../core/civilization/buildingTypes.ts';
+import { getBuildingDefinition } from '../../../core/civilization/buildingCatalog.ts';
+import {
+  clearBuildDraft,
+  getBuildBarInventoryItems,
+  pickInitialBuildBarSelection,
+  pickNextBuildBarSelectionAfterPlace,
+  readBuildDraft,
+  reconcileBuildDraft,
+  revalidateAllDraftGhosts,
+  writeBuildDraft,
+} from '../../../core/civilization/buildDraft.ts';
+import { countInventoryUnitsTotal } from '../../../core/civilization/inventoryAndShop.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
 import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import {
   getClearingOrigins,
   getCrewSummary,
+  getEraMatchedPlaceJobSpec,
+  getTotalVillagerCount,
   projectJobs,
 } from '../../../core/civilization/jobs.ts';
 import {
@@ -30,7 +47,8 @@ import { SessionSnapshot } from '../../../types/session.ts';
 import { SkyState } from '../../../core/visuals/dayNightCycle.ts';
 import {
   getCivilizationStateClient,
-  placeBuildingClient,
+  purchaseBuildingsClient,
+  confirmPlacementsClient,
   removeBuildingClient,
   upgradeBuildingClient,
   upgradeBuildingToLevelClient,
@@ -43,6 +61,7 @@ import {
   sendExtensionMessage,
   onStorageChange,
 } from '../../services/extensionClient.ts';
+import { STORAGE_KEYS } from '../../../storage/storageKeys.ts';
 import {
   AnyVillagerRole,
   VillagerRole,
@@ -56,6 +75,8 @@ import { ClearingChunkModal } from './ClearingChunkModal.tsx';
 import { LandExpansionModal } from './LandExpansionModal.tsx';
 import { FounderPickerModal } from './FounderPickerModal.tsx';
 import { EraAdvanceModal } from './EraAdvanceModal.tsx';
+import { HorizontalBuildBar } from './HorizontalBuildBar.tsx';
+import { isTypingElementTarget, resolveBuildKeyAction } from './buildKeyboardController.ts';
 import {
   computeLiveSessionElapsedFocusSeconds,
   isLiveFocusTicking,
@@ -103,6 +124,8 @@ export interface CivilizationScreenProps {
   lifetimeFocusMinutes?: number;
   session?: SessionSnapshot | null;
   initialCivState?: CivilizationState | null;
+  initialBuildBarOpen?: boolean;
+  initialBuildDraft?: BuildDraftState | null;
   refreshTrigger?: number;
   onStateMutated?: () => void | Promise<void>;
   skyState?: SkyState;
@@ -118,6 +141,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   lifetimeFocusMinutes,
   session: propSession,
   initialCivState,
+  initialBuildBarOpen = false,
+  initialBuildDraft = null,
   refreshTrigger = 0,
   onStateMutated,
   skyState,
@@ -128,6 +153,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [fetchedLifetimeMinutes, setFetchedLifetimeMinutes] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(initialCivState ? false : true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isPurchasing, setIsPurchasing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<UiErrorPayload | null>(null);
 
   const [isCatalogOpen, setIsCatalogOpen] = useState<boolean>(false);
@@ -136,7 +162,11 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [selectedExpansionOrigin, setSelectedExpansionOrigin] = useState<GridCoordinate | null>(
     null
   );
-  const [placementDef, setPlacementDef] = useState<BuildingDefinition | null>(null);
+  const [isBuildBarOpen, setIsBuildBarOpen] = useState<boolean>(initialBuildBarOpen);
+  const [buildDraft, setBuildDraft] = useState<BuildDraftState | null>(initialBuildDraft);
+  const [selectedGhostId, setSelectedGhostId] = useState<string | null>(null);
+  const [serverConflictingGhostIds, setServerConflictingGhostIds] = useState<readonly string[]>([]);
+  const [reconcileDroppedCount, setReconcileDroppedCount] = useState<number>(0);
   const [inspectedBuilding, setInspectedBuilding] = useState<BuildingInstance | null>(null);
   const [inspectedClearingJobId, setInspectedClearingJobId] = useState<string | null>(null);
   const [sessionSnapshot, setSessionSnapshot] = useState<SessionSnapshot | null>(
@@ -158,6 +188,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [eraModalError, setEraModalError] = useState<UiErrorPayload | null>(null);
   const [eraAdvanceSuccessEra, setEraAdvanceSuccessEra] = useState<CivilizationEra | null>(null);
   const [eraAdvancePaidCoins, setEraAdvancePaidCoins] = useState<number | null>(null);
+  const [eraAdvanceRefundedCoins, setEraAdvanceRefundedCoins] = useState<number | null>(null);
+  const [eraAdvanceRefundedCount, setEraAdvanceRefundedCount] = useState<number | null>(null);
   const [activeExpansionReveal, setActiveExpansionReveal] =
     useState<ActiveExpansionReveal | null>(null);
   const [unrevealedChunkOrigin, setUnrevealedChunkOrigin] = useState<GridCoordinate | null>(null);
@@ -178,11 +210,16 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const returnTargetRef = useRef<CameraReturnTarget>('NORMAL');
   const isConfirmInFlightRef = useRef<boolean>(false);
   const isEraAdvanceInFlightRef = useRef<boolean>(false);
+  const isBuildConfirmInFlightRef = useRef<boolean>(false);
   const knownChunkOriginsRef = useRef<GridCoordinate[] | null>(null);
   const seenRetirementIdsRef = useRef<Set<string> | null>(null);
   const revealSequenceIdRef = useRef<number>(0);
   const impactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftPersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasHydratedDraftRef = useRef<boolean>(initialBuildDraft !== null);
+  const pendingPersistDraftRef = useRef<BuildDraftState | null | undefined>(undefined);
+  const ghostSeqRef = useRef<number>(0);
   const villagerEntryTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const villagerExitTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const mapCameraStateRef = useRef<MapCameraViewportState | null>(null);
@@ -467,6 +504,19 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       clearRevealTimers();
       clearVillagerEntryTimers();
       clearVillagerExitTimers();
+      if (draftPersistTimerRef.current !== null) {
+        clearTimeout(draftPersistTimerRef.current);
+        draftPersistTimerRef.current = null;
+      }
+      if (pendingPersistDraftRef.current !== undefined) {
+        const toFlush = pendingPersistDraftRef.current;
+        pendingPersistDraftRef.current = undefined;
+        if (toFlush && (toFlush.ghosts.length > 0 || toFlush.selectedItemKey)) {
+          void writeBuildDraft(toFlush);
+        } else {
+          void clearBuildDraft();
+        }
+      }
     };
   }, [clearRevealTimers, clearVillagerEntryTimers, clearVillagerExitTimers]);
 
@@ -655,11 +705,57 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
   useEffect(() => {
     loadCivilizationData();
-    const unsubscribe = onStorageChange(() => {
+    const unsubscribe = onStorageChange((changedKeys) => {
+      if (
+        changedKeys.length > 0 &&
+        changedKeys.every(
+          (k) => k === STORAGE_KEYS.BUILD_DRAFT || k === STORAGE_KEYS.SKY_CLOCK
+        )
+      ) {
+        return;
+      }
       loadCivilizationData();
     });
     return unsubscribe;
   }, [loadCivilizationData]);
+
+  // P7.8b: Hydrate `fq_build_draft` once civState loads & continuously reconcile against authoritative inventory/grid/Era
+  useEffect(() => {
+    if (!civState) return;
+    if (!hasHydratedDraftRef.current) {
+      hasHydratedDraftRef.current = true;
+      void readBuildDraft(civState.era).then((stored) => {
+        if (!isMountedRef.current) return;
+        const { draft: reconciled, droppedCount } = reconcileBuildDraft(stored, civState);
+        setBuildDraft(reconciled);
+        if (droppedCount > 0) {
+          setReconcileDroppedCount(droppedCount);
+          if (reconciled) {
+            void writeBuildDraft(reconciled);
+          } else {
+            void clearBuildDraft();
+          }
+        }
+      });
+      return;
+    }
+
+    setBuildDraft((prev) => {
+      if (!prev) return prev;
+      const { draft: reconciled, droppedCount } = reconcileBuildDraft(prev, civState);
+      if (droppedCount > 0) {
+        setReconcileDroppedCount(droppedCount);
+      }
+      if (reconciled === null && prev !== null) {
+        pendingPersistDraftRef.current = null;
+        void clearBuildDraft();
+      } else if (reconciled && reconciled !== prev && droppedCount > 0) {
+        pendingPersistDraftRef.current = reconciled;
+        void writeBuildDraft(reconciled);
+      }
+      return reconciled;
+    });
+  }, [civState]);
 
   useEffect(() => {
     if (refreshTrigger > 0) {
@@ -702,47 +798,29 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     updateFlowState('CAMERA_RETURNING');
   }, [isSubmitting, updateFlowState]);
 
-  // Escape key cancels active modal/confirmation -> expansion selecting -> catalog -> placement mode
-  // Strictly disallowed while camera animation / chopping / terrain update / returning is running.
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (isEraModalOpen) {
-        if (!isSubmitting && !isEraAdvanceInFlightRef.current) {
-          setIsEraModalOpen(false);
-        }
-      } else if (inspectedClearingJobId) {
-        setInspectedClearingJobId(null);
-      } else if (inspectedBuilding) {
-        setInspectedBuilding(null);
-      } else if (
-        flowStateRef.current === 'CINEMATIC_MOVING' &&
-        !isCinematicAnimatingRef.current &&
-        selectedExpansionOrigin
-      ) {
-        handleCloseExpansionModal();
-      } else if (canCancelExpansionMode(flowStateRef.current)) {
-        handleCancelExpansionMode();
-      } else if (isCatalogOpen) {
-        setIsCatalogOpen(false);
-      } else if (placementDef) {
-        setPlacementDef(null);
+  const scheduleBuildDraftPersist = useCallback((nextDraft: BuildDraftState | null, immediate = false) => {
+    if (draftPersistTimerRef.current !== null) {
+      clearTimeout(draftPersistTimerRef.current);
+      draftPersistTimerRef.current = null;
+    }
+    const flush = () => {
+      pendingPersistDraftRef.current = undefined;
+      if (nextDraft && (nextDraft.ghosts.length > 0 || nextDraft.selectedItemKey)) {
+        void writeBuildDraft(nextDraft);
+      } else {
+        void clearBuildDraft();
       }
     };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    isEraModalOpen,
-    isSubmitting,
-    inspectedClearingJobId,
-    inspectedBuilding,
-    selectedExpansionOrigin,
-    isCatalogOpen,
-    placementDef,
-    handleCloseExpansionModal,
-    handleCancelExpansionMode,
-  ]);
+    if (immediate) {
+      flush();
+      return;
+    }
+    pendingPersistDraftRef.current = nextDraft;
+    draftPersistTimerRef.current = setTimeout(() => {
+      draftPersistTimerRef.current = null;
+      flush();
+    }, 150);
+  }, []);
 
   const effectiveLifetimeFocusMinutes =
     fetchedLifetimeMinutes ?? lifetimeFocusMinutes ?? 0;
@@ -813,6 +891,54 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const isExpansionLocked = isManualCameraLocked(flowState) || isSubmitting;
   const canCancelExpansion = canCancelExpansionMode(flowState) && !isSubmitting;
 
+  const totalInventoryUnits = useMemo(
+    () => countInventoryUnitsTotal(civState?.inventory),
+    [civState?.inventory]
+  );
+
+  const buildBarItems = useMemo(() => {
+    if (!civState) return [];
+    return getBuildBarInventoryItems(civState, buildDraft?.ghosts);
+  }, [civState, buildDraft?.ghosts]);
+
+  const selectedBuildItemKey = isBuildBarOpen ? (buildDraft?.selectedItemKey ?? null) : null;
+  const selectedBuildDef = useMemo(() => {
+    if (!selectedBuildItemKey || selectedBuildItemKey === PATH_ITEM_ID) return null;
+    const item = buildBarItems.find((entry) => entry.definition.id === selectedBuildItemKey);
+    if (!item || item.remainingCount <= 0) return null;
+    return item.definition;
+  }, [selectedBuildItemKey, buildBarItems]);
+
+  const draftGhosts = useMemo(
+    () => buildDraft?.ghosts ?? [],
+    [buildDraft?.ghosts]
+  );
+
+  const draftValidation = useMemo(() => {
+    if (!civState || draftGhosts.length === 0) {
+      return { conflictingGhostIds: [] as string[], crewInsufficient: false };
+    }
+    return revalidateAllDraftGhosts(civState, draftGhosts);
+  }, [civState, draftGhosts]);
+
+  const mergedConflictingGhostIds = useMemo(() => {
+    if (serverConflictingGhostIds.length === 0) return draftValidation.conflictingGhostIds;
+    const set = new Set([...draftValidation.conflictingGhostIds, ...serverConflictingGhostIds]);
+    return Array.from(set);
+  }, [draftValidation.conflictingGhostIds, serverConflictingGhostIds]);
+
+  const requiredCrewMinForDraft = useMemo(() => {
+    if (!civState || draftGhosts.length === 0) return 0;
+    let maxCrew = 0;
+    for (const g of draftGhosts) {
+      const def = getBuildingDefinition(g.definitionId);
+      if (!def) continue;
+      const spec = getEraMatchedPlaceJobSpec(def, civState.era);
+      if (spec.crewRequired > maxCrew) maxCrew = spec.crewRequired;
+    }
+    return maxCrew;
+  }, [civState, draftGhosts]);
+
   const handleOpenCatalog = () => {
     if (isManualCameraLocked(flowStateRef.current) || isSubmitting) return;
     setErrorMsg(null);
@@ -822,8 +948,266 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     setSelectedExpansionOrigin(null);
     setInspectedBuilding(null);
     setInspectedClearingJobId(null);
+    setIsBuildBarOpen(false);
     setIsCatalogOpen(true);
   };
+
+  const handleOpenBuildBar = useCallback(
+    (preferredDefId?: string) => {
+      if (!civState || isManualCameraLocked(flowStateRef.current) || isSubmitting) return;
+      setErrorMsg(null);
+      setIsCatalogOpen(false);
+      setInspectedBuilding(null);
+      setInspectedClearingJobId(null);
+      setSelectedGhostId(null);
+      setServerConflictingGhostIds([]);
+      setReconcileDroppedCount(0);
+      if (flowStateRef.current === 'EXPANSION_SELECTING') {
+        updateFlowState('NORMAL');
+      }
+      setSelectedExpansionOrigin(null);
+
+      const currentGhosts = buildDraft?.ghosts ?? [];
+      const currentItems = getBuildBarInventoryItems(civState, currentGhosts);
+      const nextSelected = pickInitialBuildBarSelection(
+        currentItems,
+        preferredDefId ?? buildDraft?.selectedItemKey ?? null
+      );
+
+      if (currentGhosts.length > 0 || nextSelected !== null) {
+        const nextDraft: BuildDraftState = {
+          schemaVersion: 1,
+          era: civState.era,
+          selectedItemKey: nextSelected,
+          ghosts: currentGhosts,
+          updatedAt: Date.now(),
+        };
+        setBuildDraft(nextDraft);
+        scheduleBuildDraftPersist(nextDraft);
+      }
+      setIsBuildBarOpen(true);
+    },
+    [civState, buildDraft, isSubmitting, scheduleBuildDraftPersist, updateFlowState]
+  );
+
+  const handleCloseBuildBar = useCallback(() => {
+    setIsBuildBarOpen(false);
+    setSelectedGhostId(null);
+    setServerConflictingGhostIds([]);
+    if (buildDraft && buildDraft.ghosts.length > 0) {
+      scheduleBuildDraftPersist(buildDraft, true);
+    } else if (buildDraft) {
+      setBuildDraft(null);
+      scheduleBuildDraftPersist(null, true);
+    }
+  }, [buildDraft, scheduleBuildDraftPersist]);
+
+  const handleSelectBuildBarItem = useCallback(
+    (definitionId: string) => {
+      if (!civState || isSubmitting) return;
+      setErrorMsg(null);
+      setSelectedGhostId(null);
+      setReconcileDroppedCount(0);
+      setBuildDraft((prev) => {
+        const ghosts = prev?.ghosts ?? [];
+        const currentlySelected = prev?.selectedItemKey ?? null;
+        const nextSelected = currentlySelected === definitionId ? null : definitionId;
+        if (nextSelected === null && ghosts.length === 0) {
+          scheduleBuildDraftPersist(null);
+          return null;
+        }
+        const nextDraft: BuildDraftState = {
+          schemaVersion: 1,
+          era: civState.era,
+          selectedItemKey: nextSelected,
+          ghosts,
+          updatedAt: Date.now(),
+        };
+        scheduleBuildDraftPersist(nextDraft);
+        return nextDraft;
+      });
+    },
+    [civState, isSubmitting, scheduleBuildDraftPersist]
+  );
+
+  const handlePlaceGhost = useCallback(
+    (pos: GridCoordinate) => {
+      if (
+        !civState ||
+        !selectedBuildDef ||
+        isSubmitting ||
+        isExpansionFlowActive(flowStateRef.current)
+      ) {
+        return;
+      }
+      setErrorMsg(null);
+      setServerConflictingGhostIds([]);
+      setReconcileDroppedCount(0);
+      setSelectedGhostId(null);
+
+      const newGhost: DraftBuildingGhost = {
+        ghostId: `ghost_${Date.now()}_${++ghostSeqRef.current}`,
+        definitionId: selectedBuildDef.id,
+        position: { x: pos.x, y: pos.y },
+        createdAt: Date.now(),
+      };
+      const nextGhosts = [...(buildDraft?.ghosts ?? []), newGhost];
+      const nextItems = getBuildBarInventoryItems(civState, nextGhosts);
+      const nextSelected = pickNextBuildBarSelectionAfterPlace(nextItems, selectedBuildDef.id);
+      const nextDraft: BuildDraftState = {
+        schemaVersion: 1,
+        era: civState.era,
+        selectedItemKey: nextSelected,
+        ghosts: nextGhosts,
+        updatedAt: Date.now(),
+      };
+      setBuildDraft(nextDraft);
+      scheduleBuildDraftPersist(nextDraft);
+    },
+    [civState, selectedBuildDef, buildDraft?.ghosts, isSubmitting, scheduleBuildDraftPersist]
+  );
+
+  const handleDeleteGhost = useCallback(
+    (ghostId: string) => {
+      if (!civState || isSubmitting) return;
+      setErrorMsg(null);
+      setServerConflictingGhostIds((prev) => prev.filter((id) => id !== ghostId));
+      if (selectedGhostId === ghostId) {
+        setSelectedGhostId(null);
+      }
+      setBuildDraft((prev) => {
+        if (!prev) return null;
+        const nextGhosts = prev.ghosts.filter((g) => g.ghostId !== ghostId);
+        if (nextGhosts.length === 0 && prev.selectedItemKey === null) {
+          scheduleBuildDraftPersist(null);
+          return null;
+        }
+        const nextDraft: BuildDraftState = {
+          ...prev,
+          ghosts: nextGhosts,
+          updatedAt: Date.now(),
+        };
+        scheduleBuildDraftPersist(nextDraft);
+        return nextDraft;
+      });
+    },
+    [civState, isSubmitting, selectedGhostId, scheduleBuildDraftPersist]
+  );
+
+  const handleClearBuildDraft = useCallback(() => {
+    if (!civState || isSubmitting) return;
+    setErrorMsg(null);
+    setSelectedGhostId(null);
+    setServerConflictingGhostIds([]);
+    setReconcileDroppedCount(0);
+    const itemsAfterClear = getBuildBarInventoryItems(civState, []);
+    const nextSelected = pickInitialBuildBarSelection(itemsAfterClear, null);
+    if (nextSelected === null) {
+      setBuildDraft(null);
+      scheduleBuildDraftPersist(null, true);
+      return;
+    }
+    const nextDraft: BuildDraftState = {
+      schemaVersion: 1,
+      era: civState.era,
+      selectedItemKey: nextSelected,
+      ghosts: [],
+      updatedAt: Date.now(),
+    };
+    setBuildDraft(nextDraft);
+    scheduleBuildDraftPersist(nextDraft, true);
+  }, [civState, isSubmitting, scheduleBuildDraftPersist]);
+
+  const handleConfirmBuildDraft = useCallback(async () => {
+    if (
+      !civState ||
+      !buildDraft ||
+      buildDraft.ghosts.length === 0 ||
+      isSubmitting ||
+      isBuildConfirmInFlightRef.current ||
+      isExpansionFlowActive(flowStateRef.current)
+    ) {
+      return;
+    }
+
+    const check = revalidateAllDraftGhosts(civState, buildDraft.ghosts);
+    if (check.conflictingGhostIds.length > 0 || check.crewInsufficient) {
+      setServerConflictingGhostIds(check.conflictingGhostIds);
+      if (check.crewInsufficient) {
+        const totalCrewNow = getTotalVillagerCount(
+          civState.villagers,
+          civState.founderRole,
+          civState.founderRetired
+        );
+        setErrorMsg({
+          message: 'Not enough villagers to start queued builds.',
+          code: 'CIV_NOT_ENOUGH_VILLAGERS',
+          params: {
+            required: requiredCrewMinForDraft,
+            current: totalCrewNow,
+          },
+        });
+      }
+      return;
+    }
+
+    isBuildConfirmInFlightRef.current = true;
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    const clientTxId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `tx_confirm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    try {
+      const res = await confirmPlacementsClient({
+        placements: buildDraft.ghosts.map((g) => ({
+          definitionId: g.definitionId,
+          position: g.position,
+        })),
+        expectedEra: civState.era,
+        clientTxId,
+      });
+      if (!isMountedRef.current) return;
+      if (res.success && res.data) {
+        setCivState(res.data.civilizationState);
+        setBuildDraft(null);
+        setSelectedGhostId(null);
+        setServerConflictingGhostIds([]);
+        setReconcileDroppedCount(0);
+        setIsBuildBarOpen(false);
+        scheduleBuildDraftPersist(null, true);
+        await Promise.all([refreshEraAdvanceStatus(), onStateMutated?.()]);
+      } else {
+        setErrorMsg({
+          message: res.error || 'Could not confirm draft placements.',
+          code: res.errorCode ?? 'CIV_PLACE_REQUEST_FAILED',
+          params: res.errorParams,
+        });
+        await loadCivilizationData();
+      }
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      setErrorMsg(
+        toUiErrorPayload(err, 'CIV_PLACE_REQUEST_FAILED', 'Placement confirmation failed.')
+      );
+      await loadCivilizationData();
+    } finally {
+      isBuildConfirmInFlightRef.current = false;
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
+    }
+  }, [
+    civState,
+    buildDraft,
+    isSubmitting,
+    requiredCrewMinForDraft,
+    scheduleBuildDraftPersist,
+    refreshEraAdvanceStatus,
+    onStateMutated,
+    loadCivilizationData,
+  ]);
 
   const handleToggleExpansionMode = () => {
     if (isSubmitting) return;
@@ -832,7 +1216,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       setIsCatalogOpen(false);
       setInspectedBuilding(null);
       setInspectedClearingJobId(null);
-      setPlacementDef(null);
+      setIsBuildBarOpen(false);
+      setSelectedGhostId(null);
       setSelectedExpansionOrigin(null);
       isCinematicAnimatingRef.current = false;
       setIsCinematicAnimating(false);
@@ -844,48 +1229,156 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     }
   };
 
-  const handleSelectBuildingForPlacement = (def: BuildingDefinition) => {
-    if (isManualCameraLocked(flowStateRef.current)) return;
-    setErrorMsg(null);
-    setIsCatalogOpen(false);
-    if (flowStateRef.current === 'EXPANSION_SELECTING') {
-      updateFlowState('NORMAL');
+  const handlePurchaseBuilding = async (
+    def: BuildingDefinition,
+    quantity: number
+  ): Promise<boolean> => {
+    if (
+      !civState ||
+      isPurchasing ||
+      isSubmitting ||
+      isExpansionFlowActive(flowStateRef.current)
+    ) {
+      return false;
     }
-    setSelectedExpansionOrigin(null);
-    setPlacementDef(def);
-  };
-
-  const handlePlaceBuilding = async (pos: GridCoordinate) => {
-    if (!placementDef || isSubmitting || isExpansionFlowActive(flowStateRef.current)) return;
-    setIsSubmitting(true);
+    setIsPurchasing(true);
     setErrorMsg(null);
+    const clientTxId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `tx_buy_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     try {
-      const res = await placeBuildingClient({
-        buildingDefinitionId: placementDef.id,
-        position: pos,
+      const res = await purchaseBuildingsClient({
+        definitionId: def.id,
+        quantity,
+        expectedEra: civState.era,
+        clientTxId,
       });
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) return false;
       if (res.success && res.data) {
         setCivState(res.data.civilizationState);
         setEconomy(res.data.economy);
-        setPlacementDef(null);
         await Promise.all([refreshEraAdvanceStatus(), onStateMutated?.()]);
-      } else {
-        setErrorMsg({
-          message: res.error || 'Could not place building at that location.',
-          code: res.errorCode ?? 'CIV_PLACE_REQUEST_FAILED',
-          params: res.errorParams,
-        });
+        return true;
       }
+      setErrorMsg({
+        message: res.error || 'Could not purchase building.',
+        code: res.errorCode ?? 'ACTION_FAILED',
+        params: res.errorParams,
+      });
+      return false;
     } catch (err) {
-      if (!isMountedRef.current) return;
-      setErrorMsg(toUiErrorPayload(err, 'CIV_PLACE_REQUEST_FAILED', 'Placement request failed.'));
+      if (!isMountedRef.current) return false;
+      setErrorMsg(
+        toUiErrorPayload(err, 'ACTION_FAILED', 'Purchase request failed.')
+      );
+      return false;
     } finally {
       if (isMountedRef.current) {
-        setIsSubmitting(false);
+        setIsPurchasing(false);
       }
     }
   };
+
+  const handlePlaceFromInventory = (def: BuildingDefinition) => {
+    handleOpenBuildBar(def.id);
+  };
+
+  // Unified Keyboard Priority: EraModal > ClearingModal > BuildingDetails > ExpansionModal > ExpansionMode > Catalog > BuildBar selection/close/Delete/Enter
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const action = resolveBuildKeyAction(e.key, {
+        isEraModalOpen,
+        isClearingModalOpen: Boolean(inspectedClearingJobId),
+        isBuildingDetailsOpen: Boolean(inspectedBuilding),
+        isExpansionModalOpen: Boolean(
+          flowStateRef.current === 'CINEMATIC_MOVING' &&
+            !isCinematicAnimatingRef.current &&
+            selectedExpansionOrigin
+        ),
+        canCancelExpansion: canCancelExpansionMode(flowStateRef.current),
+        isCatalogOpen,
+        isBuildBarOpen,
+        selectedItemKey: selectedBuildItemKey,
+        selectedGhostId,
+        draftGhostCount: draftGhosts.length,
+        isSubmitting,
+        hasValidationBlocker:
+          mergedConflictingGhostIds.length > 0 || draftValidation.crewInsufficient,
+        isTypingTarget: isTypingElementTarget(e.target),
+      });
+
+      switch (action) {
+        case 'CLOSE_ERA_MODAL':
+          if (!isSubmitting && !isEraAdvanceInFlightRef.current) {
+            setIsEraModalOpen(false);
+          }
+          break;
+        case 'CLOSE_CLEARING_MODAL':
+          setInspectedClearingJobId(null);
+          break;
+        case 'CLOSE_BUILDING_DETAILS':
+          setInspectedBuilding(null);
+          break;
+        case 'CLOSE_EXPANSION_MODAL':
+          handleCloseExpansionModal();
+          break;
+        case 'CANCEL_EXPANSION':
+          handleCancelExpansionMode();
+          break;
+        case 'CLOSE_CATALOG':
+          setIsCatalogOpen(false);
+          break;
+        case 'DESELECT_BUILD_ITEM':
+          if (selectedBuildItemKey) {
+            handleSelectBuildBarItem(selectedBuildItemKey);
+          }
+          break;
+        case 'CLOSE_BUILD_BAR':
+          handleCloseBuildBar();
+          break;
+        case 'DELETE_SELECTED_OR_LAST_GHOST': {
+          e.preventDefault();
+          const targetId =
+            selectedGhostId ??
+            (draftGhosts.length > 0 ? draftGhosts[draftGhosts.length - 1].ghostId : null);
+          if (targetId) {
+            handleDeleteGhost(targetId);
+          }
+          break;
+        }
+        case 'CONFIRM_BUILD_DRAFT':
+          e.preventDefault();
+          void handleConfirmBuildDraft();
+          break;
+        case 'NONE':
+        default:
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isEraModalOpen,
+    isSubmitting,
+    inspectedClearingJobId,
+    inspectedBuilding,
+    selectedExpansionOrigin,
+    isCatalogOpen,
+    isBuildBarOpen,
+    selectedBuildItemKey,
+    selectedGhostId,
+    draftGhosts,
+    mergedConflictingGhostIds.length,
+    draftValidation.crewInsufficient,
+    handleCloseExpansionModal,
+    handleCancelExpansionMode,
+    handleSelectBuildBarItem,
+    handleCloseBuildBar,
+    handleDeleteGhost,
+    handleConfirmBuildDraft,
+  ]);
 
   const handleRemoveBuilding = async (instanceId: string) => {
     if (isSubmitting || isExpansionFlowActive(flowStateRef.current)) return;
@@ -1113,6 +1606,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     setEraModalError(null);
     setEraAdvanceSuccessEra(null);
     setEraAdvancePaidCoins(null);
+    setEraAdvanceRefundedCoins(null);
+    setEraAdvanceRefundedCount(null);
     setIsCatalogOpen(false);
     setInspectedBuilding(null);
     setInspectedClearingJobId(null);
@@ -1139,6 +1634,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         setEconomy(res.data.economy);
         setEraAdvanceSuccessEra(res.data.newEra);
         setEraAdvancePaidCoins(res.data.cost);
+        setEraAdvanceRefundedCoins(res.data.inventoryRefundCoins ?? 0);
+        setEraAdvanceRefundedCount(res.data.refundedItemCount ?? 0);
         await Promise.all([refreshEraAdvanceStatus(), onStateMutated?.()]);
       } else {
         setEraModalError({
@@ -1275,6 +1772,18 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     !isCinematicAnimating &&
     Boolean(selectedExpansionOrigin);
 
+  const showClosedBuildTrigger = Boolean(
+    !isLoading &&
+      civState &&
+      civState.founderRole &&
+      !isBuildBarOpen &&
+      !isExpansionMode &&
+      !isCatalogOpen &&
+      !liveInspectedBuilding &&
+      !inspectedClearingJob &&
+      !isEraModalOpen
+  );
+
   return (
     <div className="relative flex-1 min-h-0 w-full flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-950">
       <CivilizationHeader
@@ -1287,9 +1796,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         coinBonusClamped={Boolean(effectSummary?.coinBonusClamped)}
         busyCrew={crewSummary.busyCrew}
         totalCrew={crewSummary.totalCrew}
-        isPlacementMode={Boolean(placementDef)}
-        selectedBuildingDef={placementDef}
-        onCancelPlacement={() => setPlacementDef(null)}
+        isPlacementMode={false}
+        selectedBuildingDef={null}
+        onCancelPlacement={() => {}}
         onOpenCatalog={handleOpenCatalog}
         onOpenExpansion={handleToggleExpansionMode}
         isExpansionMode={isExpansionMode}
@@ -1364,10 +1873,20 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         <MapGridView
           civilizationState={civState}
           projectedJobs={projectedCivState?.jobs}
-          placementDef={placementDef}
-          onPlaceBuilding={handlePlaceBuilding}
+          placementDef={selectedBuildDef}
+          onPlaceBuilding={handlePlaceGhost}
+          onPlaceGhost={handlePlaceGhost}
+          isBuildBarOpen={isBuildBarOpen}
+          hasClosedBuildTrigger={showClosedBuildTrigger}
+          draftGhosts={draftGhosts}
+          selectedGhostId={selectedGhostId}
+          conflictingGhostIds={mergedConflictingGhostIds}
+          onSelectGhost={(id) =>
+            setSelectedGhostId((prev) => (prev === id ? null : id))
+          }
+          onDeleteGhost={handleDeleteGhost}
           onInspectBuilding={(inst) => {
-            if (isExpansionFlowActive(flowStateRef.current)) return;
+            if (isExpansionFlowActive(flowStateRef.current) || isBuildBarOpen) return;
             setErrorMsg(null);
             setUpgradeModalError(null);
             setUpgradeSuccessLevel(null);
@@ -1377,7 +1896,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
             setInspectedBuilding(inst);
           }}
           onInspectClearingChunk={(job) => {
-            if (isExpansionFlowActive(flowStateRef.current)) return;
+            if (isExpansionFlowActive(flowStateRef.current) || isBuildBarOpen) return;
             setErrorMsg(null);
             setInspectedBuilding(null);
             setInspectedClearingJobId(job.id);
@@ -1404,6 +1923,46 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         />
       )}
 
+      {/* P7.8b Centered Build Trigger Button above center Map Navbar Tab */}
+      {showClosedBuildTrigger && (
+        <button
+          type="button"
+          data-testid="open-build-bar-btn"
+          title={t('civ.buildBar.openBtnTitle')}
+          onClick={() => handleOpenBuildBar()}
+          className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-lg border border-indigo-400/60 transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+        >
+          <Hammer className="w-3.5 h-3.5 shrink-0" />
+          <span>{t('civ.buildBar.openBtn', { count: totalInventoryUnits })}</span>
+          {draftGhosts.length > 0 && (
+            <span
+              data-testid="build-bar-draft-badge"
+              className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold leading-tight tabular-nums"
+            >
+              {t('civ.buildBar.draftBadge', { count: draftGhosts.length })}
+            </span>
+          )}
+        </button>
+      )}
+
+      {/* P7.8b Horizontal Build Bar Popup docked right above Bottom Navbar */}
+      <HorizontalBuildBar
+        isOpen={isBuildBarOpen && !isLoading && Boolean(civState) && !isExpansionMode}
+        items={buildBarItems}
+        selectedItemKey={selectedBuildItemKey}
+        draftCount={draftGhosts.length}
+        conflictingCount={mergedConflictingGhostIds.length}
+        crewInsufficientForDraft={draftValidation.crewInsufficient}
+        requiredCrewMin={requiredCrewMinForDraft}
+        isSubmitting={isSubmitting}
+        reconcileDroppedCount={reconcileDroppedCount}
+        onSelectItem={handleSelectBuildBarItem}
+        onClearAll={handleClearBuildDraft}
+        onClose={handleCloseBuildBar}
+        onConfirm={() => void handleConfirmBuildDraft()}
+        onOpenShop={handleOpenCatalog}
+      />
+
       <div
         aria-live="polite"
         data-testid="expansion-aria-live"
@@ -1425,7 +1984,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         founderRole={civState?.founderRole ?? null}
         founderRetired={civState?.founderRetired ?? false}
         totalCrew={crewSummary.totalCrew}
-        onSelectBuilding={handleSelectBuildingForPlacement}
+        inventory={civState?.inventory ?? []}
+        eraAdvanceStatus={eraAdvanceStatus}
+        onSelectBuilding={(def) => handleOpenBuildBar(def.id)}
+        onPurchaseBuilding={handlePurchaseBuilding}
+        onPlaceFromInventory={handlePlaceFromInventory}
+        isPurchasing={isPurchasing}
       />
 
       <BuildingDetailsModal
@@ -1503,12 +2067,16 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           setEraModalError(null);
           setEraAdvanceSuccessEra(null);
           setEraAdvancePaidCoins(null);
+          setEraAdvanceRefundedCoins(null);
+          setEraAdvanceRefundedCount(null);
         }}
         onAdvanceEra={handleAdvanceEra}
         isSubmitting={isSubmitting}
         error={eraModalError}
         successEra={eraAdvanceSuccessEra}
         paidFeeCoins={eraAdvancePaidCoins}
+        refundedCoins={eraAdvanceRefundedCoins}
+        refundedItemCount={eraAdvanceRefundedCount}
       />
     </div>
   );

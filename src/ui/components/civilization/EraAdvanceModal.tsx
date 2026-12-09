@@ -39,6 +39,8 @@ export interface EraAdvanceModalProps {
   error?: UiErrorPayload | null;
   successEra?: CivilizationEra | null;
   paidFeeCoins?: number | null;
+  refundedCoins?: number | null;
+  refundedItemCount?: number | null;
   initialConfirmOpen?: boolean;
 }
 
@@ -55,6 +57,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   error = null,
   successEra = null,
   paidFeeCoins = null,
+  refundedCoins = null,
+  refundedItemCount = null,
   initialConfirmOpen = false,
 }) => {
   const { locale, t } = useTranslation();
@@ -69,6 +73,10 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   const checks: readonly EraAdvanceCheckItem[] = status?.checks ?? [];
   const eligible = Boolean(status?.eligible);
   const feeCoins = status?.feeCoins ?? reqs?.feeCoins ?? 0;
+  const previewRefundCoins = status?.inventoryRefundCoins ?? 0;
+  const previewRefundCount = status?.refundedItemCount ?? 0;
+  const completedRefundCoins = refundedCoins ?? 0;
+  const completedRefundCount = refundedItemCount ?? 0;
 
   useEffect(() => {
     if (!isOpen || !isEnabled || !eligible || !nextEra || successEra !== null) {
@@ -278,6 +286,17 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                   cost: formatCompactCoins(paidFeeCoins ?? feeCoins),
                 })}
               </p>
+              {(completedRefundCoins > 0 || completedRefundCount > 0) && (
+                <p
+                  data-testid="era-success-inventory-refund"
+                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 leading-snug"
+                >
+                  {t('civ.era.successInventoryRefund', {
+                    refundCoins: formatCompactCoins(completedRefundCoins),
+                    itemCount: completedRefundCount,
+                  })}
+                </p>
+              )}
             </div>
 
             <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">
@@ -483,6 +502,18 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                       >
                         {t('civ.era.confirmGraceNote')}
                       </p>
+                      {(previewRefundCoins > 0 || previewRefundCount > 0) && (
+                        <p
+                          data-testid="era-confirm-inventory-refund"
+                          className="text-[10px] font-medium text-emerald-800 dark:text-emerald-300 mt-1 leading-snug"
+                        >
+                          {t('civ.era.confirmInventoryRefund', {
+                            targetEra: nextEraLabel,
+                            refundCoins: formatCompactCoins(previewRefundCoins),
+                            itemCount: previewRefundCount,
+                          })}
+                        </p>
+                      )}
                     </div>
                   </div>
 

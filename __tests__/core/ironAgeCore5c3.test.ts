@@ -398,7 +398,7 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   });
   assert.equal(evalOk.eligible, true);
   assert.equal(evalOk.nextEra, 'IRON_AGE');
-  assert.equal(evalOk.feeCoins, 5500);
+  assert.equal(evalOk.feeCoins, 4700);
   assert.deepStrictEqual(
     evalOk.checks.map((c) => c.id),
     ['total_focus_minutes', 'fee_coins']
@@ -465,7 +465,7 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
     'CLASSICAL'
   );
   assert.throws(
-    () => applyEraAdvance(ironState, 'IRON_AGE', 'EARLY_MODERN'),
+    () => applyEraAdvance(ironState, 'IRON_AGE', 'ELECTRIC'),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 
@@ -548,7 +548,7 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   await new MigrationRunner(mem).runMigrations();
   const afterMig = (await mem.get(STORAGE_KEYS.CIVILIZATION)) as CivilizationState;
   assert.equal(afterMig.era, 'IRON_AGE');
-  assert.equal(afterMig.schemaVersion, 5);
+  assert.equal(afterMig.schemaVersion, 6);
   const migratedVillagers = afterMig.villagers ?? [];
   assert.equal(migratedVillagers.length, 1);
   assert.equal(migratedVillagers[0].role, 'architect');

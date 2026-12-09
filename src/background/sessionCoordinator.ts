@@ -221,6 +221,31 @@ export class SessionCoordinator {
   }
 
   /**
+   * Error-isolated sky clock reconciliation against background running sessions.
+   * Ensures `fq_sky_clock` advances smoothly even while the popup is closed, without counting pauses.
+   */
+  private async reconcileSkyClockSafe(
+    session: SessionSnapshot | null | undefined,
+    nowMs: number = Date.now()
+  ): Promise<void> {
+    try {
+      const maybeReconcile = (
+        this.storage as {
+          reconcileSkyClockWithSession?: (
+            s: SessionSnapshot | null | undefined,
+            now?: number
+          ) => Promise<unknown>;
+        }
+      ).reconcileSkyClockWithSession;
+      if (typeof maybeReconcile === 'function') {
+        await maybeReconcile.call(this.storage, session, nowMs);
+      }
+    } catch (err) {
+      console.warn('[SessionCoordinator] Isolated sky clock reconcile error:', err);
+    }
+  }
+
+  /**
    * Notify optional lifecycle observer (e.g. MusicCoordinator) that a session reached a terminal state.
    * Strictly error-isolated so audio/offscreen issues can never disrupt session settlement or notifications.
    */
@@ -228,6 +253,7 @@ export class SessionCoordinator {
     session: SessionSnapshot,
     status: 'COMPLETED' | 'ABANDONED' | 'INTERRUPTED'
   ): Promise<void> {
+    await this.reconcileSkyClockSafe(session, session.completedAt ?? Date.now());
     if (!this.onSessionEndedHook) {
       return;
     }
@@ -250,6 +276,10 @@ export class SessionCoordinator {
     session: SessionSnapshot | null,
     reason?: string
   ): Promise<void> {
+    await this.reconcileSkyClockSafe(
+      session,
+      reason === 'STARTED' && session ? session.startedAt : Date.now()
+    );
     if (!this.onSessionSyncHook) {
       return;
     }
@@ -2352,7 +2382,7 @@ export class SessionCoordinator {
           return;
         }
 
-        await this.storage.updateCurrentSession((s) => {
+        const updatedCd = await this.storage.updateCurrentSession((s) => {
           if (!s || s.status !== 'RUNNING') return s;
           const lastCheckpoint = s.lastCheckpointAt ?? s.startedAt;
           const deltaMs = Math.max(0, now - lastCheckpoint);
@@ -2364,6 +2394,7 @@ export class SessionCoordinator {
             accumulatedFocusMs: newAccumulated,
           };
         });
+        await this.reconcileSkyClockSafe(updatedCd ?? session, now);
 
         const remainingMinutes = Math.max(1, Math.ceil((targetFinishTime - now) / 60000));
         await this.badge.setBadgeText(`${remainingMinutes}m`);
@@ -2372,7 +2403,7 @@ export class SessionCoordinator {
       }
 
       if (session.mode === 'STOPWATCH') {
-        await this.storage.updateCurrentSession((s) => {
+        const updatedSw = await this.storage.updateCurrentSession((s) => {
           if (!s || s.status !== 'RUNNING') return s;
           const lastCheckpoint = s.lastCheckpointAt ?? s.startedAt;
           const deltaMs = Math.max(0, now - lastCheckpoint);
@@ -2384,6 +2415,7 @@ export class SessionCoordinator {
             accumulatedFocusMs: newAccumulated,
           };
         });
+        await this.reconcileSkyClockSafe(updatedSw ?? session, now);
 
         await this.badge.setBadgeText('RUN');
         await this.badge.setBadgeBackgroundColor('#3B82F6');
@@ -2412,7 +2444,7 @@ export class SessionCoordinator {
             return;
           }
 
-          await this.storage.updateCurrentSession((s) => {
+          const updatedPomoFocus = await this.storage.updateCurrentSession((s) => {
             if (!s || s.status !== 'RUNNING' || s.pomodoroState?.currentPhase !== 'FOCUS') {
               return s ? { ...s, lastHeartbeatAt: now } : s;
             }
@@ -2426,6 +2458,7 @@ export class SessionCoordinator {
               accumulatedFocusMs: newAccumulated,
             };
           });
+          await this.reconcileSkyClockSafe(updatedPomoFocus ?? session, now);
 
           const remainingMinutes = Math.max(1, Math.ceil((phaseFinishTime - now) / 60000));
           await this.badge.setBadgeText(`${remainingMinutes}m`);
@@ -2433,7 +2466,7 @@ export class SessionCoordinator {
           return;
         }
 
-        // BREAK phase: Break time is excluded from focus checkpoints
+        // BREAK phase: Break time is excluded from focus checkpoints (but sky clock still advances during active Break)
         const breakFinishTime =
           pState.phaseStartedAt +
           pState.phaseTargetDurationMinutes * 60 * 1000 +
@@ -2450,7 +2483,7 @@ export class SessionCoordinator {
           return;
         }
 
-        await this.storage.updateCurrentSession((s) =>
+        const updatedPomoBreak = await this.storage.updateCurrentSession((s) =>
           s
             ? {
                 ...s,
@@ -2459,6 +2492,7 @@ export class SessionCoordinator {
               }
             : s
         );
+        await this.reconcileSkyClockSafe(updatedPomoBreak ?? session, now);
 
         await this.badge.setBadgeText('REST');
         await this.badge.setBadgeBackgroundColor('#06B6D4');

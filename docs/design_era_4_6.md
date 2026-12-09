@@ -9,14 +9,14 @@
 
 ### 1.1. Điều kiện Chuyển Era (`2` điều kiện: Coins + Phút Focus Hoàn tất Trọn đời)
 
-| Chặng chuyển Era | Phí Coins (`feeCoins`) | Mốc Focus Hoàn tất (`minTotalFocusMinutes`) | Nhịp mục tiêu @ `2h/ngày` (`[60,60]` Optimal) | Thực đo `simulateEra5.ts` (`OPTIMAL_AGGRESSIVE`) | Tỷ lệ Focus Gate / Tích lũy Optimal |
+| Chặng chuyển Era | Phí Coins (`feeCoins`) | Mốc Focus Hoàn tất (`minTotalFocusMinutes`) | Nhịp mục tiêu @ `2h/ngày` (`[60,60]` Optimal) | Thực đo `simulatePacing.ts` (`OPTIMAL_AGGRESSIVE`) | Tỷ lệ Focus Gate / Tích lũy Optimal |
 |---|---:|---:|---|---|---:|
-| **Stone → Bronze** *(đã cài)* | **`2,200 C`** | **`480 m`** *(8h)* | `5 ngày` | **`5.0 ngày`** *(d5)* | `80.0%` (`480 / 600m`) |
-| **Bronze → Iron** *(đã cài)* | **`5,500 C`** | **`1,380 m`** *(23h)* | `+8 ngày` *(tổng d13)* | **`+8.0 ngày`** *(d13)* | `88.5%` (`1380 / 1560m`) |
-| **Iron → Classical** | **`12,100 C`** | **`2,820 m`** *(47h)* | `+14 ngày` *(tổng d27)* | **`+14.0 ngày`** *(d27)* | `87.0%` (`2820 / 3240m`) |
-| **Classical → Medieval** | **`24,500 C`** | **`5,100 m`** *(85h)* | **`+21–24 ngày`** *(d48–d51)* | **`+23.0 ngày`** *(d50)* | `85.0%` (`5100 / 6000m`) |
-| **Medieval → Renaissance** | **`37,500 C`** | **`8,280 m`** *(138h)* | **`~30 ngày`** *(d78–d82)* | **`+31.5 ngày`** *(d81.5 → d82)* | `84.1%` (`8280 / 9840m`) |
-| **Renaissance → Industrial** | **`55,000 C`** | **`12,480 m`** *(208h)* | **`~40 ngày`** *(đơn điệu dài hơn)* | **`+40.0 ngày`** *(d121.5 → d122)* | `85.2%` (`12480 / 14640m`) |
+| **Stone → Bronze** *(đã cài)* | **`1,550 C`** | **`420 m`** *(7h)* | `4 ngày` | **`4.0 ngày`** *(d4)* | `87.5%` (`420 / 480m`) |
+| **Bronze → Iron** *(đã cài)* | **`4,700 C`** | **`1,140 m`** *(19h)* | `+7 ngày` *(tổng d11)* | **`+7.0 ngày`** *(d11)* | `86.4%` (`1140 / 1320m`) |
+| **Iron → Classical** *(đã cài)* | **`10,400 C`** | **`2,340 m`** *(39h)* | `+12 ngày` *(tổng d23)* | **`+12.0 ngày`** *(d23)* | `84.8%` (`2340 / 2760m`) |
+| **Classical → Medieval** *(đã cài)* | **`18,500 C`** | **`4,200 m`** *(70h)* | **`+18 ngày`** *(tổng d41)* | **`+18.0 ngày`** *(d41)* | `85.4%` (`4200 / 4920m`) |
+| **Medieval → Renaissance** *(dự kiến)* | **`30,500 C`** | **`6,780 m`** *(113h)* | **`+25 ngày`** *(tổng d66)* | **`+25.0 ngày`** *(d66)* | `85.6%` (`6780 / 7920m`) |
+| **Renaissance → Industrial** *(dự kiến)* | **`48,500 C`** | **`10,200 m`** *(170h)* | **`+34 ngày`** *(tổng d100)* | **`+34.0 ngày`** *(d100)* | `85.0%` (`10200 / 12000m`) |
 
 > **Xác nhận nút thắt 100% là Coins cho Optimal:** Tại mọi Era 1–6 ở `2h/ngày`, Focus Gate chỉ chiếm **`80.0%–88.5%`** thời gian tích lũy thực tế nên người chơi tối ưu luôn đủ phút trước và lấy **Coins làm mục tiêu chiến lược chính**; ngược lại người chơi cày phiên ngắn `5m–25m/ngày` (xem Bảng Anti-Skip Mục 6) bị chặn triệt để bởi ngưỡng `Coins + Focus`.
 
@@ -110,10 +110,10 @@ Trích nguyên số liệu kiểm định từ `scripts/simulateEra5.ts` (`ERA 1
 
 | Unlock ID | Loại (`kind`) | Công trình & Cấp mở khóa | Nội dung mở khóa cho người chơi |
 |---|---|---|---|
-| `focus_preset_classical_marathon` | `FOCUS_FEATURE_UNLOCK` | `line_amphitheater` `Lv.1` | Preset tập trung sâu **90 phút** (`90m` Countdown) & gợi ý nghỉ ngắn |
 | `focus_metric_classical_consistency` | `FOCUS_STAT_UNLOCK` | `line_academy` `Lv.1` | Thẻ phân tích **Độ đều theo giờ vàng trong ngày** (`Best Hour Heatmap`) ở Stats |
 | `focus_metric_medieval_roi` | `FOCUS_STAT_UNLOCK` | `line_keep` `Lv.1` | Biểu đồ **Chuỗi tuần hoàn & Đóng góp theo Era** trong Stats |
-| `focus_preset_renaissance_flow` | `FOCUS_FEATURE_UNLOCK` | `line_observatory` `Lv.1` | Chế độ **Pomodoro Tùy chỉnh Nâng cao (`50/10` & chuỗi 3 phiên)** |
+
+> **Ghi chú FOCUS-PRESET-1 (cho `P7.6` / Era 6 Renaissance):** Đã loại bỏ toàn bộ Focus Preset khỏi trò chơi (`focus_preset_classical_marathon` trên `line_amphitheater` và `focus_preset_renaissance_flow` dự kiến trên `line_observatory`). Khi triển khai Era 6 ở `P7.6`, **KHÔNG tạo lại `focus_preset_renaissance_flow` hay bất kỳ `focus_preset_*` nào**; `line_observatory` dùng các làn thưởng (`COIN_BONUS` / hiệu ứng công trình / Stats / flavor) và Pomodoro cơ bản giữ nguyên không thêm biến thể chuỗi preset.
 
 ### 4.2. Mở rộng Thành tựu (`Awards` theo `availableFrom`, 0 Coins / 0 XP)
 

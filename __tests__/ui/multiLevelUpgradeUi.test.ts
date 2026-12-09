@@ -231,12 +231,12 @@ test('P7.5 UI SSR (BuildingDetailsModal): renders multi-level +N selector, +1/+5
   assert.ok(viQueued.includes('Đã xếp 4 cấp nâng cấp (Lv.1→Lv.5)!'));
 });
 
-test('P7.5 UI SSR (TimerView & RewardHelpModal): Casual duration efficiency hint displays M(T), minutes to next tier, and best unlocked preset in EN & VI', () => {
+test('P7.5 UI SSR (TimerView & RewardHelpModal): Casual duration efficiency hint displays M(T) and minutes to next tier without presets in EN & VI', () => {
   const councilLv6: BuildingInstance = {
     id: 'b_council_6',
     definitionId: 'line_council',
     position: { x: 0, y: 0 },
-    level: 6, // unlocks Bronze Council presets [75, 90, 120]
+    level: 4,
     placedAt: 1000,
   };
 
@@ -267,14 +267,14 @@ test('P7.5 UI SSR (TimerView & RewardHelpModal): Casual duration efficiency hint
   assert.ok(enTimer.includes('5m away from ×1.2 tier (1.8 Coins/min)'));
   assert.ok(enTimer.includes('data-testid="efficiency-jump-next-tier-btn"'));
   assert.ok(enTimer.includes('Set 30m'));
-  assert.ok(enTimer.includes('data-testid="efficiency-best-preset-btn"'));
-  assert.ok(enTimer.includes('Best unlocked rate: 120m (×1.8'));
+  assert.equal(enTimer.includes('data-testid="efficiency-best-preset-btn"'), false);
+  assert.equal(enTimer.includes('data-testid="duration-preset-chips"'), false);
 
   const viTimer = renderLocale('vi', React.createElement(TimerView, timerProps));
   assert.ok(viTimer.includes('Bậc ×1.0 · 1.5 Coin/phút'));
   assert.ok(viTimer.includes('Còn 5 phút để lên bậc ×1.2 (1.8 Coin/phút)'));
   assert.ok(viTimer.includes('Chọn 30p'));
-  assert.ok(viTimer.includes('Hiệu quả cao nhất đã mở: 120p (×1.8'));
+  assert.equal(viTimer.includes('data-testid="efficiency-best-preset-btn"'), false);
 
   const enHelp = renderLocale(
     'en',

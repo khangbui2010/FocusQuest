@@ -139,8 +139,8 @@ export const UPGRADE_JOB_BAND_RULES: Readonly<Record<CivilizationEra, UpgradeJob
       stepMinutes: 10,
       maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
     }),
-    EARLY_MODERN: Object.freeze({
-      era: 'EARLY_MODERN',
+    ELECTRIC: Object.freeze({
+      era: 'ELECTRIC',
       baseDurationMinutes: 280,
       stepMinutes: 10,
       maxDurationMinutes: MAX_SINGLE_UPGRADE_JOB_MINUTES,
@@ -1151,9 +1151,19 @@ export function advanceJobs<T extends AdvanceableCivilizationState>(
       if (job.kind === 'upgrade' && job.buildingId && typeof job.targetLevel === 'number') {
         const idx = workingBuildings.findIndex((b) => b.id === job.buildingId);
         if (idx !== -1) {
+          const prevSpent = workingBuildings[idx].totalCoinsSpent;
+          const jobPaid =
+            typeof job.paidCoins === 'number' &&
+            Number.isFinite(job.paidCoins) &&
+            job.paidCoins > 0
+              ? job.paidCoins
+              : 0;
           workingBuildings[idx] = {
             ...workingBuildings[idx],
             level: Math.max(workingBuildings[idx].level, job.targetLevel),
+            ...(typeof prevSpent === 'number' && Number.isFinite(prevSpent)
+              ? { totalCoinsSpent: prevSpent + jobPaid }
+              : {}),
           };
           buildingsModified = true;
         }

@@ -1679,7 +1679,7 @@ function main() {
   const candidates: { label: string; preset: Era4PacingPreset; lines: readonly Era4LineSpec[] }[] = [
     {
       label:
-        'LIVE SRC ERA-4B (S->B 2200/480, B->I 5500/1380, I->E4 12100/2820 | Bronze V=60*1.24^n, Iron V=100*1.20^n)',
+        'LIVE SRC PACE-2B (S->B 1550/420, B->I 4700/1140, I->E4 10400/2340 | Bronze V=60*1.24^n, Iron V=100*1.20^n)',
       preset: {
         id: 'ERA4A_FINAL',
         label: 'ERA4A_FINAL',
@@ -1691,7 +1691,7 @@ function main() {
           feeCoins: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins,
           minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minTotalFocusMinutes,
         },
-        ironToEra4: { feeCoins: 12100, minTotalFocusMinutes: 2820 },
+        ironToEra4: { feeCoins: 10400, minTotalFocusMinutes: 2340 },
         villagerCostScale: {
           stoneBase: VILLAGER_BASE_RECRUIT_COST,
           stoneRatio: VILLAGER_RECRUIT_COST_RATIO,

@@ -22,9 +22,6 @@ export function getSkyPhaseLabel(phase: SkyPhaseId, t: TranslateFn): string {
   }
 }
 
-export function getSkyHudLabel(skyState: SkyState, t: TranslateFn): string {
-  if (skyState.isAlwaysDay) {
-    return t('sky.mode.alwaysDayShort');
-  }
-  return getSkyPhaseLabel(skyState.phase, t);
+export function getSkyHudLabel(skyState: SkyState, _t?: TranslateFn): string {
+  return skyState.formattedTime;
 }

@@ -282,8 +282,8 @@ test('ART-3 Band Coverage & UI Callers: 49 SkinBands audit (38 generated / 10 ha
     jobs,
   };
 
-  for (const skyMode of ['always_day', 'clock'] as const) {
-    const skyState = resolveSkyState(1_050_000, skyMode);
+  for (const skyMs of [480_000, 1_380_000] as const) {
+    const skyState = resolveSkyState(skyMs);
     const mapHtml = renderToString(
       React.createElement(
         I18nProvider,
@@ -359,7 +359,7 @@ test('ART-3 Band Coverage & UI Callers: 49 SkinBands audit (38 generated / 10 ha
         civilizationState: civState,
         liveFocusSeconds: 60,
         alreadyProjected: true,
-        skyState: resolveSkyState(1_050_000, 'clock'),
+        skyState: resolveSkyState(1_380_000),
       })
     )
   );

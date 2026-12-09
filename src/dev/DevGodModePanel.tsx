@@ -176,11 +176,19 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
     const raw = getSkyPreviewPhaseOverride();
     return raw && (SKY_PHASE_ORDER as readonly string[]).includes(raw) ? (raw as SkyPhaseId) : null;
   });
+  const [skyHhmmInput, setSkyHhmmInput] = useState('08:00');
 
   const handleSelectSkyPreviewPhase = (nextPhase: SkyPhaseId | null) => {
     setSkyPreviewPhase(nextPhase);
     registerSkyPreviewPhaseProvider(nextPhase ? () => nextPhase : null);
     dispatchSkyClockPreviewAction({ type: 'SET_PHASE', phase: nextPhase });
+  };
+
+  const handleJumpSkyHHMM = (hhmm: string) => {
+    setSkyPreviewPhase(null);
+    registerSkyPreviewPhaseProvider(null);
+    setSkyHhmmInput(hhmm);
+    dispatchSkyClockPreviewAction({ type: 'SET_HHMM', hhmm });
   };
 
   const catalogDefs = getAllBuildingDefinitions();
@@ -1074,14 +1082,14 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
             </div>
           </section>
 
-          {/* 6b. Sky & Day/Night Preview (Purely Visual, Dev-Only) */}
+          {/* 6b. Sky & 24h HH:MM Clock Preview (Purely Visual, Dev-Only) */}
           <section className="space-y-1.5 rounded-xl bg-slate-900/70 border border-slate-800 p-2">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[11px] text-slate-300 uppercase tracking-wider">
-                Sky Preview (P8.1)
+                Sky &amp; 24h Clock (P8.1b)
               </span>
               <span className="text-[10px] font-mono text-indigo-300">
-                {skyPreviewPhase ?? 'Natural Clock'}
+                {skyPreviewPhase ?? skyHhmmInput}
               </span>
             </div>
             <div className="grid grid-cols-4 gap-1">
@@ -1113,7 +1121,36 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-3 gap-1 pt-0.5">
+            <div className="grid grid-cols-6 gap-1 pt-0.5">
+              {(['05:30', '08:00', '13:00', '17:30', '20:00', '23:30'] as const).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  data-testid={`dev-sky-hhmm-${preset.replace(':', '')}`}
+                  onClick={() => handleJumpSkyHHMM(preset)}
+                  className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-mono text-sky-200 cursor-pointer"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 pt-0.5">
+              <input
+                type="text"
+                data-testid="dev-sky-hhmm-input"
+                value={skyHhmmInput}
+                onChange={(e) => setSkyHhmmInput(e.target.value)}
+                placeholder="HH:MM"
+                className="w-16 rounded bg-slate-950 border border-slate-700 px-1.5 py-0.5 text-[10px] font-mono text-slate-100"
+              />
+              <button
+                type="button"
+                data-testid="dev-sky-set-hhmm-btn"
+                onClick={() => handleJumpSkyHHMM(skyHhmmInput)}
+                className="rounded bg-indigo-600 hover:bg-indigo-500 px-2 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
+              >
+                Set HH:MM
+              </button>
               <button
                 type="button"
                 data-testid="dev-sky-advance-2m"
@@ -1121,9 +1158,9 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                   handleSelectSkyPreviewPhase(null);
                   dispatchSkyClockPreviewAction({ type: 'ADVANCE_MS', deltaMs: 2 * 60 * 1000 });
                 }}
-                className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-medium cursor-pointer"
+                className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 text-[10px] font-medium cursor-pointer"
               >
-                +2m Sky
+                +2h
               </button>
               <button
                 type="button"
@@ -1132,20 +1169,21 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                   handleSelectSkyPreviewPhase(null);
                   dispatchSkyClockPreviewAction({ type: 'ADVANCE_MS', deltaMs: 6 * 60 * 1000 });
                 }}
-                className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-medium cursor-pointer"
+                className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 text-[10px] font-medium cursor-pointer"
               >
-                +6m Sky
+                +6h
               </button>
               <button
                 type="button"
                 data-testid="dev-sky-reset"
                 onClick={() => {
                   handleSelectSkyPreviewPhase(null);
+                  setSkyHhmmInput('08:00');
                   dispatchSkyClockPreviewAction({ type: 'RESET' });
                 }}
-                className="rounded bg-slate-800 hover:bg-slate-700 py-1 text-[10px] font-medium text-amber-200 cursor-pointer"
+                className="rounded bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 text-[10px] font-medium text-amber-200 cursor-pointer ml-auto"
               >
-                Reset 0m
+                08:00
               </button>
             </div>
           </section>

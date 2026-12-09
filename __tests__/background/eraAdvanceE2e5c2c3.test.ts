@@ -244,8 +244,8 @@ test('5C-2c-3 E2E Lifecycle: Stone -> Bronze advance, Longhouse + 3 Bronze villa
   const advData = advanceRes.data as AdvanceEraResponseData;
   assert.strictEqual(advData.previousEra, 'STONE_AGE');
   assert.strictEqual(advData.newEra, 'BRONZE_AGE');
-  assert.strictEqual(advData.cost, 2200);
-  assert.strictEqual(advData.economy.focusCoins, 2800.375);
+  assert.strictEqual(advData.cost, 1550);
+  assert.strictEqual(advData.economy.focusCoins, 3450.375);
   assert.strictEqual(advData.civilizationState.era, 'BRONZE_AGE');
   assert.strictEqual(
     advData.civilizationState.buildings.find((b) => b.definitionId === 'line_dwelling')?.level,

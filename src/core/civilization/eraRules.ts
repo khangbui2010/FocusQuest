@@ -61,16 +61,16 @@ export interface EraAdvanceFeeRecord {
 }
 
 /**
- * Pure data table for Era Advance Coins & Focus-minute gates (ERA-3c / ERA-4b / ERA-5a).
- * Era 4+ entries remain data-only until `ERA_CONFIG_TABLE[nextEra].implemented === true`.
+ * Pure data table for Era Advance Coins & Focus-minute gates (PACE-2b · 10 transitions).
+ * Era 6+ entries remain data-only until `ERA_CONFIG_TABLE[nextEra].implemented === true`.
  */
 export const ERA_ADVANCE_FEE_DATA: Readonly<Partial<Record<CivilizationEra, EraAdvanceFeeRecord>>> =
   Object.freeze({
     STONE_AGE: Object.freeze({
       fromEra: 'STONE_AGE',
       nextEra: 'BRONZE_AGE',
-      feeCoins: 2200,
-      minTotalFocusMinutes: 480,
+      feeCoins: 1550,
+      minTotalFocusMinutes: 420,
     }),
     BRONZE_AGE: Object.freeze({
       fromEra: 'BRONZE_AGE',
@@ -81,26 +81,50 @@ export const ERA_ADVANCE_FEE_DATA: Readonly<Partial<Record<CivilizationEra, EraA
     IRON_AGE: Object.freeze({
       fromEra: 'IRON_AGE',
       nextEra: 'CLASSICAL',
-      feeCoins: 12100,
-      minTotalFocusMinutes: 2820,
+      feeCoins: 10400,
+      minTotalFocusMinutes: 2340,
     }),
     CLASSICAL: Object.freeze({
       fromEra: 'CLASSICAL',
       nextEra: 'MEDIEVAL',
-      feeCoins: 24500,
-      minTotalFocusMinutes: 5100,
+      feeCoins: 18500,
+      minTotalFocusMinutes: 4200,
     }),
     MEDIEVAL: Object.freeze({
       fromEra: 'MEDIEVAL',
       nextEra: 'RENAISSANCE',
-      feeCoins: 37500,
-      minTotalFocusMinutes: 8280,
+      feeCoins: 30500,
+      minTotalFocusMinutes: 6780,
     }),
     RENAISSANCE: Object.freeze({
       fromEra: 'RENAISSANCE',
       nextEra: 'INDUSTRIAL',
-      feeCoins: 55000,
-      minTotalFocusMinutes: 12480,
+      feeCoins: 48500,
+      minTotalFocusMinutes: 10200,
+    }),
+    INDUSTRIAL: Object.freeze({
+      fromEra: 'INDUSTRIAL',
+      nextEra: 'ELECTRIC',
+      feeCoins: 79000,
+      minTotalFocusMinutes: 14820,
+    }),
+    ELECTRIC: Object.freeze({
+      fromEra: 'ELECTRIC',
+      nextEra: 'MODERN',
+      feeCoins: 123000,
+      minTotalFocusMinutes: 20640,
+    }),
+    MODERN: Object.freeze({
+      fromEra: 'MODERN',
+      nextEra: 'FUTURISTIC',
+      feeCoins: 193000,
+      minTotalFocusMinutes: 27720,
+    }),
+    FUTURISTIC: Object.freeze({
+      fromEra: 'FUTURISTIC',
+      nextEra: 'INTERPLANETARY',
+      feeCoins: 309000,
+      minTotalFocusMinutes: 36420,
     }),
   });
 
@@ -211,6 +235,10 @@ const ERA_ADVANCE_REQUIREMENTS_MAP: Readonly<Partial<Record<CivilizationEra, Era
     CLASSICAL: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.CLASSICAL!),
     MEDIEVAL: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.MEDIEVAL!),
     RENAISSANCE: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.RENAISSANCE!),
+    INDUSTRIAL: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.INDUSTRIAL!),
+    ELECTRIC: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.ELECTRIC!),
+    MODERN: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.MODERN!),
+    FUTURISTIC: makeSimpleAdvanceRequirements(ERA_ADVANCE_FEE_DATA.FUTURISTIC!),
   });
 
 export type EraAdvanceCheckId =
@@ -239,6 +267,7 @@ export interface EvaluateEraAdvanceInput {
   readonly playerLevel: number;
   readonly totalFocusMinutes: number;
   readonly coins: number;
+  readonly inventoryRefundCoins?: number;
 }
 
 export interface EraAdvanceEvaluation {
@@ -427,6 +456,8 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
   const safeLevel = Math.floor(toNonNegativeFinite(input.playerLevel));
   const safeMinutes = toNonNegativeFinite(input.totalFocusMinutes);
   const safeCoins = toNonNegativeFinite(input.coins);
+  const safeRefundCoins = toNonNegativeFinite(input.inventoryRefundCoins ?? 0);
+  const availableFeeCoins = safeCoins + safeRefundCoins;
 
   const checks: EraAdvanceCheckItem[] = [];
 
@@ -494,9 +525,9 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
 
   checks.push({
     id: 'fee_coins',
-    current: safeCoins,
+    current: availableFeeCoins,
     required: req.feeCoins,
-    met: safeCoins >= req.feeCoins,
+    met: availableFeeCoins >= req.feeCoins,
   });
 
   const eligible = checks.every((c) => c.met);

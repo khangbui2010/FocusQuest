@@ -14,9 +14,14 @@ import {
   CivilizationEra,
   BuildingInstance,
   CIVILIZATION_ERAS,
+  InventoryItemStack,
+  PATH_ITEM_ID,
+  PathTileRecord,
   isEraUnlocked,
+  normalizeLegacyEra,
 } from './buildingTypes.ts';
 import { getBuildingDefinition } from './buildingCatalog.ts';
+import { getBuildingPlacementLimit } from './buildingUpgrade.ts';
 import { getEffectiveMaxLevel } from './eraRules.ts';
 import {
   FOUNDER_VILLAGER_ID,
@@ -48,10 +53,10 @@ import {
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 
-export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 5;
+export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 6;
 
 /**
- * Top-level state of the player's civilization stored in persistent storage (schema v5).
+ * Top-level state of the player's civilization stored in persistent storage (schema v6).
  */
 export interface CivilizationState {
   readonly schemaVersion: number;
@@ -66,6 +71,9 @@ export interface CivilizationState {
   readonly recruitedHistory?: RecruitedHistory;
   readonly eraAdvancedAtMinutes?: Partial<Record<CivilizationEra, number>>;
   readonly recentRetirements?: readonly RetiredVillagerRecord[];
+  readonly inventory?: readonly InventoryItemStack[];
+  readonly paths?: readonly PathTileRecord[];
+  readonly processedClientTxIds?: readonly string[];
   readonly lastUpdated: number;
 }
 
@@ -110,7 +118,7 @@ export interface CivilizationStateValidationResult {
 }
 
 /**
- * Creates the initial, default CivilizationState (schema v5) for a new player or migrated storage.
+ * Creates the initial, default CivilizationState (schema v6) for a new player or migrated storage.
  */
 export function createInitialCivilizationState(): CivilizationState {
   const initialMap = new GridMap();
@@ -127,8 +135,65 @@ export function createInitialCivilizationState(): CivilizationState {
     recruitedHistory: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0 },
     eraAdvancedAtMinutes: {},
     recentRetirements: [],
+    inventory: [],
+    paths: [],
+    processedClientTxIds: [],
     lastUpdated: Date.now(),
   };
+}
+
+/**
+ * Computes exact total Coin refund (100%) for all unplaced stacks currently in Inventory.
+ */
+export function calculateInventoryRefundCoins(
+  inventory?: readonly InventoryItemStack[] | null
+): number {
+  if (!Array.isArray(inventory) || inventory.length === 0) {
+    return 0;
+  }
+  let total = 0;
+  for (const stack of inventory) {
+    if (!stack || !Array.isArray(stack.paidUnitCoins)) continue;
+    for (const coin of stack.paidUnitCoins) {
+      if (typeof coin === 'number' && Number.isFinite(coin) && coin > 0) {
+        total += coin;
+      }
+    }
+  }
+  return total;
+}
+
+/**
+ * Computes exact number of units held in Inventory for `definitionId`.
+ */
+export function getInventoryCountByDefinition(
+  inventory: readonly InventoryItemStack[] | undefined | null,
+  definitionId: string
+): number {
+  if (!Array.isArray(inventory) || !definitionId) {
+    return 0;
+  }
+  let count = 0;
+  for (const stack of inventory) {
+    if (stack && stack.definitionId === definitionId && Array.isArray(stack.paidUnitCoins)) {
+      count += stack.paidUnitCoins.length;
+    }
+  }
+  return count;
+}
+
+/**
+ * Unified ownership count across placed buildings and Inventory (zero double-counting with draft ghosts).
+ */
+export function getOwnedBuildingCount(
+  state: Pick<CivilizationState, 'buildings' | 'inventory'>,
+  definitionId: string
+): number {
+  const placedCount = Array.isArray(state.buildings)
+    ? state.buildings.filter((b) => b.definitionId === definitionId).length
+    : 0;
+  const inventoryCount = getInventoryCountByDefinition(state.inventory, definitionId);
+  return placedCount + inventoryCount;
 }
 
 /**
@@ -571,6 +636,139 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
     }
   }
 
+  const civExtras = state as Partial<CivilizationState>;
+  if (civExtras.inventory !== undefined) {
+    if (!Array.isArray(civExtras.inventory)) {
+      errors.push('inventory must be an array when defined');
+    } else {
+      const seenStackDefs = new Set<string>();
+      for (let i = 0; i < civExtras.inventory.length; i += 1) {
+        const stack = civExtras.inventory[i] as Partial<InventoryItemStack>;
+        if (!stack || typeof stack !== 'object') {
+          errors.push(`Inventory[${i}] must be a non-null object`);
+          continue;
+        }
+        if (typeof stack.definitionId !== 'string' || stack.definitionId.trim().length === 0) {
+          errors.push(`Inventory[${i}] has invalid or empty definitionId`);
+          continue;
+        }
+        if (seenStackDefs.has(stack.definitionId)) {
+          errors.push(`Duplicate inventory stack for definitionId "${stack.definitionId}"`);
+        } else {
+          seenStackDefs.add(stack.definitionId);
+        }
+
+        const isPathItem = stack.definitionId === PATH_ITEM_ID;
+        const def = isPathItem ? undefined : getBuildingDefinition(stack.definitionId);
+        if (!isPathItem && !def) {
+          errors.push(`Inventory[${i}] references unknown definitionId "${stack.definitionId}"`);
+        }
+
+        if (!isValidEra(stack.purchasedEra)) {
+          errors.push(`Inventory "${stack.definitionId}" has invalid purchasedEra`);
+        } else if (stack.purchasedEra !== eraSafe) {
+          errors.push(
+            `Inventory "${stack.definitionId}" purchasedEra "${stack.purchasedEra}" must match active era "${eraSafe}"`
+          );
+        }
+
+        if (
+          typeof stack.startLevel !== 'number' ||
+          !Number.isInteger(stack.startLevel) ||
+          stack.startLevel < 1 ||
+          (isPathItem && stack.startLevel !== 1)
+        ) {
+          errors.push(`Inventory "${stack.definitionId}" has invalid startLevel`);
+        }
+
+        if (!Array.isArray(stack.paidUnitCoins) || stack.paidUnitCoins.length === 0) {
+          errors.push(`Inventory "${stack.definitionId}" must contain at least 1 paidUnitCoins entry`);
+        } else {
+          for (let j = 0; j < stack.paidUnitCoins.length; j += 1) {
+            const c = stack.paidUnitCoins[j];
+            if (typeof c !== 'number' || !Number.isFinite(c) || c < 0) {
+              errors.push(`Inventory "${stack.definitionId}" has invalid paidUnitCoins[${j}]`);
+              break;
+            }
+          }
+          if (def) {
+            const limit = getBuildingPlacementLimit(def, eraSafe);
+            if (limit !== null) {
+              const placedCount = s.buildings.filter((b) => b.definitionId === def.id).length;
+              if (placedCount + stack.paidUnitCoins.length > limit) {
+                errors.push(
+                  `Combined count (${placedCount + stack.paidUnitCoins.length}) for "${def.id}" exceeds limit (${limit})`
+                );
+              }
+            }
+          }
+        }
+
+        if (
+          typeof stack.lastPurchasedAt !== 'number' ||
+          !Number.isFinite(stack.lastPurchasedAt) ||
+          stack.lastPurchasedAt < 0
+        ) {
+          errors.push(`Inventory "${stack.definitionId}" has invalid lastPurchasedAt`);
+        }
+      }
+    }
+  }
+
+  if (civExtras.paths !== undefined) {
+    if (!Array.isArray(civExtras.paths)) {
+      errors.push('paths must be an array when defined');
+    } else {
+      const seenPathKeys = new Set<string>();
+      for (let i = 0; i < civExtras.paths.length; i += 1) {
+        const tile = civExtras.paths[i] as Partial<PathTileRecord>;
+        if (
+          !tile ||
+          typeof tile !== 'object' ||
+          typeof tile.x !== 'number' ||
+          !Number.isInteger(tile.x) ||
+          typeof tile.y !== 'number' ||
+          !Number.isInteger(tile.y)
+        ) {
+          errors.push(`Path[${i}] has invalid coordinates`);
+          continue;
+        }
+        const key = `${tile.x},${tile.y}`;
+        if (seenPathKeys.has(key)) {
+          errors.push(`Duplicate path coordinate (${key})`);
+        } else {
+          seenPathKeys.add(key);
+        }
+        if (!base.reconstructedMap.isCellUnlocked(tile.x, tile.y)) {
+          errors.push(`Path tile (${key}) is outside unlocked chunks`);
+        } else if (base.reconstructedMap.getOccupyingBuilding(tile.x, tile.y)) {
+          errors.push(`Path tile (${key}) overlaps a building footprint`);
+        }
+        if (
+          tile.placedAt !== undefined &&
+          (typeof tile.placedAt !== 'number' || !Number.isFinite(tile.placedAt) || tile.placedAt < 0)
+        ) {
+          errors.push(`Path tile (${key}) has invalid placedAt`);
+        }
+        if (
+          tile.paidCoins !== undefined &&
+          (typeof tile.paidCoins !== 'number' || !Number.isFinite(tile.paidCoins) || tile.paidCoins < 0)
+        ) {
+          errors.push(`Path tile (${key}) has invalid paidCoins`);
+        }
+      }
+    }
+  }
+
+  if (civExtras.processedClientTxIds !== undefined) {
+    if (
+      !Array.isArray(civExtras.processedClientTxIds) ||
+      civExtras.processedClientTxIds.some((id) => typeof id !== 'string' || id.trim().length === 0)
+    ) {
+      errors.push('processedClientTxIds must be an array of non-empty strings when defined');
+    }
+  }
+
   return {
     isValid: errors.length === 0,
     errors,
@@ -578,15 +776,82 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
 }
 
 /**
+ * Defensively normalizes legacy `'EARLY_MODERN'` Era 8 keys to `'ELECTRIC'` across state fields.
+ */
+export function normalizeLegacyCivilizationEraFields(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return raw;
+  }
+  const obj = raw as Record<string, unknown>;
+  let mutated = false;
+  const next: Record<string, unknown> = { ...obj };
+
+  const normalizedTopEra = normalizeLegacyEra(obj.era);
+  if (normalizedTopEra !== obj.era) {
+    next.era = normalizedTopEra;
+    mutated = true;
+  }
+
+  if (Array.isArray(obj.villagers)) {
+    let villagersMutated = false;
+    const mappedVillagers = obj.villagers.map((v) => {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const vr = v as Record<string, unknown>;
+        const normV = normalizeLegacyEra(vr.era);
+        if (normV !== vr.era) {
+          villagersMutated = true;
+          return { ...vr, era: normV };
+        }
+      }
+      return v;
+    });
+    if (villagersMutated) {
+      next.villagers = mappedVillagers;
+      mutated = true;
+    }
+  }
+
+  if (obj.recruitedHistory && typeof obj.recruitedHistory === 'object' && !Array.isArray(obj.recruitedHistory)) {
+    const rh = obj.recruitedHistory as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(rh, 'EARLY_MODERN')) {
+      const { EARLY_MODERN, ...rest } = rh;
+      const existingElectric = typeof rest.ELECTRIC === 'number' ? rest.ELECTRIC : 0;
+      const legacyVal = typeof EARLY_MODERN === 'number' ? EARLY_MODERN : 0;
+      next.recruitedHistory = { ...rest, ELECTRIC: Math.max(existingElectric, legacyVal) };
+      mutated = true;
+    }
+  }
+
+  if (
+    obj.eraAdvancedAtMinutes &&
+    typeof obj.eraAdvancedAtMinutes === 'object' &&
+    !Array.isArray(obj.eraAdvancedAtMinutes)
+  ) {
+    const ea = obj.eraAdvancedAtMinutes as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(ea, 'EARLY_MODERN')) {
+      const { EARLY_MODERN, ...rest } = ea;
+      next.eraAdvancedAtMinutes = {
+        ...rest,
+        ...(rest.ELECTRIC !== undefined ? {} : { ELECTRIC: EARLY_MODERN }),
+      };
+      mutated = true;
+    }
+  }
+
+  return mutated ? next : raw;
+}
+
+/**
  * Defensive sanitizer for v5 CivilizationState loaded from storage.
  */
 export function sanitizeCivilizationState(raw: unknown): CivilizationState | null {
   if (!raw) return null;
-  const validation = validateCivilizationState(raw);
+  const normalized = normalizeLegacyCivilizationEraFields(raw);
+  const validation = validateCivilizationState(normalized);
   if (!validation.isValid) {
     return null;
   }
-  return raw as CivilizationState;
+  return normalized as CivilizationState;
 }
 
 /**

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { TimerView } from '../../src/ui/components/TimerView.tsx';
-import { DurationPresetChips } from '../../src/ui/components/DurationPresetChips.tsx';
 import { FocusProfile } from '../../src/types/profiles.ts';
 import { SessionSnapshot } from '../../src/types/session.ts';
 import { I18nProvider } from '../../src/i18n/I18nContext.tsx';
@@ -61,7 +62,7 @@ function makeSession(overrides: Partial<SessionSnapshot> = {}): SessionSnapshot 
   };
 }
 
-test('Start Focus View (5b): renders 3 mode tabs, quick preset chips 15m/25m/45m/60m, and HH:MM stepper', () => {
+test('Start Focus View (5b): renders 3 mode tabs and HH:MM stepper without Focus Presets', () => {
   const html = renderToString(React.createElement(TimerView, makeTimerProps()));
 
   const countdownIdx = html.indexOf('Countdown');
@@ -70,15 +71,12 @@ test('Start Focus View (5b): renders 3 mode tabs, quick preset chips 15m/25m/45m
   assert.ok(countdownIdx > -1 && stopwatchIdx > countdownIdx && pomodoroIdx > stopwatchIdx,
     'Mode tabs must appear in order Countdown | Stopwatch | Pomodoro');
 
-  assert.ok(html.includes('data-testid="duration-preset-chips"'));
-  assert.ok(html.includes('data-testid="duration-preset-15"'));
-  assert.ok(html.includes('data-testid="duration-preset-25"'));
-  assert.ok(html.includes('data-testid="duration-preset-45"'));
-  assert.ok(html.includes('data-testid="duration-preset-60"'));
-  assert.ok(html.includes('15m'));
-  assert.ok(html.includes('25m'));
-  assert.ok(html.includes('45m'));
-  assert.ok(html.includes('60m'));
+  assert.equal(html.includes('data-testid="duration-preset-chips"'), false);
+  assert.equal(html.includes('Quick Presets'), false);
+  assert.ok(html.includes('data-testid="hours-display"'));
+  assert.ok(html.includes('data-testid="minutes-display"'));
+  assert.ok(html.includes('data-testid="hours-increase-btn"'));
+  assert.ok(html.includes('data-testid="minutes-increase-btn"'));
   assert.ok(html.includes('Min: 00:05 · Max: 03:00'));
 });
 
@@ -147,6 +145,20 @@ test('Start Focus View (5b): removes Quest session terminology in idle, active, 
   assert.ok(completedHtml.includes('>Exit<'));
   assert.ok(!completedHtml.includes('Start New Session'));
   assert.ok(abandonedHtml.includes('Session Ended'));
+
+  // Regression guard: ensure no React hooks appear after STATE 1 / STATE 2 early returns in TimerView
+  const timerViewSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/ui/components/TimerView.tsx'),
+    'utf8'
+  );
+  const state1Idx = timerViewSource.indexOf('// STATE 1:');
+  assert.ok(state1Idx > 0, 'Expected STATE 1 marker in TimerView.tsx');
+  const afterEarlyReturn = timerViewSource.slice(state1Idx);
+  assert.equal(
+    /\buse(State|Effect|Memo|Callback|Ref|LayoutEffect|Translation)\s*\(/.test(afterEarlyReturn),
+    false,
+    'TimerView must call all React hooks unconditionally before any early return'
+  );
 });
 
 test('Start Focus View (5b): locks Edit Profiles with explanation during RUNNING and PAUSED sessions without unlock button', () => {
@@ -215,19 +227,7 @@ test('Start Focus View (5b): preserves exact English live reward headings and tr
   );
   assert.ok(viHtml.includes('Đếm ngược'));
   assert.ok(viHtml.includes('Bấm giờ'));
-  assert.ok(viHtml.includes('Chọn nhanh'));
+  assert.equal(viHtml.includes('Chọn nhanh'), false);
   assert.ok(viHtml.includes('Chỉnh sửa Hồ sơ'));
   assert.ok(viHtml.includes('BẮT ĐẦU PHIÊN TẬP TRUNG'));
-});
-
-test('DurationPresetChips (5b): highlights selected chip via aria-pressed', () => {
-  const html = renderToString(
-    React.createElement(DurationPresetChips, {
-      selectedMinutes: 45,
-      onSelectMinutes: () => {},
-    })
-  );
-
-  assert.match(html, /data-testid="duration-preset-45"[^>]*aria-pressed="true"/);
-  assert.match(html, /data-testid="duration-preset-25"[^>]*aria-pressed="false"/);
 });

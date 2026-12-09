@@ -37,7 +37,7 @@ test('EraRules: ERA_LEVEL_RULES caps, provisional flags, getEraUpgradeCap & getE
   const provisionalEras: CivilizationEra[] = [
     'RENAISSANCE',
     'INDUSTRIAL',
-    'EARLY_MODERN',
+    'ELECTRIC',
     'MODERN',
     'FUTURISTIC',
     'INTERPLANETARY',
@@ -87,7 +87,7 @@ test('EraRules: getEntryLevel preserves carried levels under Bronze entryFloor =
   assert.strictEqual(getEntryLevel('INVALID_ERA', 3), 3);
 });
 
-test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth table (2 conditions: 480m + 2200C)', () => {
+test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth table (2 conditions: 420m + 1550C)', () => {
   const req = STONE_TO_BRONZE_ADVANCE_REQUIREMENTS;
   assert.deepStrictEqual(getEraAdvanceRequirements('STONE_AGE'), req);
   assert.deepStrictEqual(getEraAdvanceRequirements('BRONZE_AGE'), BRONZE_TO_IRON_ADVANCE_REQUIREMENTS);
@@ -103,9 +103,9 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
   assert.strictEqual(getEraAdvanceRequirements('BAD'), null);
 
   assert.strictEqual(req.minPlayerLevel, 1);
-  assert.strictEqual(req.minTotalFocusMinutes, 480);
+  assert.strictEqual(req.minTotalFocusMinutes, 420);
   assert.strictEqual(req.minLandExpansions, 0);
-  assert.strictEqual(req.feeCoins, 2200);
+  assert.strictEqual(req.feeCoins, 1550);
   assert.strictEqual(req.buildingRequirements.length, 0);
   assert.strictEqual(req.villagerRequirements.length, 0);
 

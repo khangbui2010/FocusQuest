@@ -101,8 +101,8 @@ import {
   MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
   MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE,
   MEDIEVAL_VILLAGER_MASTER_CARPENTER_MIN_DURATION_SECONDS,
-  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_CAP,
-  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_RATE,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE,
   MEDIEVAL_VILLAGER_MAX_PER_ROLE,
   MEDIEVAL_VILLAGER_RECRUIT_COST_RATIO,
   MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
@@ -335,9 +335,8 @@ interface DesignNumbersJson {
       knightCoinBonusCap: number;
       scribeBuildDiscountRate: number;
       scribeBuildDiscountCap: number;
-      masterCarpenterUpgradeTimeRate: number;
-      masterCarpenterUpgradeTimeCap: number;
-      masterCarpenterMinDurationSeconds: number;
+      masterCarpenterUpgradeTimeDiscountRate: number;
+      masterCarpenterUpgradeTimeDiscountCap: number;
       medievalGuildCoinBonus: number;
     };
   };
@@ -585,9 +584,9 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
   );
   assert.equal(designNumbers.stoneAge.entryFloor, ERA_LEVEL_RULES.STONE_AGE.entryFloor);
   assert.equal(designNumbers.stoneAge.upgradeCap, ERA_LEVEL_RULES.STONE_AGE.upgradeCap);
-  // Note: designNumbers.stoneAge.advanceRequirements (2200C / 480m) syncs with eraRules.ts in Chặng 3 (ERA-3c).
-  assert.equal(designNumbers.stoneAge.advanceRequirements.feeCoins, 2200);
-  assert.equal(designNumbers.stoneAge.advanceRequirements.minTotalFocusMinutes, 480);
+  // Sync with PACE-2b values (1550C / 420m).
+  assert.equal(designNumbers.stoneAge.advanceRequirements.feeCoins, 1550);
+  assert.equal(designNumbers.stoneAge.advanceRequirements.minTotalFocusMinutes, 420);
 
   const dwellingLv5 = {
     id: 'dwelling_test',
@@ -771,9 +770,9 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
   assert.equal(designNumbers.ironAge.upgradeCap, ERA_LEVEL_RULES.IRON_AGE.upgradeCap);
   assert.equal(designNumbers.ironAge.dwellingIronSlotsPerLevel, IRON_HALL_SLOTS_PER_LEVEL);
   assert.equal(designNumbers.ironAge.dwellingIronMaxSlots, 5 * IRON_HALL_SLOTS_PER_LEVEL);
-  // Note: designNumbers.ironAge.advanceRequirementsFromBronze (12000C / 2100m) syncs with eraRules.ts in Chặng 3 (ERA-3c).
-  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.feeCoins, 5500);
-  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.minTotalFocusMinutes, 1380);
+  // Sync with PACE-2b values (4700C / 1140m).
+  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.feeCoins, 4700);
+  assert.equal(designNumbers.ironAge.advanceRequirementsFromBronze.minTotalFocusMinutes, 1140);
   assert.equal(designNumbers.ironAge.villagerRecruitment.baseCost, IRON_VILLAGER_BASE_RECRUIT_COST);
   assert.equal(designNumbers.ironAge.villagerRecruitment.costRatio, IRON_VILLAGER_RECRUIT_COST_RATIO);
   assert.equal(designNumbers.ironAge.villagerRecruitment.maxPerRole, IRON_VILLAGER_MAX_PER_ROLE);
@@ -879,9 +878,8 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
     knightCoinBonusCap: MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
     scribeBuildDiscountRate: MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
     scribeBuildDiscountCap: MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
-    masterCarpenterUpgradeTimeRate: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_RATE,
-    masterCarpenterUpgradeTimeCap: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_CAP,
-    masterCarpenterMinDurationSeconds: MEDIEVAL_VILLAGER_MASTER_CARPENTER_MIN_DURATION_SECONDS,
+    masterCarpenterUpgradeTimeDiscountRate: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE,
+    masterCarpenterUpgradeTimeDiscountCap: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP,
     medievalGuildCoinBonus: MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
   });
 });

@@ -216,19 +216,19 @@ test('5C-2 UI: EraAdvanceModal (Classical->Medieval & Medieval terminal), StatsV
           eligible: true,
           feeCoins: ERA_ADVANCE_FEE_DATA.CLASSICAL!.feeCoins,
           checks: [
-            { id: 'total_focus_minutes', current: 5400, required: 5100, met: true },
-            { id: 'fee_coins', current: 28000, required: 24500, met: true },
+            { id: 'total_focus_minutes', current: 4500, required: 4200, met: true },
+            { id: 'fee_coins', current: 20000, required: 18500, met: true },
           ],
         },
         onClose: () => {},
         onAdvanceEra: async () => {},
       })
     );
-    assert.ok(classicalChecklistHtml.includes('5100') || classicalChecklistHtml.includes('5,100'));
+    assert.ok(classicalChecklistHtml.includes('4200') || classicalChecklistHtml.includes('4,200'));
     assert.ok(
-      classicalChecklistHtml.includes('24.5K') ||
-        classicalChecklistHtml.includes('24,500') ||
-        classicalChecklistHtml.includes('24500')
+      classicalChecklistHtml.includes('18.5K') ||
+        classicalChecklistHtml.includes('18,500') ||
+        classicalChecklistHtml.includes('18500')
     );
     assertNoRawI18nKeys(classicalChecklistHtml, `EraAdvanceModal(Classical->Medieval:${locale})`);
 

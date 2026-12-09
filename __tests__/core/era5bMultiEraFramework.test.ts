@@ -137,7 +137,7 @@ test('ERA-5b Chặng 1: Canonical 11-Era order, band widths [5,5,5,7,8,9,11,12,1
     'MEDIEVAL',
     'RENAISSANCE',
     'INDUSTRIAL',
-    'EARLY_MODERN',
+    'ELECTRIC',
     'MODERN',
     'FUTURISTIC',
     'INTERPLANETARY',
@@ -183,7 +183,7 @@ test('ERA-5b Chặng 1: Data-driven CoinBonus caps, O4 caps, and Era Advance fee
     MEDIEVAL: 6.25,
     RENAISSANCE: 8.0,
     INDUSTRIAL: 10.0,
-    EARLY_MODERN: 12.5,
+    ELECTRIC: 12.5,
     MODERN: 15.5,
     FUTURISTIC: 19.0,
     INTERPLANETARY: 23.0,
@@ -193,30 +193,30 @@ test('ERA-5b Chặng 1: Data-driven CoinBonus caps, O4 caps, and Era Advance fee
     assert.ok(ERA_O4_LANE_CAPS[era], `Missing ERA_O4_LANE_CAPS for ${era}`);
   }
 
-  // Fee data for Era 4-6 transitions is registered in data table
+  // Fee data for Era 4-10 transitions is registered in data table (PACE-2b)
   assert.deepStrictEqual(ERA_ADVANCE_FEE_DATA.IRON_AGE, {
     fromEra: 'IRON_AGE',
     nextEra: 'CLASSICAL',
-    feeCoins: 12100,
-    minTotalFocusMinutes: 2820,
+    feeCoins: 10400,
+    minTotalFocusMinutes: 2340,
   });
   assert.deepStrictEqual(ERA_ADVANCE_FEE_DATA.CLASSICAL, {
     fromEra: 'CLASSICAL',
     nextEra: 'MEDIEVAL',
-    feeCoins: 24500,
-    minTotalFocusMinutes: 5100,
+    feeCoins: 18500,
+    minTotalFocusMinutes: 4200,
   });
   assert.deepStrictEqual(ERA_ADVANCE_FEE_DATA.MEDIEVAL, {
     fromEra: 'MEDIEVAL',
     nextEra: 'RENAISSANCE',
-    feeCoins: 37500,
-    minTotalFocusMinutes: 8280,
+    feeCoins: 30500,
+    minTotalFocusMinutes: 6780,
   });
   assert.deepStrictEqual(ERA_ADVANCE_FEE_DATA.RENAISSANCE, {
     fromEra: 'RENAISSANCE',
     nextEra: 'INDUSTRIAL',
-    feeCoins: 55000,
-    minTotalFocusMinutes: 12480,
+    feeCoins: 48500,
+    minTotalFocusMinutes: 10200,
   });
 
   // Classical -> Medieval is now enabled; advancing from Medieval to unimplemented Renaissance remains blocked

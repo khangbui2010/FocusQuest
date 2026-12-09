@@ -7,9 +7,9 @@
         "fromEra": "STONE_AGE",
         "nextEra": "BRONZE_AGE",
         "minPlayerLevel": 1,
-        "minTotalFocusMinutes": 480,
+        "minTotalFocusMinutes": 420,
         "minLandExpansions": 0,
-        "feeCoins": 2200,
+        "feeCoins": 1550,
         "buildingRequirements": [],
         "villagerRequirements": []
       }
@@ -21,9 +21,9 @@
         "fromEra": "BRONZE_AGE",
         "nextEra": "IRON_AGE",
         "minPlayerLevel": 1,
-        "minTotalFocusMinutes": 1380,
+        "minTotalFocusMinutes": 1140,
         "minLandExpansions": 0,
-        "feeCoins": 5500,
+        "feeCoins": 4700,
         "buildingRequirements": [],
         "villagerRequirements": []
       }

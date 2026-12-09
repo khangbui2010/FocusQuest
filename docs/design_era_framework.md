@@ -23,7 +23,7 @@ Bảng canonical **11 Era** mới:
 | 5 | `MEDIEVAL` | Thời Trung Cổ | Medieval Era | **`8`** | **`30`** | **`+625%`** | Đã có trong enum (`#4→#5`). Khớp hoàn toàn phong cách **Tiny Town** (khung gỗ, thành quách, cối xay gió). |
 | 6 | **`RENAISSANCE`** *(Mới)* | **Thời Phục Hưng** | **Renaissance Era** | **`9`** | **`39`** | **`+800%`** | Chèn giữa `MEDIEVAL` và `INDUSTRIAL`. Mái vòm đồng/ngói đỏ, nhà in, đài thiên văn. |
 | 7 | **`INDUSTRIAL`** *(Mới)* | **Thời Công Nghiệp** | **Industrial Era** | **`11`** | **`50`** | **`+1000%`** | Khung mở rộng: gạch đỏ, hơi nước, đường sắt, đồng hồ cơ. |
-| 8 | `EARLY_MODERN` | Thời Cận Đại (Điện khí) | Early Modern / Electric | **`12`** | **`62`** | **`+1250%`** | Làm rõ nghĩa `EARLY_MODERN` trong game = Cận đại đầu thế kỷ XX / Điện khí hóa & Art Deco. |
+| 8 | **`ELECTRIC`** *(đổi từ `EARLY_MODERN`)* | Thời Điện khí | Electric Era | **`12`** | **`62`** | **`+1250%`** | Điện khí hóa & Art Deco (PACE-2b đổi tên từ `EARLY_MODERN`). |
 | 9 | `MODERN` | Thời Hiện Đại | Modern Era | **`14`** | **`76`** | **`+1550%`** | Khung mở rộng: kính-thép, bán dẫn, năng lượng sạch. |
 | 10 | `FUTURISTIC` | Thời Tương Lai | Futuristic Era | **`16`** | **`92`** | **`+1900%`** | Khung mở rộng (sci-fi): tháp quang tử, sinh cảnh vòm, phản ứng hợp hạch. |
 | 11 | `INTERPLANETARY` | Thời Liên Hành Tinh | Interplanetary Era | **`18`** | **`110`** | **`+2300%`** | Khung mở rộng (sci-fi): bến không gian quỹ đạo, nhà kính địa khai hóa (`> 100` cấp: **ĐẠT `110`**). |

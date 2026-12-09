@@ -3,7 +3,11 @@ import { FocusProfile } from './profiles.ts';
 import { PlayerEconomy } from './economy.ts';
 import { DailyStatRecord, UserSettings } from './storageSchema.ts';
 import { GridCoordinate } from '../core/civilization/types.ts';
-import { BuildingInstance, CivilizationEra } from '../core/civilization/buildingTypes.ts';
+import {
+  BuildingInstance,
+  CivilizationEra,
+  InventoryItemStack,
+} from '../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../core/civilization/civilizationState.ts';
 import { EraAdvanceCheckItem } from '../core/civilization/eraRules.ts';
 import { SupportedLocale } from '../i18n/types.ts';
@@ -42,6 +46,8 @@ export type MessageAction =
   | 'RESET_SESSION'
   | 'GET_CIVILIZATION_STATE'
   | 'PLACE_BUILDING'
+  | 'PURCHASE_BUILDINGS'
+  | 'CONFIRM_PLACEMENTS'
   | 'REMOVE_BUILDING'
   | 'UPGRADE_BUILDING'
   | 'UPGRADE_BUILDING_TO_LEVEL'
@@ -58,7 +64,6 @@ export type MessageAction =
   | 'SET_LANGUAGE'
   | 'SET_CHIME_ENABLED'
   | 'SET_MUSIC_PLAYER_EXPANDED'
-  | 'SET_SKY_MODE'
   | 'MUSIC_GET_STATE'
   | 'MUSIC_PLAY'
   | 'MUSIC_PAUSE'
@@ -110,6 +115,24 @@ export interface PlaceBuildingPayload {
   position: GridCoordinate;
 }
 
+export interface PurchaseBuildingsPayload {
+  definitionId: string;
+  quantity: number;
+  expectedEra: CivilizationEra;
+  clientTxId: string;
+}
+
+export interface ConfirmPlacementItem {
+  definitionId: string;
+  position: GridCoordinate;
+}
+
+export interface ConfirmPlacementsPayload {
+  placements: readonly ConfirmPlacementItem[];
+  expectedEra: CivilizationEra;
+  clientTxId: string;
+}
+
 export interface RemoveBuildingPayload {
   buildingInstanceId: string;
 }
@@ -158,10 +181,6 @@ export interface SetMusicPlayerExpandedPayload {
   expanded: boolean;
 }
 
-export interface SetSkyModePayload {
-  skyMode: 'clock' | 'always_day';
-}
-
 export interface MusicPlayPayload {
   trackId?: string;
 }
@@ -193,6 +212,22 @@ export interface PlaceBuildingResponseData {
   civilizationState: CivilizationState;
   economy: PlayerEconomy;
   job?: ConstructionJob;
+}
+
+export interface PurchaseBuildingsResponseData {
+  civilizationState: CivilizationState;
+  economy: PlayerEconomy;
+  purchasedCount: number;
+  totalCoinsSpent: number;
+  item: InventoryItemStack;
+}
+
+export interface ConfirmPlacementsResponseData {
+  civilizationState: CivilizationState;
+  placedBuildings: readonly BuildingInstance[];
+  createdJobs: readonly ConstructionJob[];
+  overwrittenPathCount?: number;
+  returnedPathCount?: number;
 }
 
 export interface RemoveBuildingResponseData {
@@ -260,6 +295,8 @@ export interface EraAdvanceStatusResponseData {
   eligible: boolean;
   feeCoins: number;
   checks: readonly EraAdvanceCheckItem[];
+  inventoryRefundCoins?: number;
+  refundedItemCount?: number;
 }
 
 export interface AdvanceEraResponseData {
@@ -268,6 +305,8 @@ export interface AdvanceEraResponseData {
   civilizationState: CivilizationState;
   economy: PlayerEconomy;
   cost: number;
+  inventoryRefundCoins?: number;
+  refundedItemCount?: number;
 }
 
 export interface GetQuestStateResponseData {
@@ -306,6 +345,8 @@ export type ExtensionMessage =
   | { action: 'RESET_SESSION' }
   | { action: 'GET_CIVILIZATION_STATE' }
   | { action: 'PLACE_BUILDING'; payload: PlaceBuildingPayload }
+  | { action: 'PURCHASE_BUILDINGS'; payload: PurchaseBuildingsPayload }
+  | { action: 'CONFIRM_PLACEMENTS'; payload: ConfirmPlacementsPayload }
   | { action: 'REMOVE_BUILDING'; payload: RemoveBuildingPayload }
   | { action: 'UPGRADE_BUILDING'; payload: UpgradeBuildingPayload }
   | { action: 'UPGRADE_BUILDING_TO_LEVEL'; payload: UpgradeBuildingToLevelPayload }
@@ -322,7 +363,6 @@ export type ExtensionMessage =
   | { action: 'SET_LANGUAGE'; payload: SetLanguagePayload }
   | { action: 'SET_CHIME_ENABLED'; payload: SetChimeEnabledPayload }
   | { action: 'SET_MUSIC_PLAYER_EXPANDED'; payload: SetMusicPlayerExpandedPayload }
-  | { action: 'SET_SKY_MODE'; payload: SetSkyModePayload }
   | { action: 'MUSIC_GET_STATE' }
   | { action: 'MUSIC_PLAY'; payload?: MusicPlayPayload }
   | { action: 'MUSIC_PAUSE' }

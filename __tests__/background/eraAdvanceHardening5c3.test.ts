@@ -38,7 +38,7 @@ import {
   seedMockCivilizationForTest,
 } from '../../src/ui/services/extensionClient.ts';
 
-function buildEligibleStoneFixture(coins = 2200) {
+function buildEligibleStoneFixture(coins = 1550) {
   const baseCiv = {
     ...createInitialCivilizationState(),
     founderRole: 'crafter' as const,
@@ -113,7 +113,7 @@ test('5C-3 B1: ERA_ADVANCE_ENABLED defaults to false and production vite config 
 test('5C-3 B2: Flag matrix verifies coordinator & simulator behavior under both false and true', async () => {
   await withEraFlagMatrix(async ({ flag, createCoordinator }) => {
     const adapter = new MemoryStorageAdapter();
-    const fixture = buildEligibleStoneFixture(2350);
+    const fixture = buildEligibleStoneFixture(1700);
     await adapter.setMultiple({
       [STORAGE_KEYS.CIVILIZATION]: fixture.civ,
       [STORAGE_KEYS.ECONOMY]: fixture.economy,
@@ -156,9 +156,9 @@ test('5C-3 B2: Flag matrix verifies coordinator & simulator behavior under both 
 test('5C-3 B3: Concurrent advanceEra + placeBuilding are serialized via StorageMutex without double-spending Coins', async () => {
   const adapter = new MemoryStorageAdapter();
   const { storage, civCoordinator } = createHarness(adapter, { allowEraAdvance: true });
-  // Give 2201.5 Coins: advancing costs 2200 -> leaves 1.5 Coins, which is < 2 (line_hearth).
-  // Or if line_hearth places first (costs 2) -> leaves 2199.5 < 2200 -> advanceEra must reject!
-  const fixture = buildEligibleStoneFixture(2201.5);
+  // Give 1551.5 Coins: advancing costs 1550 -> leaves 1.5 Coins, which is < 2 (line_hearth).
+  // Or if line_hearth places first (costs 2) -> leaves 1549.5 < 1550 -> advanceEra must reject!
+  const fixture = buildEligibleStoneFixture(1551.5);
   await adapter.setMultiple({
     [STORAGE_KEYS.CIVILIZATION]: fixture.civ,
     [STORAGE_KEYS.ECONOMY]: fixture.economy,
@@ -204,7 +204,7 @@ test('5C-3 B3: Concurrent advanceEra + placeBuilding are serialized via StorageM
     assert.equal(finalEconomy.focusCoins, 1.5);
   } else {
     assert.equal(finalCiv?.era, 'STONE_AGE');
-    assert.equal(finalEconomy.focusCoins, 2199.5);
+    assert.equal(finalEconomy.focusCoins, 1549.5);
   }
 });
 

@@ -145,7 +145,7 @@ export const v10_unifiedVillagersSchema: Migration = {
       ).jobs;
 
       const candidate: CivilizationState = {
-        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        schemaVersion: 5,
         era: preV10Sanitized.era,
         grid: preV10Sanitized.grid,
         buildings: preV10Sanitized.buildings,
@@ -165,15 +165,21 @@ export const v10_unifiedVillagersSchema: Migration = {
             : nowMs,
       };
 
-      nextCiv = sanitizeCivilizationState(candidate) ?? createInitialCivilizationState();
+      nextCiv = sanitizeCivilizationState(candidate) ?? {
+        ...createInitialCivilizationState(),
+        schemaVersion: 5,
+      };
     } else if (alreadyV10Sanitized) {
       nextCiv = {
         ...alreadyV10Sanitized,
-        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        schemaVersion: 5,
         recruitedHistory: normalizeRecruitedHistory(alreadyV10Sanitized.recruitedHistory),
       };
     } else {
-      nextCiv = createInitialCivilizationState();
+      nextCiv = {
+        ...createInitialCivilizationState(),
+        schemaVersion: 5,
+      };
     }
 
     const totalXP =

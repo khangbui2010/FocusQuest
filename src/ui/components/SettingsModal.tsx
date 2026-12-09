@@ -1,16 +1,11 @@
 import React from 'react';
-import { X, Sun, Moon, Bell, BellOff, Globe, SlidersHorizontal } from 'lucide-react';
-import { SkyMode, SkyState } from '../../core/visuals/dayNightCycle.ts';
+import { X, Bell, BellOff, Globe, SlidersHorizontal } from 'lucide-react';
 import { SupportedLocale } from '../../i18n/types.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
-import { getSkyPhaseLabel } from '../utils/skyI18n.ts';
 
 export interface SettingsModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
-  readonly skyMode: SkyMode;
-  readonly onChangeSkyMode: (mode: SkyMode) => void | Promise<void>;
-  readonly skyState: SkyState;
   readonly chimeEnabled: boolean;
   readonly onToggleChime: (enabled: boolean) => void | Promise<void>;
   readonly onChangeLanguage?: (locale: SupportedLocale) => void | Promise<void>;
@@ -19,9 +14,6 @@ export interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
-  skyMode,
-  onChangeSkyMode,
-  skyState,
   chimeEnabled,
   onToggleChime,
   onChangeLanguage,
@@ -39,8 +31,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       void setLocale(nextLocale);
     }
   };
-
-  const phaseLabel = getSkyPhaseLabel(skyState.phase, t);
 
   return (
     <div
@@ -74,73 +64,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Body */}
         <div className="p-4 space-y-4 overflow-y-auto text-xs">
-          {/* Sky & Lighting */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                {skyMode === 'always_day' ? (
-                  <Sun className="w-3.5 h-3.5 text-amber-500" />
-                ) : (
-                  <Moon className="w-3.5 h-3.5 text-indigo-500" />
-                )}
-                <span>{t('settings.modal.skyHeading')}</span>
-              </span>
-              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                {t('settings.modal.skyCycleHint', {
-                  phase: skyMode === 'always_day' ? t('sky.mode.alwaysDayShort') : phaseLabel,
-                })}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                data-testid="settings-sky-clock-btn"
-                aria-pressed={skyMode === 'clock'}
-                onClick={() => void onChangeSkyMode('clock')}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  skyMode === 'clock'
-                    ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/50 text-indigo-950 dark:text-indigo-100 shadow-xs'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 font-bold text-[11px]">
-                  <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                  <span>{t('sky.mode.clock')}</span>
-                </div>
-                <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                  {t('sky.mode.clockDesc')}
-                </p>
-              </button>
-
-              <button
-                type="button"
-                data-testid="settings-sky-always-day-btn"
-                aria-pressed={skyMode === 'always_day'}
-                onClick={() => void onChangeSkyMode('always_day')}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  skyMode === 'always_day'
-                    ? 'border-amber-500 bg-amber-50/90 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 shadow-xs'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 font-bold text-[11px]">
-                  <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>{t('sky.mode.alwaysDay')}</span>
-                </div>
-                <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
-                  {t('sky.mode.alwaysDayDesc')}
-                </p>
-              </button>
-            </div>
-
-            <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-              {t('settings.modal.visualNote')}
-            </p>
-          </section>
-
           {/* Session Chime */}
-          <section className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <section className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                 {chimeEnabled ? (

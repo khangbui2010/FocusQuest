@@ -44,10 +44,9 @@ import { SupportedLocale, TranslationKey } from './i18n/types.ts';
 import { resolveLocale, translate } from './i18n/translator.ts';
 import { AwardIconSpec } from './types/awards.ts';
 import { AppError, ErrorCode } from './types/errors.ts';
-import { SkyMode, SkyState, resolveSkyState } from './core/visuals/dayNightCycle.ts';
+import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from './core/visuals/dayNightCycle.ts';
 import { useSkyClock } from './ui/hooks/useSkyClock.ts';
 import { SettingsModal } from './ui/components/SettingsModal.tsx';
-import { Sun, Moon } from 'lucide-react';
 
 interface AwardUnlockToastData {
   readonly key: string;
@@ -128,8 +127,6 @@ interface PopupShellProps {
   isSettingsOpen?: boolean;
   setIsSettingsOpen?: React.Dispatch<React.SetStateAction<boolean>>;
   skyState?: SkyState;
-  skyMode?: SkyMode;
-  onSetSkyMode?: (mode: SkyMode) => Promise<void>;
   isProfileSheetOpen: boolean;
   setIsProfileSheetOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isMusicExpanded: boolean;
@@ -204,9 +201,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   setIsHelpOpen,
   isSettingsOpen = false,
   setIsSettingsOpen,
-  skyState = resolveSkyState(0, 'always_day'),
-  skyMode = 'clock',
-  onSetSkyMode,
+  skyState = resolveSkyState(DEFAULT_SKY_CLOCK_MS),
   isProfileSheetOpen,
   setIsProfileSheetOpen,
   isMusicExpanded,
@@ -325,33 +320,6 @@ export const PopupShell: React.FC<PopupShellProps> = ({
               <h1 className="text-xs font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 {t('home.title')}
               </h1>
-              <button
-                type="button"
-                data-testid="sky-mode-toggle-btn"
-                aria-pressed={skyMode === 'always_day'}
-                aria-label={
-                  skyMode === 'always_day'
-                    ? t('sky.mode.toggleToClockAria')
-                    : t('sky.mode.toggleToDayAria')
-                }
-                onClick={() =>
-                  void onSetSkyMode?.(skyMode === 'always_day' ? 'clock' : 'always_day')
-                }
-                className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
-                  skyMode === 'always_day'
-                    ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
-                }`}
-              >
-                {skyMode === 'always_day' ? (
-                  <Sun className="w-3 h-3 text-amber-500 shrink-0" />
-                ) : (
-                  <Moon className="w-3 h-3 text-indigo-500 dark:text-indigo-300 shrink-0" />
-                )}
-                <span>
-                  {skyMode === 'always_day' ? t('sky.mode.toggleDayBtn') : t('sky.mode.toggleClockBtn')}
-                </span>
-              </button>
             </div>
             <CivilizationScreen
               lifetimeFocusMinutes={lifetimeFocusMinutes}
@@ -465,9 +433,6 @@ export const PopupShell: React.FC<PopupShellProps> = ({
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen?.(false)}
-        skyMode={skyMode}
-        onChangeSkyMode={(mode) => onSetSkyMode?.(mode)}
-        skyState={skyState}
         chimeEnabled={settings?.chimeEnabled !== false}
         onToggleChime={handleToggleChime}
         onChangeLanguage={onToggleLanguage}
@@ -521,7 +486,7 @@ export const App: React.FC<AppProps> = ({
   const knownUnlockedTierKeysRef = useRef<Set<string>>(new Set());
   const awardToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
-  const { skyState, skyMode } = useSkyClock({ skyMode: settings?.skyMode });
+  const { skyState } = useSkyClock({ session });
   const [musicState, setMusicState] = useState<MusicPlayerState>(DEFAULT_MUSIC_STATE);
   const [musicCatalog, setMusicCatalog] = useState<readonly MusicTrack[]>([]);
   const [locationHash, setLocationHash] = useState<string>(() =>
@@ -948,22 +913,6 @@ export const App: React.FC<AppProps> = ({
     await refreshState();
   };
 
-  const handleSetSkyMode = async (nextSkyMode: SkyMode) => {
-    setSettings((prev) =>
-      prev
-        ? { ...prev, skyMode: nextSkyMode }
-        : { soundEnabled: false, notificationsEnabled: true, skyMode: nextSkyMode }
-    );
-    const res = await sendExtensionMessage<UserSettings>({
-      action: 'SET_SKY_MODE',
-      payload: { skyMode: nextSkyMode },
-    });
-    if (res.success && res.data) {
-      setSettings(res.data);
-    }
-    await refreshState();
-  };
-
   const handleToggleMusicExpanded = async (expanded: boolean) => {
     setIsMusicExpanded(expanded);
     setSettings((prev) =>
@@ -1152,8 +1101,6 @@ export const App: React.FC<AppProps> = ({
       isSettingsOpen={isSettingsOpen}
       setIsSettingsOpen={setIsSettingsOpen}
       skyState={skyState}
-      skyMode={skyMode}
-      onSetSkyMode={handleSetSkyMode}
       isProfileSheetOpen={isProfileSheetOpen}
       setIsProfileSheetOpen={setIsProfileSheetOpen}
       isMusicExpanded={isMusicExpanded}

@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **74 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **76 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 74 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 76 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -83,16 +83,18 @@
 | 72 | *(xoay vòng từ `docs/reports/`)* | `report_era5b.md` | Milestone ERA-5b (`2026-12-07`) | Refactor đa Era 11 Era, gộp `villagers[]`, schema `v10` (`890` tests) |
 | 73 | *(xoay vòng từ `docs/reports/`)* | `report_era5c1.md` | Milestone P7.3 / ERA-5c-1 (`2026-12-07`) | Era 4 Classical + cân lại `line_hearth` `6C / ×1.20` (`900` tests) |
 | 74 | *(xoay vòng từ `docs/reports/`)* | `report_p8_1_vis1.md` | Milestone P8.1 / VIS-1 (`2026-12-07`) | Chu kỳ Ngày Đêm 24p (`fq_sky_clock`) & nguồn sáng công trình (`915` tests) |
+| 75 | *(xoay vòng từ `docs/reports/`)* | `report_era5c2.md` | Milestone P7.4 / ERA-5c-2 (`2026-12-07`) | Nội dung Era 5 `MEDIEVAL` (`line_windmill`, `line_keep`, `925` tests) |
+| 76 | *(xoay vòng từ `docs/reports/`)* | `report_era5d.md` | Milestone P7.5 / ERA-5d (`2026-12-07`) | Nâng nhiều cấp `+N` & gợi ý Casual (`933` tests) |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của P6.10):**
-  1. [`docs/reports/report_era5c2.md`](../reports/report_era5c2.md) (`P7.4 / ERA-5c-2`, `925` tests)
-  2. [`docs/reports/report_era5d.md`](../reports/report_era5d.md) (`P7.5 / ERA-5d`, `933` tests)
-  3. [`docs/reports/report_p8_2a_art1.md`](../reports/report_p8_2a_art1.md) (`P8.2a / ART-1`, `934` tests)
-  4. [`docs/reports/report_p8_2b_art2.md`](../reports/report_p8_2b_art2.md) (`P8.2b / ART-2`, `938` tests)
-  5. [`docs/reports/report_p8_2c_art3.md`](../reports/report_p8_2c_art3.md) (`P8.2c / ART-3`, `941` tests)
-  6. [`docs/reports/report_design_shop_p77.md`](../reports/report_design_shop_p77.md) (`P7.7 / DESIGN-SHOP`, `941` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P7.8b / BUILD-BAR`):**
+  1. [`docs/reports/report_p8_2a_art1.md`](../reports/report_p8_2a_art1.md) (`P8.2a / ART-1`, `934` tests)
+  2. [`docs/reports/report_p8_2b_art2.md`](../reports/report_p8_2b_art2.md) (`P8.2b / ART-2`, `938` tests)
+  3. [`docs/reports/report_p8_2c_art3.md`](../reports/report_p8_2c_art3.md) (`P8.2c / ART-3`, `941` tests)
+  4. [`docs/reports/report_design_shop_p77.md`](../reports/report_design_shop_p77.md) (`P7.7 / DESIGN-SHOP`, `941` tests)
+  5. [`docs/reports/report_pacing_p610.md`](../reports/report_pacing_p610.md) (`P6.10 / PACE-2a`, `941` tests)
+  6. [`docs/reports/report_p611_p78a_p81b_focus_preset.md`](../reports/report_p611_p78a_p81b_focus_preset.md) (`P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1`, `955` tests)

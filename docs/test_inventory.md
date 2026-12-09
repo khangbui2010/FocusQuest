@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P7.5 — NÂNG NHIỀU CẤP +N & GỢI Ý HIỆU QUẢ THU NHẬP)
+# TEST INVENTORY — FOCUS QUEST (P7.8b / BUILD-BAR)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`158`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại (`P7.5`):** **`158`** tệp | **`929`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`933`** ca kiểm thử thực thi (`933 PASS / 0 FAIL`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`165`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`165`** tệp | **`957`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`961`** ca kiểm thử thực thi (`961 PASS / 0 FAIL`).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `37` | `250` | `254` | `+4` | `254 / 254 PASS` |
-| `__tests__/core/` | `50` | `341` | `341` | `0` | `341 / 341 PASS` |
-| `__tests__/storage/` | `15` | `46` | `46` | `0` | `46 / 46 PASS` |
-| `__tests__/integration/` | `2` | `6` | `6` | `0` | `6 / 6 PASS` |
-| `__tests__/ui/` | `54` | `286` | `286` | `0` | `286 / 286 PASS` |
-| **Tổng toàn repo** | **`158`** | **`929`** | **`933`** | **`+4`** | **`933 / 933 PASS`** |
+| `__tests__/background/` | `38` | `254` | `258` | `+4` | `258 / 258 PASS` |
+| `__tests__/core/` | `51` | `349` | `349` | `0` | `349 / 349 PASS` |
+| `__tests__/storage/` | `16` | `49` | `49` | `0` | `49 / 49 PASS` |
+| `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
+| `__tests__/ui/` | `57` | `298` | `298` | `0` | `298 / 298 PASS` |
+| **Tổng toàn repo** | **`165`** | **`957`** | **`961`** | **`+4`** | **`961 / 961 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -22,7 +22,7 @@
 
 ---
 
-## 2. Đối Soát Lịch Sử Giữa Các Milestone (`5G → 5C-2b → 5C-2a → 5C-2c-1 → 5C-2c-1b → 5C-2c-1c → 5C-2c-2 → 5C-2c-3 → 5C-3`)
+## 2. Đối Soát Lịch Sử Giữa Các Milestone (`5G → 5C-2b → 5C-2a → ... → P6.11/P7.8a/P8.1b/FOCUS-PRESET-1`)
 
 | Milestone | Số tệp | Tĩnh (`^\s*test\(`) | Thực tế (`node:test`) | Báo cáo cũ đã ghi | Giải thích |
 |---|---:|---:|---:|---:|---|
@@ -43,7 +43,10 @@
 | **ERA-5c-1** | `149` | `896` | `900` | `900` | Thêm `classicalEra5c1` (`5`), `classicalEra5c1Ui` (`5`) → `896` tĩnh / `900` runtime |
 | **P8.1** | `153` | `911` | `915` | `915` | Thêm `dayNightCycle` (`5`), `buildingLights` (`2`), `skyClockTracker` (`4`), `dayNightUi` (`4`) → `911` tĩnh / `915` runtime |
 | **P7.4 (ERA-5c-2)** | `155` | `921` | `925` | `925` | Thêm `medievalEra5c2` (`5`), `medievalEra5c2Ui` (`5`) → `921` tĩnh / `925` runtime |
-| **P7.5 (Hiện tại)** | **`158`** | **`929`** | **`933`** | **`933`** | Thêm `upgradeBuildingToLevel` (`2`), `multiLevelUpgrade` (`3`), `multiLevelUpgradeUi` (`3`) → `929` tĩnh / `933` runtime |
+| **P7.5 (ERA-5d)** | `158` | `929` | `933` | `933` | Thêm `upgradeBuildingToLevel` (`2`), `multiLevelUpgrade` (`3`), `multiLevelUpgradeUi` (`3`) → `929` tĩnh / `933` runtime |
+| **P8.2a–c (ART-1..3)** | `161` | `937` | `941` | `941` | Thêm `spriteExport` (`1`), `spriteBatch1Art2` (`4`), `constructionGenerator` (`3`) → `937` tĩnh / `941` runtime |
+| **P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1** | `164` | `951` | `955` | `955` | Thêm `pace2bEraPacing` (`4`), `shopInventoryAndConfirm` (`4`), `v11Migration` (`3`); mở rộng `dayNightCycle` (`5→6`) & `skyClockTracker` (`4→7`); dọn `-1` test `DurationPresetChips` tại `startFocusView` (`6→5`) → `951` tĩnh / `955` runtime |
+| **P7.8b (`BUILD-BAR`, Hiện tại)** | **`165`** | **`957`** | **`961`** | **`961`** | Thêm `__tests__/ui/horizontalBuildBar.test.ts` (`+6` ca: draft helpers, persistence/reconciliation, smart pan lock, keyboard controller, atomic `CONFIRM_PLACEMENTS`, UI SSR) & cập nhật khẳng định bỏ `shop-place-now-*` tại `shopInventoryAndConfirm.test.ts` → `957` tĩnh / `961` runtime |
 
 ---
 

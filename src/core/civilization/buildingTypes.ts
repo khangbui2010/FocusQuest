@@ -16,7 +16,7 @@ export type CivilizationEra =
   | 'MEDIEVAL'
   | 'RENAISSANCE'
   | 'INDUSTRIAL'
-  | 'EARLY_MODERN'
+  | 'ELECTRIC'
   | 'MODERN'
   | 'FUTURISTIC'
   | 'INTERPLANETARY';
@@ -30,11 +30,16 @@ export const CIVILIZATION_ERAS: readonly CivilizationEra[] = [
   'MEDIEVAL',
   'RENAISSANCE',
   'INDUSTRIAL',
-  'EARLY_MODERN',
+  'ELECTRIC',
   'MODERN',
   'FUTURISTIC',
   'INTERPLANETARY',
 ] as const;
+
+/** Defensive normalizer mapping legacy 'EARLY_MODERN' Era 8 key to 'ELECTRIC' */
+export function normalizeLegacyEra(era: unknown): unknown {
+  return era === 'EARLY_MODERN' ? 'ELECTRIC' : era;
+}
 
 /** Return 0-indexed ranking of an era (-1 if unknown) */
 export function getEraIndex(era: CivilizationEra | unknown): number {
@@ -235,5 +240,47 @@ export interface BuildingInstance {
   readonly position: GridCoordinate;
   readonly level: number;
   readonly placedAt: number;
+  readonly totalCoinsSpent?: number;
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
+
+/** Reserved Inventory / Build Bar key for 1x1 Road/Path tiles */
+export const PATH_ITEM_ID = 'path' as const;
+
+export interface InventoryItemStack {
+  readonly definitionId: UnifiedLineId | typeof PATH_ITEM_ID | string;
+  readonly purchasedEra: CivilizationEra;
+  readonly startLevel: number;
+  /** Exact per-unit paid Coins (array length === stack quantity). */
+  readonly paidUnitCoins: readonly number[];
+  readonly lastPurchasedAt: number;
+}
+
+export interface PathTileRecord {
+  readonly x: number;
+  readonly y: number;
+  readonly placedAt?: number;
+  readonly paidCoins?: number;
+}
+
+export interface DraftBuildingGhost {
+  readonly ghostId: string;
+  readonly definitionId: string;
+  readonly position: GridCoordinate;
+  readonly createdAt: number;
+}
+
+export interface BuildDraftState {
+  readonly schemaVersion: 1;
+  readonly era: CivilizationEra;
+  readonly selectedItemKey: string | null;
+  readonly ghosts: readonly DraftBuildingGhost[];
+  readonly draftPaths?: readonly GridCoordinate[];
+  readonly updatedAt: number;
+}
+
+export interface PurchaseItemSpec {
+  readonly definitionId: string;
+  readonly position: GridCoordinate;
+}
+

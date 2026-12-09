@@ -6,7 +6,10 @@
  * with distinct non-duplicated real villagers and construction/upgrade/clearing tools.
  */
 
-import { CivilizationState } from '../../core/civilization/civilizationState.ts';
+import {
+  CURRENT_CIVILIZATION_SCHEMA_VERSION,
+  CivilizationState,
+} from '../../core/civilization/civilizationState.ts';
 import { GridMap } from '../../core/civilization/gridMap.ts';
 import {
   ConstructionJob,
@@ -154,7 +157,7 @@ export function buildWorkSubSceneModels(
     const fallbackGrid = new GridMap().toSnapshot();
     const projected = projectJobs(
       {
-        schemaVersion: 5,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
         era: civState.era ?? 'STONE_AGE',
         grid: fallbackGrid,
         buildings,

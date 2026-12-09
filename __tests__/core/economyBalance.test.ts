@@ -819,15 +819,13 @@ test('EconomyBalance Suite 3: 5E-1 progression with Founder, FIFO construction c
     res60.daysToEligible < res60NoBuff.daysToEligible,
     `Expected villager buffs to speed up 5E-1 [60]: withBuffs=${res60.daysToEligible}d vs noBuffs=${res60NoBuff.daysToEligible}d`
   );
-  // Under ERA-3c feeCoins=2200, [45,45] crosses 2200C on Day 8 in both runs (noBuffs barely clears 2203C vs withBuffs 2352C -> +149C Coin surplus)
   assert.ok(
-    res45x2.daysToEligible <= res45x2NoBuff.daysToEligible &&
-      res45x2.finalCoins > res45x2NoBuff.finalCoins,
-    `Expected villager buffs to help 5E-1 [45,45]: withBuffs=${res45x2.daysToEligible}d/${Math.round(res45x2.finalCoins)}C vs noBuffs=${res45x2NoBuff.daysToEligible}d/${Math.round(res45x2NoBuff.finalCoins)}C`
+    res45x2.daysToEligible < res45x2NoBuff.daysToEligible,
+    `Expected villager buffs to speed up 5E-1 [45,45]: withBuffs=${res45x2.daysToEligible}d/${Math.round(res45x2.finalCoins)}C vs noBuffs=${res45x2NoBuff.daysToEligible}d/${Math.round(res45x2NoBuff.finalCoins)}C`
   );
 });
 
-test('EconomyBalance Suite 4: Unified Stone floor build+upgrade sum (407) + ERA-3c feeCoins (2200) & minTotalFocusMinutes (480)', () => {
+test('EconomyBalance Suite 4: Unified Stone floor build+upgrade sum (407) + PACE-2b feeCoins (1550) & minTotalFocusMinutes (420)', () => {
   const stoneFloorSet = [
     { definitionId: 'line_hearth', minCount: 1, minLevel: 1 },
     { definitionId: 'line_monument', minCount: 1, minLevel: 1 },
@@ -845,11 +843,11 @@ test('EconomyBalance Suite 4: Unified Stone floor build+upgrade sum (407) + ERA-
   }
 
   assert.strictEqual(floorBuildUpgradeSum, 407);
-  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 2200);
-  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, 480);
+  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 1550);
+  assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, 420);
   assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.buildingRequirements.length, 0);
   assert.strictEqual(STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.villagerRequirements.length, 0);
-  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 2607);
+  assert.strictEqual(floorBuildUpgradeSum + STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, 1957);
 });
 
 test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants', () => {
@@ -868,8 +866,8 @@ test('EconomyBalance Suite 5: 5E-1 Founder & Construction Crew gating invariants
     founderRole: 'crafter',
     landExpansions: 0,
     playerLevel: 1,
-    totalFocusMinutes: 480,
-    coins: 2200,
+    totalFocusMinutes: 420,
+    coins: 1550,
   });
   assert.strictEqual(eraEval.eligible, true);
   assert.strictEqual(eraEval.checks.length, 2);

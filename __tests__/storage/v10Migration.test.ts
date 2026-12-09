@@ -18,8 +18,8 @@ import { getVillagersForEra } from '../../src/core/civilization/villager.ts';
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('v10 Migration: Stone-only v9 save tags villagers era:STONE_AGE, drops legacy arrays, and normalizes recruitedHistory', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 10);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 5);
+  assert.equal(CURRENT_SCHEMA_VERSION, 11);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 6);
 
   const adapter = new MemoryStorageAdapter();
   const gm = new GridMap();
@@ -68,7 +68,7 @@ test('v10 Migration: Stone-only v9 save tags villagers era:STONE_AGE, drops lega
     },
   });
 
-  const res = await new MigrationRunner(adapter).runMigrations();
+  const res = await new MigrationRunner(adapter).runMigrations(10);
   assert.equal(res.previousVersion, 9);
   assert.equal(res.currentVersion, 10);
 
@@ -192,7 +192,7 @@ test('v10 Migration: Bronze & Iron v9 saves merge, preserve staggered grace, ded
   });
 
   const runner = new MigrationRunner(adapter);
-  const res = await runner.runMigrations();
+  const res = await runner.runMigrations(10);
   assert.equal(res.previousVersion, 9);
   assert.equal(res.currentVersion, 10);
 
@@ -223,7 +223,7 @@ test('v10 Migration: Bronze & Iron v9 saves merge, preserve staggered grace, ded
 
   // Idempotent on second run
   const before = JSON.stringify(await adapter.get(STORAGE_KEYS.CIVILIZATION));
-  const res2 = await runner.runMigrations();
+  const res2 = await runner.runMigrations(10);
   assert.equal(res2.previousVersion, 10);
   assert.equal(res2.currentVersion, 10);
   assert.equal(JSON.stringify(await adapter.get(STORAGE_KEYS.CIVILIZATION)), before);

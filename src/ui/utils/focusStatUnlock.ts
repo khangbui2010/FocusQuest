@@ -14,11 +14,8 @@ import {
 export const STREAK_ANALYSIS_STAT_ID = 'focus_metric_streak_analysis';
 export const ERA_PRODUCTIVITY_STAT_ID = 'focus_metric_era_productivity';
 export const BRONZE_HOUSING_FEATURE_ID = 'bronze_villager_housing';
-export const BRONZE_COUNCIL_PRESET_FEATURE_ID = 'focus_preset_bronze_council';
 export const IRON_HOUSING_FEATURE_ID = 'iron_villager_housing';
 export const IRON_MASTERY_STAT_ID = 'focus_metric_iron_mastery';
-export const IRON_DEEP_PRESET_FEATURE_ID = 'focus_preset_iron_deep';
-export const CLASSICAL_MARATHON_PRESET_FEATURE_ID = 'focus_preset_classical_marathon';
 export const CLASSICAL_CONSISTENCY_STAT_ID = 'focus_metric_classical_consistency';
 export const MEDIEVAL_ROI_STAT_ID = 'focus_metric_medieval_roi';
 

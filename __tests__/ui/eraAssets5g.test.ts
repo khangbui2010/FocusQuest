@@ -145,7 +145,7 @@ test('Milestone 5G Assets: all 10 Bronze Age building matrices and 4-stage const
 test('Milestone 5G Tool Skins: getEraToolSkinSpec resolves exact rows/cols across all Eras and renders pixelated EraToolTileIcon', () => {
   assert.equal(getEraToolSkinRow('STONE_AGE'), 0);
   assert.equal(getEraToolSkinRow('BRONZE_AGE'), 1);
-  for (const laterEra of ['IRON_AGE', 'MEDIEVAL', 'EARLY_MODERN', 'MODERN', 'FUTURISTIC', 'INTERPLANETARY'] as const) {
+  for (const laterEra of ['IRON_AGE', 'MEDIEVAL', 'ELECTRIC', 'MODERN', 'FUTURISTIC', 'INTERPLANETARY'] as const) {
     assert.equal(getEraToolSkinRow(laterEra), 2, `Expected row 2 for ${laterEra}`);
   }
   assert.equal(getEraToolSkinRow(undefined), 0);

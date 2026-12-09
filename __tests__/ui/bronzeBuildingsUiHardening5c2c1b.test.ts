@@ -13,7 +13,6 @@ import { BRONZE_AGE_BUILDING_DEFINITIONS } from '../../src/core/civilization/bui
 import { BuildingInstance } from '../../src/core/civilization/buildingTypes.ts';
 import { ConstructionJob } from '../../src/core/civilization/jobs.ts';
 import {
-  BRONZE_COUNCIL_PRESET_FEATURE_ID,
   ERA_PRODUCTIVITY_STAT_ID,
   hasFocusFeatureUnlock,
   hasFocusStatUnlock,
@@ -187,9 +186,9 @@ test('5C-2c-1b UI Under-Construction vs Completed Effect Gating: Wisdom Lv.6 & C
     },
   ];
 
-  // While UNDER_CONSTRUCTION -> both effects MUST remain locked
+  // While UNDER_CONSTRUCTION -> StatsView unlock MUST remain locked; presets stay removed
   assert.equal(hasFocusStatUnlock([scribeWip], ERA_PRODUCTIVITY_STAT_ID, activeJobs), false);
-  assert.equal(hasFocusFeatureUnlock([townHallWip], BRONZE_COUNCIL_PRESET_FEATURE_ID, activeJobs), false);
+  assert.equal(hasFocusFeatureUnlock([townHallWip], 'focus_preset_bronze_council', activeJobs), false);
 
   const statsLockedHtml = renderWithLocale(
     'en',
@@ -234,11 +233,12 @@ test('5C-2c-1b UI Under-Construction vs Completed Effect Gating: Wisdom Lv.6 & C
       },
     })
   );
+  assert.equal(timerLockedHtml.includes('data-testid="duration-preset-chips"'), false);
   assert.equal(timerLockedHtml.includes('data-testid="bronze-council-preset-chips"'), false);
 
-  // Upon completion (jobs: []) -> both effects unlock cleanly with exact Stats metrics (150m / 3 completed = 50m/session, 75% rate)
+  // Upon completion (jobs: []) -> StatsView unlocks cleanly (150m / 3 completed = 50m/session, 75% rate), presets stay removed
   assert.equal(hasFocusStatUnlock([scribeWip], ERA_PRODUCTIVITY_STAT_ID, []), true);
-  assert.equal(hasFocusFeatureUnlock([townHallWip], BRONZE_COUNCIL_PRESET_FEATURE_ID, []), true);
+  assert.equal(hasFocusFeatureUnlock([townHallWip], 'focus_preset_bronze_council', []), false);
 
   const statsUnlockedHtml = renderWithLocale(
     'en',
@@ -286,8 +286,7 @@ test('5C-2c-1b UI Under-Construction vs Completed Effect Gating: Wisdom Lv.6 & C
       },
     })
   );
-  assert.ok(timerUnlockedHtml.includes('data-testid="bronze-council-preset-chips"'));
-  assert.ok(timerUnlockedHtml.includes('75m'));
-  assert.ok(timerUnlockedHtml.includes('90m'));
-  assert.ok(timerUnlockedHtml.includes('120m'));
+  assert.equal(timerUnlockedHtml.includes('data-testid="duration-preset-chips"'), false);
+  assert.equal(timerUnlockedHtml.includes('data-testid="bronze-council-preset-chips"'), false);
+  assert.ok(timerUnlockedHtml.includes('data-testid="hours-display"'));
 });

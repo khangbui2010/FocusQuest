@@ -4,6 +4,8 @@ import {
   FullSessionStateResponse,
   StartSessionPayload,
   PlaceBuildingPayload,
+  PurchaseBuildingsPayload,
+  ConfirmPlacementsPayload,
   RemoveBuildingPayload,
   UpgradeBuildingPayload,
   UpgradeBuildingToLevelPayload,
@@ -13,6 +15,8 @@ import {
   SelectFounderPayload,
   AdvanceEraPayload,
   PlaceBuildingResponseData,
+  PurchaseBuildingsResponseData,
+  ConfirmPlacementsResponseData,
   RemoveBuildingResponseData,
   UpgradeBuildingResponseData,
   UpgradeBuildingToLevelResponseData,
@@ -77,7 +81,9 @@ import { MultiplierRules } from '../../core/reward/multiplierRules.ts';
 import {
   CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
+  calculateInventoryRefundCoins,
   createInitialCivilizationState,
+  getInventoryCountByDefinition,
   isValidEra,
 } from '../../core/civilization/civilizationState.ts';
 import { GridMap } from '../../core/civilization/gridMap.ts';
@@ -89,7 +95,7 @@ import {
   ERA_ADVANCE_ENABLED,
   MIN_CONSTRUCTION_DURATION_SECONDS,
 } from '../../core/civilization/constants.ts';
-import { isValidCoordinate } from '../../core/civilization/placementValidator.ts';
+import { getFootprintCoordinates, isValidCoordinate } from '../../core/civilization/placementValidator.ts';
 import { evaluateExpansion } from '../../core/civilization/landExpansion.ts';
 import {
   calculateGrossPlacementCost,
@@ -98,8 +104,23 @@ import {
 import {
   BuildingInstance,
   CIVILIZATION_ERAS,
+  InventoryItemStack,
+  PATH_ITEM_ID,
   isEraUnlocked,
 } from '../../core/civilization/buildingTypes.ts';
+import {
+  MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
+  MAX_PURCHASE_BATCH_SIZE,
+  addItemsToInventory,
+  countInventoryUnitsTotal,
+  getOwnershipLimitCheck,
+  hasProcessedClientTxId,
+  isValidClientTxId,
+  overwritePathsUnderCoords,
+  popUnitCostFromInventory,
+  recordClientTxId,
+} from '../../core/civilization/inventoryAndShop.ts';
+import { clearBuildDraft } from '../../core/civilization/buildDraft.ts';
 import {
   calculateBuildingDemolishRefund,
   canPlaceAnotherBuildingOfCategory,
@@ -545,6 +566,7 @@ function getMockEraAdvanceEvaluation(nowMs: number) {
   );
   const totalFocusMinutes = getMockCompletedLifetimeFocusMinutes(nowMs);
   const landExpansions = Math.max(0, mockCivilizationState.grid.chunks.length - INITIAL_CHUNK_COUNT);
+  const inventoryRefundCoins = calculateInventoryRefundCoins(mockCivilizationState.inventory);
   return evaluateEraAdvance({
     era: mockCivilizationState.era,
     buildings: mockCivilizationState.buildings,
@@ -556,6 +578,7 @@ function getMockEraAdvanceEvaluation(nowMs: number) {
     playerLevel,
     totalFocusMinutes,
     coins: mockState.economy.focusCoins,
+    inventoryRefundCoins,
   });
 }
 
@@ -2321,7 +2344,17 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         position: { x: position.x, y: position.y },
         level: placeSpec.startLevel,
         placedAt: now,
+        totalCoinsSpent: placeCost,
       };
+
+      const footprintCoords = getFootprintCoordinates(position, def.footprint);
+      const pathOverwrite = overwritePathsUnderCoords(
+        mockCivilizationState.paths,
+        footprintCoords,
+        mockCivilizationState.era,
+        mockCivilizationState.inventory,
+        now
+      );
 
       const existingJobs = mockCivilizationState.jobs ?? [];
       let nextJobs: readonly ConstructionJob[] = existingJobs;
@@ -2354,6 +2387,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         buildings: [...mockCivilizationState.buildings, newBuilding],
         villagers: mockCivilizationState.villagers ?? [],
         jobs: nextJobs,
+        paths: pathOverwrite.nextPaths,
+        inventory: pathOverwrite.nextInventory,
         founderRetired: Boolean(mockCivilizationState.founderRetired),
         lastUpdated: now,
       };
@@ -2372,6 +2407,492 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         success: true,
         data: resData as unknown as T,
       };
+    }
+
+    case 'PURCHASE_BUILDINGS': {
+      const payload = (message as { payload?: PurchaseBuildingsPayload }).payload;
+      if (!payload || typeof payload !== 'object') {
+        return {
+          success: false,
+          error: 'PURCHASE_BUILDINGS requires payload object.',
+          errorCode: 'CIV_INVALID_PURCHASE_PAYLOAD',
+        };
+      }
+      if (!isValidClientTxId(payload.clientTxId)) {
+        return {
+          success: false,
+          error: 'PURCHASE_BUILDINGS requires valid clientTxId.',
+          errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+        };
+      }
+      if (
+        typeof payload.definitionId !== 'string' ||
+        !payload.definitionId.trim() ||
+        payload.definitionId === PATH_ITEM_ID ||
+        typeof payload.quantity !== 'number' ||
+        !Number.isInteger(payload.quantity) ||
+        payload.quantity < 1 ||
+        payload.quantity > MAX_PURCHASE_BATCH_SIZE ||
+        !isValidEra(payload.expectedEra)
+      ) {
+        return {
+          success: false,
+          error: `PURCHASE_BUILDINGS requires valid definitionId, expectedEra, and quantity 1..${MAX_PURCHASE_BATCH_SIZE}.`,
+          errorCode: 'CIV_INVALID_PURCHASE_PAYLOAD',
+        };
+      }
+
+      const def = getBuildingDefinition(payload.definitionId);
+      if (!def) {
+        return {
+          success: false,
+          error: `Unknown building definition: "${payload.definitionId}"`,
+          errorCode: 'CIV_UNKNOWN_BUILDING_DEF',
+          errorParams: { buildingId: payload.definitionId },
+        };
+      }
+
+      const placeSpec = getEraMatchedPlaceJobSpec(def, mockCivilizationState.era);
+      if (hasProcessedClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId)) {
+        const existingStack =
+          mockCivilizationState.inventory?.find((s) => s.definitionId === def.id) ?? {
+            definitionId: def.id,
+            purchasedEra: mockCivilizationState.era,
+            startLevel: placeSpec.startLevel,
+            paidUnitCoins: [],
+            lastPurchasedAt: mockCivilizationState.lastUpdated,
+          };
+        const replayData: PurchaseBuildingsResponseData = {
+          civilizationState: mockCivilizationState,
+          economy: { ...mockState.economy },
+          purchasedCount: 0,
+          totalCoinsSpent: 0,
+          item: existingStack,
+        };
+        return { success: true, data: replayData as unknown as T };
+      }
+
+      if (mockCivilizationState.era !== payload.expectedEra) {
+        return {
+          success: false,
+          error: `Era changed (expected ${payload.expectedEra}, current ${mockCivilizationState.era})`,
+          errorCode: 'CIV_PURCHASE_ERA_MISMATCH',
+          errorParams: { expectedEra: payload.expectedEra, currentEra: mockCivilizationState.era },
+        };
+      }
+
+      const currentLevel = calculatePlayerLevel(mockState.economy.totalXP);
+      const lifetimeMinutes = getMockCompletedLifetimeFocusMinutes(now);
+      const unlockEval = evaluateBuildingUnlockRequirements({
+        definition: def,
+        playerLevel: currentLevel,
+        lifetimeFocusMinutes: lifetimeMinutes,
+        currentEra: mockCivilizationState.era,
+        placedBuildings: mockCivilizationState.buildings,
+        jobs: mockCivilizationState.jobs,
+        villagers: mockCivilizationState.villagers,
+        founderRole: mockCivilizationState.founderRole,
+        founderRetired: mockCivilizationState.founderRetired,
+      });
+
+      if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires Player Level ${def.unlockRequirements.minPlayerLevel} (current: ${currentLevel})`,
+          errorCode: 'CIV_REQUIRES_LEVEL',
+          errorParams: {
+            buildingName: def.name,
+            requiredLevel: def.unlockRequirements.minPlayerLevel,
+            currentLevel,
+          },
+        };
+      }
+      if (unlockEval.reason === 'CIV_REQUIRES_FOCUS_MINUTES') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires ${def.unlockRequirements.minTotalFocusMinutes} lifetime focus minutes (current: ${lifetimeMinutes})`,
+          errorCode: 'CIV_REQUIRES_FOCUS_MINUTES',
+          errorParams: {
+            buildingName: def.name,
+            requiredMinutes: def.unlockRequirements.minTotalFocusMinutes,
+            currentMinutes: lifetimeMinutes,
+          },
+        };
+      }
+      if (unlockEval.reason === 'CIV_REQUIRES_ERA') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires Era ${def.unlockRequirements.minEra} (current: ${mockCivilizationState.era})`,
+          errorCode: 'CIV_REQUIRES_ERA',
+          errorParams: {
+            buildingName: def.name,
+            ...(def.unlockRequirements.minEra !== undefined
+              ? { requiredEra: def.unlockRequirements.minEra }
+              : {}),
+            currentEra: mockCivilizationState.era,
+          },
+        };
+      }
+      if (unlockEval.reason === 'CIV_REQUIRES_VILLAGERS') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires ${unlockEval.requiredVillagers} villagers (current: ${unlockEval.totalVillagers})`,
+          errorCode: 'CIV_REQUIRES_VILLAGERS',
+          errorParams: {
+            buildingName: def.name,
+            requiredVillagers: unlockEval.requiredVillagers,
+            currentVillagers: unlockEval.totalVillagers,
+          },
+        };
+      }
+      if (unlockEval.reason === 'CIV_REQUIRES_VILLAGER_ROLES') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires villager roles: ${unlockEval.missingRoles.join(', ')}`,
+          errorCode: 'CIV_REQUIRES_VILLAGER_ROLES',
+          errorParams: {
+            buildingName: def.name,
+            missingRoles: unlockEval.missingRoles.join(','),
+          },
+        };
+      }
+      if (unlockEval.reason === 'CIV_REQUIRES_PREREQUISITE_BUILDING') {
+        return {
+          success: false,
+          error: `Building "${def.name}" requires completed building(s): ${unlockEval.missingPrerequisites.join(', ')}`,
+          errorCode: 'CIV_REQUIRES_PREREQUISITE_BUILDING',
+          errorParams: {
+            buildingName: def.name,
+            missingBuildingIds: unlockEval.missingPrerequisites.join(','),
+          },
+        };
+      }
+
+      const limitCheck = getOwnershipLimitCheck(
+        def,
+        mockCivilizationState.buildings,
+        mockCivilizationState.inventory,
+        mockCivilizationState.era
+      );
+      if (limitCheck.limit !== null && limitCheck.ownedCount + payload.quantity > limitCheck.limit) {
+        return {
+          success: false,
+          error: `Purchase exceeds ownership limit for "${def.name}" (${limitCheck.ownedCount}+${payload.quantity}/${limitCheck.limit}).`,
+          errorCode: 'CIV_INVENTORY_LIMIT_REACHED',
+          errorParams: {
+            buildingName: def.name,
+            limit: limitCheck.limit,
+            remaining: limitCheck.remaining ?? 0,
+            currentCount: limitCheck.ownedCount,
+          },
+        };
+      }
+
+      const effectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const grossUnitCost = calculateGrossPlacementCost(def, placeSpec.startLevel);
+      const unitCost = applyCostDiscount(grossUnitCost, effectSummary.buildCostDiscount);
+      const totalCost = unitCost * payload.quantity;
+
+      if (mockState.economy.focusCoins < totalCost) {
+        return {
+          success: false,
+          error: `Insufficient coins: building "${def.name}" costs ${totalCost} Coins (current balance: ${mockState.economy.focusCoins})`,
+          errorCode: 'CIV_INSUFFICIENT_BUILDING_COINS',
+          errorParams: {
+            buildingName: def.name,
+            cost: totalCost,
+            balance: mockState.economy.focusCoins,
+          },
+        };
+      }
+
+      mockState.economy.focusCoins -= totalCost;
+      const nextInventory = addItemsToInventory(mockCivilizationState.inventory, {
+        definitionId: def.id,
+        era: mockCivilizationState.era,
+        startLevel: placeSpec.startLevel,
+        unitCoins: Array.from({ length: payload.quantity }, () => unitCost),
+        now,
+      });
+      const updatedStack = nextInventory.find((s) => s.definitionId === def.id)!;
+
+      mockCivilizationState = {
+        ...mockCivilizationState,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        inventory: nextInventory,
+        processedClientTxIds: recordClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId),
+        lastUpdated: now,
+      };
+
+      const resData: PurchaseBuildingsResponseData = {
+        civilizationState: mockCivilizationState,
+        economy: { ...mockState.economy },
+        purchasedCount: payload.quantity,
+        totalCoinsSpent: totalCost,
+        item: updatedStack,
+      };
+      return { success: true, data: resData as unknown as T };
+    }
+
+    case 'CONFIRM_PLACEMENTS': {
+      const payload = (message as { payload?: ConfirmPlacementsPayload }).payload;
+      if (!payload || typeof payload !== 'object') {
+        return {
+          success: false,
+          error: 'CONFIRM_PLACEMENTS requires payload object.',
+          errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+        };
+      }
+      if (!isValidClientTxId(payload.clientTxId)) {
+        return {
+          success: false,
+          error: 'CONFIRM_PLACEMENTS requires valid clientTxId.',
+          errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+        };
+      }
+      if (
+        !Array.isArray(payload.placements) ||
+        payload.placements.length < 1 ||
+        payload.placements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+        !isValidEra(payload.expectedEra)
+      ) {
+        return {
+          success: false,
+          error: `CONFIRM_PLACEMENTS requires valid expectedEra and 1..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} placements.`,
+          errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+        };
+      }
+      for (const entry of payload.placements) {
+        if (
+          !entry ||
+          typeof entry !== 'object' ||
+          typeof entry.definitionId !== 'string' ||
+          !entry.definitionId.trim() ||
+          entry.definitionId === PATH_ITEM_ID ||
+          !isValidCoordinate(entry.position)
+        ) {
+          return {
+            success: false,
+            error: 'Each placement must include valid definitionId and integer position.',
+            errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+          };
+        }
+      }
+
+      if (hasProcessedClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId)) {
+        const replayData: ConfirmPlacementsResponseData = {
+          civilizationState: mockCivilizationState,
+          placedBuildings: [],
+          createdJobs: [],
+          overwrittenPathCount: 0,
+          returnedPathCount: 0,
+        };
+        return { success: true, data: replayData as unknown as T };
+      }
+
+      if (mockCivilizationState.era !== payload.expectedEra) {
+        return {
+          success: false,
+          error: `Era changed (expected ${payload.expectedEra}, current ${mockCivilizationState.era})`,
+          errorCode: 'CIV_PURCHASE_ERA_MISMATCH',
+          errorParams: { expectedEra: payload.expectedEra, currentEra: mockCivilizationState.era },
+        };
+      }
+
+      const neededByDef = new Map<string, number>();
+      for (const entry of payload.placements) {
+        neededByDef.set(entry.definitionId, (neededByDef.get(entry.definitionId) ?? 0) + 1);
+      }
+      for (const [defId, needed] of neededByDef.entries()) {
+        const def = getBuildingDefinition(defId);
+        if (!def) {
+          return {
+            success: false,
+            error: `Unknown building definition: "${defId}"`,
+            errorCode: 'CIV_UNKNOWN_BUILDING_DEF',
+            errorParams: { buildingId: defId },
+          };
+        }
+        const available = getInventoryCountByDefinition(mockCivilizationState.inventory, defId);
+        if (available < needed) {
+          return {
+            success: false,
+            error: `Insufficient inventory stock for "${def.name}" (need ${needed}, have ${available}).`,
+            errorCode: 'CIV_INVENTORY_INSUFFICIENT_STOCK',
+            errorParams: {
+              buildingName: def.name,
+              definitionId: defId,
+              requested: needed,
+              available,
+            },
+          };
+        }
+      }
+
+      const tempGridMap = GridMap.fromSnapshot(mockCivilizationState.grid);
+      const tempBuildings: BuildingInstance[] = [...mockCivilizationState.buildings];
+      const tempJobs: ConstructionJob[] = [...(mockCivilizationState.jobs ?? [])];
+      let tempInventory: readonly InventoryItemStack[] = (mockCivilizationState.inventory ?? []).map((s) => ({
+        ...s,
+        paidUnitCoins: [...s.paidUnitCoins],
+      }));
+      let workingPaths = [...(mockCivilizationState.paths ?? [])];
+      let totalOverwrittenPaths = 0;
+      let totalReturnedPaths = 0;
+
+      const effectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const totalCrew = getTotalVillagerCount(
+        mockCivilizationState.villagers,
+        mockCivilizationState.founderRole,
+        mockCivilizationState.founderRetired
+      );
+
+      const placedBuildings: BuildingInstance[] = [];
+      const createdJobIds: string[] = [];
+      let instantBuildCount = 0;
+
+      for (let idx = 0; idx < payload.placements.length; idx += 1) {
+        const entry = payload.placements[idx];
+        const def = getBuildingDefinition(entry.definitionId)!;
+        const placeSpec = getEraMatchedPlaceJobSpec(def, mockCivilizationState.era);
+
+        if (totalCrew < placeSpec.crewRequired) {
+          return {
+            success: false,
+            error: `Requires at least ${placeSpec.crewRequired} villagers for this job (currently ${totalCrew}).`,
+            errorCode: 'CIV_NOT_ENOUGH_VILLAGERS',
+            errorParams: {
+              requiredCrew: placeSpec.crewRequired,
+              totalVillagers: totalCrew,
+            },
+          };
+        }
+
+        const validation = tempGridMap.canPlaceBuilding(entry.position, def.footprint);
+        if (!validation.isValid) {
+          return {
+            success: false,
+            error: `Batch placement conflict: ${validation.reason || 'placement rejected'}`,
+            errorCode: 'CIV_BATCH_PLACEMENT_CONFLICT',
+            errorParams: { reason: validation.reason || 'placement rejected' },
+          };
+        }
+
+        const popped = popUnitCostFromInventory(tempInventory, def.id);
+        if (!popped) {
+          return {
+            success: false,
+            error: `Insufficient inventory stock for "${def.name}".`,
+            errorCode: 'CIV_INVENTORY_INSUFFICIENT_STOCK',
+            errorParams: {
+              buildingName: def.name,
+              definitionId: def.id,
+              requested: 1,
+              available: 0,
+            },
+          };
+        }
+        tempInventory = popped.nextInventory;
+
+        const instanceId = `bld_${now}_${idx}_${Math.random().toString(36).slice(2, 7)}`;
+        const placeOp = tempGridMap.placeBuilding(instanceId, entry.position, def.footprint);
+        if (!placeOp.success) {
+          return {
+            success: false,
+            error: `Batch placement conflict: ${placeOp.reason || 'placement failed'}`,
+            errorCode: 'CIV_BATCH_PLACEMENT_CONFLICT',
+            errorParams: { reason: placeOp.reason || 'placement failed' },
+          };
+        }
+
+        const footprintCoords = getFootprintCoordinates(entry.position, def.footprint);
+        const pathOverwrite = overwritePathsUnderCoords(
+          workingPaths,
+          footprintCoords,
+          mockCivilizationState.era,
+          tempInventory,
+          now
+        );
+        workingPaths = pathOverwrite.nextPaths;
+        tempInventory = pathOverwrite.nextInventory;
+        totalOverwrittenPaths += pathOverwrite.overwrittenCount;
+        totalReturnedPaths += pathOverwrite.returnedPathCount;
+
+        const newBuilding: BuildingInstance = {
+          id: instanceId,
+          definitionId: def.id,
+          position: { x: entry.position.x, y: entry.position.y },
+          level: placeSpec.startLevel,
+          placedAt: now,
+          totalCoinsSpent: popped.paidCost,
+        };
+        tempBuildings.push(newBuilding);
+        placedBuildings.push(newBuilding);
+
+        const placeDurationSeconds = applyDurationDiscount(
+          placeSpec.durationSeconds,
+          effectSummary.buildTimeReduction,
+          MIN_CONSTRUCTION_DURATION_SECONDS
+        );
+        if (placeDurationSeconds > 0) {
+          const jobId = `job_${now}_${idx}_${Math.random().toString(36).slice(2, 7)}`;
+          const rawJob: ConstructionJob = {
+            id: jobId,
+            kind: 'place',
+            status: 'PENDING',
+            definitionId: def.id,
+            buildingId: instanceId,
+            crewRequired: placeSpec.crewRequired,
+            totalSeconds: placeDurationSeconds,
+            remainingSeconds: placeDurationSeconds,
+            paidCoins: popped.paidCost,
+            createdAt: now,
+          };
+          tempJobs.push(rawJob);
+          createdJobIds.push(jobId);
+        } else {
+          instantBuildCount += 1;
+        }
+      }
+
+      const finalJobs =
+        createdJobIds.length > 0
+          ? assignJobsFifo(
+              tempJobs,
+              totalCrew,
+              getEffectiveMaxActiveJobs(tempBuildings, tempJobs)
+            ).jobs
+          : tempJobs;
+
+      const createdJobs = createdJobIds
+        .map((id) => finalJobs.find((j) => j.id === id))
+        .filter((j): j is ConstructionJob => Boolean(j));
+
+      mockGridMap = tempGridMap;
+      mockCivilizationState = {
+        ...mockCivilizationState,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        grid: mockGridMap.toSnapshot(),
+        buildings: tempBuildings,
+        jobs: finalJobs,
+        inventory: tempInventory,
+        paths: workingPaths,
+        processedClientTxIds: recordClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId),
+        lastUpdated: now,
+      };
+      if (instantBuildCount > 0) {
+        syncMockAwards(now, { completedPlaceBuilds: instantBuildCount });
+      }
+      void clearBuildDraft();
+
+      const resData: ConfirmPlacementsResponseData = {
+        civilizationState: mockCivilizationState,
+        placedBuildings,
+        createdJobs,
+        overwrittenPathCount: totalOverwrittenPaths,
+        returnedPathCount: totalReturnedPaths,
+      };
+      return { success: true, data: resData as unknown as T };
     }
 
     case 'REMOVE_BUILDING': {
@@ -2432,6 +2953,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const refundedCoins = calculateBuildingDemolishRefund(def, existingInstance.level, {
         placeJob,
         upgradeJobs,
+        buildingTotalCoinsSpent: existingInstance.totalCoinsSpent,
       });
       mockState.economy.focusCoins += refundedCoins;
 
@@ -3391,6 +3913,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
 
     case 'GET_ERA_ADVANCE_STATUS': {
       const evaluation = getMockEraAdvanceEvaluation(now);
+      const inventoryRefundCoins = calculateInventoryRefundCoins(mockCivilizationState.inventory);
+      const refundedItemCount = countInventoryUnitsTotal(mockCivilizationState.inventory);
       const data: EraAdvanceStatusResponseData = {
         enabled: isMockEraAdvanceEnabled(),
         currentEra: mockCivilizationState.era,
@@ -3398,6 +3922,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         eligible: evaluation.eligible,
         feeCoins: evaluation.feeCoins,
         checks: evaluation.checks,
+        inventoryRefundCoins,
+        refundedItemCount,
       };
       return {
         success: true,
@@ -3469,6 +3995,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
 
+      const inventoryRefundCoins = calculateInventoryRefundCoins(mockCivilizationState.inventory);
+      const refundedItemCount = countInventoryUnitsTotal(mockCivilizationState.inventory);
       const evaluation = getMockEraAdvanceEvaluation(now);
       if (!evaluation.nextEra || evaluation.nextEra !== payload.targetEra) {
         return {
@@ -3485,13 +4013,13 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         if (unmetIds.length === 1 && unmetIds[0] === 'fee_coins') {
           return {
             success: false,
-            error: `Insufficient coins: advancing to ${evaluation.nextEra} costs ${evaluation.feeCoins} Coins (current balance: ${mockState.economy.focusCoins}).`,
+            error: `Insufficient coins: advancing to ${evaluation.nextEra} costs ${evaluation.feeCoins} Coins (current balance: ${mockState.economy.focusCoins + inventoryRefundCoins}).`,
             errorCode: 'CIV_INSUFFICIENT_BUILDING_COINS',
             errorParams: {
               eraName: evaluation.nextEra,
               buildingName: evaluation.nextEra,
               cost: evaluation.feeCoins,
-              balance: mockState.economy.focusCoins,
+              balance: mockState.economy.focusCoins + inventoryRefundCoins,
             },
           };
         }
@@ -3508,17 +4036,23 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
 
       const previousEra = mockCivilizationState.era;
       const totalFocusMinutes = getMockCompletedLifetimeFocusMinutes(now);
-      const nextCivilization = applyEraAdvance(
+      const advancedCiv = applyEraAdvance(
         mockCivilizationState,
         payload.fromEra,
         payload.targetEra,
         totalFocusMinutes
       );
+      const nextCivilization: CivilizationState = {
+        ...advancedCiv,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        inventory: [],
+      };
       mockState.economy = {
         ...mockState.economy,
-        focusCoins: mockState.economy.focusCoins - evaluation.feeCoins,
+        focusCoins: mockState.economy.focusCoins + inventoryRefundCoins - evaluation.feeCoins,
       };
       mockCivilizationState = nextCivilization;
+      void clearBuildDraft();
 
       const resData: AdvanceEraResponseData = {
         previousEra,
@@ -3526,6 +4060,8 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         civilizationState: mockCivilizationState,
         economy: { ...mockState.economy },
         cost: evaluation.feeCoins,
+        inventoryRefundCoins,
+        refundedItemCount,
       };
 
       return {
@@ -3567,25 +4103,6 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         notificationsEnabled: true,
         ...(mockState.settings ?? {}),
         chimeEnabled: payload.enabled,
-      };
-      mockState.settings = nextSettings;
-      return { success: true, data: { ...nextSettings } as unknown as T };
-    }
-
-    case 'SET_SKY_MODE': {
-      const payload = (message as { payload?: { skyMode?: unknown } }).payload;
-      if (!payload || (payload.skyMode !== 'clock' && payload.skyMode !== 'always_day')) {
-        return {
-          success: false,
-          error: "SET_SKY_MODE requires skyMode ('clock' | 'always_day').",
-          errorCode: 'INVALID_SKY_MODE',
-        };
-      }
-      const nextSettings: UserSettings = {
-        soundEnabled: false,
-        notificationsEnabled: true,
-        ...(mockState.settings ?? {}),
-        skyMode: payload.skyMode,
       };
       mockState.settings = nextSettings;
       return { success: true, data: { ...nextSettings } as unknown as T };
@@ -3965,7 +4482,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
 /**
  * Register a listener for storage changes when in Chrome extension context.
  */
-export function onStorageChange(callback: () => void): () => void {
+export function onStorageChange(callback: (changedKeys: readonly string[]) => void): () => void {
   if (
     typeof chrome !== 'undefined' &&
     typeof chrome.storage !== 'undefined' &&
@@ -3973,7 +4490,7 @@ export function onStorageChange(callback: () => void): () => void {
   ) {
     const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
       if (areaName === 'local') {
-        callback();
+        callback(Object.keys(changes));
       }
     };
     chrome.storage.onChanged.addListener(listener);
@@ -3999,6 +4516,30 @@ export async function placeBuildingClient(
 ): Promise<MessageResponse<PlaceBuildingResponseData>> {
   return sendExtensionMessage<PlaceBuildingResponseData>({
     action: 'PLACE_BUILDING',
+    payload,
+  });
+}
+
+/**
+ * Typed client helper: purchase 1..20 copies of a building into Inventory (P7.8a).
+ */
+export async function purchaseBuildingsClient(
+  payload: PurchaseBuildingsPayload
+): Promise<MessageResponse<PurchaseBuildingsResponseData>> {
+  return sendExtensionMessage<PurchaseBuildingsResponseData>({
+    action: 'PURCHASE_BUILDINGS',
+    payload,
+  });
+}
+
+/**
+ * Typed client helper: atomically place queued Inventory buildings onto the grid (P7.8a).
+ */
+export async function confirmPlacementsClient(
+  payload: ConfirmPlacementsPayload
+): Promise<MessageResponse<ConfirmPlacementsResponseData>> {
+  return sendExtensionMessage<ConfirmPlacementsResponseData>({
+    action: 'CONFIRM_PLACEMENTS',
     payload,
   });
 }

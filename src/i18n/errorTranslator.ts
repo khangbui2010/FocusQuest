@@ -164,6 +164,13 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_INVALID_FOUNDER_PAYLOAD',
   'CIV_FOUNDER_ALREADY_SELECTED',
   'CIV_FOUNDER_NOT_SELECTED',
+  'CIV_INVALID_PURCHASE_PAYLOAD',
+  'CIV_PURCHASE_ERA_MISMATCH',
+  'CIV_INVENTORY_LIMIT_REACHED',
+  'CIV_INVALID_CONFIRM_PAYLOAD',
+  'CIV_INVENTORY_INSUFFICIENT_STOCK',
+  'CIV_BATCH_PLACEMENT_CONFLICT',
+  'CIV_INVALID_CLIENT_TX_ID',
   'ERA_ADVANCE_DISABLED',
   'ERA_REQUIREMENTS_NOT_MET',
   'ERA_ALREADY_ADVANCED',
@@ -172,7 +179,6 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'INVALID_LANGUAGE',
   'INVALID_CHIME_FLAG',
   'INVALID_MUSIC_PLAYER_EXPANDED_FLAG',
-  'INVALID_SKY_MODE',
   'MUSIC_COORDINATOR_NOT_INITIALIZED',
   'MUSIC_INVALID_SEEK_POSITION',
   'MUSIC_INVALID_VOLUME',
@@ -371,7 +377,6 @@ const EXACT_VI_ERROR_MAP: Record<string, string> = {
   "SET_LANGUAGE requires valid language ('en' | 'vi').": "Ngôn ngữ không hợp lệ (chỉ hỗ trợ 'en' hoặc 'vi').",
   'SET_CHIME_ENABLED requires boolean enabled flag.': 'Cấu hình chuông báo không hợp lệ.',
   'SET_MUSIC_PLAYER_EXPANDED requires boolean expanded flag.': 'Trạng thái thu phóng trình phát nhạc không hợp lệ.',
-  "SET_SKY_MODE requires skyMode ('clock' | 'always_day').": 'Chế độ ngày đêm không hợp lệ.',
   'Failed to exit session.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Could not exit the session. Please try again.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Background worker unreachable.': 'Không thể kết nối tiến trình nền. Vui lòng thử lại.',
@@ -1216,6 +1221,55 @@ function translateByErrorCode(
       return isVi
         ? 'Hãy chọn dân làng khởi đầu trước.'
         : 'Please select your starting villager first.';
+    case 'CIV_INVALID_PURCHASE_PAYLOAD':
+      return isVi
+        ? 'Yêu cầu mua công trình không hợp lệ (kiểm tra mã công trình và số lượng 1–20).'
+        : 'Invalid building purchase request (check definitionId and quantity 1–20).';
+    case 'CIV_PURCHASE_ERA_MISMATCH': {
+      const expEra = str('expectedEra') ? getLocalizedEraName(locale, str('expectedEra')) : '';
+      const curEra = str('currentEra') ? getLocalizedEraName(locale, str('currentEra')) : '';
+      return isVi
+        ? expEra && curEra
+          ? `Thời đại đã thay đổi (kỳ vọng ${expEra}, hiện tại ${curEra}). Vui lòng tải lại cửa hàng.`
+          : 'Thời đại hiện tại không khớp yêu cầu. Vui lòng thử lại.'
+        : expEra && curEra
+          ? `Current Era changed (expected ${expEra}, current ${curEra}). Please refresh and retry.`
+          : 'Current Era mismatch. Please refresh and retry.';
+    }
+    case 'CIV_INVENTORY_LIMIT_REACHED': {
+      const bName = resolveBuildingDisplayByRawName(locale, str('buildingName', 'Building'));
+      const limit = str('limit', '1');
+      const remaining = str('remaining', '0');
+      return isVi
+        ? `Vượt quá giới hạn sở hữu của "${bName}" (tối đa ${limit}, còn trống ${remaining} trong kho & bản đồ).`
+        : `Purchase exceeds ownership limit for "${bName}" (max ${limit}, ${remaining} remaining across map & inventory).`;
+    }
+    case 'CIV_INVALID_CONFIRM_PAYLOAD':
+      return isVi
+        ? 'Danh sách đặt công trình không hợp lệ (tối đa 20 công trình mỗi lần xác nhận).'
+        : 'Invalid batch placement request (requires 1–20 valid placements).';
+    case 'CIV_INVENTORY_INSUFFICIENT_STOCK': {
+      const bName = resolveBuildingDisplayByRawName(locale, str('buildingName', 'Building'));
+      const requested = str('requested', '?');
+      const available = str('available', '0');
+      return isVi
+        ? `Không đủ "${bName}" trong kho (cần ${requested}, hiện có ${available}).`
+        : `Insufficient inventory stock for "${bName}" (need ${requested}, have ${available}).`;
+    }
+    case 'CIV_BATCH_PLACEMENT_CONFLICT': {
+      const reason = str('reason');
+      return isVi
+        ? reason
+          ? `Vị trí đặt công trình bị xung đột: ${translatePlacementReason(locale, reason)}.`
+          : 'Một hoặc nhiều vị trí đặt công trình bị chồng lấn hoặc nằm ngoài bản đồ.'
+        : reason
+          ? `Placement conflict: ${reason}`
+          : 'One or more placements overlap existing buildings or lie outside territory.';
+    }
+    case 'CIV_INVALID_CLIENT_TX_ID':
+      return isVi
+        ? 'Mã giao dịch (clientTxId) không hợp lệ.'
+        : 'Transaction requires a valid non-empty clientTxId (max 64 chars).';
     case 'ERA_ADVANCE_DISABLED':
       return isVi
         ? 'Chức năng nâng lên Thời đại tiếp theo chưa được bật trong phiên bản này.'
@@ -1269,10 +1323,6 @@ function translateByErrorCode(
       return isVi
         ? 'Trạng thái thu phóng trình phát nhạc không hợp lệ.'
         : 'SET_MUSIC_PLAYER_EXPANDED requires boolean expanded flag.';
-    case 'INVALID_SKY_MODE':
-      return isVi
-        ? 'Chế độ ngày đêm không hợp lệ.'
-        : "SET_SKY_MODE requires skyMode ('clock' | 'always_day').";
     case 'MUSIC_COORDINATOR_NOT_INITIALIZED':
       return isVi ? 'Trình điều phối nhạc chưa được khởi tạo.' : 'Music coordinator is not initialized.';
     case 'MUSIC_INVALID_SEEK_POSITION':

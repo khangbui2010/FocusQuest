@@ -26,14 +26,24 @@ import {
   Wind,
   Castle,
   AlertTriangle,
+  Package,
+  Minus,
+  Plus,
+  ShoppingBag,
 } from 'lucide-react';
 import {
   BuildingCategory,
   BuildingDefinition,
   BuildingInstance,
   CivilizationEra,
+  InventoryItemStack,
   isEraUnlocked,
 } from '../../../core/civilization/buildingTypes.ts';
+import { EraAdvanceStatusResponseData } from '../../../types/messages.ts';
+import {
+  MAX_PURCHASE_BATCH_SIZE,
+  getOwnershipLimitCheck,
+} from '../../../core/civilization/inventoryAndShop.ts';
 import {
   calculateGrossPlacementCost,
   getAllBuildingDefinitions,
@@ -65,15 +75,13 @@ import {
   getLocalizedBuildingDescription,
   getLocalizedBuildingName,
   getLocalizedEffectLabel,
+  getLocalizedEraName,
   getLocalizedVillagerRoleName,
 } from '../../utils/buildingI18n.ts';
 import {
-  BRONZE_COUNCIL_PRESET_FEATURE_ID,
   BRONZE_HOUSING_FEATURE_ID,
   CLASSICAL_CONSISTENCY_STAT_ID,
-  CLASSICAL_MARATHON_PRESET_FEATURE_ID,
   ERA_PRODUCTIVITY_STAT_ID,
-  IRON_DEEP_PRESET_FEATURE_ID,
   IRON_HOUSING_FEATURE_ID,
   IRON_MASTERY_STAT_ID,
   MEDIEVAL_ROI_STAT_ID,
@@ -93,7 +101,12 @@ export interface BuildingCatalogPanelProps {
   founderRetired?: boolean | null;
   totalCrew?: number;
   initialEraTab?: CatalogEraTab;
-  onSelectBuilding: (def: BuildingDefinition) => void;
+  inventory?: readonly InventoryItemStack[];
+  eraAdvanceStatus?: EraAdvanceStatusResponseData | null;
+  onSelectBuilding?: (def: BuildingDefinition) => void;
+  onPurchaseBuilding?: (def: BuildingDefinition, quantity: number) => Promise<boolean> | boolean;
+  onPlaceFromInventory?: (def: BuildingDefinition) => void;
+  isPurchasing?: boolean;
 }
 
 type CategoryFilter = 'ALL' | BuildingCategory;
@@ -186,15 +199,7 @@ function getEffectSummary(
     if (Array.isArray(def.functionalUnlocks) && def.functionalUnlocks.length > 0) {
       for (const unlock of def.functionalUnlocks) {
         if (unlock.level <= level) {
-          if (unlock.unlockId === BRONZE_COUNCIL_PRESET_FEATURE_ID) {
-            laneParts.push(t('civ.catalog.effect.bronzeCouncil'));
-          } else if (unlock.unlockId === IRON_DEEP_PRESET_FEATURE_ID) {
-            laneParts.push(t('civ.catalog.effect.ironDeepPreset'));
-          } else if (unlock.unlockId === CLASSICAL_MARATHON_PRESET_FEATURE_ID) {
-            laneParts.push(t('civ.catalog.effect.classicalMarathonPreset'));
-          } else if (unlock.kind === 'FOCUS_FEATURE_UNLOCK') {
-            laneParts.push(t('civ.catalog.effect.focusPreset'));
-          } else if (unlock.unlockId === ERA_PRODUCTIVITY_STAT_ID) {
+          if (unlock.unlockId === ERA_PRODUCTIVITY_STAT_ID) {
             laneParts.push(t('civ.catalog.effect.eraProductivity'));
           } else if (unlock.unlockId === IRON_MASTERY_STAT_ID) {
             laneParts.push(t('civ.catalog.effect.ironMastery'));
@@ -222,16 +227,10 @@ function getEffectSummary(
       if (eff.featureId === BRONZE_HOUSING_FEATURE_ID) {
         return t('civ.catalog.effect.longhouseHousing');
       }
-      if (eff.featureId === BRONZE_COUNCIL_PRESET_FEATURE_ID) {
-        return t('civ.catalog.effect.bronzeCouncil');
-      }
       if (eff.featureId === IRON_HOUSING_FEATURE_ID) {
         return t('civ.catalog.effect.ironHousing');
       }
-      if (eff.featureId === IRON_DEEP_PRESET_FEATURE_ID) {
-        return t('civ.catalog.effect.ironDeepPreset');
-      }
-      return t('civ.catalog.effect.focusPreset');
+      return t('civ.catalog.effect.streakInsights');
     }
     if (eff.statId === ERA_PRODUCTIVITY_STAT_ID) {
       return t('civ.catalog.effect.eraProductivity');
@@ -261,14 +260,25 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   founderRetired = false,
   totalCrew,
   initialEraTab,
+  inventory = [],
+  eraAdvanceStatus = null,
   onSelectBuilding,
+  onPurchaseBuilding,
+  onPlaceFromInventory,
+  isPurchasing = false,
 }) => {
   const { locale, t } = useTranslation();
+  const isShopMode = typeof onPurchaseBuilding === 'function';
   const isBronzeUnlocked = isEraUnlocked(currentEra, 'BRONZE_AGE');
   const isIronUnlocked = isEraUnlocked(currentEra, 'IRON_AGE');
   const isClassicalUnlocked = isEraUnlocked(currentEra, 'CLASSICAL');
   const isMedievalUnlocked = isEraUnlocked(currentEra, 'MEDIEVAL');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
+  const [quantitiesByDef, setQuantitiesByDef] = useState<Record<string, number>>({});
+  const [purchaseBanner, setPurchaseBanner] = useState<{
+    def: BuildingDefinition;
+    quantity: number;
+  } | null>(null);
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
     initialEraTab ??
     (isMedievalUnlocked
@@ -285,6 +295,13 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const prevIronUnlockedRef = useRef<boolean>(isIronUnlocked);
   const prevClassicalUnlockedRef = useRef<boolean>(isClassicalUnlocked);
   const prevMedievalUnlockedRef = useRef<boolean>(isMedievalUnlocked);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPurchaseBanner(null);
+      setQuantitiesByDef({});
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isBronzeUnlocked) {
@@ -346,6 +363,25 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
       ? eraBuildings
       : eraBuildings.filter((b) => b.category === activeFilter);
 
+  const focusMinutesGateMet =
+    eraAdvanceStatus?.checks.find((c) => c.id === 'total_focus_minutes')?.met ?? false;
+  const showEraFeeWarning =
+    isShopMode &&
+    Boolean(eraAdvanceStatus?.nextEra) &&
+    (eraAdvanceStatus?.feeCoins ?? 0) > 0 &&
+    focusMinutesGateMet &&
+    playerCoins < (eraAdvanceStatus?.feeCoins ?? 0);
+  const eraFeeGap = showEraFeeWarning
+    ? Math.max(0, (eraAdvanceStatus?.feeCoins ?? 0) - playerCoins)
+    : 0;
+  const nextEraDisplayName =
+    eraAdvanceStatus?.nextEra ? getLocalizedEraName(locale, eraAdvanceStatus.nextEra) : '';
+
+  const updateDefQty = (defId: string, nextQty: number, maxQty: number) => {
+    const clamped = Math.max(1, Math.min(maxQty, Math.floor(nextQty)));
+    setQuantitiesByDef((prev) => ({ ...prev, [defId]: clamped }));
+  };
+
   return (
     <div
       role="dialog"
@@ -365,7 +401,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               id="building-catalog-title"
               className="text-sm font-bold text-slate-900 dark:text-slate-100"
             >
-              {t('civ.catalog.title')}
+              {isShopMode ? t('civ.catalog.shopTitle') : t('civ.catalog.title')}
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
               {t('civ.catalog.summary', {
@@ -443,6 +479,54 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               </button>
             ))}
           </div>
+
+          {showEraFeeWarning && (
+            <div
+              data-testid="shop-era-fee-warning"
+              className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-[10px] font-medium text-amber-800 dark:text-amber-200 flex items-center gap-1.5"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                {t('civ.catalog.eraFeeWarning', {
+                  gap: formatCompactCoins(eraFeeGap),
+                  era: nextEraDisplayName,
+                  current: formatCompactCoins(playerCoins),
+                  required: formatCompactCoins(eraAdvanceStatus?.feeCoins ?? 0),
+                })}
+              </span>
+            </div>
+          )}
+
+          {purchaseBanner && (
+            <div
+              data-testid="shop-purchase-banner"
+              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="truncate">
+                  {t('civ.catalog.purchaseSuccessBanner', {
+                    qty: purchaseBanner.quantity,
+                    name: getLocalizedBuildingName(locale, purchaseBanner.def, purchaseBanner.def.name),
+                  })}
+                </span>
+              </span>
+              {onPlaceFromInventory && (
+                <button
+                  type="button"
+                  data-testid="shop-banner-place-now-btn"
+                  onClick={() => {
+                    const targetDef = purchaseBanner.def;
+                    setPurchaseBanner(null);
+                    onPlaceFromInventory(targetDef);
+                  }}
+                  className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {t('civ.catalog.placeNowArrowBtn')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Building List */}
@@ -464,7 +548,20 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               placedBuildings,
               currentEra
             );
-            const capReached = !limitCheck.allowed;
+            const ownershipCheck = getOwnershipLimitCheck(
+              def,
+              placedBuildings,
+              inventory,
+              currentEra
+            );
+            const inventoryCount = ownershipCheck.inventoryCount;
+            const effectiveCurrentCount = isShopMode
+              ? ownershipCheck.ownedCount
+              : limitCheck.currentCount;
+            const effectiveLimit = isShopMode ? ownershipCheck.limit : limitCheck.limit;
+            const capReached = isShopMode
+              ? effectiveLimit !== null && effectiveCurrentCount >= effectiveLimit
+              : !limitCheck.allowed;
             const placeSpec = getEraMatchedPlaceJobSpec(def, currentEra);
             const startLevel = placeSpec.startLevel;
             const grossPlaceCost = calculateGrossPlacementCost(def, startLevel);
@@ -487,12 +584,29 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               totalCrew !== undefined &&
               placeSpec.crewRequired > 0 &&
               totalCrew < placeSpec.crewRequired;
-            const insufficientCoins = playerCoins < effectivePlaceCost;
+            const maxSelectableQty =
+              ownershipCheck.remaining !== null
+                ? Math.max(1, Math.min(MAX_PURCHASE_BATCH_SIZE, ownershipCheck.remaining))
+                : MAX_PURCHASE_BATCH_SIZE;
+            const selectedQty = isShopMode
+              ? Math.max(1, Math.min(maxSelectableQty, quantitiesByDef[def.id] ?? 1))
+              : 1;
+            const totalPurchaseCost = effectivePlaceCost * selectedQty;
+            const insufficientCoins = isShopMode
+              ? playerCoins < totalPurchaseCost
+              : playerCoins < effectivePlaceCost;
             const isLocked = !unlockEval.unlocked;
-            const canBuild = !isLocked && !capReached && !crewShort && !insufficientCoins;
+            const canBuild = isShopMode
+              ? !isLocked && !capReached && !insufficientCoins && !isPurchasing
+              : !isLocked && !capReached && !crewShort && !insufficientCoins;
 
             const effectiveCostFormatted = formatCompactCoins(effectivePlaceCost);
-            let actionLabel = t('civ.catalog.buildBtn');
+            const totalPurchaseCostFormatted = formatCompactCoins(totalPurchaseCost);
+            let actionLabel = isShopMode
+              ? isPurchasing
+                ? t('civ.catalog.buyingBtn')
+                : t('civ.catalog.buyBtn', { qty: selectedQty, cost: totalPurchaseCostFormatted })
+              : t('civ.catalog.buildBtn');
             if (unlockEval.reason === 'CIV_REQUIRES_LEVEL') {
               actionLabel = t('civ.catalog.lockedLevel', {
                 level: def.unlockRequirements.minPlayerLevel,
@@ -517,15 +631,17 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                 .map((id) => getLocalizedBuildingName(locale, id))
                 .join(', ');
               actionLabel = t('civ.catalog.lockedPrereq', { buildings: buildingNames });
-            } else if (capReached && limitCheck.limit !== null) {
+            } else if (capReached && effectiveLimit !== null) {
               actionLabel = t('civ.catalog.economyCapReachedBtn', {
-                current: limitCheck.currentCount,
-                max: limitCheck.limit,
+                current: effectiveCurrentCount,
+                max: effectiveLimit,
               });
-            } else if (crewShort) {
+            } else if (!isShopMode && crewShort) {
               actionLabel = t('civ.catalog.needCrew', { crew: placeSpec.crewRequired });
             } else if (insufficientCoins) {
-              actionLabel = t('civ.catalog.needCoins', { cost: effectiveCostFormatted });
+              actionLabel = t('civ.catalog.needCoins', {
+                cost: isShopMode ? totalPurchaseCostFormatted : effectiveCostFormatted,
+              });
             }
             const placeDurationMinutes = formatJobDurationMinutes(effectiveDurationSeconds);
 
@@ -660,21 +776,33 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                           </span>
                         )}
                       </span>
-                      {limitCheck.limit !== null && (
+                      {effectiveLimit !== null && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span
                             data-testid="catalog-economy-cap"
                             className={`font-semibold tabular-nums ${
-                              limitCheck.currentCount >= limitCheck.limit
+                              effectiveCurrentCount >= effectiveLimit
                                 ? 'text-amber-600 dark:text-amber-400'
                                 : 'text-emerald-600 dark:text-emerald-400'
                             }`}
                           >
                             {t('civ.catalog.economyCapBadge', {
-                              current: limitCheck.currentCount,
-                              max: limitCheck.limit,
+                              current: effectiveCurrentCount,
+                              max: effectiveLimit,
                             })}
+                          </span>
+                        </>
+                      )}
+                      {isShopMode && inventoryCount > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            data-testid={`shop-inventory-badge-${def.id}`}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/70 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums"
+                          >
+                            <Package className="w-2.5 h-2.5 shrink-0" />
+                            <span>{t('civ.catalog.inventoryBadge', { count: inventoryCount })}</span>
                           </span>
                         </>
                       )}
@@ -814,32 +942,100 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                       );
                     })()}
 
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span
-                        className={`text-[10px] font-medium ${
-                          def.category === 'ECONOMY_EFFECT'
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : def.category === 'FOCUS_SUPPORT'
-                            ? 'text-indigo-700 dark:text-indigo-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        {getEffectSummary(def, locale, t, startLevel)}
-                      </span>
+                    <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="min-w-0 flex flex-col gap-0.5">
+                        <span
+                          className={`text-[10px] font-medium ${
+                            def.category === 'ECONOMY_EFFECT'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : def.category === 'FOCUS_SUPPORT'
+                              ? 'text-indigo-700 dark:text-indigo-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {getEffectSummary(def, locale, t, startLevel)}
+                        </span>
+                        {isShopMode && crewShort && (
+                          <span
+                            data-testid={`shop-crew-hint-${def.id}`}
+                            className="text-[10px] text-amber-600 dark:text-amber-400 font-medium"
+                          >
+                            {t('civ.catalog.needCrewHint', { crew: placeSpec.crewRequired })}
+                          </span>
+                        )}
+                      </div>
 
-                      <button
-                        type="button"
-                        disabled={!canBuild}
-                        onClick={() => onSelectBuilding(def)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[165px] truncate ${
-                          canBuild
-                            ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
-                        }`}
-                      >
-                        {isLocked && <Lock className="w-3 h-3 shrink-0" />}
-                        <span className="truncate">{actionLabel}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                        {isShopMode && !isLocked && !capReached && (
+                          <div
+                            data-testid={`shop-qty-stepper-${def.id}`}
+                            className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 overflow-hidden"
+                          >
+                            <button
+                              type="button"
+                              aria-label={t('civ.catalog.qtyDecreaseAria')}
+                              data-testid={`shop-qty-dec-${def.id}`}
+                              disabled={selectedQty <= 1 || isPurchasing}
+                              onClick={() => updateDefQty(def.id, selectedQty - 1, maxSelectableQty)}
+                              className="px-1.5 py-1 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <Minus className="w-2.5 h-2.5" />
+                            </button>
+                            <span
+                              data-testid={`shop-qty-value-${def.id}`}
+                              className="px-1.5 text-[11px] font-semibold tabular-nums text-slate-800 dark:text-slate-100 min-w-[20px] text-center"
+                            >
+                              {selectedQty}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={t('civ.catalog.qtyIncreaseAria')}
+                              data-testid={`shop-qty-inc-${def.id}`}
+                              disabled={selectedQty >= maxSelectableQty || isPurchasing}
+                              onClick={() => updateDefQty(def.id, selectedQty + 1, maxSelectableQty)}
+                              className="px-1.5 py-1 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <Plus className="w-2.5 h-2.5" />
+                            </button>
+                            {maxSelectableQty > 1 && (
+                              <button
+                                type="button"
+                                data-testid={`shop-qty-max-${def.id}`}
+                                disabled={selectedQty >= maxSelectableQty || isPurchasing}
+                                onClick={() => updateDefQty(def.id, maxSelectableQty, maxSelectableQty)}
+                                className="px-1.5 py-1 border-l border-slate-200 dark:border-slate-700 text-[10px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {t('civ.catalog.qtyMaxBtn')}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          data-testid={isShopMode ? `shop-buy-${def.id}` : undefined}
+                          disabled={!canBuild}
+                          onClick={async () => {
+                            if (isShopMode && onPurchaseBuilding) {
+                              const ok = await onPurchaseBuilding(def, selectedQty);
+                              if (ok) {
+                                setPurchaseBanner({ def, quantity: selectedQty });
+                                setQuantitiesByDef((prev) => ({ ...prev, [def.id]: 1 }));
+                              }
+                            } else {
+                              onSelectBuilding?.(def);
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[165px] truncate ${
+                            canBuild
+                              ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                          }`}
+                        >
+                          {isLocked && <Lock className="w-3 h-3 shrink-0" />}
+                          <span className="truncate">{actionLabel}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

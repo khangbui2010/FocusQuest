@@ -102,6 +102,8 @@ export function getEraAdvanceOverride(): boolean | null {
 
 export type SkyPreviewAction =
   | { readonly type: 'SET_PHASE'; readonly phase: string | null }
+  | { readonly type: 'SET_HHMM'; readonly hhmm: string }
+  | { readonly type: 'SET_MINUTES'; readonly minutes: number }
   | { readonly type: 'ADVANCE_MS'; readonly deltaMs: number }
   | { readonly type: 'RESET' };
 

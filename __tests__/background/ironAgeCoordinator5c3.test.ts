@@ -155,14 +155,14 @@ test('5C-3 Coordinator: Bronze -> Iron advance, Iron Hall placement/upgrade, Met
     [STORAGE_KEYS.DAILY_STATS]: seed.dailyStats,
   });
 
-  // 1. Advance BRONZE_AGE -> IRON_AGE deducts 5500 Coins
+  // 1. Advance BRONZE_AGE -> IRON_AGE deducts 4700 Coins
   const advRes = await handler.handleMessage({
     action: 'ADVANCE_ERA',
     payload: { fromEra: 'BRONZE_AGE', targetEra: 'IRON_AGE' },
   });
   assert.equal(advRes.success, true, advRes.error);
   const afterAdvEcon = await storage.getEconomy();
-  assert.equal(afterAdvEcon.focusCoins, 14_500);
+  assert.equal(afterAdvEcon.focusCoins, 15_300);
   const afterAdvCiv = await storage.getCivilizationState();
   assert.equal(afterAdvCiv?.era, 'IRON_AGE');
 
@@ -316,7 +316,7 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     assert.equal(advSim.success, true, advSim.error);
     assert.equal(advSim.data?.previousEra, 'BRONZE_AGE');
     assert.equal(advSim.data?.newEra, 'IRON_AGE');
-    assert.equal(advSim.data?.cost, 5500);
+    assert.equal(advSim.data?.cost, 4700);
 
     const status = await getEraAdvanceStatusClient();
     assert.equal(status.data?.currentEra, 'IRON_AGE');

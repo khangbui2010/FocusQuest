@@ -272,12 +272,12 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
     const previewOnStatus = await getEraAdvanceStatusClient();
     assert.strictEqual(previewOnStatus.data?.enabled, true);
 
-    // Earn >= 480 focus minutes in simulator so ADVANCE_ERA eligibility passes
+    // Earn >= 420 focus minutes in simulator so ADVANCE_ERA eligibility passes
     await sendExtensionMessage({
       action: 'START_SESSION',
-      payload: { mode: 'COUNTDOWN', targetMinutes: 480, profileId: 'profile-study-research' },
+      payload: { mode: 'COUNTDOWN', targetMinutes: 420, profileId: 'profile-study-research' },
     });
-    fakeNow += 481 * 60 * 1000;
+    fakeNow += 421 * 60 * 1000;
     await sendExtensionMessage({ action: 'GET_SESSION_STATE' });
     await sendExtensionMessage({ action: 'RESET_SESSION' });
     seedMockCivilizationForTest(baseSeed.civ, { ...baseSeed.economy, focusCoins: 2500 });
@@ -285,7 +285,7 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
     const advRes = await advanceEraClient({ fromEra: 'STONE_AGE', targetEra: 'BRONZE_AGE' });
     assert.strictEqual(advRes.success, true);
     assert.strictEqual(advRes.data?.newEra, 'BRONZE_AGE');
-    assert.strictEqual(advRes.data?.economy.focusCoins, 300);
+    assert.strictEqual(advRes.data?.economy.focusCoins, 950);
     assert.strictEqual(ERA_ADVANCE_ENABLED, false);
   } finally {
     Date.now = realDateNow;

@@ -3,7 +3,7 @@ import { Bell, BellOff } from 'lucide-react';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import { SessionSnapshot } from '../../types/session.ts';
-import { SkyState, resolveSkyState } from '../../core/visuals/dayNightCycle.ts';
+import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from '../../core/visuals/dayNightCycle.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
 import { REUSED_TINY_TOWN_TILES } from './civilization/spriteData.ts';
@@ -129,7 +129,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
   skyState,
 }) => {
   const { locale, t } = useTranslation();
-  const effectiveSky = skyState ?? resolveSkyState(0, 'always_day');
+  const effectiveSky = skyState ?? resolveSkyState(DEFAULT_SKY_CLOCK_MS);
   const palette = getFocusSceneConfig(era);
   const resolvedEra = palette.era;
   const toolEra = civilizationState?.era ?? era ?? 'STONE_AGE';
@@ -218,8 +218,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
   const hillFrontFill = isPaused ? '#64748b' : isResting ? '#4ade80' : palette.hillFront;
 
   const applyDynamicSky =
-    !effectiveSky.isAlwaysDay &&
-    (effectiveSky.darkness > 0.01 || effectiveSky.lightFactor > 0.01);
+    effectiveSky.darkness > 0.01 || effectiveSky.lightFactor > 0.01;
 
   return (
     <div
@@ -229,7 +228,6 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
       data-scene-state={sceneState}
       data-era={resolvedEra}
       data-sky-phase={effectiveSky.phase}
-      data-sky-mode={effectiveSky.isAlwaysDay ? 'always_day' : 'clock'}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-scene-empty={!hasWorkScenes && sceneModel.isEmpty ? 'true' : 'false'}
       data-work-scenes={hasWorkScenes ? workSubScenes.length : 0}

@@ -10,10 +10,6 @@ import { BuildingDetailsModal } from '../../src/ui/components/civilization/Build
 import { LandExpansionModal } from '../../src/ui/components/civilization/LandExpansionModal.tsx';
 import { EraAdvanceModal } from '../../src/ui/components/civilization/EraAdvanceModal.tsx';
 import { VillagerSprite } from '../../src/ui/components/civilization/VillagerSprite.tsx';
-import {
-  DurationPresetChips,
-  IRON_DEEP_PRESETS,
-} from '../../src/ui/components/DurationPresetChips.tsx';
 import { StatsView } from '../../src/ui/components/StatsView.tsx';
 import { RewardHelpModal } from '../../src/ui/components/RewardHelpModal.tsx';
 import { BuildingInstance } from '../../src/core/civilization/buildingTypes.ts';
@@ -123,7 +119,9 @@ test('5C-3 UI: BuildingDetailsModal renders Dwelling Iron tier tab, buff summary
         currentEra: 'IRON_AGE',
       })
     );
-    assert.ok(senateHtml.includes(locale === 'en' ? '60m, 90m' : '60p, 90p'));
+    assert.ok(senateHtml.includes('data-testid="building-multi-lane-effects"'));
+    assert.ok(senateHtml.includes(locale === 'en' ? 'concurrent Focus job slot(s)' : 'khe việc làm Tập trung song song'));
+    assert.equal(senateHtml.includes(locale === 'en' ? '60m, 90m' : '60p, 90p'), false);
     assertNoRawI18nKeys(senateHtml, `BuildingDetailsModal(line_council_lv2:${locale})`);
 
     const dwellingHtml = renderWithLocale(
@@ -173,21 +171,7 @@ test('5C-3 UI: LandExpansionModal, DurationPresetChips, StatsView, RewardHelpMod
     assert.ok(expandHtml.includes('data-testid="expand-architect-discount-badge"'));
     assertNoRawI18nKeys(expandHtml, `LandExpansionModal:${locale}`);
 
-    // 2. DurationPresetChips Iron presets
-    const presetsHtml = renderWithLocale(
-      locale,
-      React.createElement(DurationPresetChips, {
-        selectedMinutes: 60,
-        onSelectMinutes: () => {},
-        ironPresets: IRON_DEEP_PRESETS,
-      })
-    );
-    assert.ok(presetsHtml.includes('data-testid="iron-deep-preset-chips"'));
-    assert.ok(presetsHtml.includes('data-testid="iron-deep-preset-60"'));
-    assert.ok(presetsHtml.includes('data-testid="iron-deep-preset-90"'));
-    assertNoRawI18nKeys(presetsHtml, `DurationPresetChips:${locale}`);
-
-    // 3. StatsView Iron Mastery locked vs unlocked
+    // 2. StatsView Iron Mastery locked vs unlocked
     const statsLocked = renderWithLocale(
       locale,
       React.createElement(StatsView, {

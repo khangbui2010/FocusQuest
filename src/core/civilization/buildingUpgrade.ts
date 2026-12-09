@@ -323,6 +323,7 @@ export function calculateTotalBuildingCoinsSpent(
 export interface DemolishRefundOptions {
   readonly placeJob?: Pick<ConstructionJob, 'paidCoins'>;
   readonly upgradeJobs?: readonly Pick<ConstructionJob, 'paidCoins'>[];
+  readonly buildingTotalCoinsSpent?: number;
 }
 
 /**
@@ -346,7 +347,12 @@ export function calculateBuildingDemolishRefund(
         : 0;
     return placePaid * BUILDING_DEMOLISH_REFUND_RATE;
   }
-  const spent = calculateTotalBuildingCoinsSpent(definition, level);
+  const spent =
+    typeof options?.buildingTotalCoinsSpent === 'number' &&
+    Number.isFinite(options.buildingTotalCoinsSpent) &&
+    options.buildingTotalCoinsSpent >= 0
+      ? options.buildingTotalCoinsSpent
+      : calculateTotalBuildingCoinsSpent(definition, level);
   const queuedUpgradeSpent = Array.isArray(options?.upgradeJobs)
     ? options.upgradeJobs.reduce(
         (sum, job) =>

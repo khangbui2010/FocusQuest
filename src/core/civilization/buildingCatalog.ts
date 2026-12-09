@@ -344,12 +344,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         },
       ]
     ),
-    functionalUnlocks: Object.freeze([
-      Object.freeze({ level: 1, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_cave_retreat' }),
-    ]),
-    effects: Object.freeze([
-      Object.freeze({ type: 'FOCUS_FEATURE_UNLOCK', featureId: 'focus_preset_cave_retreat' }),
-    ]),
+    functionalUnlocks: Object.freeze([]),
+    effects: Object.freeze([]),
     iconIdentifier: 'book-open',
   },
 
@@ -720,7 +716,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     placeJob: Object.freeze({ crew: 2, durationSeconds: 5400 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 6,
-      minTotalFocusMinutes: 480,
+      minTotalFocusMinutes: 420,
       minEra: 'BRONZE_AGE',
     }),
     lineEffects: Object.freeze([
@@ -839,7 +835,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 8,
-      minTotalFocusMinutes: 600,
+      minTotalFocusMinutes: 480,
       minEra: 'BRONZE_AGE',
     }),
     lineEffects: Object.freeze([
@@ -936,7 +932,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     id: 'line_council',
     lineId: 'line_council',
     name: 'Council Hall',
-    description: 'Civic assembly unlocking concurrent active construction slots (+1 per level), job acceleration at Classical Lv.3 & Medieval Lv.4, and deep-focus presets.',
+    description: 'Civic assembly unlocking concurrent active construction slots (+1 per level) and job acceleration at Classical Lv.3 & Medieval Lv.4.',
     era: 'BRONZE_AGE',
     unlockEra: 'BRONZE_AGE',
     category: 'FOCUS_SUPPORT',
@@ -948,8 +944,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 2, CLASSICAL: 3, MEDIEVAL: 4 }),
     placeJob: Object.freeze({ crew: 4, durationSeconds: 14400 }),
     unlockRequirements: Object.freeze({
-      minPlayerLevel: 10,
-      minTotalFocusMinutes: 900,
+      minPlayerLevel: 9,
+      minTotalFocusMinutes: 600,
       minEra: 'BRONZE_AGE',
     }),
     lineEffects: Object.freeze([
@@ -1029,13 +1025,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         },
       ]
     ),
-    functionalUnlocks: Object.freeze([
-      Object.freeze({ level: 1, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_bronze_council' }),
-      Object.freeze({ level: 2, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_iron_deep' }),
-    ]),
-    effects: Object.freeze([
-      Object.freeze({ type: 'FOCUS_FEATURE_UNLOCK', featureId: 'focus_preset_bronze_council' }),
-    ]),
+    functionalUnlocks: Object.freeze([]),
+    effects: Object.freeze([]),
     iconIdentifier: 'landmark',
   },
 
@@ -1056,8 +1047,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5, CLASSICAL: 12, MEDIEVAL: 20 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 7200 }),
     unlockRequirements: Object.freeze({
-      minPlayerLevel: 14,
-      minTotalFocusMinutes: 2100,
+      minPlayerLevel: 13,
+      minTotalFocusMinutes: 1140,
       minEra: 'IRON_AGE',
     }),
     lineEffects: Object.freeze([
@@ -1156,8 +1147,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       kind: 'forge',
     }),
     unlockRequirements: Object.freeze({
-      minPlayerLevel: 16,
-      minTotalFocusMinutes: 2400,
+      minPlayerLevel: 14,
+      minTotalFocusMinutes: 1320,
       minEra: 'IRON_AGE',
     }),
     lineEffects: Object.freeze([
@@ -1235,7 +1226,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     id: 'line_amphitheater',
     lineId: 'line_amphitheater',
     name: 'Classical Amphitheater',
-    description: 'Open-air civic arena amplifying Focus session Coin rewards and discounting villager recruitment while unlocking the 90m Classical Marathon preset.',
+    description: 'Open-air civic arena amplifying Focus session Coin rewards and discounting villager recruitment.',
     era: 'CLASSICAL',
     unlockEra: 'CLASSICAL',
     category: 'ECONOMY_EFFECT',
@@ -1257,7 +1248,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 18,
-      minTotalFocusMinutes: 2820,
+      minTotalFocusMinutes: 2340,
       minEra: 'CLASSICAL',
     }),
     lineEffects: Object.freeze([
@@ -1315,12 +1306,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         },
       ]
     ),
-    functionalUnlocks: Object.freeze([
-      Object.freeze({ level: 1, kind: 'FOCUS_FEATURE_UNLOCK', unlockId: 'focus_preset_classical_marathon' }),
-    ]),
+    functionalUnlocks: Object.freeze([]),
     effects: Object.freeze([
       Object.freeze({ type: 'COIN_BONUS', rate: 0.07 }),
-      Object.freeze({ type: 'FOCUS_FEATURE_UNLOCK', featureId: 'focus_preset_classical_marathon' }),
     ]),
     iconIdentifier: 'landmark',
   },
@@ -1352,7 +1340,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 19,
-      minTotalFocusMinutes: 3000,
+      minTotalFocusMinutes: 2520,
       minEra: 'CLASSICAL',
     }),
     lineEffects: Object.freeze([
@@ -1449,7 +1437,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     placeJob: Object.freeze({ crew: 2, durationSeconds: 14400 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 21,
-      minTotalFocusMinutes: 5100,
+      minTotalFocusMinutes: 4200,
       minEra: 'MEDIEVAL',
     }),
     lineEffects: Object.freeze([
@@ -1541,7 +1529,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 22,
-      minTotalFocusMinutes: 5280,
+      minTotalFocusMinutes: 4500,
       minEra: 'MEDIEVAL',
     }),
     lineEffects: Object.freeze([

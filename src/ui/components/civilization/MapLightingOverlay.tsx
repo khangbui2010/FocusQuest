@@ -42,7 +42,7 @@ function parseHexToRgb(hex: string): { r: number; g: number; b: number } {
  */
 export function computeLightingRenderSignature(input: LightingSignatureInput): string {
   const { skyState, widthPx, heightPx, lights } = input;
-  if (skyState.isAlwaysDay || skyState.darkness <= 0.005) {
+  if (skyState.darkness <= 0.005) {
     return `DAY:${widthPx}x${heightPx}`;
   }
   const qDark = Math.round(skyState.darkness * 50);
@@ -99,7 +99,7 @@ export const MapLightingOverlay: React.FC<MapLightingOverlayProps> = ({
     lastDrawnSignatureRef.current = renderSignature;
     ctx.clearRect(0, 0, widthPx, heightPx);
 
-    if (skyState.isAlwaysDay || skyState.darkness <= 0.005) {
+    if (skyState.darkness <= 0.005) {
       return;
     }
 
@@ -161,7 +161,6 @@ export const MapLightingOverlay: React.FC<MapLightingOverlayProps> = ({
 
   const showCssFlicker =
     !reducedMotion &&
-    !skyState.isAlwaysDay &&
     skyState.lightFactor > 0.1 &&
     lights.some((l) => l.flicker);
 
@@ -169,7 +168,6 @@ export const MapLightingOverlay: React.FC<MapLightingOverlayProps> = ({
     <div
       data-testid="map-lighting-overlay"
       data-sky-phase={skyState.phase}
-      data-sky-mode={skyState.isAlwaysDay ? 'always_day' : 'clock'}
       data-render-signature={renderSignature}
       className="absolute inset-0 z-[14] pointer-events-none overflow-hidden"
     >

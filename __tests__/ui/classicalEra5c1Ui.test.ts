@@ -17,10 +17,6 @@ import { BuildingDetailsModal } from '../../src/ui/components/civilization/Build
 import { EraAdvanceModal } from '../../src/ui/components/civilization/EraAdvanceModal.tsx';
 import { SpriteGallery } from '../../src/ui/components/civilization/SpriteGallery.tsx';
 import { VillagerSprite } from '../../src/ui/components/civilization/VillagerSprite.tsx';
-import {
-  CLASSICAL_MARATHON_PRESETS,
-  DurationPresetChips,
-} from '../../src/ui/components/DurationPresetChips.tsx';
 import { RewardHelpModal } from '../../src/ui/components/RewardHelpModal.tsx';
 import { StatsView } from '../../src/ui/components/StatsView.tsx';
 import {
@@ -109,9 +105,8 @@ test('5C-1 UI: BuildingCatalogPanel gates CLASSICAL tab until CLASSICAL Era and 
     assert.ok(classicalHtml.includes('data-testid="catalog-era-tabs" class="grid grid-cols-4'));
     assert.ok(classicalHtml.includes('data-testid="catalog-card-line_amphitheater"'));
     assert.ok(classicalHtml.includes('data-testid="catalog-card-line_academy"'));
-    assert.ok(
-      classicalHtml.includes(locale === 'en' ? '90m' : '90p')
-    );
+    assert.ok(classicalHtml.includes('CoinBonus +7%'));
+    assert.equal(classicalHtml.includes('Marathon'), false);
     assertNoRawI18nKeys(classicalHtml, `BuildingCatalogPanel(CLASSICAL:${locale})`);
   }
 });
@@ -183,7 +178,7 @@ test('5C-1 UI: BuildingDetailsModal renders 4th Classical dwelling tab, <Lv.16 g
   }
 });
 
-test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), DurationPresetChips (90m Marathon), StatsView (Academy Consistency), RewardHelpModal & SpriteGallery 7e', () => {
+test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), StatsView (Academy Consistency), RewardHelpModal & SpriteGallery 7e', () => {
   for (const locale of ['en', 'vi'] as const) {
     // 1. Iron -> Classical checklist
     const ironChecklistHtml = renderWithLocale(
@@ -198,16 +193,16 @@ test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), DurationP
           eligible: true,
           feeCoins: ERA_ADVANCE_FEE_DATA.IRON_AGE!.feeCoins,
           checks: [
-            { id: 'total_focus_minutes', current: 3000, required: 2820, met: true },
-            { id: 'fee_coins', current: 15000, required: 12100, met: true },
+            { id: 'total_focus_minutes', current: 2500, required: 2340, met: true },
+            { id: 'fee_coins', current: 11000, required: 10400, met: true },
           ],
         },
         onClose: () => {},
         onAdvanceEra: async () => {},
       })
     );
-    assert.ok(ironChecklistHtml.includes('2820') || ironChecklistHtml.includes('2,820'));
-    assert.ok(ironChecklistHtml.includes('12.1K') || ironChecklistHtml.includes('12,100') || ironChecklistHtml.includes('12100'));
+    assert.ok(ironChecklistHtml.includes('2340') || ironChecklistHtml.includes('2,340'));
+    assert.ok(ironChecklistHtml.includes('10.4K') || ironChecklistHtml.includes('10,400') || ironChecklistHtml.includes('10400'));
     assertNoRawI18nKeys(ironChecklistHtml, `EraAdvanceModal(Iron->Classical:${locale})`);
 
     // 2. Classical success banner
@@ -247,21 +242,7 @@ test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), DurationP
     assert.ok(classicalTerminalHtml.includes('data-testid="era-already-advanced-view"'));
     assertNoRawI18nKeys(classicalTerminalHtml, `EraAdvanceModal(ClassicalTerminal:${locale})`);
 
-    // 4. DurationPresetChips 90m Classical marathon preset
-    const marathonChipsHtml = renderWithLocale(
-      locale,
-      React.createElement(DurationPresetChips, {
-        selectedMinutes: 90,
-        onSelectMinutes: () => {},
-        classicalPresets: CLASSICAL_MARATHON_PRESETS,
-      })
-    );
-    assert.ok(marathonChipsHtml.includes('data-testid="classical-marathon-preset-chips"'));
-    assert.ok(marathonChipsHtml.includes('data-testid="classical-marathon-preset-90"'));
-    assert.ok(marathonChipsHtml.includes('90m'));
-    assertNoRawI18nKeys(marathonChipsHtml, `DurationPresetChips(Classical:${locale})`);
-
-    // 5. StatsView Academy Consistency Card (locked vs unlocked computed from real dailyStats)
+    // 4. StatsView Academy Consistency Card (locked vs unlocked computed from real dailyStats)
     const statsLocked = renderWithLocale(
       locale,
       React.createElement(StatsView, {

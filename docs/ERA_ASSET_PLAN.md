@@ -98,7 +98,7 @@
      - `line_observatory` (`3×3` / `48×48`) — *Đài Thiên Văn Phục Hưng*: vẽ mới `1` sprite `48×48` (mái vòm đồng + kính thiên văn).
 2. **`10` dòng cũ (`line_provisions..line_guildhouse`) tại Band 4–6:**
    - **Phương án A (Đủ 3 Era skin — `34` sprite mới cho Era 4–6):** Giữ mỗi Era một diện mạo riêng biệt (`10` Classical + `8–10` Medieval tái dùng Tiny Town một phần + `12` Renaissance; trừ dòng `line_provisions`, `line_hearth`, `line_monument`, `line_survey`, `line_wisdom` nếu chọn biến thể tái sử dụng Tiny Town ở `MEDIEVAL` giúp giảm **~6–8 sprite vẽ tay**).
-   - **Phương án B (Gộp `skinBand` từ Era 7–11):** Với Era 7–11 (`INDUSTRIAL + EARLY_MODERN`, `MODERN + FUTURISTIC`, `INTERPLANETARY`), áp dụng mô hình **`2 Era dùng chung 1 bộ skin hiển thị`** (tách `economyBands` theo từng Era khỏi `skinBandId`) → giảm **`50%`** số lượng PNG & công vẽ (~`105` bộ skin thay vì `~210`, ước tính `0.9–1.7 MB` cho toàn bộ 11 Era).
+   - **Phương án B (Gộp `skinBand` từ Era 7–11):** Với Era 7–11 (`INDUSTRIAL + ELECTRIC`, `MODERN + FUTURISTIC`, `INTERPLANETARY`), áp dụng mô hình **`2 Era dùng chung 1 bộ skin hiển thị`** (tách `economyBands` theo từng Era khỏi `skinBandId`) → giảm **`50%`** số lượng PNG & công vẽ (~`105` bộ skin thay vì `~210`, ước tính `0.9–1.7 MB` cho toàn bộ 11 Era).
 3. **Các giai đoạn thi công `0..3`:** Mọi skin mới ở Era 4–6 **sinh tự động 100%** bằng `gen_bronze_construction.py` (`0` khung vẽ tay bổ sung cho stage `0..3`).
 
 ### 5.2. Dân làng (`9` Vai trò mới Era 4–6), Thành tựu & Ngân sách

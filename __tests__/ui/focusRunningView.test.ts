@@ -422,7 +422,8 @@ test('Focus Running (5b-2): removes Target/pauses-available clutter and keeps id
   );
   assert.ok(!idleHtml.includes('data-testid="focus-scene-area"'), 'Idle view must remain Setup UI');
   assert.ok(idleHtml.includes('START FOCUS SESSION'));
-  assert.ok(idleHtml.includes('data-testid="duration-preset-chips"'));
+  assert.ok(idleHtml.includes('data-testid="hours-display"'));
+  assert.equal(idleHtml.includes('data-testid="duration-preset-chips"'), false);
 });
 
 test('Focus Running (5b-2): Vietnamese locale renders compact short controls and mode labels without Quest leakage', () => {

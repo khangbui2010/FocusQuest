@@ -177,7 +177,7 @@ export const BAND_WIDTHS_ERA_1_TO_11: ReadonlyArray<{
   { index: 5, era: 'MEDIEVAL', width: 8, cumStoneMaxLevel: 30 },
   { index: 6, era: 'RENAISSANCE', width: 9, cumStoneMaxLevel: 39 },
   { index: 7, era: 'INDUSTRIAL', width: 11, cumStoneMaxLevel: 50 },
-  { index: 8, era: 'EARLY_MODERN', width: 12, cumStoneMaxLevel: 62 },
+  { index: 8, era: 'ELECTRIC', width: 12, cumStoneMaxLevel: 62 },
   { index: 9, era: 'MODERN', width: 14, cumStoneMaxLevel: 76 },
   { index: 10, era: 'FUTURISTIC', width: 16, cumStoneMaxLevel: 92 },
   { index: 11, era: 'INTERPLANETARY', width: 18, cumStoneMaxLevel: 110 },
@@ -203,28 +203,28 @@ export interface EraAdvanceFee {
 
 export const ERA_ADVANCE_GATES: Readonly<Partial<Record<ExtendedEra, EraAdvanceFee>>> = {
   STONE_AGE: {
-    feeCoins: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, // 2,200
-    minTotalFocusMinutes: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, // 480
+    feeCoins: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.feeCoins, // 1,550
+    minTotalFocusMinutes: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, // 420
   },
   BRONZE_AGE: {
-    feeCoins: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins, // 5,500
-    minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, // 1,380
+    feeCoins: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.feeCoins, // 4,700
+    minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, // 1,140
   },
   IRON_AGE: {
-    feeCoins: ERA_ADVANCE_FEE_DATA.IRON_AGE!.feeCoins, // 12,100
-    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.IRON_AGE!.minTotalFocusMinutes, // 2,820
+    feeCoins: ERA_ADVANCE_FEE_DATA.IRON_AGE!.feeCoins, // 10,400
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.IRON_AGE!.minTotalFocusMinutes, // 2,340
   },
   CLASSICAL: {
-    feeCoins: ERA_ADVANCE_FEE_DATA.CLASSICAL!.feeCoins, // 24,500
-    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.CLASSICAL!.minTotalFocusMinutes, // 5,100
+    feeCoins: ERA_ADVANCE_FEE_DATA.CLASSICAL!.feeCoins, // 18,500
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.CLASSICAL!.minTotalFocusMinutes, // 4,200
   },
   MEDIEVAL: {
-    feeCoins: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.feeCoins, // 37,500
-    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.minTotalFocusMinutes, // 8,280
+    feeCoins: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.feeCoins, // 30,500
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.minTotalFocusMinutes, // 6,780
   },
   RENAISSANCE: {
-    feeCoins: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.feeCoins, // 55,000
-    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.minTotalFocusMinutes, // 12,480
+    feeCoins: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.feeCoins, // 48,500
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.minTotalFocusMinutes, // 10,200
   },
 };
 

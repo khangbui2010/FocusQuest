@@ -445,7 +445,6 @@ export function getSessionRewardPreviewFromSnapshot(
 export interface DurationEfficiencyHintInput {
   readonly targetMinutes: number;
   readonly coinBonusRate?: number;
-  readonly unlockedPresets?: readonly number[];
 }
 
 export interface DurationEfficiencyHint {
@@ -458,11 +457,6 @@ export interface DurationEfficiencyHint {
   readonly minutesToNextTier: number | null;
   readonly nextTierCoinsPerMinute: number | null;
   readonly isAtMaxMultiplierTier: boolean;
-  readonly unlockedPresets: readonly number[];
-  readonly bestUnlockedPresetMinutes: number | null;
-  readonly bestUnlockedPresetMultiplier: number | null;
-  readonly bestUnlockedPresetCoinsPerMinute: number | null;
-  readonly isBestUnlockedSelected: boolean;
 }
 
 /**
@@ -514,42 +508,6 @@ export function getDurationEfficiencyHint(
       nextPreview.eligibleMinutes > 0 ? nextPreview.coins / nextPreview.eligibleMinutes : 0;
   }
 
-  const uniquePresets = Array.from(
-    new Set(
-      (input.unlockedPresets ?? []).filter(
-        (m): m is number => typeof m === 'number' && Number.isFinite(m) && m >= 5
-      )
-    )
-  ).sort((a, b) => a - b);
-
-  let bestUnlockedPresetMinutes: number | null = null;
-  let bestUnlockedPresetMultiplier: number | null = null;
-  let bestUnlockedPresetCoinsPerMinute: number | null = null;
-
-  for (const presetMins of uniquePresets) {
-    const presetPreview = getSessionRewardPreview({
-      mode: 'COUNTDOWN',
-      status: 'IDLE',
-      targetMinutes: presetMins,
-      coinBonusRate: bonusRate,
-    });
-    const presetCoinsPerMinute =
-      presetPreview.eligibleMinutes > 0
-        ? presetPreview.coins / presetPreview.eligibleMinutes
-        : 0;
-    if (
-      bestUnlockedPresetCoinsPerMinute === null ||
-      presetCoinsPerMinute > bestUnlockedPresetCoinsPerMinute + 1e-9 ||
-      (Math.abs(presetCoinsPerMinute - bestUnlockedPresetCoinsPerMinute) <= 1e-9 &&
-        bestUnlockedPresetMinutes !== null &&
-        presetMins > bestUnlockedPresetMinutes)
-    ) {
-      bestUnlockedPresetMinutes = presetMins;
-      bestUnlockedPresetMultiplier = presetPreview.multiplier;
-      bestUnlockedPresetCoinsPerMinute = presetCoinsPerMinute;
-    }
-  }
-
   return {
     targetMinutes: safeTargetMinutes,
     currentTier,
@@ -566,12 +524,6 @@ export function getDurationEfficiencyHint(
     minutesToNextTier,
     nextTierCoinsPerMinute,
     isAtMaxMultiplierTier: nextTier === null,
-    unlockedPresets: uniquePresets,
-    bestUnlockedPresetMinutes,
-    bestUnlockedPresetMultiplier,
-    bestUnlockedPresetCoinsPerMinute,
-    isBestUnlockedSelected:
-      bestUnlockedPresetMinutes !== null && safeTargetMinutes === bestUnlockedPresetMinutes,
   };
 }
 

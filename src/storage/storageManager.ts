@@ -8,6 +8,7 @@ import { DailyStatRecord, UserSettings } from '../types/storageSchema.ts';
 import {
   CivilizationState,
   createInitialCivilizationState,
+  normalizeLegacyCivilizationEraFields,
   validateCivilizationState,
   sanitizeCivilizationState,
 } from '../core/civilization/civilizationState.ts';
@@ -39,6 +40,21 @@ import {
   recordPerfectDayInCounters,
   sanitizeAwardState,
 } from '../core/awards/index.ts';
+import {
+  SKY_CLOCK_LEASE_TTL_MS,
+  SkyClockRecord,
+  reconcileSkyClockRecord,
+  sanitizeSkyClockRecord,
+} from '../core/visuals/skyClock.ts';
+
+function sanitizeStoredSettings(raw: UserSettings | null | undefined): UserSettings {
+  if (!raw || typeof raw !== 'object') {
+    return { soundEnabled: false, notificationsEnabled: true }; // soundEnabled deprecated/ignored; chimeEnabled undefined means enabled
+  }
+  const { skyMode: _legacySkyMode, ...rest } = raw as UserSettings & { skyMode?: unknown };
+  void _legacySkyMode;
+  return rest;
+}
 
 export class StorageManager {
   private mutex = new StorageMutex();
@@ -545,22 +561,58 @@ export class StorageManager {
 
   async getSettings(): Promise<UserSettings> {
     const settings = await this.adapter.get<UserSettings>(STORAGE_KEYS.SETTINGS);
-    return settings ?? { soundEnabled: false, notificationsEnabled: true }; // soundEnabled deprecated/ignored; chimeEnabled undefined means enabled
+    return sanitizeStoredSettings(settings);
   }
 
   async setSettings(settings: UserSettings): Promise<void> {
-    await this.adapter.set(STORAGE_KEYS.SETTINGS, settings);
+    await this.adapter.set(STORAGE_KEYS.SETTINGS, sanitizeStoredSettings(settings));
   }
 
   async updateSettings(partial: Partial<UserSettings>): Promise<UserSettings> {
     return this.mutex.runExclusive(async () => {
       const current = await this.getSettings();
-      const updated: UserSettings = {
+      const updated = sanitizeStoredSettings({
         ...current,
         ...partial,
-      };
+      });
       await this.adapter.set(STORAGE_KEYS.SETTINGS, updated);
       return updated;
+    });
+  }
+
+  // --- Sky Clock Storage (fq_sky_clock, independent of global schemaVersion) ---
+
+  async getSkyClockRaw(): Promise<unknown> {
+    return this.adapter.get<unknown>(STORAGE_KEYS.SKY_CLOCK);
+  }
+
+  async saveSkyClockRecord(record: SkyClockRecord): Promise<void> {
+    await this.adapter.set(STORAGE_KEYS.SKY_CLOCK, record);
+  }
+
+  async reconcileSkyClockWithSession(
+    session: SessionSnapshot | null | undefined,
+    nowMs: number = Date.now()
+  ): Promise<SkyClockRecord> {
+    return this.mutex.runExclusive(async () => {
+      const raw = await this.adapter.get<unknown>(STORAGE_KEYS.SKY_CLOCK);
+      const current = sanitizeSkyClockRecord(raw);
+      const hasFreshPopupLease =
+        Boolean(current.activeOwnerId) &&
+        typeof current.ownerHeartbeatAt === 'number' &&
+        nowMs - current.ownerHeartbeatAt <= SKY_CLOCK_LEASE_TTL_MS;
+
+      // If an open popup currently holds an active lease (<12s), let the popup controller own live reconciliation
+      // so buffered sub-save-interval popup ticks are never overwritten by stale storage snapshots.
+      if (hasFreshPopupLease) {
+        return current;
+      }
+
+      const { record, changed } = reconcileSkyClockRecord(raw, session, nowMs);
+      if (changed) {
+        await this.adapter.set(STORAGE_KEYS.SKY_CLOCK, record);
+      }
+      return record;
     });
   }
 
@@ -579,7 +631,8 @@ export class StorageManager {
 
   private async getCivilizationStateInternal(): Promise<CivilizationState | null> {
     const raw = await this.adapter.get<CivilizationState>(STORAGE_KEYS.CIVILIZATION);
-    return raw ?? null;
+    if (!raw) return null;
+    return normalizeLegacyCivilizationEraFields(raw) as CivilizationState;
   }
 
   private async getDailyStatsInternal(): Promise<Record<string, DailyStatRecord>> {
@@ -591,7 +644,8 @@ export class StorageManager {
 
   async getCivilizationState(): Promise<CivilizationState> {
     const raw = await this.adapter.get<CivilizationState>(STORAGE_KEYS.CIVILIZATION);
-    return raw ?? createInitialCivilizationState();
+    if (!raw) return createInitialCivilizationState();
+    return normalizeLegacyCivilizationEraFields(raw) as CivilizationState;
   }
 
   /**
@@ -712,9 +766,9 @@ export class StorageManager {
         refundAmount = outcome.refundCoins;
       }
 
-      if (deductAmount > 0 && currentEconomy.focusCoins < deductAmount) {
+      if (deductAmount > 0 && currentEconomy.focusCoins + refundAmount < deductAmount) {
         throw new Error(
-          `Insufficient coins: requires ${deductAmount}, has ${currentEconomy.focusCoins}`
+          `Insufficient coins: requires ${deductAmount}, has ${currentEconomy.focusCoins + refundAmount}`
         );
       }
 
@@ -827,9 +881,35 @@ export class StorageManager {
         }
       }
 
-      if (hasChanges) {
+      const uniqueRemoveKeys = Array.isArray(outcome.keysToRemove)
+        ? Array.from(
+            new Set(
+              outcome.keysToRemove.filter(
+                (key): key is string => typeof key === 'string' && key.trim().length > 0
+              )
+            )
+          )
+        : [];
+      const priorRemovedValues: Record<string, unknown> = {};
+      if (uniqueRemoveKeys.length > 0) {
+        await Promise.all(
+          uniqueRemoveKeys.map(async (key) => {
+            const prev = await this.adapter.get<unknown>(key);
+            if (prev !== undefined) {
+              priorRemovedValues[key] = prev;
+            }
+          })
+        );
+      }
+
+      if (hasChanges || uniqueRemoveKeys.length > 0) {
         try {
-          await this.adapter.setMultiple(itemsToSet);
+          if (hasChanges) {
+            await this.adapter.setMultiple(itemsToSet);
+          }
+          for (const key of uniqueRemoveKeys) {
+            await this.adapter.remove(key);
+          }
         } catch (writeError) {
           // Rollback compensation: attempt to restore previous exact state on adapter write failure
           let rollbackError: unknown = null;
@@ -837,6 +917,7 @@ export class StorageManager {
             const restoreItems: Record<string, unknown> = {
               [STORAGE_KEYS.ECONOMY]: currentEconomy,
               [STORAGE_KEYS.CIVILIZATION]: currentCivilization,
+              ...priorRemovedValues,
             };
             if (!outcome.skipAwardsEvaluation && rawAwards !== undefined) {
               restoreItems[STORAGE_KEYS.AWARDS] = rawAwards;
@@ -1052,6 +1133,7 @@ export interface CivilizationTransactionOutcome<T> {
   readonly nextCivilization?: CivilizationState;
   readonly deductCoins?: number;
   readonly refundCoins?: number;
+  readonly keysToRemove?: readonly string[];
   readonly awardCountersDelta?: {
     readonly buildingsBuilt?: number;
     readonly villagersRecruited?: number;

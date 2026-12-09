@@ -1,7 +1,7 @@
 {
   "schema": {
-    "appSchemaVersion": 10,
-    "civilizationSchemaVersion": 5,
+    "appSchemaVersion": 11,
+    "civilizationSchemaVersion": 6,
     "eraAdvanceEnabled": false
   },
   "unifiedModel": {
@@ -62,8 +62,8 @@
     "entryFloor": 1,
     "upgradeCap": 5,
     "advanceRequirements": {
-      "feeCoins": 2200,
-      "minTotalFocusMinutes": 480
+      "feeCoins": 1550,
+      "minTotalFocusMinutes": 420
     },
     "villagerRecruitment": {
       "maxPaidVillagers": 10,
@@ -131,8 +131,8 @@
     "dwellingIronSlotsPerLevel": 2,
     "dwellingIronMaxSlots": 10,
     "advanceRequirementsFromBronze": {
-      "feeCoins": 5500,
-      "minTotalFocusMinutes": 1380
+      "feeCoins": 4700,
+      "minTotalFocusMinutes": 1140
     },
     "villagerRecruitment": {
       "baseCost": 100,
@@ -165,8 +165,8 @@
     "dwellingClassicalSlotsSchedule": [2, 2, 2, 1, 1, 1, 1],
     "dwellingClassicalMaxSlots": 10,
     "advanceRequirementsFromIron": {
-      "feeCoins": 12100,
-      "minTotalFocusMinutes": 2820
+      "feeCoins": 10400,
+      "minTotalFocusMinutes": 2340
     },
     "villagerRecruitment": {
       "baseCost": 140,
@@ -197,8 +197,8 @@
     "dwellingMedievalSlotsSchedule": [2, 2, 1, 1, 1, 1, 1, 1],
     "dwellingMedievalMaxSlots": 10,
     "advanceRequirementsFromClassical": {
-      "feeCoins": 24500,
-      "minTotalFocusMinutes": 5100
+      "feeCoins": 18500,
+      "minTotalFocusMinutes": 4200
     },
     "villagerRecruitment": {
       "baseCost": 180,
@@ -230,9 +230,9 @@
       "dwellingCrewRequiredZeroAntiSoftlock": true
     },
     "advanceRequirements": {
-      "stoneToBronze": { "feeCoins": 2200, "minTotalFocusMinutes": 480 },
-      "bronzeToIron": { "feeCoins": 5500, "minTotalFocusMinutes": 1380 },
-      "ironToEra4MedievalProvisional": { "feeCoins": 12100, "minTotalFocusMinutes": 2820 }
+      "stoneToBronze": { "feeCoins": 1550, "minTotalFocusMinutes": 420 },
+      "bronzeToIron": { "feeCoins": 4700, "minTotalFocusMinutes": 1140 },
+      "ironToEra4MedievalProvisional": { "feeCoins": 10400, "minTotalFocusMinutes": 2340 }
     },
     "villagerRecruitmentProposed": {
       "bronze": {
@@ -277,7 +277,7 @@
       "MEDIEVAL",
       "RENAISSANCE",
       "INDUSTRIAL",
-      "EARLY_MODERN",
+      "ELECTRIC",
       "MODERN",
       "FUTURISTIC",
       "INTERPLANETARY"
@@ -313,7 +313,7 @@
         "MEDIEVAL": 6.25,
         "RENAISSANCE": 8.0,
         "INDUSTRIAL": 10.0,
-        "EARLY_MODERN": 12.5,
+        "ELECTRIC": 12.5,
         "MODERN": 15.5,
         "FUTURISTIC": 19.0,
         "INTERPLANETARY": 23.0
@@ -344,10 +344,14 @@
       }
     },
     "advanceRequirementsEra4To6": {
-      "ironToClassical": { "feeCoins": 12100, "minTotalFocusMinutes": 2820 },
-      "classicalToMedieval": { "feeCoins": 24500, "minTotalFocusMinutes": 5100 },
-      "medievalToRenaissance": { "feeCoins": 37500, "minTotalFocusMinutes": 8280 },
-      "renaissanceToIndustrial": { "feeCoins": 55000, "minTotalFocusMinutes": 12480 }
+      "ironToClassical": { "feeCoins": 10400, "minTotalFocusMinutes": 2340 },
+      "classicalToMedieval": { "feeCoins": 18500, "minTotalFocusMinutes": 4200 },
+      "medievalToRenaissance": { "feeCoins": 30500, "minTotalFocusMinutes": 6780 },
+      "renaissanceToIndustrial": { "feeCoins": 48500, "minTotalFocusMinutes": 10200 },
+      "industrialToElectric": { "feeCoins": 79000, "minTotalFocusMinutes": 14820 },
+      "electricToModern": { "feeCoins": 123000, "minTotalFocusMinutes": 20640 },
+      "modernToFuturistic": { "feeCoins": 193000, "minTotalFocusMinutes": 27720 },
+      "futuristicToInterplanetary": { "feeCoins": 309000, "minTotalFocusMinutes": 36420 }
     },
     "villagerSpecsEra4To6": {
       "CLASSICAL": {

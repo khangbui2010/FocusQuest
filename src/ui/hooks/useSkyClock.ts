@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_SKY_CLOCK_MS,
   SKY_PHASE_ORDER,
-  SkyMode,
   SkyPhaseId,
   SkyState,
   resolveSkyState,
@@ -13,6 +13,7 @@ import {
   sanitizeSkyClockRecord,
 } from '../../core/visuals/skyClock.ts';
 import { STORAGE_KEYS } from '../../storage/storageKeys.ts';
+import { SessionSnapshot } from '../../types/session.ts';
 import {
   SkyPreviewAction,
   getSkyPreviewPhaseOverride,
@@ -85,19 +86,21 @@ function createRuntimeSkyStorage(broadcastChannel: BroadcastChannel | null): Sky
 }
 
 export interface UseSkyClockOptions {
-  readonly skyMode?: SkyMode;
+  readonly session?: SessionSnapshot | null;
 }
 
 export interface UseSkyClockResult {
   readonly skyState: SkyState;
-  readonly skyMode: SkyMode;
   readonly accumulatedMs: number;
   readonly forcedPhase: SkyPhaseId | null;
 }
 
 export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
-  const skyMode: SkyMode = options?.skyMode === 'always_day' ? 'always_day' : 'clock';
-  const [accumulatedMs, setAccumulatedMs] = useState<number>(0);
+  const session = options?.session ?? null;
+  const sessionRef = useRef<SessionSnapshot | null>(session);
+  sessionRef.current = session;
+
+  const [accumulatedMs, setAccumulatedMs] = useState<number>(DEFAULT_SKY_CLOCK_MS);
   const [forcedPhase, setForcedPhase] = useState<SkyPhaseId | null>(() => {
     const raw = getSkyPreviewPhaseOverride();
     return isSkyPhaseId(raw) ? raw : null;
@@ -133,19 +136,20 @@ export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
       storage,
       instanceId: createPopupInstanceId(),
       isVisible: () => document.visibilityState === 'visible',
+      getSession: () => sessionRef.current,
     });
     controllerRef.current = controller;
 
     let disposed = false;
 
-    void controller.init().then((ms) => {
+    void controller.init(sessionRef.current).then((ms) => {
       if (!disposed) {
         setAccumulatedMs(ms);
       }
     });
 
     const handleVisibility = () => {
-      void controller.handleVisibilityChange().then(() => {
+      void controller.handleVisibilityChange(sessionRef.current).then(() => {
         if (!disposed) {
           setAccumulatedMs(controller.getAccumulatedMs());
         }
@@ -195,13 +199,23 @@ export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
     registerSkyClockActionHandler((action: SkyPreviewAction) => {
       if (action.type === 'SET_PHASE') {
         setForcedPhase(isSkyPhaseId(action.phase) ? action.phase : null);
+      } else if (action.type === 'SET_HHMM') {
+        setForcedPhase(null);
+        void controller.setGameTimeHHMM(action.hhmm).then((ms) => {
+          if (!disposed && ms !== null) setAccumulatedMs(ms);
+        });
+      } else if (action.type === 'SET_MINUTES') {
+        setForcedPhase(null);
+        void controller.setGameMinutes(action.minutes).then((ms) => {
+          if (!disposed) setAccumulatedMs(ms);
+        });
       } else if (action.type === 'ADVANCE_MS') {
         void controller.advanceByMs(action.deltaMs).then((ms) => {
           if (!disposed) setAccumulatedMs(ms);
         });
       } else if (action.type === 'RESET') {
         setForcedPhase(null);
-        void controller.setAccumulatedMs(0).then((ms) => {
+        void controller.setAccumulatedMs(DEFAULT_SKY_CLOCK_MS).then((ms) => {
           if (!disposed) setAccumulatedMs(ms);
         });
       }
@@ -236,11 +250,34 @@ export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
     };
   }, []);
 
+  // Reconcile immediately when session status/phase/timestamps change (e.g. pause/resume/complete)
+  useEffect(() => {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    let cancelled = false;
+    void controller.reconcileWithSessions(session).then((ms) => {
+      if (!cancelled) {
+        setAccumulatedMs(ms);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    session,
+    session?.id,
+    session?.status,
+    session?.pauseCount,
+    session?.completedAt,
+    session?.pomodoroState?.currentPhase,
+    session?.pomodoroState?.currentInterval,
+  ]);
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return undefined;
     }
-    if (skyMode === 'always_day' || forcedPhase !== null) {
+    if (forcedPhase !== null) {
       return undefined;
     }
 
@@ -249,7 +286,7 @@ export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
       if (!controller || document.visibilityState !== 'visible') {
         return;
       }
-      void controller.tick().then((ms) => {
+      void controller.tick(sessionRef.current).then((ms) => {
         setAccumulatedMs(ms);
       });
     }, SKY_CLOCK_TICK_MS);
@@ -257,16 +294,15 @@ export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
     return () => {
       window.clearInterval(timerId);
     };
-  }, [skyMode, forcedPhase]);
+  }, [forcedPhase]);
 
   const skyState = useMemo(
-    () => resolveSkyState(accumulatedMs, skyMode, forcedPhase),
-    [accumulatedMs, skyMode, forcedPhase]
+    () => resolveSkyState(accumulatedMs, forcedPhase),
+    [accumulatedMs, forcedPhase]
   );
 
   return {
     skyState,
-    skyMode,
     accumulatedMs,
     forcedPhase,
   };

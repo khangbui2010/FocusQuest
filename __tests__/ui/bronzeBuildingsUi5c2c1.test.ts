@@ -8,7 +8,6 @@ import { SupportedLocale } from '../../src/i18n/types.ts';
 import { BuildingCatalogPanel } from '../../src/ui/components/civilization/BuildingCatalogPanel.tsx';
 import { BuildingDetailsModal } from '../../src/ui/components/civilization/BuildingDetailsModal.tsx';
 import { StatsView } from '../../src/ui/components/StatsView.tsx';
-import { DurationPresetChips, BRONZE_COUNCIL_PRESETS } from '../../src/ui/components/DurationPresetChips.tsx';
 import { TimerView } from '../../src/ui/components/TimerView.tsx';
 import { FocusSceneArea } from '../../src/ui/components/FocusSceneArea.tsx';
 import { BRONZE_AGE_BUILDING_DEFINITIONS } from '../../src/core/civilization/buildingCatalog.ts';
@@ -16,7 +15,7 @@ import { BuildingInstance } from '../../src/core/civilization/buildingTypes.ts';
 import { ConstructionJob } from '../../src/core/civilization/jobs.ts';
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
 import { buildSimulatedDailyStats } from '../../src/ui/services/extensionClient.ts';
-import { BRONZE_COUNCIL_PRESET_FEATURE_ID, ERA_PRODUCTIVITY_STAT_ID, hasFocusFeatureUnlock, hasFocusStatUnlock } from '../../src/ui/utils/focusStatUnlock.ts';
+import { ERA_PRODUCTIVITY_STAT_ID, hasFocusFeatureUnlock, hasFocusStatUnlock } from '../../src/ui/utils/focusStatUnlock.ts';
 
 function renderWithLocale(locale: SupportedLocale, element: React.ReactElement): string {
   return renderToString(React.createElement(I18nProvider, { locale }, element));
@@ -83,7 +82,7 @@ test('5C-2c-1 UI BuildingCatalogPanel: hides Bronze buildings in STONE_AGE and s
   assert.ok(bronzeCatalogEn.includes('Recruit Cost Discount -0.8%'));
   assert.ok(bronzeCatalogEn.includes('Upgrade Time Reduction -1%'));
   assert.ok(bronzeCatalogEn.includes('Concurrent Job Slots +1'));
-  assert.ok(bronzeCatalogEn.includes('Unlocks Bronze deep-focus presets'));
+  assert.equal(bronzeCatalogEn.includes('Bronze deep-focus presets'), false);
 
   const bronzeCatalogVi = renderWithLocale(
     'vi',
@@ -173,7 +172,9 @@ test('5C-2c-1 UI BuildingDetailsModal: shows Dwelling Bronze housing slots & upg
       onRemove: async () => {},
     })
   );
-  assert.ok(councilVi.includes('Mở khóa các mốc tập trung sâu Hội đồng Đồ Đồng (75p, 90p, 120p)'));
+  assert.ok(councilVi.includes('data-testid="building-multi-lane-effects"'));
+  assert.ok(councilVi.includes('khe việc làm Tập trung song song'));
+  assert.equal(councilVi.includes('75p, 90p, 120p'), false);
 });
 
 test('5C-2c-1 UI StatsView: Scribe Hall FOCUS_STAT_UNLOCK gates Era Focus Productivity card cleanly with zero NaN', () => {
@@ -243,35 +244,11 @@ test('5C-2c-1 UI StatsView: Scribe Hall FOCUS_STAT_UNLOCK gates Era Focus Produc
   assert.equal(unlockedDataEn.includes('NaN'), false);
 });
 
-test('5C-2c-1 UI TimerView, DurationPresetChips & FocusSceneArea: Council Hall deep presets (75/90/120) and Bronze construction scene', () => {
+test('5C-2c-1 UI TimerView & FocusSceneArea: Focus Presets removed even with Council Hall completed, Bronze construction scene intact', () => {
   const townHall = makeBuilding('th_1', 'line_council', 1);
-  assert.equal(hasFocusFeatureUnlock([], BRONZE_COUNCIL_PRESET_FEATURE_ID), false);
-  assert.equal(hasFocusFeatureUnlock([townHall], BRONZE_COUNCIL_PRESET_FEATURE_ID), true);
+  assert.equal(hasFocusFeatureUnlock([townHall], 'focus_preset_bronze_council'), false);
 
-  const noCouncilHtml = renderWithLocale(
-    'en',
-    React.createElement(DurationPresetChips, {
-      selectedMinutes: 25,
-      onSelectMinutes: () => {},
-    })
-  );
-  assert.equal(noCouncilHtml.includes('data-testid="bronze-council-preset-chips"'), false);
-
-  const withCouncilVi = renderWithLocale(
-    'vi',
-    React.createElement(DurationPresetChips, {
-      selectedMinutes: 90,
-      onSelectMinutes: () => {},
-      councilPresets: BRONZE_COUNCIL_PRESETS,
-    })
-  );
-  assert.ok(withCouncilVi.includes('data-testid="bronze-council-preset-chips"'));
-  assert.ok(withCouncilVi.includes('Tập trung sâu Hội đồng Đồng'));
-  assert.ok(withCouncilVi.includes('75m'));
-  assert.ok(withCouncilVi.includes('90m'));
-  assert.ok(withCouncilVi.includes('120m'));
-
-  // TimerView forwards councilPresets when Council Hall is completed (not while under construction)
+  // TimerView renders HH:MM picker & efficiency hint without DurationPresetChips or bronze-council-preset-chips
   const timerWithTownHall = renderWithLocale(
     'en',
     React.createElement(TimerView, {
@@ -303,7 +280,10 @@ test('5C-2c-1 UI TimerView, DurationPresetChips & FocusSceneArea: Council Hall d
       },
     })
   );
-  assert.ok(timerWithTownHall.includes('data-testid="bronze-council-preset-chips"'));
+  assert.equal(timerWithTownHall.includes('data-testid="duration-preset-chips"'), false);
+  assert.equal(timerWithTownHall.includes('data-testid="bronze-council-preset-chips"'), false);
+  assert.ok(timerWithTownHall.includes('data-testid="hours-display"'));
+  assert.ok(timerWithTownHall.includes('data-testid="duration-efficiency-hint"'));
 
   // FocusSceneArea renders Bronze construction job with unified sprite lookup & Bronze tool row 1
   const bronzeCiv = {

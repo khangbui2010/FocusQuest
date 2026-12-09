@@ -2,7 +2,7 @@
 
 - **Mã mốc thiết kế:** **`P7.7 (DESIGN-SHOP)`**
 - **Ngày lập:** `2026-12-08`
-- **Trạng thái:** Bản thiết kế hoàn chỉnh (chờ Chủ dự án duyệt các điểm mở ở Mục 10 trước khi triển khai **`P7.8`**, **`P7.9`**, **`P8.4`**).
+- **Trạng thái:** Đã duyệt và triển khai xong **`P7.8a (SHOP-1)`** + **`P7.8b (BUILD-BAR)`** (`961 / 961` tests PASS, schema `v11` / civ `v6`, `ERA_ADVANCE_ENABLED = false`); còn **`P7.9` (Đường 4-bit)** & **`P8.4` (Nền theo Era)**.
 - **Nền tảng tham chiếu hiện hành:** `941 / 941` tests PASS (`161` tệp), `npm run lint` = `0` lỗi, `CURRENT_SCHEMA_VERSION = 10`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 5`, `ERA_ADVANCE_ENABLED = false`, Era 1–5 (`STONE_AGE` → `MEDIEVAL`) `implemented: true`.
 - **Phạm vi ngoài luồng (OUT OF SCOPE cho P7.7–P7.9):** **Di dời (Move/Relocate) công trình đã đặt xuống bản đồ** KHÔNG thuộc mốc này; chỉ xử lý đặt mới từ Kho, xóa/dọn draft ghost trước khi xác nhận, và phá công trình hiện hữu như cũ (sẽ tách thành milestone riêng về sau nếu cần).
 
@@ -463,7 +463,7 @@ Thiết kế giá mỗi ô Đường (`1×1`) theo nguyên tắc **đồ trang t
 | **5** | `MEDIEVAL` | **`8C`** | `160C` | `400C` | `800C` | `8C` / `4C` |
 | **6** | `RENAISSANCE` | **`10C`** | `200C` | `500C` | `1,000C` | `10C` / `5C` |
 | **7** | `INDUSTRIAL` *(dự kiến)* | **`14C`** | `280C` | `700C` | `1,400C` | Tự reskin miễn phí khi sang Era |
-| **8** | `EARLY_MODERN` *(dự kiến)* | **`18C`** | `360C` | `900C` | `1,800C` | Tự reskin miễn phí khi sang Era |
+| **8** | `ELECTRIC` *(dự kiến)* | **`18C`** | `360C` | `900C` | `1,800C` | Tự reskin miễn phí khi sang Era |
 | **9** | `MODERN` *(dự kiến)* | **`24C`** | `480C` | `1,200C` | `2,400C` | Tự reskin miễn phí khi sang Era |
 | **10** | `FUTURISTIC` *(dự kiến)* | **`30C`** | `600C` | `1,500C` | `3,000C` | Tự reskin miễn phí khi sang Era |
 | **11** | `INTERPLANETARY` *(dự kiến)* | **`40C`** | `800C` | `2,000C` | `4,000C` | Tự reskin miễn phí khi sang Era |
@@ -531,7 +531,8 @@ Hướng B nâng cấp nền theo Era mà **giữ nguyên 100% logic chunk `4×4
 
 | Mốc | Nội dung trọng tâm | Đề xuất chia nhỏ? | Tệp dự kiến chạm tới | Kiểm định & Rủi ro chính |
 |---|---|---|---|---|
-| **`P7.8`** | **Cửa hàng (Shop) + Kho (Inventory) + Chế độ Xây dựng (Build Mode) + Draft Persistence + Hoàn 100% Era Advance** | **Có — khuyến nghị chia 2 bước code (`P7.8a` Backend/Schema + Shop, `P7.8b` Horizontal Build Bar + Ghost Map UI)** hoặc 1 milestone gồm 2 chặng commit rõ ràng | `storageKeys.ts`, `migrationRunner.ts` (`v11`), `v11_*.ts`, `civilizationState.ts` (`civ v6`), `civilizationCoordinator.ts`, `messageHandler.ts`, `buildingUpgrade.ts`, `eraRules.ts`, `errors.ts`, `i18n/*`, `CivilizationHeader.tsx`, `BuildingCatalogPanel.tsx`, `HorizontalBuildBar.tsx` (mới), `MapGridView.tsx`, `EraAdvanceModal.tsx` | Rủi ro lớn nhất là migration `v10→v11` + atomicity của `CONFIRM_PLACEMENTS` + race condition click outside / đóng popup. Cần test chuyển đổi save `v7..v10 → v11` không mất 1 byte dữ liệu. |
+| **`P7.8a` (`✅🧪`)** | **Cửa hàng (Shop) + Kho (`inventory[]`) + `PURCHASE_BUILDINGS` / `CONFIRM_PLACEMENTS` + Hoàn 100% Era Advance + Schema `v11` / civ `v6`** | Đã hoàn tất trước `P7.8b` | `storageKeys.ts`, `migrationRunner.ts` (`v11`), `v11_*.ts`, `civilizationState.ts`, `inventoryAndShop.ts`, `civilizationCoordinator.ts`, `messageHandler.ts`, `eraRules.ts`, `errors.ts`, `BuildingCatalogPanel.tsx`, `EraAdvanceModal.tsx` | Đã kiểm chứng migration `v7..v10→v11`, idempotency `clientTxId`, và `100%` refund khi `ADVANCE_ERA`. |
+| **`P7.8b` (`✅🧪`)** | **Chế độ Xây dựng ngang (`HorizontalBuildBar`) + Nút `Xây dựng (N)` + Ghost `fq_build_draft` + Smart Pan Lock + Bỏ `"Đặt ngay"` tạm** | Đã hoàn tất | `buildDraft.ts`, `HorizontalBuildBar.tsx`, `MapGridView.tsx`, `mapPointerController.ts`, `buildKeyboardController.ts`, `CivilizationScreen.tsx`, `BuildingCatalogPanel.tsx`, `extensionClient.ts`, `src/i18n/` | Đã kiểm chứng draft persistence/reconciliation, khóa pan thông minh, hợp nhất Pointer Events, không chồng lấn `400×600`, và atomic `CONFIRM_PLACEMENTS`. |
 | **`P7.9`** | **Đường (`Path`) + Auto-Tiling 4-bit + Drag-to-Paint + Tẩy + Pan Lock + Reskin Era** | Không cần chia nhỏ (tự gọn khi `P7.8` đã tách `HorizontalBuildBar` & `Pointer` lock) | `civilizationState.ts`, `pathRules.ts` (mới), `civilizationCoordinator.ts`, `messageHandler.ts`, `MapGridView.tsx` (chuyển mouse→pointer + Manhattan interp + Pan Lock), `terrainBitmapRenderer.ts`, `pathSpriteData.ts` (mới), `VillagerWalker` | Rủi ro: cảm giác vẽ bằng chuột trên `400×600` bị lọt ô khi kéo nhanh hoặc giật bitmap khi vẽ từng ô → giải quyết bằng Manhattan interpolation + stroke preview trước khi commit `PLACE_PATHS`. |
 | **`P8.4`** | **Nền theo Era (`Hướng B`)** *(chạy sau `P7.8`/`P7.9` hoặc song song với `P8.3` đặt vẽ art)* | Không cần chia nhỏ | `terrainDecor.ts`, `terrainBitmapRenderer.ts`, `TerrainBitmapCanvas.tsx`, `eraGroundRegistry.ts` (mới), `MapGridView.tsx` | Rủi ro: lệch độ tương phản với `0.44` rừng khóa hoặc làm mờ nét sprite nhà ban đêm `P8.1` → kiểm soát chặt trong `26` màu `TINY_TOWN_PALETTE`. |
 

@@ -388,7 +388,7 @@ test('Villager Wander Engine (V3): pure static checks — zero Date.now(), zero 
   const path = await import('node:path');
   const { CURRENT_SCHEMA_VERSION } = await import('../../src/storage/migrations/migrationRunner.ts');
 
-  assert.equal(CURRENT_SCHEMA_VERSION, 10);
+  assert.equal(CURRENT_SCHEMA_VERSION, 11);
 
   const stripComments = (src: string) =>
     src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');

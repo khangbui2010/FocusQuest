@@ -63,7 +63,6 @@ import { createInitialCivilizationState } from '../../src/core/civilization/civi
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import {
   CLASSICAL_CONSISTENCY_STAT_ID,
-  CLASSICAL_MARATHON_PRESET_FEATURE_ID,
   hasFocusFeatureUnlock,
   hasFocusStatUnlock,
 } from '../../src/ui/utils/focusStatUnlock.ts';
@@ -105,8 +104,8 @@ test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplem
   assert.ok(ironReq, 'Iron -> Classical advance requirements must be active');
   assert.equal(ironReq.fromEra, 'IRON_AGE');
   assert.equal(ironReq.nextEra, 'CLASSICAL');
-  assert.equal(ironReq.feeCoins, 12100);
-  assert.equal(ironReq.minTotalFocusMinutes, 2820);
+  assert.equal(ironReq.feeCoins, 10400);
+  assert.equal(ironReq.minTotalFocusMinutes, 2340);
 
   assert.equal(getEraAdvanceRequirements('CLASSICAL')?.nextEra, 'MEDIEVAL');
   assert.equal(getEraAdvanceRequirements('MEDIEVAL'), null);
@@ -131,12 +130,12 @@ test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplem
     founderRole: ironCiv.founderRole,
     founderRetired: ironCiv.founderRetired,
     playerLevel: 15,
-    totalFocusMinutes: 2819,
-    coins: 12099,
+    totalFocusMinutes: 2339,
+    coins: 10399,
   });
   assert.equal(evalNotReady.eligible, false);
   assert.equal(evalNotReady.nextEra, 'CLASSICAL');
-  assert.equal(evalNotReady.feeCoins, 12100);
+  assert.equal(evalNotReady.feeCoins, 10400);
 
   const evalReady = evaluateEraAdvance({
     era: 'IRON_AGE',
@@ -145,15 +144,15 @@ test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplem
     founderRole: ironCiv.founderRole,
     founderRetired: ironCiv.founderRetired,
     playerLevel: 15,
-    totalFocusMinutes: 2820,
-    coins: 12100,
+    totalFocusMinutes: 2340,
+    coins: 10400,
   });
   assert.equal(evalReady.eligible, true);
   assert.equal(evalReady.nextEra, 'CLASSICAL');
 
-  const classicalCiv = applyEraAdvance(ironCiv, 'IRON_AGE', 'CLASSICAL', 2820);
+  const classicalCiv = applyEraAdvance(ironCiv, 'IRON_AGE', 'CLASSICAL', 2340);
   assert.equal(classicalCiv.era, 'CLASSICAL');
-  assert.equal(classicalCiv.eraAdvancedAtMinutes?.CLASSICAL, 2820);
+  assert.equal(classicalCiv.eraAdvancedAtMinutes?.CLASSICAL, 2340);
 
   // STAGGERED_240_420 places Founder strictly LAST after prior-era villagers
   const iv1 = classicalCiv.villagers!.find((v) => v.id === 'iv1')!;
@@ -444,18 +443,17 @@ test('ERA-5c-1 Chặng 1: Classical placement caps (480m), upgrade cap (360m), v
 });
 
 test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Transactions', async () => {
-  assert.equal(CLASSICAL_MARATHON_PRESET_FEATURE_ID, 'focus_preset_classical_marathon');
   assert.equal(CLASSICAL_CONSISTENCY_STAT_ID, 'focus_metric_classical_consistency');
 
   const completedClassical = [
     makeBuilding('am1', 'line_amphitheater', 1, 0, 0),
     makeBuilding('ac1', 'line_academy', 1, 2, 0),
   ];
-  assert.equal(hasFocusFeatureUnlock(completedClassical, CLASSICAL_MARATHON_PRESET_FEATURE_ID), true);
+  assert.equal(hasFocusFeatureUnlock(completedClassical, 'focus_preset_classical_marathon'), false);
   assert.equal(hasFocusStatUnlock(completedClassical, CLASSICAL_CONSISTENCY_STAT_ID), true);
 
   const unlocks = getUnlockedFocusFeaturesAndStats(completedClassical);
-  assert.equal(unlocks.features.has('focus_preset_classical_marathon'), true);
+  assert.equal(unlocks.features.has('focus_preset_classical_marathon'), false);
   assert.equal(unlocks.stats.has('focus_metric_classical_consistency'), true);
 
   // Under-construction buildings grant 0 unlocks & 0 awards progress
@@ -464,16 +462,16 @@ test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Tra
       id: 'j1',
       kind: 'place' as const,
       status: 'ACTIVE' as const,
-      definitionId: 'line_amphitheater',
-      buildingId: 'am1',
+      definitionId: 'line_academy',
+      buildingId: 'ac1',
       crewRequired: 2,
       totalSeconds: 10800,
       remainingSeconds: 10800,
-      paidCoins: 180,
+      paidCoins: 150,
       createdAt: 1000,
     },
   ];
-  assert.equal(hasFocusFeatureUnlock(completedClassical, CLASSICAL_MARATHON_PRESET_FEATURE_ID, underConstJob), false);
+  assert.equal(hasFocusStatUnlock(completedClassical, CLASSICAL_CONSISTENCY_STAT_ID, underConstJob), false);
 
   // Classical awards in catalog
   assert.ok(ALL_AWARDS_CATALOG.some((a) => a.id === 'classical_patron' && a.availableFrom === 'CLASSICAL'));

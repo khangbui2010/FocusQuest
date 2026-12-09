@@ -19,7 +19,6 @@ import { ConstructionJob, getUpgradeJobSpec } from '../../src/core/civilization/
 import { getDurationEfficiencyHint } from '../../src/core/reward/rewardPreview.ts';
 import { MultiplierRules, SESSION_MULTIPLIER_TIERS } from '../../src/core/reward/multiplierRules.ts';
 import { DEFAULT_REWARD_CONFIG } from '../../src/core/reward/rewardEngine.ts';
-import { DEFAULT_DURATION_PRESETS } from '../../src/ui/components/DurationPresetChips.tsx';
 import { BuildingInstance, CivilizationEra } from '../../src/core/civilization/buildingTypes.ts';
 
 const EPSILON = 1e-9;
@@ -289,12 +288,11 @@ test('Core P7.5: Multi-level upgrade computes affordable cap, gate failures, que
   assert.equal(clampPlan.clampedLanesAtTarget.length >= 1, true);
 });
 
-test('Core P7.5: Dynamic duration efficiency hint computes M(T), minutes-to-next-tier, and best unlocked preset without hardcoding', () => {
-  // 25m with baseline presets [15, 25, 45, 60] & 0% bonus
+test('Core P7.5: Dynamic duration efficiency hint computes M(T) and minutes-to-next-tier without hardcoding or presets', () => {
+  // 25m with 0% bonus
   const hint25 = getDurationEfficiencyHint({
     targetMinutes: 25,
     coinBonusRate: 0,
-    unlockedPresets: DEFAULT_DURATION_PRESETS,
   });
   assert.equal(hint25.currentMultiplier, MultiplierRules.getSessionMultiplier(25));
   assert.equal(hint25.nextTier?.minMinutes, SESSION_MULTIPLIER_TIERS[1].minMinutes); // 30
@@ -306,15 +304,11 @@ test('Core P7.5: Dynamic duration efficiency hint computes M(T), minutes-to-next
       hint25.coinsPerMinute - DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute * 1.0
     ) < EPSILON
   );
-  assert.equal(hint25.bestUnlockedPresetMinutes, 60);
-  assert.equal(hint25.bestUnlockedPresetMultiplier, MultiplierRules.getSessionMultiplier(60));
-  assert.equal(hint25.isBestUnlockedSelected, false);
 
-  // 60m with +20% CoinBonus and Bronze Council unlocked ([15,25,45,60,75,90,120])
+  // 60m with +20% CoinBonus
   const hint60WithBonus = getDurationEfficiencyHint({
     targetMinutes: 60,
     coinBonusRate: 0.2,
-    unlockedPresets: [...DEFAULT_DURATION_PRESETS, 75, 90, 120],
   });
   assert.equal(hint60WithBonus.currentMultiplier, 1.4);
   assert.equal(hint60WithBonus.nextTier?.minMinutes, 90);
@@ -325,14 +319,11 @@ test('Core P7.5: Dynamic duration efficiency hint computes M(T), minutes-to-next
         DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute * 1.4 * 1.2
     ) < EPSILON
   );
-  assert.equal(hint60WithBonus.bestUnlockedPresetMinutes, 120);
-  assert.equal(hint60WithBonus.bestUnlockedPresetMultiplier, 1.8);
 
   // 180m -> max tier reached (x2.5)
   const hint180 = getDurationEfficiencyHint({
     targetMinutes: 180,
     coinBonusRate: 0,
-    unlockedPresets: DEFAULT_DURATION_PRESETS,
   });
   assert.equal(hint180.currentMultiplier, 2.5);
   assert.equal(hint180.isAtMaxMultiplierTier, true);

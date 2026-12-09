@@ -157,16 +157,16 @@ test('ERA-3a SkinBands, Marginal vs Cumulative Curves & Functional Unlocks', () 
   assert.equal(getLineTotalEffectAtLevel(coinEff, 10), 0.745);
   assert.equal(getLineTotalEffectAtLevel(coinEff, 15), 1.16);
 
-  // Functional unlock thresholds on line_wisdom (@1, @6, @11) & line_council (@1, @2)
+  // Functional unlock thresholds on line_wisdom (@1, @6, @11); all focus_preset_* removed (FOCUS-PRESET-1)
   const lv1Res = getUnlockedFocusFeaturesAndStats([
     makeBld('d1', 'line_dwelling', 1),
     makeBld('w1', 'line_wisdom', 1),
     makeBld('c1', 'line_council', 1),
   ]);
-  assert.equal(lv1Res.features.has('focus_preset_cave_retreat'), true);
+  assert.equal(lv1Res.features.has('focus_preset_cave_retreat'), false);
   assert.equal(lv1Res.stats.has('focus_metric_streak_analysis'), true);
   assert.equal(lv1Res.stats.has('focus_metric_era_productivity'), false);
-  assert.equal(lv1Res.features.has('focus_preset_bronze_council'), true);
+  assert.equal(lv1Res.features.has('focus_preset_bronze_council'), false);
   assert.equal(lv1Res.features.has('focus_preset_iron_deep'), false);
 
   const lv11Res = getUnlockedFocusFeaturesAndStats([
@@ -175,7 +175,7 @@ test('ERA-3a SkinBands, Marginal vs Cumulative Curves & Functional Unlocks', () 
   ]);
   assert.equal(lv11Res.stats.has('focus_metric_era_productivity'), true);
   assert.equal(lv11Res.stats.has('focus_metric_iron_mastery'), true);
-  assert.equal(lv11Res.features.has('focus_preset_iron_deep'), true);
+  assert.equal(lv11Res.features.has('focus_preset_iron_deep'), false);
 });
 
 test('ERA-3a O4 Multi-Lane Sub-Caps, Combined Caps, Strict IRON_HEAVY >= Lv.11 Gate, and 60s Construction Floor', () => {

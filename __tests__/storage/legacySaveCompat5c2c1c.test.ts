@@ -128,7 +128,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   const adapterV6 = new MemoryStorageAdapter();
   await adapterV6.setMultiple({
     [STORAGE_KEYS.SCHEMA_VERSION]: 6,
-    [STORAGE_KEYS.ECONOMY]: { focusCoins: 1450, totalXP: 9500, level: 12 },
+    [STORAGE_KEYS.ECONOMY]: { focusCoins: 1000, totalXP: 9500, level: 12 },
     [STORAGE_KEYS.DAILY_STATS]: {
       '2026-11-28': { date: '2026-11-28', focusMinutes: 120, sessionsCompleted: 2, coinsEarned: 350, xpEarned: 600 },
     },
@@ -147,7 +147,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   const migV6 = await runnerV6.runMigrations();
   assert.equal(migV6.previousVersion, 6);
   assert.equal(migV6.currentVersion, CURRENT_SCHEMA_VERSION);
-  assert.equal(CURRENT_SCHEMA_VERSION, 10);
+  assert.equal(CURRENT_SCHEMA_VERSION, 11);
 
   const storageV6 = new StorageManager(adapterV6);
   const loadedCiv = await storageV6.getCivilizationState();
@@ -166,7 +166,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   assert.equal(loadedCiv.jobs?.[0].id, 'job_expand_next');
   assert.equal(loadedCiv.buildings.some((b) => nonStoneIds.has(b.definitionId)), false);
   const expectedForageRefund = calculateLegacyTotalCoinsSpent('stone_age_foraging_post', 4) + 69;
-  assert.equal(loadedEcon.focusCoins, 1450 + expectedForageRefund);
+  assert.equal(loadedEcon.focusCoins, 1000 + expectedForageRefund);
   assert.ok(Object.keys(loadedAwards.unlocked).length >= 0);
 
   // Stone Age operations continue working normally on migrated unified save
@@ -223,7 +223,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
 
   const migV2 = await new MigrationRunner(adapterV2).runMigrations();
   assert.equal(migV2.previousVersion, 2);
-  assert.equal(migV2.currentVersion, 10);
+  assert.equal(migV2.currentVersion, 11);
 
   const loadedCivV2 = await new StorageManager(adapterV2).getCivilizationState();
   assert.ok(loadedCivV2);
@@ -252,7 +252,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
 
   const migV4 = await new MigrationRunner(adapterV4).runMigrations();
   assert.equal(migV4.previousVersion, 4);
-  assert.equal(migV4.currentVersion, 10);
+  assert.equal(migV4.currentVersion, 11);
 
   const loadedCivV4 = await new StorageManager(adapterV4).getCivilizationState();
   assert.ok(loadedCivV4);

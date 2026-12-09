@@ -18,6 +18,7 @@ export const STORAGE_KEYS = {
   QUESTS: 'fq_quests',
   AWARDS: 'fq_awards',
   SKY_CLOCK: 'fq_sky_clock',
+  BUILD_DRAFT: 'fq_build_draft',
 } as const;
 
 export type StorageKey = typeof STORAGE_KEYS[keyof typeof STORAGE_KEYS];

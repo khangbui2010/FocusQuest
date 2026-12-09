@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coins, Clock, TrendingUp, Hammer, Compass, X, Users, ChevronRight } from 'lucide-react';
+import { Coins, Clock, TrendingUp, ShoppingBag, Compass, X, Users, ChevronRight } from 'lucide-react';
 import { BuildingDefinition } from '../../../core/civilization/buildingTypes.ts';
 import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import { getLocalizedBuildingName, getLocalizedEraName } from '../../utils/buildingI18n.ts';
@@ -171,11 +171,11 @@ export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
             type="button"
             disabled={isExpansionLocked}
             onClick={isExpansionLocked ? undefined : onOpenCatalog}
-            title={t('civ.header.openCatalogTitle')}
+            title={t('civ.header.openShopTitle')}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 dark:disabled:bg-indigo-800 rounded-md transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <Hammer className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('civ.header.buildBtn')}</span>
+            <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('civ.header.shopBtn')}</span>
           </button>
         </div>
       </div>

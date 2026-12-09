@@ -107,13 +107,13 @@ test('Stage E UI SSR: RewardHelpModal, StatsView, CivilizationHeader, BuildingCa
   const headerEn = renderWithLocale('en', React.createElement(CivilizationHeader, headerProps));
   const headerVi = renderWithLocale('vi', React.createElement(CivilizationHeader, headerProps));
   assert.ok(headerEn.includes('Stone Age'));
-  assert.ok(headerEn.includes('Build'));
+  assert.ok(headerEn.includes('Purchase Buildings'));
   assert.ok(headerEn.includes('Expand'));
   assert.ok(headerVi.includes('Thời đại Đồ Đá'));
-  assert.ok(headerVi.includes('Xây dựng'));
+  assert.ok(headerVi.includes('Mua công trình'));
   assert.ok(headerVi.includes('Mở đất'));
 
-  // BuildingCatalogPanel
+  // BuildingCatalogPanel (legacy catalog & P7.8a Shop mode)
   const catalogProps = {
     isOpen: true,
     onClose: () => {},
@@ -129,6 +129,16 @@ test('Stage E UI SSR: RewardHelpModal, StatsView, CivilizationHeader, BuildingCa
   assert.ok(catalogEn.includes('Campfire'));
   assert.ok(catalogVi.includes('Danh Mục Công Trình'));
   assert.ok(catalogVi.includes('Bếp Lửa Trại'));
+
+  const shopProps = {
+    ...catalogProps,
+    onPurchaseBuilding: async () => true,
+    onPlaceFromInventory: () => {},
+  };
+  const shopEn = renderWithLocale('en', React.createElement(BuildingCatalogPanel, shopProps));
+  const shopVi = renderWithLocale('vi', React.createElement(BuildingCatalogPanel, shopProps));
+  assert.ok(shopEn.includes('Building Shop'));
+  assert.ok(shopVi.includes('Cửa hàng Công trình'));
 
   // BuildingDetailsModal (ERA-3: all unified lines are upgradeable)
   const detailsProps = {

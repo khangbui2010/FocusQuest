@@ -9,15 +9,19 @@ import { BlockingCoordinator } from '../../src/background/blockingCoordinator.ts
 import { SessionCoordinator } from '../../src/background/sessionCoordinator.ts';
 import { MessageHandler } from '../../src/background/messageHandler.ts';
 import { CURRENT_SCHEMA_VERSION } from '../../src/storage/migrations/migrationRunner.ts';
+import { STORAGE_KEYS } from '../../src/storage/storageKeys.ts';
 import { I18nProvider } from '../../src/i18n/I18nContext.tsx';
 import { EN_MESSAGES } from '../../src/i18n/locales/en.ts';
-import { VI_MESSAGES } from '../../src/i18n/locales/vi.ts';
 import { FocusSceneArea } from '../../src/ui/components/FocusSceneArea.tsx';
 import { MapGridView } from '../../src/ui/components/civilization/MapGridView.tsx';
 import { computeLightingRenderSignature } from '../../src/ui/components/civilization/MapLightingOverlay.tsx';
+import { SettingsModal } from '../../src/ui/components/SettingsModal.tsx';
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
-import { resolveSkyState } from '../../src/core/visuals/dayNightCycle.ts';
-import { sendExtensionMessage } from '../../src/ui/services/extensionClient.ts';
+import {
+  DEFAULT_SKY_CLOCK_MS,
+  gameMinutesToMs,
+  resolveSkyState,
+} from '../../src/core/visuals/dayNightCycle.ts';
 import App from '../../src/App.tsx';
 import {
   MockAlarmsAdapter,
@@ -26,8 +30,13 @@ import {
   MockNotificationsAdapter,
 } from '../mocks/chromeMock.ts';
 
-test('P8.1 Persistence: SET_SKY_MODE persists skyMode without bumping schemaVersion (defaults clock)', async () => {
+test('P8.1b Legacy Settings & Schema: legacy skyMode is ignored cleanly without bumping schemaVersion (11)', async () => {
   const adapter = new MemoryStorageAdapter();
+  await adapter.set(STORAGE_KEYS.SETTINGS, {
+    soundEnabled: false,
+    notificationsEnabled: true,
+    skyMode: 'always_day',
+  });
   const storage = new StorageManager(adapter);
   const profileManager = new ProfileManager(storage);
   const handler = new MessageHandler(
@@ -43,47 +52,15 @@ test('P8.1 Persistence: SET_SKY_MODE persists skyMode without bumping schemaVers
     storage
   );
 
-  assert.equal(CURRENT_SCHEMA_VERSION, 10);
+  assert.equal(CURRENT_SCHEMA_VERSION, 11);
 
   const initialRes = await handler.handleMessage({ action: 'GET_SESSION_STATE' });
   assert.equal(initialRes.success, true);
-  const initialMode = (initialRes.data as { settings?: { skyMode?: string } }).settings?.skyMode;
-  assert.ok(initialMode === undefined || initialMode === 'clock');
-
-  const invalidRes = await handler.handleMessage({
-    action: 'SET_SKY_MODE',
-    payload: { skyMode: 'midnight_forever' },
-  });
-  assert.equal(invalidRes.success, false);
-
-  const setDayRes = await handler.handleMessage({
-    action: 'SET_SKY_MODE',
-    payload: { skyMode: 'always_day' },
-  });
-  assert.equal(setDayRes.success, true);
-  assert.equal((setDayRes.data as { skyMode?: string }).skyMode, 'always_day');
-
-  const afterRes = await handler.handleMessage({ action: 'GET_SESSION_STATE' });
-  assert.equal(
-    (afterRes.data as { settings?: { skyMode?: string } }).settings?.skyMode,
-    'always_day'
-  );
-
-  // Simulator parity
-  const simRes = await sendExtensionMessage<{ skyMode?: string }>({
-    action: 'SET_SKY_MODE',
-    payload: { skyMode: 'always_day' },
-  });
-  assert.equal(simRes.success, true);
-  assert.equal(simRes.data?.skyMode, 'always_day');
-
-  await sendExtensionMessage({
-    action: 'SET_SKY_MODE',
-    payload: { skyMode: 'clock' },
-  });
+  const settings = (initialRes.data as { settings?: Record<string, unknown> }).settings;
+  assert.equal(settings?.skyMode, undefined);
 });
 
-test('P8.1 MapGridView: renders localized Sky HUD, non-blocking lighting overlay, and lit villager attribute', () => {
+test('P8.1b MapGridView: renders 24h HH:MM HUD without seconds or phase word and always renders lighting overlay', () => {
   const civ = createInitialCivilizationState();
   const litCiv = {
     ...civ,
@@ -92,11 +69,31 @@ test('P8.1 MapGridView: renders localized Sky HUD, non-blocking lighting overlay
     ],
     villagers: [
       { id: 'v-near', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 100 },
-      { id: 'v-far', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 200 },
     ],
   };
 
-  const nightSky = resolveSkyState(1_050_000, 'clock');
+  // Default 08:00 daytime
+  const daySky = resolveSkyState(DEFAULT_SKY_CLOCK_MS);
+  const enDayHtml = renderToString(
+    React.createElement(
+      I18nProvider,
+      { locale: 'en' },
+      React.createElement(MapGridView, {
+        civilizationState: litCiv,
+        placementDef: null,
+        onPlaceBuilding: () => {},
+        onInspectBuilding: () => {},
+        skyState: daySky,
+      })
+    )
+  );
+  assert.ok(enDayHtml.includes('data-testid="map-sky-hud"'));
+  assert.ok(enDayHtml.includes('08:00'));
+  assert.equal(enDayHtml.includes(EN_MESSAGES['sky.phase.morning']), false);
+  assert.equal(/\d{2}:\d{2}:\d{2}/.test(enDayHtml), false);
+
+  // Night 23:30
+  const nightSky = resolveSkyState(gameMinutesToMs(23 * 60 + 30));
   const enNightHtml = renderToString(
     React.createElement(
       I18nProvider,
@@ -111,50 +108,44 @@ test('P8.1 MapGridView: renders localized Sky HUD, non-blocking lighting overlay
     )
   );
   assert.ok(enNightHtml.includes('data-testid="map-sky-hud"'));
-  assert.ok(enNightHtml.includes(EN_MESSAGES['sky.phase.night']));
+  assert.ok(enNightHtml.includes('23:30'));
+  assert.equal(enNightHtml.includes(EN_MESSAGES['sky.phase.night']), false);
   assert.ok(enNightHtml.includes('data-testid="map-lighting-canvas"'));
-  assert.ok(enNightHtml.includes('pointer-events-none'));
-
-  const alwaysDaySky = resolveSkyState(1_050_000, 'always_day');
-  const viDayHtml = renderToString(
-    React.createElement(
-      I18nProvider,
-      { locale: 'vi' },
-      React.createElement(MapGridView, {
-        civilizationState: litCiv,
-        placementDef: null,
-        onPlaceBuilding: () => {},
-        onInspectBuilding: () => {},
-        skyState: alwaysDaySky,
-      })
-    )
-  );
-  assert.ok(viDayHtml.includes('data-testid="map-sky-hud"'));
-  assert.ok(viDayHtml.includes(VI_MESSAGES['sky.mode.alwaysDayShort']));
+  assert.equal(enNightHtml.includes('data-sky-mode'), false);
 });
 
-test('P8.1 Lighting Redraw Signature: stays stable inside plateau and ignores flicker animation frames', () => {
-  const civ = createInitialCivilizationState();
-  const s1 = resolveSkyState(950_000, 'clock'); // mid-night plateau
-  const s2 = resolveSkyState(965_000, 'clock'); // 15s later still mid-night plateau
+test('P8.1b Lighting Redraw Signature: stays stable inside plateau across midnight 23:59 -> 00:00', () => {
+  const s1 = resolveSkyState(gameMinutesToMs(23 * 60 + 59));
+  const s2 = resolveSkyState(gameMinutesToMs(0));
+  const lights = [
+    {
+      buildingId: 'h1',
+      xTiles: 2,
+      yTiles: 2,
+      radiusTiles: 2.8,
+      color: '#ff9238',
+      intensity: 0.92,
+      flicker: true,
+      kind: 'hearth' as const,
+    },
+  ];
   const sig1 = computeLightingRenderSignature({
     skyState: s1,
     widthPx: 384,
     heightPx: 384,
-    lights: [{ buildingId: 'h1', xTiles: 2, yTiles: 2, radiusTiles: 2.8, color: '#ff9238', intensity: 0.92, flicker: true, kind: 'hearth' }],
+    lights,
   });
   const sig2 = computeLightingRenderSignature({
     skyState: s2,
     widthPx: 384,
     heightPx: 384,
-    lights: [{ buildingId: 'h1', xTiles: 2, yTiles: 2, radiusTiles: 2.8, color: '#ff9238', intensity: 0.92, flicker: true, kind: 'hearth' }],
+    lights,
   });
   assert.equal(sig1, sig2);
-  assert.ok(civ.buildings.length >= 0);
 });
 
-test('P8.1 FocusSceneArea & PopupShell: synchronizes night atmosphere and settings controls cleanly', () => {
-  const nightSky = resolveSkyState(1_050_000, 'clock');
+test('P8.1b FocusSceneArea, SettingsModal & App: always day/night without always_day toggles', () => {
+  const nightSky = resolveSkyState(gameMinutesToMs(23 * 60 + 30));
   const focusNightHtml = renderToString(
     React.createElement(
       I18nProvider,
@@ -179,11 +170,25 @@ test('P8.1 FocusSceneArea & PopupShell: synchronizes night atmosphere and settin
     )
   );
   assert.ok(focusNightHtml.includes('data-sky-phase="night"'));
-  assert.ok(focusNightHtml.includes('bg-slate-900/75'));
-  assert.ok(focusNightHtml.includes('text-white'));
-  assert.equal(focusNightHtml.includes('dark:from-slate-900'), false);
+  assert.ok(focusNightHtml.includes('data-testid="focus-scene-sky-backdrop"'));
+  assert.equal(focusNightHtml.includes('data-sky-mode'), false);
+
+  const settingsHtml = renderToString(
+    React.createElement(
+      I18nProvider,
+      { locale: 'en' },
+      React.createElement(SettingsModal, {
+        isOpen: true,
+        onClose: () => {},
+        chimeEnabled: true,
+        onToggleChime: () => {},
+      })
+    )
+  );
+  assert.equal(settingsHtml.includes('settings-sky-clock-btn'), false);
+  assert.equal(settingsHtml.includes('settings-sky-always-day-btn'), false);
 
   const appHtml = renderToString(React.createElement(App));
-  assert.ok(appHtml.includes('data-testid="sky-mode-toggle-btn"'));
+  assert.equal(appHtml.includes('data-testid="sky-mode-toggle-btn"'), false);
   assert.ok(appHtml.includes('data-testid="settings-btn"'));
 });

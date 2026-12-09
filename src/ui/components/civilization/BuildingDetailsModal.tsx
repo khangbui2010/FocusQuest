@@ -134,11 +134,8 @@ import {
   getLocalizedVillagerRoleName,
 } from '../../utils/buildingI18n.ts';
 import {
-  BRONZE_COUNCIL_PRESET_FEATURE_ID,
   CLASSICAL_CONSISTENCY_STAT_ID,
-  CLASSICAL_MARATHON_PRESET_FEATURE_ID,
   ERA_PRODUCTIVITY_STAT_ID,
-  IRON_DEEP_PRESET_FEATURE_ID,
   IRON_MASTERY_STAT_ID,
   MEDIEVAL_ROI_STAT_ID,
   STREAK_ANALYSIS_STAT_ID,
@@ -1153,12 +1150,6 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                             ? t('civ.details.effectScribeHall')
                             : u.unlockId === IRON_MASTERY_STAT_ID
                             ? t('civ.details.effectChronicleArchive')
-                            : u.unlockId === BRONZE_COUNCIL_PRESET_FEATURE_ID
-                            ? t('civ.details.effectTownHall')
-                            : u.unlockId === IRON_DEEP_PRESET_FEATURE_ID
-                            ? t('civ.details.effectIronSenate')
-                            : u.unlockId === CLASSICAL_MARATHON_PRESET_FEATURE_ID
-                            ? t('civ.details.effectAmphitheater')
                             : u.unlockId === CLASSICAL_CONSISTENCY_STAT_ID
                             ? t('civ.details.effectAcademy')
                             : u.unlockId === MEDIEVAL_ROI_STAT_ID

@@ -255,12 +255,12 @@ test('LOI-1 Completed vs Mixed Give Up + Stats consistency + Era thresholds 480/
   assert.equal(daySummary.completed, 1);
   assert.equal(daySummary.abandoned, 1);
 
-  // 3. Stone -> Bronze threshold check (480m)
+  // 3. Stone -> Bronze threshold check (420m)
   await h.storage.setDailyStats({
     '2026-03-01': {
       date: '2026-03-01',
-      totalFocusMinutes: 480,
-      completedFocusMinutes: 478,
+      totalFocusMinutes: 420,
+      completedFocusMinutes: 418,
       completedSessions: 10,
       abandonedSessions: 1,
       coinsEarned: 500,
@@ -271,15 +271,15 @@ test('LOI-1 Completed vs Mixed Give Up + Stats consistency + Era thresholds 480/
   focusCheck = (eraRes.data as EraAdvanceStatusResponseData).checks.find(
     (c) => c.id === 'total_focus_minutes'
   );
-  assert.equal(focusCheck?.required, 480);
-  assert.equal(focusCheck?.current, 478);
-  assert.equal(focusCheck?.met, false, '478 completed + 2 abandoned MUST NOT satisfy 480');
+  assert.equal(focusCheck?.required, 420);
+  assert.equal(focusCheck?.current, 418);
+  assert.equal(focusCheck?.met, false, '418 completed + 2 abandoned MUST NOT satisfy 420');
 
   await h.storage.setDailyStats({
     '2026-03-01': {
       date: '2026-03-01',
-      totalFocusMinutes: 482,
-      completedFocusMinutes: 480,
+      totalFocusMinutes: 422,
+      completedFocusMinutes: 420,
       completedSessions: 11,
       abandonedSessions: 1,
       coinsEarned: 500,
@@ -290,20 +290,20 @@ test('LOI-1 Completed vs Mixed Give Up + Stats consistency + Era thresholds 480/
   focusCheck = (eraRes.data as EraAdvanceStatusResponseData).checks.find(
     (c) => c.id === 'total_focus_minutes'
   );
-  assert.equal(focusCheck?.current, 480);
-  assert.equal(focusCheck?.met, true, '480 completed satisfies Stone -> Bronze threshold');
+  assert.equal(focusCheck?.current, 420);
+  assert.equal(focusCheck?.met, true, '420 completed satisfies Stone -> Bronze threshold');
 
-  // 4. Bronze -> Iron threshold check (2100m) + legacy record compat
+  // 4. Bronze -> Iron threshold check (1140m) + legacy record compat
   const bronzeCiv = {
     ...createInitialCivilizationState(),
     era: 'BRONZE_AGE' as const,
   };
   await h.storage.setCivilizationState(bronzeCiv);
   await h.storage.setDailyStats({
-    // Legacy completed record without completedFocusMinutes: 1378m
+    // Legacy completed record without completedFocusMinutes: 1138m
     '2026-03-01': {
       date: '2026-03-01',
-      totalFocusMinutes: 1378,
+      totalFocusMinutes: 1138,
       completedSessions: 40,
       abandonedSessions: 0,
       coinsEarned: 3000,
@@ -323,14 +323,14 @@ test('LOI-1 Completed vs Mixed Give Up + Stats consistency + Era thresholds 480/
   focusCheck = (eraRes.data as EraAdvanceStatusResponseData).checks.find(
     (c) => c.id === 'total_focus_minutes'
   );
-  assert.equal(focusCheck?.required, 1380);
-  assert.equal(focusCheck?.current, 1378);
-  assert.equal(focusCheck?.met, false, '1378 legacy completed + 2 legacy abandoned MUST NOT meet 1380');
+  assert.equal(focusCheck?.required, 1140);
+  assert.equal(focusCheck?.current, 1138);
+  assert.equal(focusCheck?.met, false, '1138 legacy completed + 2 legacy abandoned MUST NOT meet 1140');
 
   await h.storage.setDailyStats({
     '2026-03-01': {
       date: '2026-03-01',
-      totalFocusMinutes: 1380,
+      totalFocusMinutes: 1140,
       completedSessions: 41,
       abandonedSessions: 0,
       coinsEarned: 3100,
@@ -341,8 +341,8 @@ test('LOI-1 Completed vs Mixed Give Up + Stats consistency + Era thresholds 480/
   focusCheck = (eraRes.data as EraAdvanceStatusResponseData).checks.find(
     (c) => c.id === 'total_focus_minutes'
   );
-  assert.equal(focusCheck?.current, 1380);
-  assert.equal(focusCheck?.met, true, '1380 completed satisfies Bronze -> Iron threshold');
+  assert.equal(focusCheck?.current, 1140);
+  assert.equal(focusCheck?.met, true, '1140 completed satisfies Bronze -> Iron threshold');
 });
 
 // ============================================================================

@@ -5,6 +5,13 @@ import { StorageManager } from '../storage/storageManager.ts';
 import { TimerStateMachine } from '../core/timer/timerStateMachine.ts';
 import { CivilizationCoordinator } from './civilizationCoordinator.ts';
 import { isValidCoordinate } from '../core/civilization/placementValidator.ts';
+import { isValidEra } from '../core/civilization/civilizationState.ts';
+import { PATH_ITEM_ID } from '../core/civilization/buildingTypes.ts';
+import {
+  MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
+  MAX_PURCHASE_BATCH_SIZE,
+  isValidClientTxId,
+} from '../core/civilization/inventoryAndShop.ts';
 import { CHUNK_WIDTH, CHUNK_HEIGHT } from '../core/civilization/constants.ts';
 import { isSupportedLocale } from '../i18n/locale.ts';
 import { MusicCoordinator } from './musicCoordinator.ts';
@@ -423,6 +430,88 @@ export class MessageHandler {
           return { success: true, data: result };
         }
 
+        case 'PURCHASE_BUILDINGS': {
+          if (!msg.payload || typeof msg.payload !== 'object') {
+            return {
+              success: false,
+              error: 'PURCHASE_BUILDINGS requires payload object.',
+              errorCode: 'CIV_INVALID_PURCHASE_PAYLOAD',
+            };
+          }
+          if (!isValidClientTxId(msg.payload.clientTxId)) {
+            return {
+              success: false,
+              error: 'PURCHASE_BUILDINGS requires valid clientTxId.',
+              errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+            };
+          }
+          if (
+            typeof msg.payload.definitionId !== 'string' ||
+            !msg.payload.definitionId.trim() ||
+            msg.payload.definitionId === PATH_ITEM_ID ||
+            typeof msg.payload.quantity !== 'number' ||
+            !Number.isInteger(msg.payload.quantity) ||
+            msg.payload.quantity < 1 ||
+            msg.payload.quantity > MAX_PURCHASE_BATCH_SIZE ||
+            !isValidEra(msg.payload.expectedEra)
+          ) {
+            return {
+              success: false,
+              error: `PURCHASE_BUILDINGS requires valid definitionId, expectedEra, and integer quantity 1..${MAX_PURCHASE_BATCH_SIZE}.`,
+              errorCode: 'CIV_INVALID_PURCHASE_PAYLOAD',
+            };
+          }
+          const result = await this.civilizationCoordinator.purchaseBuildings(msg.payload);
+          return { success: true, data: result };
+        }
+
+        case 'CONFIRM_PLACEMENTS': {
+          if (!msg.payload || typeof msg.payload !== 'object') {
+            return {
+              success: false,
+              error: 'CONFIRM_PLACEMENTS requires payload object.',
+              errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+            };
+          }
+          if (!isValidClientTxId(msg.payload.clientTxId)) {
+            return {
+              success: false,
+              error: 'CONFIRM_PLACEMENTS requires valid clientTxId.',
+              errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+            };
+          }
+          if (
+            !Array.isArray(msg.payload.placements) ||
+            msg.payload.placements.length < 1 ||
+            msg.payload.placements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+            !isValidEra(msg.payload.expectedEra)
+          ) {
+            return {
+              success: false,
+              error: `CONFIRM_PLACEMENTS requires valid expectedEra and 1..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} placements.`,
+              errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+            };
+          }
+          for (const entry of msg.payload.placements) {
+            if (
+              !entry ||
+              typeof entry !== 'object' ||
+              typeof entry.definitionId !== 'string' ||
+              !entry.definitionId.trim() ||
+              entry.definitionId === PATH_ITEM_ID ||
+              !isValidCoordinate(entry.position)
+            ) {
+              return {
+                success: false,
+                error: 'Each placement must include valid definitionId and integer position.',
+                errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+              };
+            }
+          }
+          const result = await this.civilizationCoordinator.confirmPlacements(msg.payload);
+          return { success: true, data: result };
+        }
+
         case 'REMOVE_BUILDING': {
           if (!msg.payload || typeof msg.payload.buildingInstanceId !== 'string' || !msg.payload.buildingInstanceId.trim()) {
             return {
@@ -646,22 +735,6 @@ export class MessageHandler {
             };
           }
           const updated = await this.storage.updateSettings({ musicPlayerExpanded: msg.payload.expanded });
-          return { success: true, data: updated };
-        }
-
-        case 'SET_SKY_MODE': {
-          if (
-            !msg.payload ||
-            typeof msg.payload !== 'object' ||
-            (msg.payload.skyMode !== 'clock' && msg.payload.skyMode !== 'always_day')
-          ) {
-            return {
-              success: false,
-              error: "SET_SKY_MODE requires skyMode ('clock' | 'always_day').",
-              errorCode: 'INVALID_SKY_MODE',
-            };
-          }
-          const updated = await this.storage.updateSettings({ skyMode: msg.payload.skyMode });
           return { success: true, data: updated };
         }
 
