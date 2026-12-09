@@ -56,6 +56,8 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P6.7 | Sửa lỗi sau QA (phút Give Up, màn tổng kết) | Bản vá QA sau ERA-3 |
 | P6.8 | Vòng đời dân, xây mới theo Era, retune 5/8/14 ngày (schema v9) | ERA-4a, ERA-4b |
 | P6.9 | Tái cấu trúc tài liệu | DOC-1 |
+| P6.10 | **Thiết kế & mô phỏng retune nhịp Era 1–11** (`docs/design_pacing_v2.md`, `scripts/simulatePacing.ts`) | **PACE-2a** *(✅ chỉ thiết kế)* |
+| P6.11 | **Cài đặt retune nhịp Era 1–11** (`feeCoins`, `minTotalFocusMinutes`, `unlockRequirements`, đổi `EARLY_MODERN → ELECTRIC`) | **PACE-2b** *(⏳ chờ duyệt P6.10)* |
 
 ## PHASE 7 — MỞ RỘNG ERA 4–6 🔄
 | Mã chuẩn | Nội dung | Mã cũ | Trạng thái |
@@ -65,12 +67,12 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.3 | **Era 4 Classical (Cổ Đại)** + cân lại giá Lửa trại (`line_hearth` `6C / ×1,20`) | ERA-5c-1 | ✅🧪 |
 | P7.4 | **Era 5 Medieval (Trung Cổ)** (`line_windmill`, `line_keep`, `925/925`) | ERA-5c-2 | ✅🧪 |
 | P7.5 | **Nâng nhiều cấp (+N)** & gợi ý **"Hiệu quả thu nhập"** cho Casual (`933/933`) | ERA-5d | ✅🧪 |
-| P7.6 | **Era 6 Renaissance (Phục Hưng)** | ERA-5c-3 | 🔄 kế tiếp |
+| P7.6 | **Era 6 Renaissance (Phục Hưng)** *(khuyến nghị chạy sau `P6.11 / PACE-2b`)* | ERA-5c-3 | 🔄 kế tiếp |
 | P7.7 | **Thiết kế Cửa hàng, Kho (Inventory), Chế độ Xây dựng, Đường & Nền theo Era** (`docs/design_shop_inventory_build.md`) | DESIGN-SHOP *(chỉ thiết kế)* | ✅ |
 | P7.8 | **Cửa hàng công trình, Kho (Inventory) & Chế độ Xây dựng ngang** (`fq_build_draft`, schema `v11` / civ `v6`, hoàn 100% khi Era Advance) | Từ P7.7 | ⏳ |
 | P7.9 | **Đường (`Path`)**, Auto-tiling `4-bit`, kéo vẽ `drag-to-paint`, Tẩy & Khóa Pan | Từ P7.7 | ⏳ |
 
-Nhịp mục tiêu (người tối ưu 2 giờ/ngày): Stone 5, Bronze 8, Iron 14, Classical 21–24, Medieval ~30, Renaissance ~40 ngày. Phí: Iron→Classical 12.100C+2.820m; Classical→Medieval 24.500C+5.100m; Medieval→Renaissance 37.500C+8.280m; Renaissance→Industrial 55.000C+12.480m.
+Nhịp mục tiêu hiện hành trong code (`ERA-5c-2`): Stone 5, Bronze 8, Iron 14, Classical 21–24, Medieval ~30, Renaissance ~40 ngày (Phí hiện hành: I→C `12.100C+2.820m`; C→M `24.500C+5.100m`; M→R `37.500C+8.280m`; R→Ind `55.000C+12.480m`). *Đề xuất mới ở `P6.10 (PACE-2a)` (chờ duyệt cài ở `P6.11`): `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85` ngày (tổng `357d` tới Era 11).*
 
 ## PHASE 8 — KHÔNG KHÍ & HÌNH ẢNH 🔄
 | Mã chuẩn | Nội dung | Ghi chú | Trạng thái |
@@ -91,7 +93,7 @@ Nhịp mục tiêu (người tối ưu 2 giờ/ngày): Stone 5, Bronze 8, Iron 1
 | P9.4 | Bật `ERA_ADVANCE_ENABLED`, build production, đóng gói, **phát hành beta cho bạn bè** |
 
 ## PHASE 10 — ERA 7–11 ⏳
-Industrial, Cận đại (Electric), Hiện đại, Tương lai (sci-fi), Liên hành tinh (sci-fi). Mỗi Era lặp chu kỳ thiết kế → code → sprite. Cần cân lại chi phí level cao (dòng gốc Stone đạt 110 level ở Era 11), trần CoinBonus Era 7–11 (đang tạm), và ngân sách sprite gộp 2 Era/1 skin.
+Industrial, Điện khí (`ELECTRIC`, đổi từ `EARLY_MODERN` trong `P6.11`), Hiện đại, Tương lai (sci-fi), Liên hành tinh (sci-fi, Endgame). Mỗi Era lặp chu kỳ thiết kế → code → sprite. Ghi nhận từ `P6.10`: trần `O4` hiện hành & giá `Lv.110` (`max 15,224C`) đã cân tốt cho nhịp mới; cần tách UI Endgame `INTERPLANETARY` khỏi thông báo "Coming soon" và kiểm lại ngân sách sprite gộp `2 Era / 1 skin`.
 
 ## PHASE 11 — BẢN WINDOWS ⏳
 Chặn game/ứng dụng gây mất tập trung (đóng/thu nhỏ cửa sổ ngoài allowlist, không dùng desktop riêng), extension vẫn chặn web qua native messaging. Điều kiện bắt đầu: hoàn tất Phase 9 và chủ dự án chốt 3 điều (Rust/Tauri, "Focus Chặt" theo phiên, cách xử lý vi phạm). Chặng: K0 spike → K1 tách lớp `platform` → K2 vỏ Tauri → K3 giám sát cửa sổ → K4 native messaging → K5 bộ cài → K6 QA.
