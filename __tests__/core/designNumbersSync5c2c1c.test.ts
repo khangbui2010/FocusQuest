@@ -8,6 +8,7 @@ import {
   BRONZE_AGE_BUILDING_DEFINITIONS,
   CLASSICAL_AGE_BUILDING_DEFINITIONS,
   IRON_AGE_BUILDING_DEFINITIONS,
+  MEDIEVAL_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
   calculateUpgradeCost,
   getBuildingDefinition,
@@ -74,6 +75,7 @@ import {
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
 } from '../../src/core/civilization/constants.ts';
 import {
+  ERA_ADVANCE_FEE_DATA,
   ERA_LEVEL_RULES,
   getEffectiveMaxLevel,
   getEraCoinBonusCap,
@@ -94,8 +96,20 @@ import {
   CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
   CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE,
   CLASSICAL_VILLAGER_RECRUIT_COST_RATIO,
+  MEDIEVAL_VILLAGER_BASE_RECRUIT_COST,
+  MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
+  MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
+  MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_MIN_DURATION_SECONDS,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_CAP,
+  MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_RATE,
+  MEDIEVAL_VILLAGER_MAX_PER_ROLE,
+  MEDIEVAL_VILLAGER_RECRUIT_COST_RATIO,
+  MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
+  MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
 } from '../../src/core/civilization/constants.ts';
 import {
+  VILLAGER_ERA_REGISTRY,
   evaluateBronzeRecruitment,
   evaluateIronRecruitment,
   evaluateRecruitment,
@@ -292,6 +306,39 @@ interface DesignNumbersJson {
       legionEngineerAllJobTimeDiscountRate: number;
       legionEngineerAllJobTimeDiscountCap: number;
       classicalGuildCoinBonus: number;
+    };
+  };
+  medieval: {
+    buildingTypesCount: number;
+    maxCumulativeBuildings: number;
+    maxCumulativeBuildingCells: number;
+    coinBonusCapRate: number;
+    entryFloor: number;
+    upgradeCap: number;
+    dwellingSlotsRange: string;
+    dwellingMedievalSlotsSchedule: number[];
+    dwellingMedievalMaxSlots: number;
+    advanceRequirementsFromClassical: {
+      feeCoins: number;
+      minTotalFocusMinutes: number;
+    };
+    villagerRecruitment: {
+      baseCost: number;
+      costRatio: number;
+      maxPaidVillagers: number;
+      maxPerRole: number;
+      costs_n0to9: number[];
+      total_n0to9: number;
+    };
+    villagerBuffs: {
+      knightCoinBonusRate: number;
+      knightCoinBonusCap: number;
+      scribeBuildDiscountRate: number;
+      scribeBuildDiscountCap: number;
+      masterCarpenterUpgradeTimeRate: number;
+      masterCarpenterUpgradeTimeCap: number;
+      masterCarpenterMinDurationSeconds: number;
+      medievalGuildCoinBonus: number;
     };
   };
 }
@@ -784,5 +831,57 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
     legionEngineerAllJobTimeDiscountRate: CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_RATE,
     legionEngineerAllJobTimeDiscountCap: CLASSICAL_VILLAGER_LEGION_ENGINEER_TIME_DISCOUNT_CAP,
     classicalGuildCoinBonus: CLASSICAL_VILLAGER_GUILD_COIN_BONUS,
+  });
+
+  // 8. Medieval Era counts, CoinBonus cap, Classical->Medieval advance, and Medieval villager costs/buffs
+  let medievalCumBuildings = 0;
+  let medievalCumCells = 0;
+  for (const def of ALL_BUILDING_DEFINITIONS) {
+    const limit = getBuildingPlacementLimit(def, 'MEDIEVAL') ?? 0;
+    medievalCumBuildings += limit;
+    medievalCumCells += limit * def.footprint.width * def.footprint.height;
+  }
+  const medievalRecruitCosts = Array.from(
+    { length: designNumbers.medieval.villagerRecruitment.maxPaidVillagers },
+    (_, n) => getVillagerRecruitCostForEra('MEDIEVAL', n)
+  );
+  const medievalReg = VILLAGER_ERA_REGISTRY.MEDIEVAL!;
+  const medievalSchedule = medievalReg.slotsPerLevelSchedule ?? [];
+  assert.equal(designNumbers.medieval.buildingTypesCount, MEDIEVAL_AGE_BUILDING_DEFINITIONS.length);
+  assert.equal(designNumbers.medieval.maxCumulativeBuildings, medievalCumBuildings);
+  assert.equal(designNumbers.medieval.maxCumulativeBuildingCells, medievalCumCells);
+  assert.equal(designNumbers.medieval.coinBonusCapRate, getEraCoinBonusCap('MEDIEVAL'));
+  assert.equal(designNumbers.medieval.entryFloor, ERA_LEVEL_RULES.MEDIEVAL.entryFloor);
+  assert.equal(designNumbers.medieval.upgradeCap, ERA_LEVEL_RULES.MEDIEVAL.upgradeCap);
+  assert.equal(
+    designNumbers.medieval.dwellingSlotsRange,
+    `${medievalReg.dwellingMinLevel}..${medievalReg.dwellingMaxLevel}`
+  );
+  assert.deepStrictEqual(designNumbers.medieval.dwellingMedievalSlotsSchedule, [...medievalSchedule]);
+  assert.equal(
+    designNumbers.medieval.dwellingMedievalMaxSlots,
+    medievalSchedule.reduce((a, b) => a + b, 0)
+  );
+  assert.deepStrictEqual(designNumbers.medieval.advanceRequirementsFromClassical, {
+    feeCoins: ERA_ADVANCE_FEE_DATA.CLASSICAL!.feeCoins,
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.CLASSICAL!.minTotalFocusMinutes,
+  });
+  assert.equal(designNumbers.medieval.villagerRecruitment.baseCost, MEDIEVAL_VILLAGER_BASE_RECRUIT_COST);
+  assert.equal(designNumbers.medieval.villagerRecruitment.costRatio, MEDIEVAL_VILLAGER_RECRUIT_COST_RATIO);
+  assert.equal(designNumbers.medieval.villagerRecruitment.maxPerRole, MEDIEVAL_VILLAGER_MAX_PER_ROLE);
+  assert.deepStrictEqual(designNumbers.medieval.villagerRecruitment.costs_n0to9, medievalRecruitCosts);
+  assert.equal(
+    designNumbers.medieval.villagerRecruitment.total_n0to9,
+    medievalRecruitCosts.reduce((a, b) => a + b, 0)
+  );
+  assert.deepStrictEqual(designNumbers.medieval.villagerBuffs, {
+    knightCoinBonusRate: MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE,
+    knightCoinBonusCap: MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
+    scribeBuildDiscountRate: MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
+    scribeBuildDiscountCap: MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
+    masterCarpenterUpgradeTimeRate: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_RATE,
+    masterCarpenterUpgradeTimeCap: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_CAP,
+    masterCarpenterMinDurationSeconds: MEDIEVAL_VILLAGER_MASTER_CARPENTER_MIN_DURATION_SECONDS,
+    medievalGuildCoinBonus: MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
   });
 });

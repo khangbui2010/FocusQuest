@@ -42,6 +42,10 @@ import {
   BUILDING_RECRUIT_COST_DISCOUNT_CAP,
   BUILDING_UPGRADE_COST_DISCOUNT_CAP,
   BUILDING_UPGRADE_TIME_REDUCTION_CAP,
+  CLASSICAL_VILLAGER_BASE_RECRUIT_COST,
+  CLASSICAL_VILLAGER_GUILD_COIN_BONUS,
+  CLASSICAL_VILLAGER_MAX_PER_ROLE,
+  CLASSICAL_VILLAGER_RECRUIT_COST_RATIO,
   COMBINED_BUILD_COST_DISCOUNT_CAP,
   COMBINED_IRON_ALL_JOB_TIME_REDUCTION_CAP,
   COMBINED_IRON_HEAVY_UPGRADE_COST_DISCOUNT_CAP,
@@ -53,6 +57,10 @@ import {
   IRON_AGE_COIN_BONUS_CAP,
   IRON_VILLAGER_BASE_RECRUIT_COST,
   IRON_VILLAGER_RECRUIT_COST_RATIO,
+  MEDIEVAL_VILLAGER_BASE_RECRUIT_COST,
+  MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
+  MEDIEVAL_VILLAGER_MAX_PER_ROLE,
+  MEDIEVAL_VILLAGER_RECRUIT_COST_RATIO,
   MIN_CONSTRUCTION_DURATION_SECONDS,
   STONE_AGE_COIN_BONUS_CAP,
   VILLAGER_BASE_RECRUIT_COST,
@@ -66,8 +74,10 @@ import {
 import { getBuildingPlacementLimit } from '../src/core/civilization/buildingUpgrade.ts';
 import {
   BRONZE_TO_IRON_ADVANCE_REQUIREMENTS,
+  ERA_ADVANCE_FEE_DATA,
   STONE_TO_BRONZE_ADVANCE_REQUIREMENTS,
   getEffectiveMaxLevel,
+  getEraCoinBonusCap,
 } from '../src/core/civilization/eraRules.ts';
 import {
   UPGRADE_JOB_BAND_RULES,
@@ -78,6 +88,7 @@ import {
   getBronzeVillagerRecruitCost,
   getIronVillagerRecruitCost,
   getVillagerRecruitCost,
+  getVillagerRecruitCostForEra,
 } from '../src/core/civilization/villager.ts';
 import type { QuestState } from '../src/types/quests.ts';
 import type { SessionMode } from '../src/types/session.ts';
@@ -179,10 +190,10 @@ export const ERA_COIN_BONUS_CAPS: Readonly<Record<ExtendedEra, number>> = {
   STONE_AGE: STONE_AGE_COIN_BONUS_CAP, // 1.50 (+150%)
   BRONZE_AGE: BRONZE_AGE_COIN_BONUS_CAP, // 2.50 (+250%)
   IRON_AGE: IRON_AGE_COIN_BONUS_CAP, // 3.50 (+350%)
-  CLASSICAL: 4.75, // +475%
-  MEDIEVAL: 6.25, // +625%
-  RENAISSANCE: 8.0, // +800%
-  INDUSTRIAL: 10.0, // +1000%
+  CLASSICAL: getEraCoinBonusCap('CLASSICAL'), // 4.75 (+475%)
+  MEDIEVAL: getEraCoinBonusCap('MEDIEVAL'), // 6.25 (+625%)
+  RENAISSANCE: getEraCoinBonusCap('RENAISSANCE'), // 8.0 (+800%)
+  INDUSTRIAL: getEraCoinBonusCap('INDUSTRIAL'), // 10.0 (+1000%)
 };
 
 export interface EraAdvanceFee {
@@ -200,20 +211,20 @@ export const ERA_ADVANCE_GATES: Readonly<Partial<Record<ExtendedEra, EraAdvanceF
     minTotalFocusMinutes: BRONZE_TO_IRON_ADVANCE_REQUIREMENTS.minTotalFocusMinutes, // 1,380
   },
   IRON_AGE: {
-    feeCoins: 12_100, // From ERA-4a/4b provisional
-    minTotalFocusMinutes: 2_820,
+    feeCoins: ERA_ADVANCE_FEE_DATA.IRON_AGE!.feeCoins, // 12,100
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.IRON_AGE!.minTotalFocusMinutes, // 2,820
   },
   CLASSICAL: {
-    feeCoins: 24_500, // Calibrated for 21-24d (~22.5d) @ 2h/d
-    minTotalFocusMinutes: 5_100, // ~85.9% of 49.5d * 120m = 5,940m
+    feeCoins: ERA_ADVANCE_FEE_DATA.CLASSICAL!.feeCoins, // 24,500
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.CLASSICAL!.minTotalFocusMinutes, // 5,100
   },
   MEDIEVAL: {
-    feeCoins: 37_500, // Calibrated for ~30d @ 2h/d w/ +625% CoinBonus cap
-    minTotalFocusMinutes: 8_280, // ~86.8% of 79.5d * 120m = 9,540m
+    feeCoins: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.feeCoins, // 37,500
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.minTotalFocusMinutes, // 8,280
   },
   RENAISSANCE: {
-    feeCoins: 55_000, // Calibrated for ~40d monotonic @ 2h/d w/ +800% CoinBonus cap
-    minTotalFocusMinutes: 12_480, // ~87.0% of 119.5d * 120m = 14,340m
+    feeCoins: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.feeCoins, // 55,000
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.minTotalFocusMinutes, // 12,480
   },
 };
 
@@ -257,21 +268,21 @@ export const VILLAGER_SPECS_BY_ERA: Readonly<Partial<Record<ExtendedEra, EraVill
   },
   CLASSICAL: {
     era: 'CLASSICAL',
-    baseCost: 140,
-    costRatio: 1.14,
+    baseCost: CLASSICAL_VILLAGER_BASE_RECRUIT_COST,
+    costRatio: CLASSICAL_VILLAGER_RECRUIT_COST_RATIO,
     maxPaid: 10,
-    maxPerRole: 4,
+    maxPerRole: CLASSICAL_VILLAGER_MAX_PER_ROLE,
     roles: ['philosopher', 'orator', 'legion_engineer'],
-    guildBonus: 0.15,
+    guildBonus: CLASSICAL_VILLAGER_GUILD_COIN_BONUS,
   },
   MEDIEVAL: {
     era: 'MEDIEVAL',
-    baseCost: 180,
-    costRatio: 1.12,
+    baseCost: MEDIEVAL_VILLAGER_BASE_RECRUIT_COST,
+    costRatio: MEDIEVAL_VILLAGER_RECRUIT_COST_RATIO,
     maxPaid: 10,
-    maxPerRole: 4,
+    maxPerRole: MEDIEVAL_VILLAGER_MAX_PER_ROLE,
     roles: ['knight', 'scribe', 'master_carpenter'],
-    guildBonus: 0.15,
+    guildBonus: MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
   },
   RENAISSANCE: {
     era: 'RENAISSANCE',
@@ -288,6 +299,9 @@ function getVillagerGrossCost(era: ExtendedEra, idx: number): number {
   if (era === 'STONE_AGE') return getVillagerRecruitCost(idx);
   if (era === 'BRONZE_AGE') return getBronzeVillagerRecruitCost(idx);
   if (era === 'IRON_AGE') return getIronVillagerRecruitCost(idx);
+  if (era === 'CLASSICAL' || era === 'MEDIEVAL') {
+    return getVillagerRecruitCostForEra(era, idx);
+  }
   const spec = VILLAGER_SPECS_BY_ERA[era];
   if (!spec) return 0;
   return Math.round(spec.baseCost * Math.pow(spec.costRatio, idx));
@@ -453,7 +467,7 @@ function getBasePlaceSecondsInSim(spec: SimLineSpec, startLevel: number): number
 }
 
 /**
- * Builds the unified 16-line catalog (10 existing from `src/core/` + 6 new Era 4-6 lines).
+ * Builds the unified 16-line catalog (14 implemented Era 1-5 lines from `src/core/` + 2 Renaissance Era 6 lines).
  */
 export function buildEra5Lines(): readonly SimLineSpec[] {
   const taperedMultipliers: Record<string, Partial<Record<ExtendedEra, number>>> = {
@@ -467,11 +481,13 @@ export function buildEra5Lines(): readonly SimLineSpec[] {
     line_council: { CLASSICAL: 1.15, MEDIEVAL: 1.12, RENAISSANCE: 1.10 },
     line_aqueduct: { CLASSICAL: 1.09, MEDIEVAL: 1.06, RENAISSANCE: 1.045 },
     line_guildhouse: { CLASSICAL: 1.09, MEDIEVAL: 1.06, RENAISSANCE: 1.045 },
+    line_amphitheater: { CLASSICAL: 1.10, MEDIEVAL: 1.07, RENAISSANCE: 1.05 },
+    line_academy: { CLASSICAL: 1.09, MEDIEVAL: 1.07, RENAISSANCE: 1.05 },
+    line_windmill: { MEDIEVAL: 1.07, RENAISSANCE: 1.05 },
+    line_keep: { MEDIEVAL: 1.07, RENAISSANCE: 1.05 },
   };
 
-  const existingSpecs: SimLineSpec[] = UNIFIED_BUILDING_LINES.filter(
-    (def) => (def.unlockEra ?? def.era) !== 'CLASSICAL'
-  ).map((def) => {
+  const existingSpecs: SimLineSpec[] = UNIFIED_BUILDING_LINES.map((def) => {
     const unlockEra = (def.unlockEra ?? def.era) as ExtendedEra;
     const isCouncil = def.id === 'line_council';
     const placeJob = getPlaceJobSpec(def.id);
@@ -479,7 +495,7 @@ export function buildEra5Lines(): readonly SimLineSpec[] {
     const bands = buildBandsFromSpec(
       unlockEra,
       def.baseCost,
-      taperedMultipliers[def.id] ?? { CLASSICAL: 1.10, MEDIEVAL: 1.07, RENAISSANCE: 1.055 },
+      taperedMultipliers[def.id] ?? { CLASSICAL: 1.10, MEDIEVAL: 1.07, RENAISSANCE: 1.05 },
       {
         isCouncil,
         existingBands: (def.skinBands ?? []).map((b) => ({
@@ -495,12 +511,14 @@ export function buildEra5Lines(): readonly SimLineSpec[] {
     const maxByEra = (era: ExtendedEra): number => {
       if (getEraOrderIndex(era) < getEraOrderIndex(unlockEra)) return 0;
       const b = bands.find((x) => x.era === era);
-      return b ? b.maxLevel : getEffectiveMaxLevel(def, era === 'CLASSICAL' || era === 'RENAISSANCE' ? 'IRON_AGE' : era);
+      return b ? b.maxLevel : getEffectiveMaxLevel(def, era === 'RENAISSANCE' || era === 'INDUSTRIAL' ? 'MEDIEVAL' : era);
     };
 
     const limStone = getBuildingPlacementLimit(def, 'STONE_AGE') ?? 0;
     const limBronze = getBuildingPlacementLimit(def, 'BRONZE_AGE') ?? 0;
     const limIron = getBuildingPlacementLimit(def, 'IRON_AGE') ?? 0;
+    const limClassical = getBuildingPlacementLimit(def, 'CLASSICAL') ?? 0;
+    const limMedieval = getBuildingPlacementLimit(def, 'MEDIEVAL') ?? 0;
 
     return {
       lineId: def.id,
@@ -513,10 +531,10 @@ export function buildEra5Lines(): readonly SimLineSpec[] {
         STONE_AGE: limStone,
         BRONZE_AGE: limBronze,
         IRON_AGE: limIron,
-        CLASSICAL: limIron,
-        MEDIEVAL: limIron,
-        RENAISSANCE: limIron,
-        INDUSTRIAL: limIron,
+        CLASSICAL: limClassical,
+        MEDIEVAL: limMedieval,
+        RENAISSANCE: limMedieval,
+        INDUSTRIAL: limMedieval,
       },
       maxLevelByEra: {
         STONE_AGE: maxByEra('STONE_AGE'),
@@ -538,19 +556,32 @@ export function buildEra5Lines(): readonly SimLineSpec[] {
           if (lv <= eff.ratesByLevel.length) {
             return getLineEffectRateAtLevel(eff, lv);
           }
-          // Smooth continuation above Iron Age (Lv > existing table)
+          // Smooth continuation above Medieval (Lv > existing table, i.e. Renaissance)
           const tail = eff.ratesByLevel[eff.ratesByLevel.length - 1] ?? 0;
           if (def.id === 'line_provisions') {
             return lv <= 22 ? 0.085 : lv <= 30 ? 0.09 : 0.095;
           }
           if (def.id === 'line_dwelling') {
-            // 10 new slots per Era spread smoothly across 7/8/9 levels
-            if (lv >= 16 && lv <= 22) return lv <= 18 ? 2 : 1; // 2+2+2+1+1+1+1 = 10 Classical slots
-            if (lv >= 23 && lv <= 30) return lv <= 24 ? 2 : 1; // 2+2+1+1+1+1+1+1 = 10 Medieval slots
-            return lv === 31 ? 2 : 1; // 2+1*8 = 10 Renaissance slots
+            return lv >= 16 && lv <= 22
+              ? lv <= 18
+                ? 2
+                : 1
+              : lv >= 23 && lv <= 30
+              ? lv <= 24
+                ? 2
+                : 1
+              : lv === 31
+              ? 2
+              : 1;
           }
           if (def.id === 'line_council') {
             return eff.lane === 'ACTIVE_JOB_SLOTS' ? 1 : 0.06;
+          }
+          if (def.id === 'line_amphitheater' && eff.lane === 'COIN_BONUS') {
+            return 0.08;
+          }
+          if (def.id === 'line_windmill' && eff.lane === 'COIN_BONUS') {
+            return 0.095;
           }
           return tail;
         },
@@ -558,84 +589,8 @@ export function buildEra5Lines(): readonly SimLineSpec[] {
     };
   });
 
-  // 6 New Lines (2 Classical, 2 Medieval, 2 Renaissance)
+  // 2 Proposed Lines for Era 6 (RENAISSANCE — unimplemented in src/core/)
   const newLines: SimLineSpec[] = [
-    // #11 line_amphitheater (CLASSICAL 2x3, lim 1, base 180)
-    {
-      lineId: 'line_amphitheater',
-      nameVi: 'Đấu Trường Cổ / Giảng Đài',
-      unlockEra: 'CLASSICAL',
-      footprint: { width: 2, height: 3 },
-      baseCost: 180,
-      bands: buildBandsFromSpec('CLASSICAL', 180, { CLASSICAL: 1.10, MEDIEVAL: 1.07, RENAISSANCE: 1.05 }),
-      buildLimitByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1, INDUSTRIAL: 1 },
-      maxLevelByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7, MEDIEVAL: 15, RENAISSANCE: 24, INDUSTRIAL: 24 },
-      placeCrew: 2,
-      placeSeconds: 10_800, // 180m
-      primaryLane: 'COIN_BONUS',
-      effects: [
-        { lane: 'COIN_BONUS', isPrimary: true, rateAtLevel: (lv) => (lv <= 7 ? 0.07 : lv <= 15 ? 0.075 : 0.08) },
-        { lane: 'RECRUIT_COST_DISCOUNT', isPrimary: false, rateAtLevel: () => 0.01 },
-      ],
-    },
-    // #12 line_academy (CLASSICAL 3x2, lim 2, base 150)
-    {
-      lineId: 'line_academy',
-      nameVi: 'Học Viện Cổ Điển',
-      unlockEra: 'CLASSICAL',
-      footprint: { width: 3, height: 2 },
-      baseCost: 150,
-      bands: buildBandsFromSpec('CLASSICAL', 150, { CLASSICAL: 1.09, MEDIEVAL: 1.07, RENAISSANCE: 1.05 }),
-      buildLimitByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 },
-      maxLevelByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7, MEDIEVAL: 15, RENAISSANCE: 24, INDUSTRIAL: 24 },
-      placeCrew: 2,
-      placeSeconds: 10_800, // 180m
-      primaryLane: 'UPGRADE_COST_DISCOUNT',
-      effects: [
-        { lane: 'UPGRADE_COST_DISCOUNT', isPrimary: true, rateAtLevel: () => 0.01 },
-        { lane: 'ALL_JOB_TIME_REDUCTION', isPrimary: false, rateAtLevel: () => 0.005 },
-        { lane: 'COIN_BONUS', isPrimary: false, rateAtLevel: (lv) => (lv <= 7 ? 0.035 : 0.04) },
-      ],
-    },
-    // #13 line_windmill (MEDIEVAL 2x2, lim 2, base 220)
-    {
-      lineId: 'line_windmill',
-      nameVi: 'Cối Xay Gió Trung Cổ',
-      unlockEra: 'MEDIEVAL',
-      footprint: { width: 2, height: 2 },
-      baseCost: 220,
-      bands: buildBandsFromSpec('MEDIEVAL', 220, { MEDIEVAL: 1.07, RENAISSANCE: 1.05 }),
-      buildLimitByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 },
-      maxLevelByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 8, RENAISSANCE: 17, INDUSTRIAL: 17 },
-      placeCrew: 2,
-      placeSeconds: 14_400, // 240m
-      primaryLane: 'COIN_BONUS',
-      effects: [
-        { lane: 'COIN_BONUS', isPrimary: true, rateAtLevel: (lv) => (lv <= 8 ? 0.09 : 0.095) },
-        { lane: 'BUILD_COST_DISCOUNT', isPrimary: false, rateAtLevel: () => 0.008 },
-        { lane: 'BUILD_TIME_REDUCTION', isPrimary: false, rateAtLevel: () => 0.008 },
-      ],
-    },
-    // #14 line_keep (MEDIEVAL 3x3, lim 1, base 280)
-    {
-      lineId: 'line_keep',
-      nameVi: 'Thành Trì Trung Cổ',
-      unlockEra: 'MEDIEVAL',
-      footprint: { width: 3, height: 3 },
-      baseCost: 280,
-      bands: buildBandsFromSpec('MEDIEVAL', 280, { MEDIEVAL: 1.07, RENAISSANCE: 1.05 }),
-      buildLimitByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 1, RENAISSANCE: 1, INDUSTRIAL: 1 },
-      maxLevelByEra: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 8, RENAISSANCE: 17, INDUSTRIAL: 17 },
-      placeCrew: 3,
-      placeSeconds: 14_400, // 240m
-      primaryLane: 'ALL_JOB_TIME_REDUCTION',
-      effects: [
-        { lane: 'ALL_JOB_TIME_REDUCTION', isPrimary: true, rateAtLevel: () => 0.012 },
-        { lane: 'IRON_HEAVY_UPGRADE_DISCOUNT', isPrimary: false, rateAtLevel: () => 0.01 },
-        { lane: 'LAND_COST_DISCOUNT', isPrimary: false, rateAtLevel: () => 0.01 },
-        { lane: 'COIN_BONUS', isPrimary: false, rateAtLevel: () => 0.045 },
-      ],
-    },
     // #15 line_printing_press (RENAISSANCE 2x2, lim 2, base 280)
     {
       lineId: 'line_printing_press',
