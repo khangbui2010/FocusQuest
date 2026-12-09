@@ -221,7 +221,7 @@ test('v10 Migration: Bronze & Iron v9 saves merge, preserve staggered grace, ded
   const val = validateCivilizationState(civ);
   assert.equal(val.isValid, true, val.errors.join('; '));
 
-  // Idempotent on second run
+  // Idempotent on second run at v10
   const before = JSON.stringify(await adapter.get(STORAGE_KEYS.CIVILIZATION));
   const res2 = await runner.runMigrations(10);
   assert.equal(res2.previousVersion, 10);

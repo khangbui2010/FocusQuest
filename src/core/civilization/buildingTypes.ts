@@ -253,12 +253,16 @@ export interface InventoryItemStack {
   readonly startLevel: number;
   /** Exact per-unit paid Coins (array length === stack quantity). */
   readonly paidUnitCoins: readonly number[];
+  /** Optional per-unit original Era preserved for returned tiles like Paths (length === paidUnitCoins.length). */
+  readonly unitEras?: readonly CivilizationEra[];
   readonly lastPurchasedAt: number;
 }
 
 export interface PathTileRecord {
   readonly x: number;
   readonly y: number;
+  /** Historical Era style locked when purchased (P7.9); preserved across Era advances & returns to inventory. */
+  readonly era?: CivilizationEra;
   readonly placedAt?: number;
   readonly paidCoins?: number;
 }
@@ -270,17 +274,28 @@ export interface DraftBuildingGhost {
   readonly createdAt: number;
 }
 
+export interface DraftPathTile extends GridCoordinate {
+  readonly era?: CivilizationEra;
+  readonly strokeId?: string;
+  readonly createdAt?: number;
+}
+
 export interface BuildDraftState {
   readonly schemaVersion: 1;
   readonly era: CivilizationEra;
   readonly selectedItemKey: string | null;
   readonly ghosts: readonly DraftBuildingGhost[];
-  readonly draftPaths?: readonly GridCoordinate[];
+  readonly draftPaths?: readonly DraftPathTile[];
   readonly updatedAt: number;
 }
 
 export interface PurchaseItemSpec {
   readonly definitionId: string;
   readonly position: GridCoordinate;
+}
+
+export interface PathPlacementSpec {
+  readonly x: number;
+  readonly y: number;
 }
 

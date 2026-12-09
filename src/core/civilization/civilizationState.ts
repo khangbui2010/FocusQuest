@@ -53,10 +53,12 @@ import {
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 
-export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 6;
+import { isPathEraUnlocked } from './pathPricing.ts';
+
+export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 7;
 
 /**
- * Top-level state of the player's civilization stored in persistent storage (schema v6).
+ * Top-level state of the player's civilization stored in persistent storage (schema v7).
  */
 export interface CivilizationState {
   readonly schemaVersion: number;
@@ -704,6 +706,22 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
           }
         }
 
+        if (stack.unitEras !== undefined) {
+          if (
+            !Array.isArray(stack.unitEras) ||
+            (Array.isArray(stack.paidUnitCoins) && stack.unitEras.length !== stack.paidUnitCoins.length)
+          ) {
+            errors.push(`Inventory "${stack.definitionId}" unitEras must match paidUnitCoins length`);
+          } else {
+            for (let j = 0; j < stack.unitEras.length; j += 1) {
+              if (!isValidEra(stack.unitEras[j])) {
+                errors.push(`Inventory "${stack.definitionId}" has invalid unitEras[${j}]`);
+                break;
+              }
+            }
+          }
+        }
+
         if (
           typeof stack.lastPurchasedAt !== 'number' ||
           !Number.isFinite(stack.lastPurchasedAt) ||
@@ -743,6 +761,9 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
           errors.push(`Path tile (${key}) is outside unlocked chunks`);
         } else if (base.reconstructedMap.getOccupyingBuilding(tile.x, tile.y)) {
           errors.push(`Path tile (${key}) overlaps a building footprint`);
+        }
+        if (tile.era !== undefined && (!isValidEra(tile.era) || !isPathEraUnlocked(tile.era))) {
+          errors.push(`Path tile (${key}) has invalid era "${String(tile.era)}"`);
         }
         if (
           tile.placedAt !== undefined &&
@@ -834,6 +855,58 @@ export function normalizeLegacyCivilizationEraFields(raw: unknown): unknown {
         ...rest,
         ...(rest.ELECTRIC !== undefined ? {} : { ELECTRIC: EARLY_MODERN }),
       };
+      mutated = true;
+    }
+  }
+
+  if (Array.isArray(obj.inventory)) {
+    let invMutated = false;
+    const mappedInv = obj.inventory.map((stack) => {
+      if (stack && typeof stack === 'object' && !Array.isArray(stack)) {
+        const sr = stack as Record<string, unknown>;
+        const normPurchased = normalizeLegacyEra(sr.purchasedEra);
+        let unitErasMutated = false;
+        const mappedUnitEras = Array.isArray(sr.unitEras)
+          ? sr.unitEras.map((ue) => {
+              const normUe = normalizeLegacyEra(ue);
+              if (normUe !== ue) unitErasMutated = true;
+              return normUe;
+            })
+          : sr.unitEras;
+        if (normPurchased !== sr.purchasedEra || unitErasMutated) {
+          invMutated = true;
+          return {
+            ...sr,
+            purchasedEra: normPurchased,
+            ...(unitErasMutated ? { unitEras: mappedUnitEras } : {}),
+          };
+        }
+      }
+      return stack;
+    });
+    if (invMutated) {
+      next.inventory = mappedInv;
+      mutated = true;
+    }
+  }
+
+  if (Array.isArray(obj.paths)) {
+    let pathsMutated = false;
+    const mappedPaths = obj.paths.map((p) => {
+      if (p && typeof p === 'object' && !Array.isArray(p)) {
+        const pr = p as Record<string, unknown>;
+        if (pr.era !== undefined) {
+          const normPathEra = normalizeLegacyEra(pr.era);
+          if (normPathEra !== pr.era) {
+            pathsMutated = true;
+            return { ...pr, era: normPathEra };
+          }
+        }
+      }
+      return p;
+    });
+    if (pathsMutated) {
+      next.paths = mappedPaths;
       mutated = true;
     }
   }

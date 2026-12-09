@@ -7,6 +7,7 @@ import {
   BuildingInstance,
   CivilizationEra,
   InventoryItemStack,
+  PathPlacementSpec,
 } from '../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../core/civilization/civilizationState.ts';
 import { EraAdvanceCheckItem } from '../core/civilization/eraRules.ts';
@@ -48,6 +49,7 @@ export type MessageAction =
   | 'PLACE_BUILDING'
   | 'PURCHASE_BUILDINGS'
   | 'CONFIRM_PLACEMENTS'
+  | 'REMOVE_PATHS'
   | 'REMOVE_BUILDING'
   | 'UPGRADE_BUILDING'
   | 'UPGRADE_BUILDING_TO_LEVEL'
@@ -129,6 +131,13 @@ export interface ConfirmPlacementItem {
 
 export interface ConfirmPlacementsPayload {
   placements: readonly ConfirmPlacementItem[];
+  paths?: readonly PathPlacementSpec[];
+  expectedEra: CivilizationEra;
+  clientTxId: string;
+}
+
+export interface RemovePathsPayload {
+  coords: readonly GridCoordinate[];
   expectedEra: CivilizationEra;
   clientTxId: string;
 }
@@ -226,8 +235,15 @@ export interface ConfirmPlacementsResponseData {
   civilizationState: CivilizationState;
   placedBuildings: readonly BuildingInstance[];
   createdJobs: readonly ConstructionJob[];
+  placedPathsCount?: number;
   overwrittenPathCount?: number;
   returnedPathCount?: number;
+}
+
+export interface RemovePathsResponseData {
+  civilizationState: CivilizationState;
+  removedCount: number;
+  returnedPathCount: number;
 }
 
 export interface RemoveBuildingResponseData {
@@ -347,6 +363,7 @@ export type ExtensionMessage =
   | { action: 'PLACE_BUILDING'; payload: PlaceBuildingPayload }
   | { action: 'PURCHASE_BUILDINGS'; payload: PurchaseBuildingsPayload }
   | { action: 'CONFIRM_PLACEMENTS'; payload: ConfirmPlacementsPayload }
+  | { action: 'REMOVE_PATHS'; payload: RemovePathsPayload }
   | { action: 'REMOVE_BUILDING'; payload: RemoveBuildingPayload }
   | { action: 'UPGRADE_BUILDING'; payload: UpgradeBuildingPayload }
   | { action: 'UPGRADE_BUILDING_TO_LEVEL'; payload: UpgradeBuildingToLevelPayload }

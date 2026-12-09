@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P7.8b / BUILD-BAR)
+# TEST INVENTORY — FOCUS QUEST (P7.8b-FIX2)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`165`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`165`** tệp | **`957`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`961`** ca kiểm thử thực thi (`961 PASS / 0 FAIL`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`167`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`167`** tệp | **`965`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`969`** ca kiểm thử thực thi (`969 PASS / 0 FAIL`).
 
 ---
 
@@ -13,8 +13,8 @@
 | `__tests__/core/` | `51` | `349` | `349` | `0` | `349 / 349 PASS` |
 | `__tests__/storage/` | `16` | `49` | `49` | `0` | `49 / 49 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `57` | `298` | `298` | `0` | `298 / 298 PASS` |
-| **Tổng toàn repo** | **`165`** | **`957`** | **`961`** | **`+4`** | **`961 / 961 PASS`** |
+| `__tests__/ui/` | `59` | `306` | `306` | `0` | `306 / 306 PASS` |
+| **Tổng toàn repo** | **`167`** | **`965`** | **`969`** | **`+4`** | **`969 / 969 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -46,7 +46,9 @@
 | **P7.5 (ERA-5d)** | `158` | `929` | `933` | `933` | Thêm `upgradeBuildingToLevel` (`2`), `multiLevelUpgrade` (`3`), `multiLevelUpgradeUi` (`3`) → `929` tĩnh / `933` runtime |
 | **P8.2a–c (ART-1..3)** | `161` | `937` | `941` | `941` | Thêm `spriteExport` (`1`), `spriteBatch1Art2` (`4`), `constructionGenerator` (`3`) → `937` tĩnh / `941` runtime |
 | **P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1** | `164` | `951` | `955` | `955` | Thêm `pace2bEraPacing` (`4`), `shopInventoryAndConfirm` (`4`), `v11Migration` (`3`); mở rộng `dayNightCycle` (`5→6`) & `skyClockTracker` (`4→7`); dọn `-1` test `DurationPresetChips` tại `startFocusView` (`6→5`) → `951` tĩnh / `955` runtime |
-| **P7.8b (`BUILD-BAR`, Hiện tại)** | **`165`** | **`957`** | **`961`** | **`961`** | Thêm `__tests__/ui/horizontalBuildBar.test.ts` (`+6` ca: draft helpers, persistence/reconciliation, smart pan lock, keyboard controller, atomic `CONFIRM_PLACEMENTS`, UI SSR) & cập nhật khẳng định bỏ `shop-place-now-*` tại `shopInventoryAndConfirm.test.ts` → `957` tĩnh / `961` runtime |
+| **P7.8b (`BUILD-BAR`)** | `165` | `957` | `961` | `961` | Thêm `__tests__/ui/horizontalBuildBar.test.ts` (`+6` ca: draft helpers, persistence/reconciliation, smart pan lock, keyboard controller, atomic `CONFIRM_PLACEMENTS`, UI SSR) & cập nhật khẳng định bỏ `shop-place-now-*` tại `shopInventoryAndConfirm.test.ts` → `957` tĩnh / `961` runtime |
+| **P7.8b-FIX** | `166` | `962` | `966` | `966` | Thêm `__tests__/ui/buildGhostInvalidFix.test.ts` (`+5` ca) + dọn 3 file test nháp `09:58` chết trên `PATH_DEFINITION_ID` → `962` tĩnh / `966` runtime |
+| **P7.8b-FIX2 (Hiện tại)** | **`167`** | **`965`** | **`969`** | **`969`** | Thêm `__tests__/ui/buildGhostInvalidFix2.test.ts` (`+3` ca: cổng dân từng công trình & cộng dồn `1A–5A`, trừ dân theo ghost & hoàn trả khi xóa, `0` dân cho `line_hearth`, `reconcileBuildDraft` cắt ghost thừa kèm banner EN/VI, `2A` `ACTIVE` job hiện có vẫn FIFO) và cập nhật `buildGhostInvalidFix.test.ts`, `shopInventoryAndConfirm.test.ts`, `horizontalBuildBar.test.ts` theo quy tắc `1A` → `965` tĩnh / `969` runtime |
 
 ---
 

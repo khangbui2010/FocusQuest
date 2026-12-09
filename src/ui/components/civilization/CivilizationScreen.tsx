@@ -13,6 +13,7 @@ import { getBuildingDefinition } from '../../../core/civilization/buildingCatalo
 import {
   clearBuildDraft,
   getBuildBarInventoryItems,
+  getDraftCrewSummary,
   pickInitialBuildBarSelection,
   pickNextBuildBarSelectionAfterPlace,
   readBuildDraft,
@@ -28,7 +29,6 @@ import {
   getClearingOrigins,
   getCrewSummary,
   getEraMatchedPlaceJobSpec,
-  getTotalVillagerCount,
   projectJobs,
 } from '../../../core/civilization/jobs.ts';
 import {
@@ -905,7 +905,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const selectedBuildDef = useMemo(() => {
     if (!selectedBuildItemKey || selectedBuildItemKey === PATH_ITEM_ID) return null;
     const item = buildBarItems.find((entry) => entry.definition.id === selectedBuildItemKey);
-    if (!item || item.remainingCount <= 0) return null;
+    if (!item || item.remainingCount <= 0 || item.isCrewInsufficient) return null;
     return item.definition;
   }, [selectedBuildItemKey, buildBarItems]);
 
@@ -913,6 +913,11 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     () => buildDraft?.ghosts ?? [],
     [buildDraft?.ghosts]
   );
+
+  const draftCrewSummary = useMemo(() => {
+    if (!civState) return { totalCrew: 0, usedCrew: 0, availableCrew: 0 };
+    return getDraftCrewSummary(civState, draftGhosts);
+  }, [civState, draftGhosts]);
 
   const draftValidation = useMemo(() => {
     if (!civState || draftGhosts.length === 0) {
@@ -1011,6 +1016,13 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       setBuildDraft((prev) => {
         const ghosts = prev?.ghosts ?? [];
         const currentlySelected = prev?.selectedItemKey ?? null;
+        if (currentlySelected !== definitionId) {
+          const items = getBuildBarInventoryItems(civState, ghosts);
+          const targetItem = items.find((entry) => entry.definition.id === definitionId);
+          if (!targetItem || targetItem.remainingCount <= 0 || targetItem.isCrewInsufficient) {
+            return prev;
+          }
+        }
         const nextSelected = currentlySelected === definitionId ? null : definitionId;
         if (nextSelected === null && ghosts.length === 0) {
           scheduleBuildDraftPersist(null);
@@ -1040,6 +1052,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       ) {
         return;
       }
+      const existingGhosts = buildDraft?.ghosts ?? [];
+      const placeSpec = getEraMatchedPlaceJobSpec(selectedBuildDef, civState.era);
+      const { availableCrew } = getDraftCrewSummary(civState, existingGhosts);
+      if (availableCrew < Math.max(0, placeSpec.crewRequired)) {
+        return;
+      }
       setErrorMsg(null);
       setServerConflictingGhostIds([]);
       setReconcileDroppedCount(0);
@@ -1051,7 +1069,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         position: { x: pos.x, y: pos.y },
         createdAt: Date.now(),
       };
-      const nextGhosts = [...(buildDraft?.ghosts ?? []), newGhost];
+      const nextGhosts = [...existingGhosts, newGhost];
       const nextItems = getBuildBarInventoryItems(civState, nextGhosts);
       const nextSelected = pickNextBuildBarSelectionAfterPlace(nextItems, selectedBuildDef.id);
       const nextDraft: BuildDraftState = {
@@ -1131,23 +1149,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     }
 
     const check = revalidateAllDraftGhosts(civState, buildDraft.ghosts);
-    if (check.conflictingGhostIds.length > 0 || check.crewInsufficient) {
+    if (check.conflictingGhostIds.length > 0) {
       setServerConflictingGhostIds(check.conflictingGhostIds);
-      if (check.crewInsufficient) {
-        const totalCrewNow = getTotalVillagerCount(
-          civState.villagers,
-          civState.founderRole,
-          civState.founderRetired
-        );
-        setErrorMsg({
-          message: 'Not enough villagers to start queued builds.',
-          code: 'CIV_NOT_ENOUGH_VILLAGERS',
-          params: {
-            required: requiredCrewMinForDraft,
-            current: totalCrewNow,
-          },
-        });
-      }
       return;
     }
 
@@ -1202,7 +1205,6 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     civState,
     buildDraft,
     isSubmitting,
-    requiredCrewMinForDraft,
     scheduleBuildDraftPersist,
     refreshEraAdvanceStatus,
     onStateMutated,
@@ -1303,8 +1305,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         selectedGhostId,
         draftGhostCount: draftGhosts.length,
         isSubmitting,
-        hasValidationBlocker:
-          mergedConflictingGhostIds.length > 0 || draftValidation.crewInsufficient,
+        hasValidationBlocker: mergedConflictingGhostIds.length > 0,
         isTypingTarget: isTypingElementTarget(e.target),
       });
 
@@ -1371,7 +1372,6 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     selectedGhostId,
     draftGhosts,
     mergedConflictingGhostIds.length,
-    draftValidation.crewInsufficient,
     handleCloseExpansionModal,
     handleCancelExpansionMode,
     handleSelectBuildBarItem,
@@ -1954,6 +1954,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         conflictingCount={mergedConflictingGhostIds.length}
         crewInsufficientForDraft={draftValidation.crewInsufficient}
         requiredCrewMin={requiredCrewMinForDraft}
+        availableCrew={draftCrewSummary.availableCrew}
+        totalCrew={draftCrewSummary.totalCrew}
         isSubmitting={isSubmitting}
         reconcileDroppedCount={reconcileDroppedCount}
         onSelectItem={handleSelectBuildBarItem}

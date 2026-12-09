@@ -377,24 +377,50 @@ test('P7.8b Atomic CONFIRM_PLACEMENTS + 0s Hearth + FIFO Queue + Crew/Conflict V
   let state = await coordinator.getCivilizationState();
   assert.equal(state.inventory?.reduce((acc, s) => acc + s.paidUnitCoins.length, 0), 4);
 
-  // Revalidate draft with insufficient crew (line_monument needs 1 crew; 1 crafter = 1 crew -> 1st active, 2nd pending)
-  const validPlacements = await coordinator.confirmPlacements({
+  // Reject batch whose cumulative crew (1 + 1 = 2) exceeds totalCrew (1 crafter = 1)
+  await assert.rejects(
+    () =>
+      coordinator.confirmPlacements({
+        placements: [
+          { definitionId: 'line_hearth', position: { x: 1, y: 1 } },
+          { definitionId: 'line_monument', position: { x: 2, y: 1 } },
+          { definitionId: 'line_monument', position: { x: 3, y: 1 } },
+        ],
+        expectedEra: 'STONE_AGE',
+        clientTxId: 'tx_fail_crew_batch',
+      }),
+    /Requires at least 2 villagers/
+  );
+
+  // Batch 1: 0s Hearth + 1 Monument (1 crew <= totalCrew=1) -> Monument starts ACTIVE
+  const firstBatch = await coordinator.confirmPlacements({
     placements: [
       { definitionId: 'line_hearth', position: { x: 1, y: 1 } },
       { definitionId: 'line_monument', position: { x: 2, y: 1 } },
+    ],
+    expectedEra: 'STONE_AGE',
+    clientTxId: 'tx_confirm_ok_1',
+  });
+  assert.equal(firstBatch.placedBuildings.length, 2);
+  assert.equal(firstBatch.createdJobs.length, 1, 'Hearth is 0s instant, 1st monument queues ACTIVE');
+  assert.equal(firstBatch.createdJobs[0].status, 'ACTIVE');
+
+  // Batch 2: 0s Hearth + 1 Monument (1 crew <= totalCrew=1) while 1 ACTIVE job is busy -> queues PENDING FIFO
+  const secondBatch = await coordinator.confirmPlacements({
+    placements: [
+      { definitionId: 'line_hearth', position: { x: 0, y: 1 } },
       { definitionId: 'line_monument', position: { x: 3, y: 1 } },
     ],
     expectedEra: 'STONE_AGE',
-    clientTxId: 'tx_confirm_ok',
+    clientTxId: 'tx_confirm_ok_2',
   });
-  assert.equal(validPlacements.placedBuildings.length, 3);
-  assert.equal(validPlacements.createdJobs.length, 2, 'Hearth is 0s instant, 2 monuments queue jobs');
-  assert.equal(validPlacements.createdJobs[0].status, 'ACTIVE');
-  assert.equal(validPlacements.createdJobs[1].status, 'PENDING');
+  assert.equal(secondBatch.placedBuildings.length, 2);
+  assert.equal(secondBatch.createdJobs.length, 1);
+  assert.equal(secondBatch.createdJobs[0].status, 'PENDING');
   assert.equal(await adapter.get(STORAGE_KEYS.BUILD_DRAFT), undefined);
 
   // Verify revalidateAllDraftGhosts catches conflicts on occupied cells
-  state = validPlacements.civilizationState;
+  state = secondBatch.civilizationState;
   const conflictCheck = revalidateAllDraftGhosts(state, [
     { ghostId: 'g_bad', definitionId: 'line_hearth', position: { x: 1, y: 1 }, createdAt: 1 },
   ]);

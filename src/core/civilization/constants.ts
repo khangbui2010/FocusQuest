@@ -282,3 +282,24 @@ export const STAGGERED_GRACE_STEP_MINUTES = 20;
 export const STAGGERED_GRACE_MAX_MINUTES = 420;
 export const STAGGERED_GRACE_READVANCE_CAP_MINUTES = 180;
 
+// P7.8a -> P7.9 Shop, Inventory & Path Data Constants
+export const PATH_SHOP_UI_ENABLED = true;
+export const MAX_CLIENT_TX_ID_HISTORY = 20;
+export const MAX_PURCHASE_BATCH_QUANTITY = 20;
+export const MAX_CONFIRM_PLACEMENTS_BATCH = 20;
+export const MAX_PATH_PURCHASE_BATCH_QUANTITY = 200;
+export const MAX_CONFIRM_PATHS_BATCH = 500;
+
+export const PATH_PRICES_BY_ERA: Readonly<Record<CivilizationEra, number | null>> = Object.freeze({
+  STONE_AGE: null,
+  BRONZE_AGE: 2,
+  IRON_AGE: 4,
+  CLASSICAL: 6,
+  MEDIEVAL: 8,
+  RENAISSANCE: 10,
+  INDUSTRIAL: 14,
+  ELECTRIC: 18,
+  MODERN: 24,
+  FUTURISTIC: 30,
+  INTERPLANETARY: 40,
+});

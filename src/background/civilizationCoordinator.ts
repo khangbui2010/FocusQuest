@@ -29,6 +29,7 @@ import {
   CivilizationEra,
   InventoryItemStack,
   PATH_ITEM_ID,
+  PathTileRecord,
 } from '../core/civilization/buildingTypes.ts';
 import { GridMap } from '../core/civilization/gridMap.ts';
 import {
@@ -63,7 +64,9 @@ import {
 } from '../core/civilization/buildingUpgrade.ts';
 import { evaluateMultiLevelUpgradePlan } from '../core/civilization/multiLevelUpgrade.ts';
 import {
+  MAX_CONFIRM_PATHS_BATCH_SIZE,
   MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
+  MAX_PATH_PURCHASE_BATCH_SIZE,
   MAX_PURCHASE_BATCH_SIZE,
   addItemsToInventory,
   countInventoryUnitsTotal,
@@ -72,12 +75,17 @@ import {
   isValidClientTxId,
   overwritePathsUnderCoords,
   popUnitCostFromInventory,
+  popUnitFromInventory,
   recordClientTxId,
+  removePathsAtCoords,
 } from '../core/civilization/inventoryAndShop.ts';
+import { getPathUnitCost, isPathEraUnlocked } from '../core/civilization/pathPricing.ts';
+import { getPlacementBatchRequiredCrew } from '../core/civilization/buildDraft.ts';
 import {
   PlaceBuildingPayload,
   PurchaseBuildingsPayload,
   ConfirmPlacementsPayload,
+  RemovePathsPayload,
   RemoveBuildingPayload,
   UpgradeBuildingPayload,
   UpgradeBuildingToLevelPayload,
@@ -89,6 +97,7 @@ import {
   PlaceBuildingResponseData,
   PurchaseBuildingsResponseData,
   ConfirmPlacementsResponseData,
+  RemovePathsResponseData,
   RemoveBuildingResponseData,
   UpgradeBuildingResponseData,
   UpgradeBuildingToLevelResponseData,
@@ -546,17 +555,120 @@ export class CivilizationCoordinator {
     if (
       typeof payload.definitionId !== 'string' ||
       !payload.definitionId.trim() ||
-      payload.definitionId === PATH_ITEM_ID ||
       typeof payload.quantity !== 'number' ||
       !Number.isInteger(payload.quantity) ||
       payload.quantity < 1 ||
-      payload.quantity > MAX_PURCHASE_BATCH_SIZE ||
       !isValidEra(payload.expectedEra)
     ) {
       throw new AppError(
         'CIV_INVALID_PURCHASE_PAYLOAD',
-        `PURCHASE_BUILDINGS requires definitionId, expectedEra, and integer quantity 1..${MAX_PURCHASE_BATCH_SIZE}`
+        `PURCHASE_BUILDINGS requires definitionId, expectedEra, and valid integer quantity`
       );
+    }
+
+    const isPathPurchase = payload.definitionId === PATH_ITEM_ID;
+    const maxBatchQty = isPathPurchase ? MAX_PATH_PURCHASE_BATCH_SIZE : MAX_PURCHASE_BATCH_SIZE;
+    if (payload.quantity > maxBatchQty) {
+      throw new AppError(
+        'CIV_INVALID_PURCHASE_PAYLOAD',
+        `PURCHASE_BUILDINGS requires quantity 1..${maxBatchQty} for "${payload.definitionId}"`
+      );
+    }
+
+    if (isPathPurchase) {
+      const tx = await this.storage.executeCivilizationTransaction<{
+        purchasedCount: number;
+        totalCoinsSpent: number;
+        item: NonNullable<CivilizationState['inventory']>[number];
+      }>(({ economy, civilization }) => {
+        const now = Date.now();
+        if (hasProcessedClientTxId(civilization.processedClientTxIds, payload.clientTxId)) {
+          const existingStack =
+            civilization.inventory?.find((s) => s.definitionId === PATH_ITEM_ID) ?? {
+              definitionId: PATH_ITEM_ID,
+              purchasedEra: civilization.era,
+              startLevel: 1,
+              paidUnitCoins: [],
+              unitEras: [],
+              lastPurchasedAt: civilization.lastUpdated,
+            };
+          return {
+            result: {
+              purchasedCount: 0,
+              totalCoinsSpent: 0,
+              item: existingStack,
+            },
+            skipAwardsEvaluation: true,
+          };
+        }
+
+        if (civilization.era !== payload.expectedEra) {
+          throw new AppError(
+            'CIV_PURCHASE_ERA_MISMATCH',
+            `Era changed (expected ${payload.expectedEra}, current ${civilization.era})`,
+            { expectedEra: payload.expectedEra, currentEra: civilization.era }
+          );
+        }
+
+        if (!isPathEraUnlocked(civilization.era)) {
+          throw new AppError(
+            'CIV_PATH_ERA_LOCKED',
+            `Paths unlock in BRONZE_AGE (current: ${civilization.era})`,
+            { currentEra: civilization.era }
+          );
+        }
+
+        const unitCost = getPathUnitCost(civilization.era);
+        const totalCost = unitCost * payload.quantity;
+        if (economy.focusCoins < totalCost) {
+          throw new AppError(
+            'CIV_INSUFFICIENT_BUILDING_COINS',
+            `Insufficient coins: Path costs ${totalCost} Coins (current balance: ${economy.focusCoins})`,
+            {
+              buildingName: PATH_ITEM_ID,
+              cost: totalCost,
+              balance: economy.focusCoins,
+            }
+          );
+        }
+
+        const nextInventory = addItemsToInventory(civilization.inventory, {
+          definitionId: PATH_ITEM_ID,
+          era: civilization.era,
+          startLevel: 1,
+          unitCoins: Array.from({ length: payload.quantity }, () => unitCost),
+          unitEras: Array.from({ length: payload.quantity }, () => civilization.era),
+          now,
+        });
+
+        const updatedStack = nextInventory.find((s) => s.definitionId === PATH_ITEM_ID)!;
+        const nextCivilization: CivilizationState = {
+          ...civilization,
+          schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+          inventory: nextInventory,
+          processedClientTxIds: recordClientTxId(civilization.processedClientTxIds, payload.clientTxId),
+          lastUpdated: now,
+        };
+
+        return {
+          result: {
+            purchasedCount: payload.quantity,
+            totalCoinsSpent: totalCost,
+            item: updatedStack,
+          },
+          nextCivilization,
+          deductCoins: totalCost,
+          skipAwardsEvaluation: true,
+        };
+      });
+
+      return {
+        civilizationState: tx.civilization,
+        economy: tx.economy,
+        purchasedCount: tx.result.purchasedCount,
+        totalCoinsSpent: tx.result.totalCoinsSpent,
+        item: tx.result.item,
+      };
     }
 
     const definition = getBuildingDefinition(payload.definitionId);
@@ -790,19 +902,23 @@ export class CivilizationCoordinator {
       );
     }
 
+    const rawPlacements = payload.placements;
+    const rawPaths = payload.paths;
     if (
-      !Array.isArray(payload.placements) ||
-      payload.placements.length < 1 ||
-      payload.placements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+      !Array.isArray(rawPlacements) ||
+      rawPlacements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+      (rawPaths !== undefined &&
+        (!Array.isArray(rawPaths) || rawPaths.length > MAX_CONFIRM_PATHS_BATCH_SIZE)) ||
+      (rawPlacements.length === 0 && (rawPaths?.length ?? 0) === 0) ||
       !isValidEra(payload.expectedEra)
     ) {
       throw new AppError(
         'CIV_INVALID_CONFIRM_PAYLOAD',
-        `CONFIRM_PLACEMENTS requires expectedEra and 1..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} valid placements`
+        `CONFIRM_PLACEMENTS requires expectedEra, 0..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} buildings, and/or 0..${MAX_CONFIRM_PATHS_BATCH_SIZE} paths`
       );
     }
 
-    for (const entry of payload.placements) {
+    for (const entry of rawPlacements) {
       if (
         !entry ||
         typeof entry !== 'object' ||
@@ -818,9 +934,20 @@ export class CivilizationCoordinator {
       }
     }
 
+    const incomingPaths = rawPaths ?? [];
+    for (const pathEntry of incomingPaths) {
+      if (!isValidCoordinate(pathEntry)) {
+        throw new AppError(
+          'CIV_INVALID_CONFIRM_PAYLOAD',
+          'Each path placement must specify valid integer coordinates'
+        );
+      }
+    }
+
     const tx = await this.storage.executeCivilizationTransaction<{
       placedBuildings: readonly BuildingInstance[];
       createdJobs: readonly ConstructionJob[];
+      placedPathsCount: number;
       overwrittenPathCount: number;
       returnedPathCount: number;
     }>(({ civilization }) => {
@@ -829,6 +956,7 @@ export class CivilizationCoordinator {
           result: {
             placedBuildings: [],
             createdJobs: [],
+            placedPathsCount: 0,
             overwrittenPathCount: 0,
             returnedPathCount: 0,
           },
@@ -844,9 +972,17 @@ export class CivilizationCoordinator {
         );
       }
 
+      if (incomingPaths.length > 0 && !isPathEraUnlocked(civilization.era)) {
+        throw new AppError(
+          'CIV_PATH_ERA_LOCKED',
+          `Paths unlock in BRONZE_AGE (current: ${civilization.era})`,
+          { currentEra: civilization.era }
+        );
+      }
+
       // Check Inventory stock per definitionId before starting
       const neededByDef = new Map<string, number>();
-      for (const item of payload.placements) {
+      for (const item of rawPlacements) {
         neededByDef.set(item.definitionId, (neededByDef.get(item.definitionId) ?? 0) + 1);
       }
       for (const [defId, needed] of neededByDef.entries()) {
@@ -873,6 +1009,22 @@ export class CivilizationCoordinator {
         }
       }
 
+      if (incomingPaths.length > 0) {
+        const availablePaths = getInventoryCountByDefinition(civilization.inventory, PATH_ITEM_ID);
+        if (availablePaths < incomingPaths.length) {
+          throw new AppError(
+            'CIV_INVENTORY_INSUFFICIENT_STOCK',
+            `Insufficient inventory stock for "Path" (need ${incomingPaths.length}, have ${availablePaths}).`,
+            {
+              buildingName: PATH_ITEM_ID,
+              definitionId: PATH_ITEM_ID,
+              requested: incomingPaths.length,
+              available: availablePaths,
+            }
+          );
+        }
+      }
+
       const now = Date.now();
       const tempGridMap = GridMap.fromSnapshot(civilization.grid);
       const tempBuildings: BuildingInstance[] = [...civilization.buildings];
@@ -880,8 +1032,9 @@ export class CivilizationCoordinator {
       let tempInventory: readonly InventoryItemStack[] = (civilization.inventory ?? []).map((s) => ({
         ...s,
         paidUnitCoins: [...s.paidUnitCoins],
+        ...(s.unitEras ? { unitEras: [...s.unitEras] } : {}),
       }));
-      let workingPaths = [...(civilization.paths ?? [])];
+      let workingPaths: PathTileRecord[] = [...(civilization.paths ?? [])];
       let totalOverwrittenPaths = 0;
       let totalReturnedPaths = 0;
 
@@ -891,26 +1044,29 @@ export class CivilizationCoordinator {
         civilization.founderRole,
         civilization.founderRetired
       );
+      const batchRequiredCrew = getPlacementBatchRequiredCrew(
+        rawPlacements,
+        civilization.era
+      );
+      if (totalCrew < batchRequiredCrew) {
+        throw new AppError(
+          'CIV_NOT_ENOUGH_VILLAGERS',
+          `Requires at least ${batchRequiredCrew} villagers for this batch (currently ${totalCrew}).`,
+          {
+            requiredCrew: batchRequiredCrew,
+            totalVillagers: totalCrew,
+          }
+        );
+      }
 
       const placedBuildings: BuildingInstance[] = [];
       const createdJobIds: string[] = [];
       let instantBuildCount = 0;
 
-      for (let idx = 0; idx < payload.placements.length; idx += 1) {
-        const entry = payload.placements[idx];
+      for (let idx = 0; idx < rawPlacements.length; idx += 1) {
+        const entry = rawPlacements[idx];
         const def = getBuildingDefinition(entry.definitionId)!;
         const placeSpec = getEraMatchedPlaceJobSpec(def, civilization.era);
-
-        if (totalCrew < placeSpec.crewRequired) {
-          throw new AppError(
-            'CIV_NOT_ENOUGH_VILLAGERS',
-            `Requires at least ${placeSpec.crewRequired} villagers for this job (currently ${totalCrew}).`,
-            {
-              requiredCrew: placeSpec.crewRequired,
-              totalVillagers: totalCrew,
-            }
-          );
-        }
 
         const validation = tempGridMap.canPlaceBuilding(entry.position, def.footprint);
         if (!validation.isValid) {
@@ -999,6 +1155,49 @@ export class CivilizationCoordinator {
         }
       }
 
+      if (incomingPaths.length > 0) {
+        const workingPathKeys = new Set<string>(workingPaths.map((p) => `${p.x},${p.y}`));
+        for (const pathEntry of incomingPaths) {
+          const key = `${pathEntry.x},${pathEntry.y}`;
+          if (!tempGridMap.isCellUnlocked(pathEntry.x, pathEntry.y)) {
+            throw new AppError(
+              'CIV_BATCH_PLACEMENT_CONFLICT',
+              `Batch path placement conflict: CELL_LOCKED (${key})`,
+              { reason: 'OUT_OF_BOUNDS' }
+            );
+          }
+          if (tempGridMap.getOccupyingBuilding(pathEntry.x, pathEntry.y) || workingPathKeys.has(key)) {
+            throw new AppError(
+              'CIV_BATCH_PLACEMENT_CONFLICT',
+              `Batch path placement conflict: CELL_OCCUPIED (${key})`,
+              { reason: 'CELL_OCCUPIED' }
+            );
+          }
+          const poppedPath = popUnitFromInventory(tempInventory, PATH_ITEM_ID);
+          if (!poppedPath) {
+            throw new AppError(
+              'CIV_INVENTORY_INSUFFICIENT_STOCK',
+              'Insufficient inventory stock for "Path".',
+              {
+                buildingName: PATH_ITEM_ID,
+                definitionId: PATH_ITEM_ID,
+                requested: 1,
+                available: 0,
+              }
+            );
+          }
+          tempInventory = poppedPath.nextInventory;
+          workingPathKeys.add(key);
+          workingPaths.push({
+            x: pathEntry.x,
+            y: pathEntry.y,
+            era: isPathEraUnlocked(poppedPath.era) ? poppedPath.era : civilization.era,
+            placedAt: now,
+            paidCoins: poppedPath.paidCost,
+          });
+        }
+      }
+
       const finalJobs =
         createdJobIds.length > 0
           ? assignJobsFifo(
@@ -1030,6 +1229,7 @@ export class CivilizationCoordinator {
         result: {
           placedBuildings,
           createdJobs,
+          placedPathsCount: incomingPaths.length,
           overwrittenPathCount: totalOverwrittenPaths,
           returnedPathCount: totalReturnedPaths,
         },
@@ -1048,7 +1248,103 @@ export class CivilizationCoordinator {
       civilizationState: tx.civilization,
       placedBuildings: tx.result.placedBuildings,
       createdJobs: tx.result.createdJobs,
+      placedPathsCount: tx.result.placedPathsCount,
       overwrittenPathCount: tx.result.overwrittenPathCount,
+      returnedPathCount: tx.result.returnedPathCount,
+    };
+  }
+
+  /**
+   * Atomically erases placed Path tiles at `payload.coords` and returns them to Inventory['path']
+   * retaining each tile's original paidCoins and purchased Era, with 0 Coin refund (P7.9).
+   */
+  async removePaths(payload: RemovePathsPayload): Promise<RemovePathsResponseData> {
+    if (!payload || typeof payload !== 'object') {
+      throw new AppError(
+        'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
+        'Invalid payload: expected object for REMOVE_PATHS'
+      );
+    }
+
+    if (!isValidClientTxId(payload.clientTxId)) {
+      throw new AppError(
+        'CIV_INVALID_CLIENT_TX_ID',
+        'REMOVE_PATHS requires a valid non-empty clientTxId (max 64 chars)'
+      );
+    }
+
+    if (
+      !Array.isArray(payload.coords) ||
+      payload.coords.length < 1 ||
+      payload.coords.length > MAX_CONFIRM_PATHS_BATCH_SIZE ||
+      !isValidEra(payload.expectedEra) ||
+      payload.coords.some((c) => !isValidCoordinate(c))
+    ) {
+      throw new AppError(
+        'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
+        `REMOVE_PATHS requires expectedEra and 1..${MAX_CONFIRM_PATHS_BATCH_SIZE} valid coordinates`
+      );
+    }
+
+    const tx = await this.storage.executeCivilizationTransaction<{
+      removedCount: number;
+      returnedPathCount: number;
+    }>(({ civilization }) => {
+      if (hasProcessedClientTxId(civilization.processedClientTxIds, payload.clientTxId)) {
+        return {
+          result: {
+            removedCount: 0,
+            returnedPathCount: 0,
+          },
+          skipAwardsEvaluation: true,
+        };
+      }
+
+      if (civilization.era !== payload.expectedEra) {
+        throw new AppError(
+          'CIV_PURCHASE_ERA_MISMATCH',
+          `Era changed (expected ${payload.expectedEra}, current ${civilization.era})`,
+          { expectedEra: payload.expectedEra, currentEra: civilization.era }
+        );
+      }
+
+      const now = Date.now();
+      const removal = removePathsAtCoords(
+        civilization.paths,
+        payload.coords,
+        civilization.era,
+        civilization.inventory,
+        now
+      );
+      if (!removal.ok) {
+        throw new AppError(
+          'CIV_NO_PATHS_AT_COORDS',
+          'One or more selected cells do not contain a placed path.'
+        );
+      }
+
+      const nextCivilization: CivilizationState = {
+        ...civilization,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        paths: removal.nextPaths,
+        inventory: removal.nextInventory,
+        processedClientTxIds: recordClientTxId(civilization.processedClientTxIds, payload.clientTxId),
+        lastUpdated: now,
+      };
+
+      return {
+        result: {
+          removedCount: removal.removedCount,
+          returnedPathCount: removal.removedCount,
+        },
+        nextCivilization,
+        skipAwardsEvaluation: true,
+      };
+    });
+
+    return {
+      civilizationState: tx.civilization,
+      removedCount: tx.result.removedCount,
       returnedPathCount: tx.result.returnedPathCount,
     };
   }

@@ -8,7 +8,9 @@ import { isValidCoordinate } from '../core/civilization/placementValidator.ts';
 import { isValidEra } from '../core/civilization/civilizationState.ts';
 import { PATH_ITEM_ID } from '../core/civilization/buildingTypes.ts';
 import {
+  MAX_CONFIRM_PATHS_BATCH_SIZE,
   MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
+  MAX_PATH_PURCHASE_BATCH_SIZE,
   MAX_PURCHASE_BATCH_SIZE,
   isValidClientTxId,
 } from '../core/civilization/inventoryAndShop.ts';
@@ -445,19 +447,22 @@ export class MessageHandler {
               errorCode: 'CIV_INVALID_CLIENT_TX_ID',
             };
           }
+          const maxQty =
+            msg.payload.definitionId === PATH_ITEM_ID
+              ? MAX_PATH_PURCHASE_BATCH_SIZE
+              : MAX_PURCHASE_BATCH_SIZE;
           if (
             typeof msg.payload.definitionId !== 'string' ||
             !msg.payload.definitionId.trim() ||
-            msg.payload.definitionId === PATH_ITEM_ID ||
             typeof msg.payload.quantity !== 'number' ||
             !Number.isInteger(msg.payload.quantity) ||
             msg.payload.quantity < 1 ||
-            msg.payload.quantity > MAX_PURCHASE_BATCH_SIZE ||
+            msg.payload.quantity > maxQty ||
             !isValidEra(msg.payload.expectedEra)
           ) {
             return {
               success: false,
-              error: `PURCHASE_BUILDINGS requires valid definitionId, expectedEra, and integer quantity 1..${MAX_PURCHASE_BATCH_SIZE}.`,
+              error: `PURCHASE_BUILDINGS requires valid definitionId, expectedEra, and integer quantity 1..${maxQty}.`,
               errorCode: 'CIV_INVALID_PURCHASE_PAYLOAD',
             };
           }
@@ -480,19 +485,23 @@ export class MessageHandler {
               errorCode: 'CIV_INVALID_CLIENT_TX_ID',
             };
           }
+          const rawPlacements = msg.payload.placements;
+          const rawPaths = msg.payload.paths;
           if (
-            !Array.isArray(msg.payload.placements) ||
-            msg.payload.placements.length < 1 ||
-            msg.payload.placements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+            !Array.isArray(rawPlacements) ||
+            rawPlacements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+            (rawPaths !== undefined &&
+              (!Array.isArray(rawPaths) || rawPaths.length > MAX_CONFIRM_PATHS_BATCH_SIZE)) ||
+            (rawPlacements.length === 0 && (rawPaths?.length ?? 0) === 0) ||
             !isValidEra(msg.payload.expectedEra)
           ) {
             return {
               success: false,
-              error: `CONFIRM_PLACEMENTS requires valid expectedEra and 1..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} placements.`,
+              error: `CONFIRM_PLACEMENTS requires valid expectedEra, 0..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} buildings, and/or 0..${MAX_CONFIRM_PATHS_BATCH_SIZE} paths.`,
               errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
             };
           }
-          for (const entry of msg.payload.placements) {
+          for (const entry of rawPlacements) {
             if (
               !entry ||
               typeof entry !== 'object' ||
@@ -508,7 +517,50 @@ export class MessageHandler {
               };
             }
           }
+          if (Array.isArray(rawPaths)) {
+            for (const pathEntry of rawPaths) {
+              if (!isValidCoordinate(pathEntry)) {
+                return {
+                  success: false,
+                  error: 'Each path placement must include integer position.',
+                  errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+                };
+              }
+            }
+          }
           const result = await this.civilizationCoordinator.confirmPlacements(msg.payload);
+          return { success: true, data: result };
+        }
+
+        case 'REMOVE_PATHS': {
+          if (!msg.payload || typeof msg.payload !== 'object') {
+            return {
+              success: false,
+              error: 'REMOVE_PATHS requires payload object.',
+              errorCode: 'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
+            };
+          }
+          if (!isValidClientTxId(msg.payload.clientTxId)) {
+            return {
+              success: false,
+              error: 'REMOVE_PATHS requires valid clientTxId.',
+              errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+            };
+          }
+          if (
+            !Array.isArray(msg.payload.coords) ||
+            msg.payload.coords.length < 1 ||
+            msg.payload.coords.length > MAX_CONFIRM_PATHS_BATCH_SIZE ||
+            !isValidEra(msg.payload.expectedEra) ||
+            msg.payload.coords.some((c) => !isValidCoordinate(c))
+          ) {
+            return {
+              success: false,
+              error: `REMOVE_PATHS requires expectedEra and 1..${MAX_CONFIRM_PATHS_BATCH_SIZE} valid coordinates.`,
+              errorCode: 'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
+            };
+          }
+          const result = await this.civilizationCoordinator.removePaths(msg.payload);
           return { success: true, data: result };
         }
 

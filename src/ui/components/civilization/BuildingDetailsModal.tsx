@@ -430,6 +430,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const demolishRefund = calculateBuildingDemolishRefund(def, building.level, {
     placeJob,
     upgradeJobs,
+    buildingTotalCoinsSpent: building.totalCoinsSpent,
   });
   const stoneBlocksDemolish = isCave && currentEra === 'STONE_AGE' && currentVillagerCount > 0;
   const bronzeBlocksDemolish =

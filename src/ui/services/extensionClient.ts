@@ -6,6 +6,7 @@ import {
   PlaceBuildingPayload,
   PurchaseBuildingsPayload,
   ConfirmPlacementsPayload,
+  RemovePathsPayload,
   RemoveBuildingPayload,
   UpgradeBuildingPayload,
   UpgradeBuildingToLevelPayload,
@@ -17,6 +18,7 @@ import {
   PlaceBuildingResponseData,
   PurchaseBuildingsResponseData,
   ConfirmPlacementsResponseData,
+  RemovePathsResponseData,
   RemoveBuildingResponseData,
   UpgradeBuildingResponseData,
   UpgradeBuildingToLevelResponseData,
@@ -106,10 +108,13 @@ import {
   CIVILIZATION_ERAS,
   InventoryItemStack,
   PATH_ITEM_ID,
+  PathTileRecord,
   isEraUnlocked,
 } from '../../core/civilization/buildingTypes.ts';
 import {
+  MAX_CONFIRM_PATHS_BATCH_SIZE,
   MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
+  MAX_PATH_PURCHASE_BATCH_SIZE,
   MAX_PURCHASE_BATCH_SIZE,
   addItemsToInventory,
   countInventoryUnitsTotal,
@@ -118,9 +123,15 @@ import {
   isValidClientTxId,
   overwritePathsUnderCoords,
   popUnitCostFromInventory,
+  popUnitFromInventory,
   recordClientTxId,
+  removePathsAtCoords,
 } from '../../core/civilization/inventoryAndShop.ts';
-import { clearBuildDraft } from '../../core/civilization/buildDraft.ts';
+import { getPathUnitCost, isPathEraUnlocked } from '../../core/civilization/pathPricing.ts';
+import {
+  clearBuildDraft,
+  getPlacementBatchRequiredCrew,
+} from '../../core/civilization/buildDraft.ts';
 import {
   calculateBuildingDemolishRefund,
   canPlaceAnotherBuildingOfCategory,
@@ -2425,21 +2436,107 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           errorCode: 'CIV_INVALID_CLIENT_TX_ID',
         };
       }
+      const maxBatchQty =
+        payload.definitionId === PATH_ITEM_ID
+          ? MAX_PATH_PURCHASE_BATCH_SIZE
+          : MAX_PURCHASE_BATCH_SIZE;
       if (
         typeof payload.definitionId !== 'string' ||
         !payload.definitionId.trim() ||
-        payload.definitionId === PATH_ITEM_ID ||
         typeof payload.quantity !== 'number' ||
         !Number.isInteger(payload.quantity) ||
         payload.quantity < 1 ||
-        payload.quantity > MAX_PURCHASE_BATCH_SIZE ||
+        payload.quantity > maxBatchQty ||
         !isValidEra(payload.expectedEra)
       ) {
         return {
           success: false,
-          error: `PURCHASE_BUILDINGS requires valid definitionId, expectedEra, and quantity 1..${MAX_PURCHASE_BATCH_SIZE}.`,
+          error: `PURCHASE_BUILDINGS requires valid definitionId, expectedEra, and quantity 1..${maxBatchQty}.`,
           errorCode: 'CIV_INVALID_PURCHASE_PAYLOAD',
         };
+      }
+
+      if (payload.definitionId === PATH_ITEM_ID) {
+        if (hasProcessedClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId)) {
+          const existingStack =
+            mockCivilizationState.inventory?.find((s) => s.definitionId === PATH_ITEM_ID) ?? {
+              definitionId: PATH_ITEM_ID,
+              purchasedEra: mockCivilizationState.era,
+              startLevel: 1,
+              paidUnitCoins: [],
+              unitEras: [],
+              lastPurchasedAt: mockCivilizationState.lastUpdated,
+            };
+          const replayData: PurchaseBuildingsResponseData = {
+            civilizationState: mockCivilizationState,
+            economy: { ...mockState.economy },
+            purchasedCount: 0,
+            totalCoinsSpent: 0,
+            item: existingStack,
+          };
+          return { success: true, data: replayData as unknown as T };
+        }
+
+        if (mockCivilizationState.era !== payload.expectedEra) {
+          return {
+            success: false,
+            error: `Era changed (expected ${payload.expectedEra}, current ${mockCivilizationState.era})`,
+            errorCode: 'CIV_PURCHASE_ERA_MISMATCH',
+            errorParams: { expectedEra: payload.expectedEra, currentEra: mockCivilizationState.era },
+          };
+        }
+
+        if (!isPathEraUnlocked(mockCivilizationState.era)) {
+          return {
+            success: false,
+            error: `Paths unlock in BRONZE_AGE (current: ${mockCivilizationState.era})`,
+            errorCode: 'CIV_PATH_ERA_LOCKED',
+            errorParams: { currentEra: mockCivilizationState.era },
+          };
+        }
+
+        const unitCost = getPathUnitCost(mockCivilizationState.era);
+        const totalCost = unitCost * payload.quantity;
+        if (mockState.economy.focusCoins < totalCost) {
+          return {
+            success: false,
+            error: `Insufficient coins: Path costs ${totalCost} Coins (current balance: ${mockState.economy.focusCoins})`,
+            errorCode: 'CIV_INSUFFICIENT_BUILDING_COINS',
+            errorParams: {
+              buildingName: PATH_ITEM_ID,
+              cost: totalCost,
+              balance: mockState.economy.focusCoins,
+            },
+          };
+        }
+
+        mockState.economy.focusCoins -= totalCost;
+        const nextInventory = addItemsToInventory(mockCivilizationState.inventory, {
+          definitionId: PATH_ITEM_ID,
+          era: mockCivilizationState.era,
+          startLevel: 1,
+          unitCoins: Array.from({ length: payload.quantity }, () => unitCost),
+          unitEras: Array.from({ length: payload.quantity }, () => mockCivilizationState.era),
+          now,
+        });
+        const updatedStack = nextInventory.find((s) => s.definitionId === PATH_ITEM_ID)!;
+
+        mockCivilizationState = {
+          ...mockCivilizationState,
+          schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+          inventory: nextInventory,
+          processedClientTxIds: recordClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId),
+          lastUpdated: now,
+        };
+
+        const resData: PurchaseBuildingsResponseData = {
+          civilizationState: mockCivilizationState,
+          economy: { ...mockState.economy },
+          purchasedCount: payload.quantity,
+          totalCoinsSpent: totalCost,
+          item: updatedStack,
+        };
+        return { success: true, data: resData as unknown as T };
       }
 
       const def = getBuildingDefinition(payload.definitionId);
@@ -2650,19 +2747,23 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           errorCode: 'CIV_INVALID_CLIENT_TX_ID',
         };
       }
+      const rawPlacements = payload.placements;
+      const rawPaths = payload.paths;
       if (
-        !Array.isArray(payload.placements) ||
-        payload.placements.length < 1 ||
-        payload.placements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+        !Array.isArray(rawPlacements) ||
+        rawPlacements.length > MAX_CONFIRM_PLACEMENTS_BATCH_SIZE ||
+        (rawPaths !== undefined &&
+          (!Array.isArray(rawPaths) || rawPaths.length > MAX_CONFIRM_PATHS_BATCH_SIZE)) ||
+        (rawPlacements.length === 0 && (rawPaths?.length ?? 0) === 0) ||
         !isValidEra(payload.expectedEra)
       ) {
         return {
           success: false,
-          error: `CONFIRM_PLACEMENTS requires valid expectedEra and 1..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} placements.`,
+          error: `CONFIRM_PLACEMENTS requires valid expectedEra, 0..${MAX_CONFIRM_PLACEMENTS_BATCH_SIZE} buildings, and/or 0..${MAX_CONFIRM_PATHS_BATCH_SIZE} paths.`,
           errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
         };
       }
-      for (const entry of payload.placements) {
+      for (const entry of rawPlacements) {
         if (
           !entry ||
           typeof entry !== 'object' ||
@@ -2678,12 +2779,23 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           };
         }
       }
+      const incomingPaths = rawPaths ?? [];
+      for (const pathEntry of incomingPaths) {
+        if (!isValidCoordinate(pathEntry)) {
+          return {
+            success: false,
+            error: 'Each path placement must include integer position.',
+            errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
+          };
+        }
+      }
 
       if (hasProcessedClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId)) {
         const replayData: ConfirmPlacementsResponseData = {
           civilizationState: mockCivilizationState,
           placedBuildings: [],
           createdJobs: [],
+          placedPathsCount: 0,
           overwrittenPathCount: 0,
           returnedPathCount: 0,
         };
@@ -2699,8 +2811,17 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
 
+      if (incomingPaths.length > 0 && !isPathEraUnlocked(mockCivilizationState.era)) {
+        return {
+          success: false,
+          error: `Paths unlock in BRONZE_AGE (current: ${mockCivilizationState.era})`,
+          errorCode: 'CIV_PATH_ERA_LOCKED',
+          errorParams: { currentEra: mockCivilizationState.era },
+        };
+      }
+
       const neededByDef = new Map<string, number>();
-      for (const entry of payload.placements) {
+      for (const entry of rawPlacements) {
         neededByDef.set(entry.definitionId, (neededByDef.get(entry.definitionId) ?? 0) + 1);
       }
       for (const [defId, needed] of neededByDef.entries()) {
@@ -2729,14 +2850,32 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         }
       }
 
+      if (incomingPaths.length > 0) {
+        const availablePaths = getInventoryCountByDefinition(mockCivilizationState.inventory, PATH_ITEM_ID);
+        if (availablePaths < incomingPaths.length) {
+          return {
+            success: false,
+            error: `Insufficient inventory stock for "Path" (need ${incomingPaths.length}, have ${availablePaths}).`,
+            errorCode: 'CIV_INVENTORY_INSUFFICIENT_STOCK',
+            errorParams: {
+              buildingName: PATH_ITEM_ID,
+              definitionId: PATH_ITEM_ID,
+              requested: incomingPaths.length,
+              available: availablePaths,
+            },
+          };
+        }
+      }
+
       const tempGridMap = GridMap.fromSnapshot(mockCivilizationState.grid);
       const tempBuildings: BuildingInstance[] = [...mockCivilizationState.buildings];
       const tempJobs: ConstructionJob[] = [...(mockCivilizationState.jobs ?? [])];
       let tempInventory: readonly InventoryItemStack[] = (mockCivilizationState.inventory ?? []).map((s) => ({
         ...s,
         paidUnitCoins: [...s.paidUnitCoins],
+        ...(s.unitEras ? { unitEras: [...s.unitEras] } : {}),
       }));
-      let workingPaths = [...(mockCivilizationState.paths ?? [])];
+      let workingPaths: PathTileRecord[] = [...(mockCivilizationState.paths ?? [])];
       let totalOverwrittenPaths = 0;
       let totalReturnedPaths = 0;
 
@@ -2746,27 +2885,30 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         mockCivilizationState.founderRole,
         mockCivilizationState.founderRetired
       );
+      const batchRequiredCrew = getPlacementBatchRequiredCrew(
+        rawPlacements,
+        mockCivilizationState.era
+      );
+      if (totalCrew < batchRequiredCrew) {
+        return {
+          success: false,
+          error: `Requires at least ${batchRequiredCrew} villagers for this batch (currently ${totalCrew}).`,
+          errorCode: 'CIV_NOT_ENOUGH_VILLAGERS',
+          errorParams: {
+            requiredCrew: batchRequiredCrew,
+            totalVillagers: totalCrew,
+          },
+        };
+      }
 
       const placedBuildings: BuildingInstance[] = [];
       const createdJobIds: string[] = [];
       let instantBuildCount = 0;
 
-      for (let idx = 0; idx < payload.placements.length; idx += 1) {
-        const entry = payload.placements[idx];
+      for (let idx = 0; idx < rawPlacements.length; idx += 1) {
+        const entry = rawPlacements[idx];
         const def = getBuildingDefinition(entry.definitionId)!;
         const placeSpec = getEraMatchedPlaceJobSpec(def, mockCivilizationState.era);
-
-        if (totalCrew < placeSpec.crewRequired) {
-          return {
-            success: false,
-            error: `Requires at least ${placeSpec.crewRequired} villagers for this job (currently ${totalCrew}).`,
-            errorCode: 'CIV_NOT_ENOUGH_VILLAGERS',
-            errorParams: {
-              requiredCrew: placeSpec.crewRequired,
-              totalVillagers: totalCrew,
-            },
-          };
-        }
 
         const validation = tempGridMap.canPlaceBuilding(entry.position, def.footprint);
         if (!validation.isValid) {
@@ -2855,6 +2997,52 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         }
       }
 
+      if (incomingPaths.length > 0) {
+        const workingPathKeys = new Set<string>(workingPaths.map((p) => `${p.x},${p.y}`));
+        for (const pathEntry of incomingPaths) {
+          const key = `${pathEntry.x},${pathEntry.y}`;
+          if (!tempGridMap.isCellUnlocked(pathEntry.x, pathEntry.y)) {
+            return {
+              success: false,
+              error: `Batch path placement conflict: CELL_LOCKED (${key})`,
+              errorCode: 'CIV_BATCH_PLACEMENT_CONFLICT',
+              errorParams: { reason: 'OUT_OF_BOUNDS' },
+            };
+          }
+          if (tempGridMap.getOccupyingBuilding(pathEntry.x, pathEntry.y) || workingPathKeys.has(key)) {
+            return {
+              success: false,
+              error: `Batch path placement conflict: CELL_OCCUPIED (${key})`,
+              errorCode: 'CIV_BATCH_PLACEMENT_CONFLICT',
+              errorParams: { reason: 'CELL_OCCUPIED' },
+            };
+          }
+          const poppedPath = popUnitFromInventory(tempInventory, PATH_ITEM_ID);
+          if (!poppedPath) {
+            return {
+              success: false,
+              error: 'Insufficient inventory stock for "Path".',
+              errorCode: 'CIV_INVENTORY_INSUFFICIENT_STOCK',
+              errorParams: {
+                buildingName: PATH_ITEM_ID,
+                definitionId: PATH_ITEM_ID,
+                requested: 1,
+                available: 0,
+              },
+            };
+          }
+          tempInventory = poppedPath.nextInventory;
+          workingPathKeys.add(key);
+          workingPaths.push({
+            x: pathEntry.x,
+            y: pathEntry.y,
+            era: isPathEraUnlocked(poppedPath.era) ? poppedPath.era : mockCivilizationState.era,
+            placedAt: now,
+            paidCoins: poppedPath.paidCost,
+          });
+        }
+      }
+
       const finalJobs =
         createdJobIds.length > 0
           ? assignJobsFifo(
@@ -2889,8 +3077,84 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         civilizationState: mockCivilizationState,
         placedBuildings,
         createdJobs,
+        placedPathsCount: incomingPaths.length,
         overwrittenPathCount: totalOverwrittenPaths,
         returnedPathCount: totalReturnedPaths,
+      };
+      return { success: true, data: resData as unknown as T };
+    }
+
+    case 'REMOVE_PATHS': {
+      const payload = (message as { payload?: RemovePathsPayload }).payload;
+      if (!payload || typeof payload !== 'object') {
+        return {
+          success: false,
+          error: 'REMOVE_PATHS requires payload object.',
+          errorCode: 'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
+        };
+      }
+      if (!isValidClientTxId(payload.clientTxId)) {
+        return {
+          success: false,
+          error: 'REMOVE_PATHS requires valid clientTxId.',
+          errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+        };
+      }
+      if (
+        !Array.isArray(payload.coords) ||
+        payload.coords.length < 1 ||
+        payload.coords.length > MAX_CONFIRM_PATHS_BATCH_SIZE ||
+        !isValidEra(payload.expectedEra) ||
+        payload.coords.some((c) => !isValidCoordinate(c))
+      ) {
+        return {
+          success: false,
+          error: `REMOVE_PATHS requires expectedEra and 1..${MAX_CONFIRM_PATHS_BATCH_SIZE} valid coordinates.`,
+          errorCode: 'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
+        };
+      }
+      if (hasProcessedClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId)) {
+        const replayData: RemovePathsResponseData = {
+          civilizationState: mockCivilizationState,
+          removedCount: 0,
+          returnedPathCount: 0,
+        };
+        return { success: true, data: replayData as unknown as T };
+      }
+      if (mockCivilizationState.era !== payload.expectedEra) {
+        return {
+          success: false,
+          error: `Era changed (expected ${payload.expectedEra}, current ${mockCivilizationState.era})`,
+          errorCode: 'CIV_PURCHASE_ERA_MISMATCH',
+          errorParams: { expectedEra: payload.expectedEra, currentEra: mockCivilizationState.era },
+        };
+      }
+      const removal = removePathsAtCoords(
+        mockCivilizationState.paths,
+        payload.coords,
+        mockCivilizationState.era,
+        mockCivilizationState.inventory,
+        now
+      );
+      if (!removal.ok) {
+        return {
+          success: false,
+          error: 'One or more selected cells do not contain a placed path.',
+          errorCode: 'CIV_NO_PATHS_AT_COORDS',
+        };
+      }
+      mockCivilizationState = {
+        ...mockCivilizationState,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        paths: removal.nextPaths,
+        inventory: removal.nextInventory,
+        processedClientTxIds: recordClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId),
+        lastUpdated: now,
+      };
+      const resData: RemovePathsResponseData = {
+        civilizationState: mockCivilizationState,
+        removedCount: removal.removedCount,
+        returnedPathCount: removal.removedCount,
       };
       return { success: true, data: resData as unknown as T };
     }
@@ -4533,13 +4797,25 @@ export async function purchaseBuildingsClient(
 }
 
 /**
- * Typed client helper: atomically place queued Inventory buildings onto the grid (P7.8a).
+ * Typed client helper: atomically place queued Inventory buildings & paths onto the grid (P7.8a / P7.9).
  */
 export async function confirmPlacementsClient(
   payload: ConfirmPlacementsPayload
 ): Promise<MessageResponse<ConfirmPlacementsResponseData>> {
   return sendExtensionMessage<ConfirmPlacementsResponseData>({
     action: 'CONFIRM_PLACEMENTS',
+    payload,
+  });
+}
+
+/**
+ * Typed client helper: atomically erase placed Path tiles and return them to Inventory (P7.9).
+ */
+export async function removePathsClient(
+  payload: RemovePathsPayload
+): Promise<MessageResponse<RemovePathsResponseData>> {
+  return sendExtensionMessage<RemovePathsResponseData>({
+    action: 'REMOVE_PATHS',
     payload,
   });
 }

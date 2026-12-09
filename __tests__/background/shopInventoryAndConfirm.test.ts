@@ -250,7 +250,23 @@ test('P7.8a CONFIRM_PLACEMENTS: atomic batch rollback on overlap, FIFO job assig
     ],
     villagers: [
       { id: 'v_1', era: 'STONE_AGE', role: 'elder', recruitedAt: 60 },
-    ], // Total crew = 2 (Founder + v_1)
+      { id: 'v_2', era: 'STONE_AGE', role: 'woodworker', recruitedAt: 61 },
+    ], // Total crew = 3 (Founder + v_1 + v_2)
+    jobs: [
+      {
+        id: 'job_existing_active',
+        kind: 'upgrade',
+        status: 'ACTIVE',
+        definitionId: 'line_dwelling',
+        buildingId: 'dw_stone',
+        targetLevel: 3,
+        crewRequired: 1,
+        totalSeconds: 1800,
+        remainingSeconds: 1800,
+        paidCoins: 40,
+        createdAt: 55,
+      },
+    ], // 1 ACTIVE job occupies 1 crew -> 2 free crew for batch FIFO, while totalCrew = 3 accepts sum(batch) = 3!
     inventory: [
       {
         definitionId: 'line_hearth',
@@ -309,9 +325,13 @@ test('P7.8a CONFIRM_PLACEMENTS: atomic batch rollback on overlap, FIFO job assig
   assert.equal(getInventoryCountByDefinition(afterFailCiv?.inventory, 'line_monument'), 2);
   assert.equal(getInventoryCountByDefinition(afterFailCiv?.inventory, 'line_provisions'), 1);
 
-  // 2) Valid batch of 4 placements:
+  // 1b) All-or-nothing rejection when cumulative crew exceeds totalCrew (3)
+  // Buy an extra monument temporary or test against a 4-crew Iron Senate / 4 placements exceeding crew?
+  // Here batch [hearth(0), monument(1), monument(1), provisions(1)] passes (=3 <= 3), while we also verify invalid crew batch separately:
+  // Re-test using coordinate batch exceeding totalCrew when crew drops or in P7.8b-FIX2 suite.
+  // 2) Valid batch of 4 placements (totalCrew=3, batch crew=0+1+1+1=3 <= 3, with 1 existing ACTIVE job=1 crew):
   //    - Campfire (instant, 0 crew) overwrites path tile at (4,0)
-  //    - 2 Monuments (1 crew each) + 1 Provisions (1 crew) with totalCrew=2 -> 2 ACTIVE + 1 PENDING via FIFO!
+  //    - 2 Monuments (1 crew each) + 1 Provisions (1 crew) -> 2 ACTIVE + 1 PENDING via FIFO!
   const okBatch = await handler.handleMessage({
     action: 'CONFIRM_PLACEMENTS',
     payload: {

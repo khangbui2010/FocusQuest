@@ -14,11 +14,13 @@ import {
 } from './buildingTypes.ts';
 import { getBuildingPlacementLimit } from './buildingUpgrade.ts';
 import { getInventoryCountByDefinition } from './civilizationState.ts';
-import { getPathUnitCost } from './pathPricing.ts';
+import { getPathUnitCost, isPathEraUnlocked } from './pathPricing.ts';
 import { GridCoordinate } from './types.ts';
 
 export const MAX_PURCHASE_BATCH_SIZE = 20;
 export const MAX_CONFIRM_PLACEMENTS_BATCH_SIZE = 20;
+export const MAX_PATH_PURCHASE_BATCH_SIZE = 200;
+export const MAX_CONFIRM_PATHS_BATCH_SIZE = 500;
 export const MAX_PROCESSED_CLIENT_TX_IDS = 20;
 
 export function isValidClientTxId(value: unknown): value is string {
@@ -94,6 +96,13 @@ export function getOwnershipLimitCheck(
   };
 }
 
+function resolveExistingStackUnitEras(stack: InventoryItemStack): CivilizationEra[] {
+  if (Array.isArray(stack.unitEras) && stack.unitEras.length === stack.paidUnitCoins.length) {
+    return [...stack.unitEras];
+  }
+  return Array.from({ length: stack.paidUnitCoins.length }, () => stack.purchasedEra);
+}
+
 export function addItemsToInventory(
   inventory: readonly InventoryItemStack[] | undefined | null,
   params: {
@@ -101,6 +110,7 @@ export function addItemsToInventory(
     readonly era: CivilizationEra;
     readonly startLevel: number;
     readonly unitCoins: readonly number[];
+    readonly unitEras?: readonly CivilizationEra[];
     readonly now: number;
   }
 ): InventoryItemStack[] {
@@ -109,8 +119,14 @@ export function addItemsToInventory(
     return safeInventory.map((s) => ({
       ...s,
       paidUnitCoins: [...s.paidUnitCoins],
+      ...(s.unitEras ? { unitEras: [...s.unitEras] } : {}),
     }));
   }
+
+  const incomingEras =
+    Array.isArray(params.unitEras) && params.unitEras.length === params.unitCoins.length
+      ? [...params.unitEras]
+      : undefined;
 
   let found = false;
   const next: InventoryItemStack[] = safeInventory.map((stack) => {
@@ -118,14 +134,23 @@ export function addItemsToInventory(
       return {
         ...stack,
         paidUnitCoins: [...stack.paidUnitCoins],
+        ...(stack.unitEras ? { unitEras: [...stack.unitEras] } : {}),
       };
     }
     found = true;
+    const hasCustomEras = Boolean(incomingEras) || Boolean(stack.unitEras);
+    const mergedUnitEras = hasCustomEras
+      ? [
+          ...resolveExistingStackUnitEras(stack),
+          ...(incomingEras ?? Array.from({ length: params.unitCoins.length }, () => params.era)),
+        ]
+      : undefined;
     return {
       definitionId: stack.definitionId,
       purchasedEra: params.era,
       startLevel: params.startLevel,
       paidUnitCoins: [...stack.paidUnitCoins, ...params.unitCoins],
+      ...(mergedUnitEras ? { unitEras: mergedUnitEras } : {}),
       lastPurchasedAt: params.now,
     };
   });
@@ -136,6 +161,7 @@ export function addItemsToInventory(
       purchasedEra: params.era,
       startLevel: params.startLevel,
       paidUnitCoins: [...params.unitCoins],
+      ...(incomingEras ? { unitEras: incomingEras } : {}),
       lastPurchasedAt: params.now,
     });
   }
@@ -143,10 +169,14 @@ export function addItemsToInventory(
   return next;
 }
 
-export function popUnitCostFromInventory(
+export function popUnitFromInventory(
   inventory: readonly InventoryItemStack[] | undefined | null,
   definitionId: string
-): { readonly paidCost: number; readonly nextInventory: InventoryItemStack[] } | null {
+): {
+  readonly paidCost: number;
+  readonly era: CivilizationEra;
+  readonly nextInventory: InventoryItemStack[];
+} | null {
   const safeInventory = Array.isArray(inventory) ? inventory : [];
   const stackIndex = safeInventory.findIndex(
     (s) => s.definitionId === definitionId && Array.isArray(s.paidUnitCoins) && s.paidUnitCoins.length > 0
@@ -157,6 +187,12 @@ export function popUnitCostFromInventory(
 
   const targetStack = safeInventory[stackIndex];
   const [paidCost, ...remainingCoins] = targetStack.paidUnitCoins;
+  const hasUnitEras =
+    Array.isArray(targetStack.unitEras) &&
+    targetStack.unitEras.length === targetStack.paidUnitCoins.length;
+  const unitEra = hasUnitEras ? targetStack.unitEras![0] : targetStack.purchasedEra;
+  const remainingEras = hasUnitEras ? targetStack.unitEras!.slice(1) : undefined;
+
   const nextInventory: InventoryItemStack[] = [];
 
   for (let i = 0; i < safeInventory.length; i += 1) {
@@ -164,18 +200,33 @@ export function popUnitCostFromInventory(
       nextInventory.push({
         ...safeInventory[i],
         paidUnitCoins: [...safeInventory[i].paidUnitCoins],
+        ...(safeInventory[i].unitEras ? { unitEras: [...safeInventory[i].unitEras!] } : {}),
       });
     } else if (remainingCoins.length > 0) {
       nextInventory.push({
         ...targetStack,
         paidUnitCoins: remainingCoins,
+        ...(remainingEras ? { unitEras: remainingEras } : {}),
       });
     }
   }
 
   return {
     paidCost: typeof paidCost === 'number' && Number.isFinite(paidCost) && paidCost >= 0 ? paidCost : 0,
+    era: unitEra,
     nextInventory,
+  };
+}
+
+export function popUnitCostFromInventory(
+  inventory: readonly InventoryItemStack[] | undefined | null,
+  definitionId: string
+): { readonly paidCost: number; readonly nextInventory: InventoryItemStack[] } | null {
+  const popped = popUnitFromInventory(inventory, definitionId);
+  if (!popped) return null;
+  return {
+    paidCost: popped.paidCost,
+    nextInventory: popped.nextInventory,
   };
 }
 
@@ -193,7 +244,11 @@ export function overwritePathsUnderCoords(
 } {
   const safePaths = Array.isArray(paths) ? paths : [];
   const safeInventory = Array.isArray(inventory)
-    ? inventory.map((s) => ({ ...s, paidUnitCoins: [...s.paidUnitCoins] }))
+    ? inventory.map((s) => ({
+        ...s,
+        paidUnitCoins: [...s.paidUnitCoins],
+        ...(s.unitEras ? { unitEras: [...s.unitEras] } : {}),
+      }))
     : [];
 
   if (safePaths.length === 0 || coords.length === 0) {
@@ -212,17 +267,25 @@ export function overwritePathsUnderCoords(
 
   const nextPaths: PathTileRecord[] = [];
   const returnedUnitCoins: number[] = [];
+  const returnedUnitEras: CivilizationEra[] = [];
 
   for (const pathTile of safePaths) {
     const key = `${pathTile.x},${pathTile.y}`;
     if (occupiedKeys.has(key)) {
+      const tileEra: CivilizationEra =
+        pathTile.era && isPathEraUnlocked(pathTile.era)
+          ? pathTile.era
+          : isPathEraUnlocked(era)
+          ? era
+          : 'BRONZE_AGE';
       const unitCost =
         typeof pathTile.paidCoins === 'number' &&
         Number.isFinite(pathTile.paidCoins) &&
         pathTile.paidCoins >= 0
           ? pathTile.paidCoins
-          : getPathUnitCost(era);
+          : getPathUnitCost(tileEra);
       returnedUnitCoins.push(unitCost);
+      returnedUnitEras.push(tileEra);
     } else {
       nextPaths.push(pathTile);
     }
@@ -242,6 +305,7 @@ export function overwritePathsUnderCoords(
     era,
     startLevel: 1,
     unitCoins: returnedUnitCoins,
+    unitEras: returnedUnitEras,
     now,
   });
 
@@ -250,5 +314,63 @@ export function overwritePathsUnderCoords(
     nextInventory,
     overwrittenCount: returnedUnitCoins.length,
     returnedPathCount: returnedUnitCoins.length,
+  };
+}
+
+/**
+ * Erases placed Path tiles at `coords` and returns every tile into `inventory['path']`
+ * retaining each tile's original `paidCoins` and `era` with 0 Coin refund.
+ */
+export function removePathsAtCoords(
+  paths: readonly PathTileRecord[] | undefined | null,
+  coords: readonly GridCoordinate[],
+  era: CivilizationEra,
+  inventory: readonly InventoryItemStack[] | undefined | null,
+  now: number
+):
+  | {
+      readonly ok: true;
+      readonly nextPaths: PathTileRecord[];
+      readonly nextInventory: InventoryItemStack[];
+      readonly removedCount: number;
+    }
+  | {
+      readonly ok: false;
+      readonly missingCoords: readonly GridCoordinate[];
+    } {
+  const safePaths = Array.isArray(paths) ? paths : [];
+  const placedMap = new Map<string, PathTileRecord>();
+  for (const tile of safePaths) {
+    placedMap.set(`${tile.x},${tile.y}`, tile);
+  }
+
+  const uniqueCoords: GridCoordinate[] = [];
+  const seenKeys = new Set<string>();
+  const missingCoords: GridCoordinate[] = [];
+
+  for (const coord of coords) {
+    const key = `${coord.x},${coord.y}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    if (!placedMap.has(key)) {
+      missingCoords.push({ x: coord.x, y: coord.y });
+    } else {
+      uniqueCoords.push({ x: coord.x, y: coord.y });
+    }
+  }
+
+  if (uniqueCoords.length === 0 || missingCoords.length > 0) {
+    return {
+      ok: false,
+      missingCoords: missingCoords.length > 0 ? missingCoords : coords,
+    };
+  }
+
+  const overwriteResult = overwritePathsUnderCoords(safePaths, uniqueCoords, era, inventory, now);
+  return {
+    ok: true,
+    nextPaths: overwriteResult.nextPaths,
+    nextInventory: overwriteResult.nextInventory,
+    removedCount: overwriteResult.returnedPathCount,
   };
 }

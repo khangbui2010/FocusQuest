@@ -18,7 +18,6 @@ import { Migration } from './types.ts';
 import { IStorageAdapter } from '../storageInterface.ts';
 import { STORAGE_KEYS } from '../storageKeys.ts';
 import {
-  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
   PreV10LegacyVillager,
   createInitialCivilizationState,

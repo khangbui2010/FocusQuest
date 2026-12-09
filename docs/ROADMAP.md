@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất: **961/961 (165 tệp)**, schema **v11**, civ **v6**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất: **969/969 (167 tệp)**, schema **v11**, civ **v6**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -71,7 +71,7 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.6 | **Era 6 Renaissance (Phục Hưng)** *(chạy sau `P6.11 / PACE-2b` đã cài)* | ERA-5c-3 | 🔄 kế tiếp |
 | P7.7 | **Thiết kế Cửa hàng, Kho (Inventory), Chế độ Xây dựng, Đường & Nền theo Era** (`docs/design_shop_inventory_build.md`) | DESIGN-SHOP *(chỉ thiết kế)* | ✅ |
 | P7.8a | **Cửa hàng, Kho (Inventory) & giao dịch nguyên tử** (`PURCHASE_BUILDINGS`, `CONFIRM_PLACEMENTS`, `inventory[]`, hoàn 100% khi Era Advance, migration `v11` / civ `v6`) | SHOP-1 *(từ P7.7)* | ✅🧪 |
-| P7.8b | **Chế độ Xây dựng ngang trên bản đồ** (`HorizontalBuildBar`, nút `Xây dựng (N)`, `fq_build_draft`, ghost đặt thử, khóa Pan thông minh, `961/961`) | BUILD-BAR *(từ P7.7)* | ✅🧪 |
+| P7.8b | **Chế độ Xây dựng ngang trên bản đồ** (`HorizontalBuildBar`, nút `Xây dựng (N)`, `fq_build_draft`, ghost đặt thử, khóa Pan thông minh + `P7.8b-FIX`/`FIX2` cổng dân & cặp trùng `GHOST_OVERLAP`, `969/969`) | BUILD-BAR + FIX/FIX2 *(từ P7.7)* | ✅🧪 |
 | P7.9 | **Đường (`Path`)**, Auto-tiling `4-bit`, kéo vẽ `drag-to-paint`, Tẩy & Khóa Pan | Từ P7.7 | ⏳ |
 
 Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 12, Classical 18, Medieval 25, Renaissance 34 ngày (tổng `357d` qua 10 chặng `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d`; Phí hiện hành: S→B `1.550C+420m`, B→I `4.700C+1.140m`, I→C `10.400C+2.340m`, C→M `18.500C+4.200m`, M→R `30.500C+6.780m`, R→Ind `48.500C+10.200m`).

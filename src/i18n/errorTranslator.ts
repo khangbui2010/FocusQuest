@@ -171,6 +171,9 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_INVENTORY_INSUFFICIENT_STOCK',
   'CIV_BATCH_PLACEMENT_CONFLICT',
   'CIV_INVALID_CLIENT_TX_ID',
+  'CIV_PATH_ERA_LOCKED',
+  'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
+  'CIV_NO_PATHS_AT_COORDS',
   'ERA_ADVANCE_DISABLED',
   'ERA_REQUIREMENTS_NOT_MET',
   'ERA_ALREADY_ADVANCED',
@@ -202,6 +205,9 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
 ] as const;
 
 function resolveBuildingDisplayByRawName(locale: SupportedLocale, rawName: string): string {
+  if (rawName === 'path' || rawName === 'Path') {
+    return locale === 'vi' ? 'Đường' : 'Path';
+  }
   const def = getAllBuildingDefinitions().find((item) => item.name === rawName || item.id === rawName);
   if (!def) return rawName;
   return getLocalizedBuildingName(locale, def, rawName);
@@ -1246,8 +1252,8 @@ function translateByErrorCode(
     }
     case 'CIV_INVALID_CONFIRM_PAYLOAD':
       return isVi
-        ? 'Danh sách đặt công trình không hợp lệ (tối đa 20 công trình mỗi lần xác nhận).'
-        : 'Invalid batch placement request (requires 1–20 valid placements).';
+        ? 'Danh sách đặt công trình hoặc đường không hợp lệ (tối đa 20 công trình / 500 ô đường mỗi lần xác nhận).'
+        : 'Invalid batch placement request (requires valid buildings 0–20 and/or paths 0–500).';
     case 'CIV_INVENTORY_INSUFFICIENT_STOCK': {
       const bName = resolveBuildingDisplayByRawName(locale, str('buildingName', 'Building'));
       const requested = str('requested', '?');
@@ -1260,16 +1266,35 @@ function translateByErrorCode(
       const reason = str('reason');
       return isVi
         ? reason
-          ? `Vị trí đặt công trình bị xung đột: ${translatePlacementReason(locale, reason)}.`
-          : 'Một hoặc nhiều vị trí đặt công trình bị chồng lấn hoặc nằm ngoài bản đồ.'
+          ? `Vị trí đặt bị xung đột: ${translatePlacementReason(locale, reason)}.`
+          : 'Một hoặc nhiều vị trí đặt bị chồng lấn hoặc nằm ngoài bản đồ.'
         : reason
           ? `Placement conflict: ${reason}`
-          : 'One or more placements overlap existing buildings or lie outside territory.';
+          : 'One or more placements overlap existing buildings/paths or lie outside territory.';
     }
     case 'CIV_INVALID_CLIENT_TX_ID':
       return isVi
         ? 'Mã giao dịch (clientTxId) không hợp lệ.'
         : 'Transaction requires a valid non-empty clientTxId (max 64 chars).';
+    case 'CIV_PATH_ERA_LOCKED': {
+      const curEra = str('currentEra') ? getLocalizedEraName(locale, str('currentEra')) : '';
+      const bronzeName = getLocalizedEraName(locale, 'BRONZE_AGE');
+      return isVi
+        ? curEra
+          ? `Đường mở khóa từ ${bronzeName} (hiện tại: ${curEra}).`
+          : `Đường mở khóa từ ${bronzeName}.`
+        : curEra
+          ? `Paths unlock in ${bronzeName} (current: ${curEra}).`
+          : `Paths unlock in ${bronzeName}.`;
+    }
+    case 'CIV_INVALID_REMOVE_PATHS_PAYLOAD':
+      return isVi
+        ? 'Yêu cầu tẩy đường không hợp lệ (kiểm tra danh sách tọa độ và mã giao dịch).'
+        : 'Invalid remove paths request (check coordinates and transaction ID).';
+    case 'CIV_NO_PATHS_AT_COORDS':
+      return isVi
+        ? 'Một hoặc nhiều ô được chọn không có đường để tẩy.'
+        : 'One or more selected cells do not contain a placed path to erase.';
     case 'ERA_ADVANCE_DISABLED':
       return isVi
         ? 'Chức năng nâng lên Thời đại tiếp theo chưa được bật trong phiên bản này.'

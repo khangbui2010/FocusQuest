@@ -12,6 +12,7 @@ import { GridMap } from '../../../core/civilization/gridMap.ts';
 import { getBuildingDefinition, getLineTotalEffectAtLevel } from '../../../core/civilization/buildingCatalog.ts';
 import {
   DraftGhostValidationReason,
+  getDraftCrewSummary,
   validateDraftGhostAt,
 } from '../../../core/civilization/buildDraft.ts';
 import {
@@ -182,11 +183,19 @@ export function computeExpansionFitZoom(
 export function getPlacementPreviewLabel(
   isValid: boolean,
   reason: DraftGhostValidationReason | undefined,
-  t: ReturnType<typeof useTranslation>['t']
+  t: ReturnType<typeof useTranslation>['t'],
+  requiredCrew?: number,
+  availableCrew?: number
 ): string {
   if (isValid) return t('civ.map.placeValid');
   if (reason === 'CELL_OCCUPIED') return t('civ.map.placeOccupied');
   if (reason === 'GHOST_OVERLAP') return t('civ.map.placeGhostOverlap');
+  if (reason === 'CREW_INSUFFICIENT') {
+    return t('civ.map.placeCrewInsufficient', {
+      required: requiredCrew ?? 1,
+      available: availableCrew ?? 0,
+    });
+  }
   return t('civ.map.placeOutside');
 }
 
@@ -1738,7 +1747,13 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               {getPlacementPreviewLabel(
                 placementValidation.isValid,
                 placementValidation.reason,
-                t
+                t,
+                placementValidation.reason === 'CREW_INSUFFICIENT'
+                  ? getEraMatchedPlaceJobSpec(placementDef, civilizationState.era).crewRequired
+                  : undefined,
+                placementValidation.reason === 'CREW_INSUFFICIENT'
+                  ? getDraftCrewSummary(civilizationState, draftGhosts).availableCrew
+                  : undefined
               )}
             </span>
           </div>
