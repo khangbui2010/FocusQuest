@@ -92,13 +92,11 @@
 
 ---
 
-## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
+## 2. TỆP LƯU TRỮ KHÁC & CÁC BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P7.9b / PATH-CORNER`):**
+- **Báo cáo đang hiện diện tại `docs/reports/` (ngoài `/respond.md` của `P7.9c-DESIGN`):**
   1. [`docs/reports/report_pacing_p610.md`](../reports/report_pacing_p610.md) (`P6.10 / PACE-2a`, `941` tests)
   2. [`docs/reports/report_p611_p78a_p81b_focus_preset.md`](../reports/report_p611_p78a_p81b_focus_preset.md) (`P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1`, `955` tests)
-  3. [`docs/reports/report_p7_8b_build_bar.md`](../reports/report_p7_8b_build_bar.md) (`P7.8b / BUILD-BAR`, `961` tests)
-  4. [`docs/reports/report_p7_8b_fix.md`](../reports/report_p7_8b_fix.md) (`P7.8b-FIX`, `966` tests)
-  5. [`docs/reports/report_p7_8b_fix2.md`](../reports/report_p7_8b_fix2.md) (`P7.8b-FIX2`, `969` tests)
-  6. [`docs/reports/report_p7_9_path1.md`](../reports/report_p7_9_path1.md) (`P7.9 / PATH-1`, `984` tests)
+  3. [`docs/reports/report_p7_9b_path_corner.md`](../reports/report_p7_9b_path_corner.md) (`P7.9b / PATH-CORNER — ĐÃ HỦY SAU THIẾT KẾ P7.9c`, ghi nhận `989` tests trong báo cáo cũ)
+- *Ghi chú snapshot trên đĩa:* `4` tệp từng liệt kê ở bảng cũ (`report_p7_8b_build_bar.md`, `report_p7_8b_fix.md`, `report_p7_8b_fix2.md`, `report_p7_9_path1.md`) hiện không có mặt trong bản snapshot đĩa của workspace.

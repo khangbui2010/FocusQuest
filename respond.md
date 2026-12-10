@@ -1,59 +1,43 @@
-PHASE 7.9b — Đường: mảnh góc (PATH-CORNER)
+PHASE 7.9c-DESIGN — Đường kiểu ray
 
-> **Trạng thái:** Đã hoàn tất sửa triệt để lỗi "lỗ cỏ vuông giữa 4 ô gặp nhau" khi rải Đường song song `2×N` / `3×3` theo đúng Hướng B đã chốt (`16` tile nền khít góc + `4` mảnh góc phụ `NE/SE/SW/NW` tính động, **không đổi schema `v12 / civ v7`**). Đạt **`989 / 989` PASS (`172` tệp)**, **`npm run lint` (`0` lỗi)**, `simulatePacing.ts` **`10/10 (+0.0%)`**, QA build `VITE_ERA_ADVANCE=true` (`1,824` modules), và bản production sạch **`ERA_ADVANCE_ENABLED = false`** (`dist/` `33` tệp / **`1,963,328 B`**).
-
----
-
-## 1. Đối Soát Chặng 0 & Nguyên Nhân Gốc Rễ
-
-- **Nền đầu vào thực tế:** Sau `P7.9` có `984 / 984` PASS (`171` tệp), schema `v12` / `fq_civilization: v7`, `ERA_ADVANCE_ENABLED = false`, `dist/` `33` tệp (`1,955,929 B`).
-- **Nguyên nhân triệu chứng:** Trong `isRoadMaskCell` (`pathSprites.ts`), `ROAD_MIN = 3, ROAD_MAX = 12` khiến `4` góc `3×3` ngoài cùng luôn trả `false`; khi 4 ô gặp nhau ở cấu trúc `2×N` hoặc `3×3`, mặt nạ 4-bit chỉ biết 4 hướng kề nên tự cắt bo góc và vẽ viền tối quanh một lỗ cỏ `6×6` lặp lại tại mỗi giao điểm.
-- **Giải pháp đã cài đặt (Hướng B):**
-  1. **16 tile nền khít góc (`Rows 0–3`):** Nếu hai hướng kề trực giao cùng nối (`N&&E`, `E&&S`, `S&&W`, `W&&N`), điền vuông góc phần tư góc chung (`[13..15, 0..2]` v.v.), bỏ vát chamfer và không vẽ viền/trim trên cạnh hoặc góc đã nối (`isCellFilled` kẹp tọa độ biên theo mảng `occupied` nên `bitmask = 15` tạo trọn `256` pixel mặt đường đặc).
-  2. **4 mảnh góc đè (`cornerMask` — `NE=1, SE=2, SW=4, NW=8`, `Row 4`):** `computePathCornerMask` chỉ bật bit góc khi **cả hai hướng kề đều là Đường VÀ ô chéo tương ứng KHÔNG phải Đường**. Trên nền `PathBitmapCanvas`, mảnh góc vẽ viền/vát cong (`curbSpans`) nối khớp từng pixel với hàng xóm rồi đục rỗng phần cỏ (`cutoutSpans` dùng `clearRect`) để xuyên thấu nền địa hình bên dưới (tương thích luôn `P8.4`).
+> **Trạng thái:** Hoàn tất đặc tả thiết kế tại **`docs/design_path_rail.md`** (`CHỈ THIẾT KẾ, KHÔNG CODE`). **`0` thay đổi `src/`, `__tests__/`, `tools/`, `scripts/`, `public/`, hay schema.** Dừng chờ Chủ dự án duyệt `6` Điểm quyết để mở milestone code **`P7.9d`**.
 
 ---
 
-## 2. Layout Spritesheet `64×80 px` & Quy Tắc Vẽ (`P8.4` Ready)
+## 1. Chặng 0 — Hiện trạng Thực tế trên Đĩa, Kiểm toán `P7.9b` & Khả thi Kiến trúc
 
-### 2.1. Bố cục `PATH_ERA_SPRITESHEET_HOOKS` (`cols: 4`, `rows: 5`, `tileSize: 16`, `64×80 px`)
-
-| Hàng (`y`) | Nội dung | Cột `0` (`x=0..15`) | Cột `1` (`x=16..31`) | Cột `2` (`x=32..47`) | Cột `3` (`x=48..63`) |
-|---|---|---|---|---|---|
-| **Hàng 0 (`y=0..15`)** | Base `0..3` | `0 · isolated` | `1 · end_n` | `2 · end_e` | `3 · corner_ne` |
-| **Hàng 1 (`y=16..31`)** | Base `4..7` | `4 · end_s` | `5 · straight_ns` | `6 · corner_es` | `7 · tee_nes` |
-| **Hàng 2 (`y=32..47`)** | Base `8..11` | `8 · end_w` | `9 · corner_nw` | `10 · straight_ew` | `11 · tee_new` |
-| **Hàng 3 (`y=48..63`)** | Base `12..15` | `12 · corner_sw` | `13 · tee_nsw` | `14 · tee_esw` | `15 · cross_nesw` |
-| **Hàng 4 (`y=64..79`)** | **4 Mảnh Góc (`P7.9b`)** | **`NE` (`bit=1`)** `corner_notch_ne` | **`SE` (`bit=2`)** `corner_notch_se` | **`SW` (`bit=4`)** `corner_notch_sw` | **`NW` (`bit=8`)** `corner_notch_nw` |
-
-- **Tương thích PNG `P8.4`:** `renderPathBitmap` đọc `height >= 80` để đục `cutoutSpans` và ghép `Row 4`; nếu gặp sheet cũ `64×64` sẽ tự fallback chỉ vẽ `Rows 0..3` an toàn không lỗi; phần `contentKey` & `renderSignature` gắn kèm `cornerMask` + cờ `64`/`80`.
-- **Phạm vi cập nhật cục bộ `3×3`:** `recomputePathNeighborhoodMasks` tính lại `bitmask` và `cornerMask` trong tối đa `9` ô (`center` + `8` ô xung quanh), đồng nhất tuyệt đối giữa Ghost (`draftPaths`) và Đường đã xác nhận (`placedPaths`), không lưu xuống storage.
+- **Sai lệch thực tế vs tài liệu `P7.9b` cũ (đo trực tiếp trước khi viết tài liệu):**
+  - **`npm run lint` (`tsc --noEmit`):** **FAIL (`21` lỗi TS)** *(không phải `0` lỗi)*.
+  - **`npm test`:** **FAIL (`436 / 540` PASS · `104 FAIL`) trên `167` tệp** *(không phải `989/989` trên `172` tệp)*.
+  - **`dist/`:** **Chưa tồn tại** trên đĩa; **thiếu `5` tệp mã nguồn Path** (`pathRules.ts`, `v12_pathEraStyleSchema.ts`, `pathSprites.ts`, `pathBitmapRenderer.ts`, `PathBitmapCanvas.tsx`), **thiếu `5` tệp test Đường**, và **còn sót file chết `src/ui/components/DurationPresetChips.tsx`** (`7` lỗi i18n).
+- **Tình trạng `P7.9b` (`PATH-CORNER`):** Code lõi/renderer `P7.9b` không còn trên đĩa (do các tệp Path đang thiếu), nhưng dấu vết `P7.9b` vẫn đang nằm ở **`src/ui/components/civilization/SpriteGallery.tsx:1448–1660`** (`PATH_CORNER_VARIANTS`, `Row 4 Notches`, `64×80`, demo `2×5 / 3×3`). **Đề xuất chốt:** HỦY bỏ hoàn toàn `P7.9b` và gỡ sạch dấu vết trong Chặng 0 của `P7.9d` (đồng thời dọn `DurationPresetChips.tsx` và khôi phục `v12_pathEraStyleSchema.ts` để giữ liền mạch migration).
+- **Khả thi `CONFIRM_PLACEMENTS`:** Đã kiểm toán `CivilizationCoordinator.confirmPlacements` (`src/background/civilizationCoordinator.ts:890–1255`): mọi thay đổi `inventory`, `buildings`, `paths` và xóa `fq_build_draft` đã chạy chung trong **1 `executeCivilizationTransaction` dưới `StorageMutex`**, nên bổ sung ghi `conn`/`blocked` + vá cạnh hàng xóm nguyên tử **khả thi 100%, không có điều kiện dừng**.
 
 ---
 
-## 3. Tệp Sửa Đổi, Hiệu Năng, Build & Kết Quả Kiểm Chứng
+## 2. Tóm tắt Thiết kế Đã chốt (`docs/design_path_rail.md`)
 
-### 3.1. Các tệp đã sửa / thêm
-- **Logic lõi:** `src/core/civilization/pathRules.ts` (`PATH_CORNER_NE/SE/SW/NW`, `PATH_CORNER_VARIANTS`, `computePathCornerMask`, `computePathCornerMaskMap`, `computePathAutoTileMasks`, `recomputePathNeighborhoodMasks`).
-- **Sprite, Renderer & Gallery:** `src/ui/components/civilization/pathSprites.ts`, `src/ui/components/civilization/pathBitmapRenderer.ts`, `src/ui/components/civilization/SpriteGallery.tsx` (Section 8 thêm đủ 4 mảnh góc Row 4 theo 5 Era + cụm demo tương tác `2×5`, `3×3` đặc, `3×3` rỗng, `L-Turn + T-Junction`).
-- **Kiểm thử & Tài liệu:** `__tests__/ui/pathCornerAutoTile.test.ts` (mới, `5` ca), `__tests__/ui/pathUiAndPerf.test.ts` (`hook.rows=5`), `docs/{design_shop_inventory_build,QA_ERA_ADVANCE,test_inventory,MILESTONE_DIGEST,ROADMAP}.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `docs/reports_archive/INDEX.md` (xoay vòng `report_p7_9_path1.md` vào `docs/reports/` và `report_design_shop_p77.md` vào `docs/reports_archive/`).
-
-### 3.2. Kết Quả Kiểm Định & Build Thực Đo
-
-| Hạng mục | Cấu hình / Quy mô | Kết quả thực đo | Ghi chú |
-|---|---|---|---|
-| **Hiệu năng Canvas (`PathBitmapCanvas`)** | Mock `24×24` (`250` & `500` ô đa Era) | **`250` ô: `3.479 ms`** (`29,422 fillRects`) · **`500` ô: `6.297 ms`** (`60,172 fillRects`) | Mục tiêu `< 20 ms`; lặp `renderSignature`: **`0` lần vẽ lại** |
-| **Test góc & Repro mới (`pathCornerAutoTile.test.ts`)** | `2×7` raster, `64×80` palette Tiny Town, `L / 3×3 / vòng rỗng / T / Ngã tư`, `3×3` incremental, `v12`, PNG `64×80`/`64×64`, `SpriteGallery` | **`5 / 5 PASS`** (chạy cùng `pathSystem` + `pathUiAndPerf` `15 / 15 PASS`) | Trước cài đặt đạt RED đúng repro; sau cài đặt xanh 100% |
-| **`npm test`** | Toàn bộ `172` tệp (`985` tĩnh + `+4` runtime) | **`989 / 989 PASS`** (`0` fail, `0` skipped) | Khớp `docs/test_inventory.md` |
-| **`npm run lint` (`tsc --noEmit`)** | Toàn repo (`src`, `src/dev`, `__tests__`, `scripts`, `tools`) | **`0` lỗi** | Không phá i18n (`1,336` khóa) hoặc JSX guard |
-| **`simulatePacing.ts`** | Mô phỏng 11 Era | **`10 / 10 PASS (+0.0%)`** | **`0` đổi kinh tế / schema `v12` (`civ v7`)** |
-| **`VITE_ERA_ADVANCE=true npm run build`** | Bản QA bật chuyển Era | **PASS (`1,824` modules)** | Sẵn sàng test đa Era |
-| **`npm run clean && npm run build`** | Bản production mặc định (`ERA_ADVANCE_ENABLED = false`) | **PASS (`33` tệp · `1,963,328 B`)** | Tăng **`+7,399 B`** so với `1,955,929 B` của `P7.9` do logic góc `cornerMask`, `4` mảnh góc `5` Era & demo Section 8 |
+- **Thuật toán nối theo nét kéo (`conn` 4-bit `N=1, E=2, S=4, W=8`):** Ghi dấu vết bước đi `rawTrace` liên tiếp 4-hướng (bao gồm cả ô Đường có sẵn mà con trỏ đi qua) tách biệt khỏi danh sách ô trống `addedCoords` tốn kho; chỉ các bước trực giao kế tiếp và các quy tắc auto-junction (`J1` bắt đầu/đâm xuyên ô cũ, `J2` click đơn nối tiếp đầu mút thẳng hàng, `J3` dừng mũi nét lao thẳng vuông góc vào đường, `J4` tôn trọng `blocked`) mới tạo cạnh đối xứng — **kéo `2` đường song song trên `2` hàng/cột kề nhau không bao giờ dính sang nhau**.
+- **Công cụ `Cắt/Nối` (`Edge Toggle`) & `blocked`:** Nút thứ 3 cạnh Cọ/Tẩy trên `HorizontalBuildBar`; bắt cạnh chung giữa `2` ô Đường kề trong vùng `dist <= 0.42` (vùng bấm `~13.4px` ngay cả khi zoom `50%` trên `400×600`), đảo trạng thái nối + lưu bit `blocked` đối xứng để nét cọ sau không tự hàn lại; cạnh chạm `draftPaths` lưu vào `fq_build_draft` (Undo được), cạnh `placed ↔ placed` gọi nguyên tử `UPDATE_PATH_CONNECTIONS`.
+- **Ghost Draft, Xóa & Migration `v13 / civ v8`:** `DraftPathTile.conn` tự mang bit hướng sang `placedPaths` nên `Undo` (`Ctrl+Z`), `Delete`, `Clear All` hoàn nguyên `0` rác; xóa/nhà đè trả Kho giữ nguyên `era`/`paidCoins` (`0C` hoàn ví) và xóa sạch bit `conn`/`blocked` ở 4 hàng xóm. Migration `v12 → v13` suy dẫn `conn` theo kề 4-hướng cho đường cũ (không đứt save cũ), `sanitizeCivilizationState` tự chữa lệch bit (`0` mất save).
+- **Tile đường mảnh `8px` & Hook `P8.4` (`64×64 px`, `4×4` ô `16×16`):** Thân đường nằm gọn trong `[4..11]` (`6px` mặt + `1px` viền 2 bên), chừa **`8px` khe cỏ xanh (`50%` ô)** giữa `2` đường song song; dùng thuần `TINY_TOWN_PALETTE` Era 2–6; bỏ Row 4 `64×80`. Đã vẽ đủ `9` ca ASCII `(a..i)`, chứng minh render `O(1)/ô` (`< 20ms` cho `250/500` ô) và chia **`4` chặng `P7.9d` (`0 → A → B → C`)**.
 
 ---
 
-## 4. Checklist Kiểm Tay Chrome (`>= 116`)
-Xem đầy đủ trong **`docs/QA_ERA_ADVANCE.md` (Ca 10 — Mục P7.9b)**, trọng tâm:
-1. Mở bản dựng `dist/` (hoặc `#sprites` ở Web Preview) kiểm tra cụm `2×5`/`2×7` & khối `3×3` đều liền mạch **`0` lỗ cỏ vuông** và **`0` viền tối**, cả lúc là **ghost nháp** lẫn **sau khi bấm Xác nhận**.
-2. Kiểm tra vòng rỗng `3×3`, góc cua chữ `L` và ngã ba chữ `T` giữ đúng **bo góc trong tròn đều**; dùng Tẩy xóa 1 ô giữa khối rồi vẽ lại kiểm tra cập nhật góc tức thì.
-3. Thử kết hợp hai Era cạnh nhau (`BRONZE + IRON`), zoom `100% / 125% / 150%`, và ban đêm `P8.1` để chắc không lộ khe pixel.
+## 3. `6` Điểm Cần Chủ dự án Quyết Trước Khi Code `P7.9d` (`docs/design_path_rail.md` §10)
+
+| # | Vấn đề cần chốt | Khuyến nghị (Phương án A) | Phương án thay thế (B) |
+|---:|---|---|---|
+| **1** | Lưu thao tác `Cắt/Nối` giữa 2 ô đã xây (`placed ↔ placed`) | Commit ngay qua `UPDATE_PATH_CONNECTIONS` (như `REMOVE_PATHS`) | Gom vào `fq_build_draft`, chỉ lưu khi bấm `Xác nhận` |
+| **2** | Cọ kéo băng qua cạnh đã `Cắt/Nối` (`blocked = 1`) | Giữ nguyên ngắt nối (`blocked` thắng cọ; bấm `Cắt/Nối` để nối lại) | Kéo đâm thẳng qua cạnh bị cắt thì tự gỡ `blocked` & nối lại |
+| **3** | Click đơn `1` ô trống cạnh đường có sẵn | Chỉ tự nối khi gặp **đầu mút cụt thẳng hàng** (`popcount=1` cùng trục) | Click đơn `1` ô luôn tạo ô cô lập `conn = 0`; chỉ kéo mới nối |
+| **4** | Bề rộng đường mảnh / khe cỏ giữa 2 đường song song | Tổng **`8px`** (`[4..11]`, khe cỏ **`8px`** = `50%` ô) | Tổng **`6px`** (`[5..10]`, khe cỏ **`10px`**, mảnh hơn ở zoom `50%`) |
+| **5** | Quy tắc `J3` (thả chuột sớm `1` ô khi lao thẳng vào đường) | **Bật `J3`** (tự nối chữ `T`/đóng vòng khi mũi kéo chĩa thẳng vào ô cũ) | Tắt `J3` (bắt buộc con trỏ kéo vào tận ô đích mới nối) |
+| **6** | Khi Tẩy ô ở giữa, giữ hay xóa vết `blocked` trên hàng xóm? | **Xóa sạch** `conn` & `blocked` trỏ về ô trống (tránh kẹt khi đặt lại) | Giữ nguyên `blocked` cũ trên các ô hàng xóm còn lại |
+
+---
+
+## 4. Báo cáo & Xác nhận Không Sửa Mã (`0` Code/Test/Schema)
+
+- **Đã tạo/cập nhật tài liệu:** `docs/design_path_rail.md` *(mới)*, `docs/ROADMAP.md`, `PROJECT_STATUS.md`, `docs/MILESTONE_DIGEST.md`, `docs/reports_archive/INDEX.md`, `/respond.md`; đã xoay vòng `/respond.md` (`P7.9b`) → `docs/reports/report_p7_9b_path_corner.md` và đưa `4` báo cáo cũ (`report_p8_2a..c`, `report_design_shop_p77`) về đúng `docs/reports_archive/` (`docs/reports/` còn `3` tệp `<= 6`).
+- **Xác nhận:** **`0` chỉnh sửa `src/`, `__tests__/`, `tools/`, `scripts/`, `public/`, `package.json`, hay phiên bản schema.** Kết quả kiểm lệnh nguyên trạng đĩa hiện tại: `npm run lint` → **`21` lỗi TS**; `npm test` → **`436 / 540` PASS (`104 FAIL`, `167` tệp)**; `dist/` chưa dựng.
