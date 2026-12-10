@@ -37,10 +37,14 @@ import {
   BuildingInstance,
   CivilizationEra,
   InventoryItemStack,
+  PATH_ITEM_ID,
   isEraUnlocked,
 } from '../../../core/civilization/buildingTypes.ts';
+import { getInventoryCountByDefinition } from '../../../core/civilization/civilizationState.ts';
+import { getPathUnitCost, isPathEraUnlocked } from '../../../core/civilization/pathPricing.ts';
 import { EraAdvanceStatusResponseData } from '../../../types/messages.ts';
 import {
+  MAX_PATH_PURCHASE_BATCH_SIZE,
   MAX_PURCHASE_BATCH_SIZE,
   getOwnershipLimitCheck,
 } from '../../../core/civilization/inventoryAndShop.ts';
@@ -67,6 +71,7 @@ import {
   applyDurationDiscount,
 } from '../../../core/civilization/villagerBuffs.ts';
 import { PixelSprite, VillagerRole, getBuildingSprite } from './spriteRegistry.ts';
+import { getPathSpriteMatrix } from './pathSprites.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
@@ -105,7 +110,9 @@ export interface BuildingCatalogPanelProps {
   eraAdvanceStatus?: EraAdvanceStatusResponseData | null;
   onSelectBuilding?: (def: BuildingDefinition) => void;
   onPurchaseBuilding?: (def: BuildingDefinition, quantity: number) => Promise<boolean> | boolean;
+  onPurchasePath?: (quantity: number) => Promise<boolean> | boolean;
   onPlaceFromInventory?: (def: BuildingDefinition) => void;
+  onPlacePathFromInventory?: () => void;
   isPurchasing?: boolean;
 }
 
@@ -264,21 +271,24 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   eraAdvanceStatus = null,
   onSelectBuilding,
   onPurchaseBuilding,
+  onPurchasePath,
   onPlaceFromInventory,
+  onPlacePathFromInventory,
   isPurchasing = false,
 }) => {
   const { locale, t } = useTranslation();
-  const isShopMode = typeof onPurchaseBuilding === 'function';
+  const isShopMode = typeof onPurchaseBuilding === 'function' || typeof onPurchasePath === 'function';
   const isBronzeUnlocked = isEraUnlocked(currentEra, 'BRONZE_AGE');
   const isIronUnlocked = isEraUnlocked(currentEra, 'IRON_AGE');
   const isClassicalUnlocked = isEraUnlocked(currentEra, 'CLASSICAL');
   const isMedievalUnlocked = isEraUnlocked(currentEra, 'MEDIEVAL');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
   const [quantitiesByDef, setQuantitiesByDef] = useState<Record<string, number>>({});
-  const [purchaseBanner, setPurchaseBanner] = useState<{
-    def: BuildingDefinition;
-    quantity: number;
-  } | null>(null);
+  const [purchaseBanner, setPurchaseBanner] = useState<
+    | { kind: 'building'; def: BuildingDefinition; quantity: number }
+    | { kind: 'path'; quantity: number }
+    | null
+  >(null);
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
     initialEraTab ??
     (isMedievalUnlocked
@@ -507,18 +517,31 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                 <span className="truncate">
                   {t('civ.catalog.purchaseSuccessBanner', {
                     qty: purchaseBanner.quantity,
-                    name: getLocalizedBuildingName(locale, purchaseBanner.def, purchaseBanner.def.name),
+                    name:
+                      purchaseBanner.kind === 'path'
+                        ? t('civ.catalog.path.name')
+                        : getLocalizedBuildingName(
+                            locale,
+                            purchaseBanner.def,
+                            purchaseBanner.def.name
+                          ),
                   })}
                 </span>
               </span>
-              {onPlaceFromInventory && (
+              {(purchaseBanner.kind === 'path'
+                ? onPlacePathFromInventory
+                : onPlaceFromInventory) && (
                 <button
                   type="button"
                   data-testid="shop-banner-place-now-btn"
                   onClick={() => {
-                    const targetDef = purchaseBanner.def;
+                    const currentBanner = purchaseBanner;
                     setPurchaseBanner(null);
-                    onPlaceFromInventory(targetDef);
+                    if (currentBanner.kind === 'path') {
+                      onPlacePathFromInventory?.();
+                    } else {
+                      onPlaceFromInventory?.(currentBanner.def);
+                    }
                   }}
                   className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -531,6 +554,206 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
 
         {/* Building List */}
         <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+          {isShopMode &&
+            (activeFilter === 'ALL' || activeFilter === 'DECORATIVE') &&
+            (() => {
+              const pathUnlocked = isPathEraUnlocked(currentEra);
+              const pathUnitCost = getPathUnitCost(currentEra);
+              const pathDisplayUnitCost = pathUnlocked
+                ? pathUnitCost
+                : getPathUnitCost('BRONZE_AGE');
+              const pathOwnedCount = getInventoryCountByDefinition(inventory, PATH_ITEM_ID);
+              const pathQty = Math.max(
+                1,
+                Math.min(MAX_PATH_PURCHASE_BATCH_SIZE, quantitiesByDef[PATH_ITEM_ID] ?? 1)
+              );
+              const pathTotalCost = pathDisplayUnitCost * pathQty;
+              const pathInsufficientCoins = pathUnlocked && playerCoins < pathTotalCost;
+              const canBuyPath = pathUnlocked && !pathInsufficientCoins && !isPurchasing;
+              const pathPreviewSprite = getPathSpriteMatrix(
+                pathUnlocked ? currentEra : 'BRONZE_AGE',
+                10
+              );
+              const pathBuyLabel = !pathUnlocked
+                ? t('civ.catalog.path.lockedStone')
+                : isPurchasing
+                ? t('civ.catalog.buyingBtn')
+                : pathInsufficientCoins
+                ? t('civ.catalog.needCoins', { cost: formatCompactCoins(pathTotalCost) })
+                : t('civ.catalog.buyBtn', {
+                    qty: pathQty,
+                    cost: formatCompactCoins(pathTotalCost),
+                  });
+
+              return (
+                <div
+                  key={PATH_ITEM_ID}
+                  data-testid="catalog-card-path"
+                  className={`p-3 rounded-xl border transition-colors ${
+                    !pathUnlocked
+                      ? 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800'
+                      : 'bg-white dark:bg-slate-800/70 border-amber-200/80 dark:border-amber-700/60'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-11 h-11 rounded-lg border flex items-center justify-center shrink-0 overflow-hidden bg-[#84c669]/25 dark:bg-slate-800 border-[#65a556]/40 dark:border-slate-700">
+                      <PixelSprite sprite={pathPreviewSprite} width={32} height={32} />
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {t('civ.catalog.path.name')}
+                          </h3>
+                          {pathUnlocked && (
+                            <span className="px-1 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-[9px] font-semibold text-amber-800 dark:text-amber-300 shrink-0">
+                              {t('civ.catalog.path.eraTag', {
+                                era: getLocalizedEraName(locale, currentEra),
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
+                          <Coins className="w-3 h-3 text-amber-500 shrink-0" />
+                          <span>{formatCompactCoins(pathDisplayUnitCost)}</span>
+                        </span>
+                      </div>
+
+                      <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                        <span>{t('civ.catalog.category.DECORATIVE')}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">1×1</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{t('civ.catalog.instantBuild')}</span>
+                        {pathOwnedCount > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span
+                              data-testid="shop-inventory-badge-path"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/70 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums"
+                            >
+                              <Package className="w-2.5 h-2.5 shrink-0" />
+                              <span>{t('civ.catalog.inventoryBadge', { count: pathOwnedCount })}</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                        {t('civ.catalog.path.description')}
+                      </p>
+
+                      <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                          {t('civ.catalog.path.effect')}
+                        </span>
+
+                        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                          {pathUnlocked && (
+                            <div
+                              data-testid="shop-qty-stepper-path"
+                              className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 overflow-hidden"
+                            >
+                              <button
+                                type="button"
+                                aria-label={t('civ.catalog.qtyDecreaseAria')}
+                                data-testid="shop-qty-dec-path"
+                                disabled={pathQty <= 1 || isPurchasing}
+                                onClick={() =>
+                                  updateDefQty(
+                                    PATH_ITEM_ID,
+                                    pathQty - 1,
+                                    MAX_PATH_PURCHASE_BATCH_SIZE
+                                  )
+                                }
+                                className="px-1.5 py-1 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                <Minus className="w-2.5 h-2.5" />
+                              </button>
+                              <span
+                                data-testid="shop-qty-value-path"
+                                className="px-1.5 text-[11px] font-semibold tabular-nums text-slate-800 dark:text-slate-100 min-w-[22px] text-center"
+                              >
+                                {pathQty}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={t('civ.catalog.qtyIncreaseAria')}
+                                data-testid="shop-qty-inc-path"
+                                disabled={pathQty >= MAX_PATH_PURCHASE_BATCH_SIZE || isPurchasing}
+                                onClick={() =>
+                                  updateDefQty(
+                                    PATH_ITEM_ID,
+                                    pathQty + 1,
+                                    MAX_PATH_PURCHASE_BATCH_SIZE
+                                  )
+                                }
+                                className="px-1.5 py-1 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                <Plus className="w-2.5 h-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="shop-qty-plus10-path"
+                                disabled={pathQty >= MAX_PATH_PURCHASE_BATCH_SIZE || isPurchasing}
+                                onClick={() =>
+                                  updateDefQty(
+                                    PATH_ITEM_ID,
+                                    pathQty + 10,
+                                    MAX_PATH_PURCHASE_BATCH_SIZE
+                                  )
+                                }
+                                className="px-1.5 py-1 border-l border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {t('civ.catalog.path.stepPlus10')}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="shop-qty-max-path"
+                                disabled={pathQty >= MAX_PATH_PURCHASE_BATCH_SIZE || isPurchasing}
+                                onClick={() =>
+                                  updateDefQty(
+                                    PATH_ITEM_ID,
+                                    MAX_PATH_PURCHASE_BATCH_SIZE,
+                                    MAX_PATH_PURCHASE_BATCH_SIZE
+                                  )
+                                }
+                                className="px-1.5 py-1 border-l border-slate-200 dark:border-slate-700 text-[10px] font-bold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                {t('civ.catalog.qtyMaxBtn')}
+                              </button>
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            data-testid="shop-buy-path"
+                            disabled={!canBuyPath}
+                            onClick={async () => {
+                              if (!onPurchasePath) return;
+                              const ok = await onPurchasePath(pathQty);
+                              if (ok) {
+                                setPurchaseBanner({ kind: 'path', quantity: pathQty });
+                                setQuantitiesByDef((prev) => ({ ...prev, [PATH_ITEM_ID]: 1 }));
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[165px] truncate ${
+                              canBuyPath
+                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                            }`}
+                          >
+                            {!pathUnlocked && <Lock className="w-3 h-3 shrink-0" />}
+                            <span className="truncate">{pathBuyLabel}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           {filteredBuildings.map((def) => {
             const unlockEval = evaluateBuildingUnlockRequirements({
               definition: def,
@@ -1019,7 +1242,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                             if (isShopMode && onPurchaseBuilding) {
                               const ok = await onPurchaseBuilding(def, selectedQty);
                               if (ok) {
-                                setPurchaseBanner({ def, quantity: selectedQty });
+                                setPurchaseBanner({ kind: 'building', def, quantity: selectedQty });
                                 setQuantitiesByDef((prev) => ({ ...prev, [def.id]: 1 }));
                               }
                             } else {

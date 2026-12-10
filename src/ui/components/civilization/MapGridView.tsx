@@ -4,7 +4,10 @@ import { CivilizationState } from '../../../core/civilization/civilizationState.
 import {
   BuildingDefinition,
   BuildingInstance,
+  CivilizationEra,
   DraftBuildingGhost,
+  DraftPathTile,
+  PathTileRecord,
 } from '../../../core/civilization/buildingTypes.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import { CHUNK_WIDTH, CHUNK_HEIGHT } from '../../../core/civilization/constants.ts';
@@ -15,6 +18,13 @@ import {
   getDraftCrewSummary,
   validateDraftGhostAt,
 } from '../../../core/civilization/buildDraft.ts';
+import {
+  interpolateManhattanPath,
+  snapPathTargetCardinal,
+  toPathCoordKey,
+  validatePathPlacementOnGrid,
+} from '../../../core/civilization/pathRules.ts';
+import { isPathEraUnlocked } from '../../../core/civilization/pathPricing.ts';
 import {
   MAP_DRAG_THRESHOLD_PX,
   MapPointerDragOrigin,
@@ -61,6 +71,7 @@ import {
 } from './villagerExitAnimation.ts';
 import { TERRAIN_DECOR_SEED } from './terrainDecor.ts';
 import { TerrainBitmapCanvas } from './TerrainBitmapCanvas.tsx';
+import { PathBitmapCanvas } from './PathBitmapCanvas.tsx';
 import { ConstructionFence } from './ConstructionFence.tsx';
 import {
   ActiveExpansionReveal,
@@ -137,6 +148,14 @@ export interface MapGridViewProps {
   onSelectGhost?: (ghostId: string | null) => void;
   onDeleteGhost?: (ghostId: string) => void;
   isPathToolActive?: boolean;
+  draftPaths?: readonly DraftPathTile[];
+  isPathBrushActive?: boolean;
+  isPathEraserActive?: boolean;
+  nextPathBrushEra?: CivilizationEra;
+  remainingPathStock?: number;
+  onCommitPathStroke?: (coords: readonly GridCoordinate[], strokeId: string) => void;
+  onRemoveDraftPathCoords?: (coords: readonly GridCoordinate[]) => void;
+  onErasePlacedPaths?: (coords: readonly GridCoordinate[]) => void;
 }
 
 export const CELL_SIZE = MAP_CELL_PX;
@@ -154,6 +173,8 @@ const EMPTY_JOBS: readonly ConstructionJob[] = [];
 const EMPTY_VILLAGER_ENTRIES: readonly ActiveVillagerEntry[] = [];
 const EMPTY_VILLAGER_EXITS: readonly ActiveVillagerExit[] = [];
 const EMPTY_DRAFT_GHOSTS: readonly DraftBuildingGhost[] = [];
+const EMPTY_PATHS: readonly PathTileRecord[] = [];
+const EMPTY_DRAFT_PATHS: readonly DraftPathTile[] = [];
 const EMPTY_STRING_ARRAY: readonly string[] = [];
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set<string>();
 
@@ -304,19 +325,31 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   onSelectGhost,
   onDeleteGhost,
   isPathToolActive = false,
+  draftPaths = EMPTY_DRAFT_PATHS,
+  isPathBrushActive = false,
+  isPathEraserActive = false,
+  nextPathBrushEra,
+  remainingPathStock = 0,
+  onCommitPathStroke,
+  onRemoveDraftPathCoords,
+  onErasePlacedPaths,
 }) => {
   const { locale, t } = useTranslation();
   const effectiveJobs = projectedJobs ?? civilizationState.jobs ?? EMPTY_JOBS;
   const effectiveSkyState = skyState ?? resolveSkyState(DEFAULT_SKY_CLOCK_MS);
+  const placedPaths = civilizationState.paths ?? EMPTY_PATHS;
 
   const effectiveFlowState: ExpansionFlowState =
     expansionFlowState ?? (isExpansionMode ? 'EXPANSION_SELECTING' : 'NORMAL');
   const isExpansionActive = isExpansionFlowActive(effectiveFlowState) || isExpansionMode;
   const cameraLocked = isManualCameraLocked(effectiveFlowState);
+  const effectivePathToolActive = Boolean(
+    isPathToolActive || isPathBrushActive || isPathEraserActive
+  );
   const isPanLocked = shouldLockMapPan({
     cameraLocked,
     selectedBuildDef: placementDef,
-    isPathToolActive,
+    isPathToolActive: effectivePathToolActive,
   });
   const showCandidates = isExpansionCandidatesVisible(effectiveFlowState);
   const isExpansionSelecting = canSelectExpansionSlot(effectiveFlowState);
@@ -507,6 +540,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     villagers: displayVillagers,
     buildings: civilizationState.buildings,
     gridMap,
+    paths: placedPaths,
     isPaused: isExpansionActive || cameraLocked,
     reducedMotion,
     suppressedVillagerIds,
@@ -556,8 +590,11 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   const [hoverCoord, setHoverCoord] = useState<GridCoordinate | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isZoomTransitionActive, setIsZoomTransitionActive] = useState(false);
+  const [liveStrokeCoords, setLiveStrokeCoords] = useState<readonly GridCoordinate[]>([]);
+  const [liveEraseCoords, setLiveEraseCoords] = useState<readonly GridCoordinate[]>([]);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const wasExpansionActiveRef = useRef<boolean>(isExpansionActive);
   const savedCameraRef = useRef<CameraSnapshot | null>(null);
   const didReturnViaCinematicRef = useRef<boolean>(false);
@@ -662,6 +699,18 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   const hasMovedRef = useRef<boolean>(false);
   const dragStartRef = useRef<MapPointerDragOrigin | null>(null);
   const capturedPointerIdRef = useRef<number | null>(null);
+  const pathStrokeSeqRef = useRef<number>(0);
+  const pathStrokeStateRef = useRef<{
+    mode: 'paint' | 'erase';
+    pointerId: number;
+    anchor: GridCoordinate;
+    lastCoord: GridCoordinate;
+    coords: GridCoordinate[];
+    seenKeys: Set<string>;
+    existingOccupiedKeys: Set<string>;
+    placedPathKeys: Set<string>;
+    draftPathKeys: Set<string>;
+  } | null>(null);
 
   // Clear any in-progress drag immediately if camera or pan becomes locked
   useEffect(() => {
@@ -675,6 +724,14 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       }
     }
   }, [cameraLocked, isPanLocked, clearZoomTransitionTimer]);
+
+  useEffect(() => {
+    if ((!isPathBrushActive && !isPathEraserActive) || cameraLocked || isExpansionActive) {
+      pathStrokeStateRef.current = null;
+      setLiveStrokeCoords([]);
+      setLiveEraseCoords([]);
+    }
+  }, [isPathBrushActive, isPathEraserActive, cameraLocked, isExpansionActive]);
 
   // UX-5.1 Persistent Camera Snapshot: capture without moving camera or changing zoom on entry;
   // clear cleanly on return to NORMAL without introducing any abrupt jump.
@@ -949,7 +1006,134 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     [cameraLocked, triggerButtonZoomTransition]
   );
 
+  const clientToGridCoord = useCallback((clientX: number, clientY: number): GridCoordinate | null => {
+    const stageEl = stageRef.current;
+    if (!stageEl) return null;
+    const rect = stageEl.getBoundingClientRect();
+    const box = renderBoxRef.current;
+    if (rect.width <= 0 || rect.height <= 0 || box.width <= 0 || box.height <= 0) {
+      return null;
+    }
+    const cellScreenW = rect.width / box.width;
+    const cellScreenH = rect.height / box.height;
+    const gx = Math.floor((clientX - rect.left) / cellScreenW) + box.minX;
+    const gy = Math.floor((clientY - rect.top) / cellScreenH) + box.minY;
+    if (gx < box.minX || gx > box.maxX || gy < box.minY || gy > box.maxY) {
+      return null;
+    }
+    return { x: gx, y: gy };
+  }, []);
+
+  const placedAndDraftPathKeySet = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of placedPaths) set.add(toPathCoordKey(p));
+    for (const d of draftPaths) set.add(toPathCoordKey(d));
+    return set;
+  }, [placedPaths, draftPaths]);
+
+  const pathHoverValidation = useMemo(() => {
+    if (!isPathBrushActive || !hoverCoord) return null;
+    return validatePathPlacementOnGrid({
+      gridMap,
+      coord: hoverCoord,
+      draftGhosts,
+      occupiedPathKeys: placedAndDraftPathKeySet,
+      unrevealedChunkOrigin,
+    });
+  }, [isPathBrushActive, hoverCoord, gridMap, draftGhosts, placedAndDraftPathKeySet, unrevealedChunkOrigin]);
+
+  const effectiveBrushEra =
+    nextPathBrushEra ??
+    (isPathEraUnlocked(civilizationState.era) ? civilizationState.era : 'BRONZE_AGE');
+
+  const combinedDraftPathsForRender = useMemo<readonly DraftPathTile[]>(() => {
+    if (liveStrokeCoords.length === 0) return draftPaths;
+    return [
+      ...draftPaths,
+      ...liveStrokeCoords.map((c) => ({
+        x: c.x,
+        y: c.y,
+        era: effectiveBrushEra,
+      })),
+    ];
+  }, [draftPaths, liveStrokeCoords, effectiveBrushEra]);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (
+      e.button === 0 &&
+      !isSubmitting &&
+      !cameraLocked &&
+      !isExpansionActive &&
+      (isPathBrushActive || isPathEraserActive)
+    ) {
+      const coord = clientToGridCoord(e.clientX, e.clientY);
+      if (coord) {
+        setHoverCoord(coord);
+        if (isPathBrushActive) {
+          const maxUnits = Math.max(0, remainingPathStock);
+          if (maxUnits <= 0) return;
+          const existingOccupiedKeys = new Set(placedAndDraftPathKeySet);
+          const check = validatePathPlacementOnGrid({
+            gridMap,
+            coord,
+            draftGhosts,
+            occupiedPathKeys: existingOccupiedKeys,
+            unrevealedChunkOrigin,
+          });
+          const seenKeys = new Set<string>();
+          const initialCoords: GridCoordinate[] = [];
+          if (check.isValid) {
+            seenKeys.add(toPathCoordKey(coord));
+            initialCoords.push(coord);
+          }
+          const emptyKeys: Set<string> = new Set();
+          pathStrokeStateRef.current = {
+            mode: 'paint',
+            pointerId: e.pointerId,
+            anchor: coord,
+            lastCoord: coord,
+            coords: initialCoords,
+            seenKeys,
+            existingOccupiedKeys,
+            placedPathKeys: emptyKeys,
+            draftPathKeys: emptyKeys,
+          };
+          setLiveStrokeCoords(initialCoords);
+        } else if (isPathEraserActive) {
+          const placedPathKeys = new Set(placedPaths.map(toPathCoordKey));
+          const draftPathKeys = new Set(draftPaths.map(toPathCoordKey));
+          const seenKeys = new Set<string>();
+          const initialErase: GridCoordinate[] = [];
+          const key = toPathCoordKey(coord);
+          if (placedPathKeys.has(key) || draftPathKeys.has(key)) {
+            seenKeys.add(key);
+            initialErase.push(coord);
+          }
+          const emptyOccupied: Set<string> = new Set();
+          pathStrokeStateRef.current = {
+            mode: 'erase',
+            pointerId: e.pointerId,
+            anchor: coord,
+            lastCoord: coord,
+            coords: initialErase,
+            seenKeys,
+            existingOccupiedKeys: emptyOccupied,
+            placedPathKeys,
+            draftPathKeys,
+          };
+          setLiveEraseCoords(initialErase);
+        }
+
+        try {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          capturedPointerIdRef.current = e.pointerId;
+        } catch {
+          // Safe fallback in test environments
+        }
+        return;
+      }
+    }
+
     const next = reduceMapPointerPan(
       {
         dragStart: dragStartRef.current,
@@ -975,6 +1159,96 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((isPathBrushActive || isPathEraserActive) && !cameraLocked && !isExpansionActive) {
+      const coord = clientToGridCoord(e.clientX, e.clientY);
+      if (coord) {
+        setHoverCoord(coord);
+      }
+
+      const stroke = pathStrokeStateRef.current;
+      if (stroke && coord) {
+        if (stroke.mode === 'paint') {
+          const maxUnits = Math.max(0, remainingPathStock);
+          if (e.shiftKey) {
+            const snapped = snapPathTargetCardinal(stroke.anchor, coord);
+            const line = interpolateManhattanPath(stroke.anchor, snapped);
+            const nextCoords: GridCoordinate[] = [];
+            const nextSeen = new Set<string>();
+            for (const step of line) {
+              if (nextCoords.length >= maxUnits) break;
+              const k = toPathCoordKey(step);
+              if (nextSeen.has(k) || stroke.existingOccupiedKeys.has(k)) continue;
+              const check = validatePathPlacementOnGrid({
+                gridMap,
+                coord: step,
+                draftGhosts,
+                occupiedPathKeys: stroke.existingOccupiedKeys,
+                unrevealedChunkOrigin,
+              });
+              if (check.isValid) {
+                nextSeen.add(k);
+                nextCoords.push(step);
+              }
+            }
+            stroke.coords = nextCoords;
+            stroke.seenKeys = nextSeen;
+            stroke.lastCoord = snapped;
+            setLiveStrokeCoords(nextCoords);
+            return;
+          }
+
+          if (coord.x !== stroke.lastCoord.x || coord.y !== stroke.lastCoord.y) {
+            const steps = interpolateManhattanPath(stroke.lastCoord, coord);
+            let changed = false;
+            for (const step of steps) {
+              if (stroke.coords.length >= maxUnits) break;
+              const k = toPathCoordKey(step);
+              if (stroke.seenKeys.has(k) || stroke.existingOccupiedKeys.has(k)) continue;
+              const check = validatePathPlacementOnGrid({
+                gridMap,
+                coord: step,
+                draftGhosts,
+                occupiedPathKeys: stroke.existingOccupiedKeys,
+                unrevealedChunkOrigin,
+              });
+              if (check.isValid) {
+                stroke.seenKeys.add(k);
+                stroke.coords.push(step);
+                changed = true;
+              }
+            }
+            stroke.lastCoord = coord;
+            if (changed) {
+              setLiveStrokeCoords([...stroke.coords]);
+            }
+          }
+          return;
+        }
+
+        if (stroke.mode === 'erase') {
+          if (coord.x !== stroke.lastCoord.x || coord.y !== stroke.lastCoord.y) {
+            const steps = interpolateManhattanPath(stroke.lastCoord, coord);
+            let changed = false;
+            for (const step of steps) {
+              const k = toPathCoordKey(step);
+              if (stroke.seenKeys.has(k)) continue;
+              if (stroke.placedPathKeys.has(k) || stroke.draftPathKeys.has(k)) {
+                stroke.seenKeys.add(k);
+                stroke.coords.push(step);
+                changed = true;
+              }
+            }
+            stroke.lastCoord = coord;
+            if (changed) {
+              setLiveEraseCoords([...stroke.coords]);
+            }
+          }
+          return;
+        }
+      }
+      return;
+    }
+
     if (!dragStartRef.current || isPanLocked) return;
     const prevMoved = hasMovedRef.current;
     const next = reduceMapPointerPan(
@@ -1007,6 +1281,36 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   };
 
   const handlePointerUpOrCancel = (e?: React.PointerEvent<HTMLDivElement>) => {
+    const stroke = pathStrokeStateRef.current;
+    if (stroke) {
+      pathStrokeStateRef.current = null;
+      setLiveStrokeCoords([]);
+      setLiveEraseCoords([]);
+      if (e && e.type !== 'pointercancel' && stroke.coords.length > 0 && !isSubmitting) {
+        if (stroke.mode === 'paint') {
+          const strokeId = `stroke_${Date.now()}_${++pathStrokeSeqRef.current}`;
+          onCommitPathStroke?.(stroke.coords, strokeId);
+        } else if (stroke.mode === 'erase') {
+          const draftTargets: GridCoordinate[] = [];
+          const placedTargets: GridCoordinate[] = [];
+          for (const c of stroke.coords) {
+            const key = toPathCoordKey(c);
+            if (stroke.draftPathKeys.has(key)) {
+              draftTargets.push(c);
+            } else if (stroke.placedPathKeys.has(key)) {
+              placedTargets.push(c);
+            }
+          }
+          if (draftTargets.length > 0) {
+            onRemoveDraftPathCoords?.(draftTargets);
+          }
+          if (placedTargets.length > 0) {
+            onErasePlacedPaths?.(placedTargets);
+          }
+        }
+      }
+    }
+
     if (e && capturedPointerIdRef.current === e.pointerId) {
       try {
         if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
@@ -1099,7 +1403,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none bg-slate-100 dark:bg-slate-950 flex items-center justify-center ${
         cameraLocked
           ? 'cursor-default'
-          : placementDef || isPathToolActive
+          : placementDef || effectivePathToolActive
           ? 'cursor-crosshair'
           : isDragging
           ? 'cursor-grabbing'
@@ -1108,6 +1412,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     >
       {/* Interactive Pan/Zoom Stage */}
       <div
+        ref={stageRef}
         data-testid="map-grid-stage"
         data-render-width={renderBox.width}
         data-render-height={renderBox.height}
@@ -1150,6 +1455,20 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           className="absolute inset-0 block pointer-events-none select-none"
         />
 
+        {/* P7.9 Composite 4-bit Auto-Tiled Road/Path Bitmap (above terrain, below buildings/villagers) */}
+        <PathBitmapCanvas
+          testId="map-path-bitmap"
+          minX={renderBox.minX}
+          minY={renderBox.minY}
+          cols={renderBox.width}
+          rows={renderBox.height}
+          cellSize={CELL_SIZE}
+          placedPaths={placedPaths}
+          draftPaths={combinedDraftPathsForRender}
+          currentEra={civilizationState.era}
+          className="absolute inset-0 z-[1] block pointer-events-none select-none"
+        />
+
         {/* Transparent Interactive Cell Layer (Hover / Placement Click / Expansion Cursor Only) */}
         <div
           data-testid="map-interaction-grid"
@@ -1159,7 +1478,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
             width: mapWidthPx,
             height: mapHeightPx,
           }}
-          className="relative z-[1] select-none"
+          className="relative z-[2] select-none"
         >
           {cells.map((cell) => (
             <GridCell
@@ -1399,16 +1718,22 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               })}
               onPointerDown={(e) => {
                 hasMovedRef.current = false;
-                e.stopPropagation();
+                if (!effectivePathToolActive) {
+                  e.stopPropagation();
+                }
               }}
               onMouseDown={(e) => {
                 hasMovedRef.current = false;
-                e.stopPropagation();
+                if (!effectivePathToolActive) {
+                  e.stopPropagation();
+                }
               }}
               onClick={(e) => {
-                e.stopPropagation();
+                if (!effectivePathToolActive) {
+                  e.stopPropagation();
+                }
                 if (hasMovedRef.current || isSubmitting || cameraLocked) return;
-                if (placementDef || isBuildBarOpen || isExpansionActive) return;
+                if (placementDef || isBuildBarOpen || isExpansionActive || effectivePathToolActive) return;
                 onInspectBuilding(inst);
               }}
               style={{ left, top, width, height }}
@@ -1758,6 +2083,53 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
             </span>
           </div>
         )}
+
+        {/* P7.9 Path Brush Hover Preview */}
+        {isPathBrushActive && hoverCoord && pathHoverValidation && (
+          <div
+            data-testid="map-path-hover-preview"
+            style={{
+              left: (hoverCoord.x - renderBox.minX) * CELL_SIZE,
+              top: (hoverCoord.y - renderBox.minY) * CELL_SIZE,
+              width: CELL_SIZE,
+              height: CELL_SIZE,
+            }}
+            className={`absolute z-20 pointer-events-none border-2 rounded-xs flex items-center justify-center ${
+              pathHoverValidation.isValid
+                ? 'border-emerald-400 bg-emerald-500/25'
+                : 'border-rose-500 bg-rose-500/30'
+            }`}
+          />
+        )}
+
+        {/* P7.9 Path Eraser Hover & Active Drag Highlights */}
+        {isPathEraserActive &&
+          (liveEraseCoords.length > 0
+            ? liveEraseCoords
+            : hoverCoord
+            ? [hoverCoord]
+            : []
+          ).map((coord) => {
+            const key = toPathCoordKey(coord);
+            const hasPathHere = placedAndDraftPathKeySet.has(key);
+            return (
+              <div
+                key={`erase-hl-${key}`}
+                data-testid={liveEraseCoords.length > 0 ? undefined : 'map-path-eraser-hover'}
+                style={{
+                  left: (coord.x - renderBox.minX) * CELL_SIZE,
+                  top: (coord.y - renderBox.minY) * CELL_SIZE,
+                  width: CELL_SIZE,
+                  height: CELL_SIZE,
+                }}
+                className={`absolute z-20 pointer-events-none border-2 rounded-xs ${
+                  hasPathHere
+                    ? 'border-rose-500 bg-rose-500/40'
+                    : 'border-slate-300/70 bg-slate-500/15'
+                }`}
+              />
+            );
+          })}
 
         {/* Stage C Post-Commit Axe Chop Overlay */}
         <ExpansionRevealOverlay

@@ -13,7 +13,7 @@ test('CivilizationState: createInitialCivilizationState seeds pristine 8x8 Stone
   const state = createInitialCivilizationState();
 
   assert.strictEqual(state.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
-  assert.strictEqual(state.schemaVersion, 6);
+  assert.strictEqual(state.schemaVersion, 7);
   assert.strictEqual(state.era, 'STONE_AGE');
   assert.strictEqual(state.buildings.length, 0);
   assert.ok(state.lastUpdated > 0);

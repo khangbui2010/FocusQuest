@@ -1,7 +1,7 @@
 {
   "schema": {
-    "appSchemaVersion": 11,
-    "civilizationSchemaVersion": 6,
+    "appSchemaVersion": 12,
+    "civilizationSchemaVersion": 7,
     "eraAdvanceEnabled": false
   },
   "unifiedModel": {

@@ -19,8 +19,17 @@ import { getBuildingDefinition } from './buildingCatalog.ts';
 import { getFootprintCoordinates } from './placementValidator.ts';
 import { GridMap } from './gridMap.ts';
 import { GridCoordinate, PlacementFailureReason } from './types.ts';
-import { isCellInChunk } from '../../ui/components/civilization/expansionReveal.ts';
+import { CHUNK_HEIGHT, CHUNK_WIDTH } from './constants.ts';
 import { isPathEraUnlocked } from './pathPricing.ts';
+
+function isCellInChunk(cell: GridCoordinate, origin: GridCoordinate): boolean {
+  return (
+    cell.x >= origin.x &&
+    cell.x < origin.x + CHUNK_WIDTH &&
+    cell.y >= origin.y &&
+    cell.y < origin.y + CHUNK_HEIGHT
+  );
+}
 
 export const PATH_BIT_N = 1 as const;
 export const PATH_BIT_E = 2 as const;
@@ -60,6 +69,40 @@ export const PATH_BITMASK_VARIANTS: readonly PathBitmaskVariantSpec[] = Object.f
   { bitmask: 15, slug: 'cross_nesw', gridCol: 3, gridRow: 3, connections: 'N + E + S + W' },
 ]);
 
+export const PATH_CORNER_NE = 1 as const;
+export const PATH_CORNER_SE = 2 as const;
+export const PATH_CORNER_SW = 4 as const;
+export const PATH_CORNER_NW = 8 as const;
+
+export type PathCornerBit = 1 | 2 | 4 | 8;
+export type PathCornerMask = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+
+export interface PathCornerVariantSpec {
+  readonly bit: PathCornerBit;
+  readonly shortLabel: 'NE' | 'SE' | 'SW' | 'NW';
+  readonly slug: 'corner_notch_ne' | 'corner_notch_se' | 'corner_notch_sw' | 'corner_notch_nw';
+  readonly gridCol: 0 | 1 | 2 | 3;
+  readonly gridRow: 4;
+  readonly dxOffset: 1 | -1;
+  readonly dyOffset: -1 | 1;
+}
+
+/**
+ * Canonical Row 4 (y = 64..79) corner notch overlay slots in packed 64x80 PNG sheets.
+ * A corner notch renders over the base tile iff both adjacent cardinals are Path AND the diagonal is NOT Path.
+ */
+export const PATH_CORNER_VARIANTS: readonly PathCornerVariantSpec[] = Object.freeze([
+  { bit: PATH_CORNER_NE, shortLabel: 'NE', slug: 'corner_notch_ne', gridCol: 0, gridRow: 4, dxOffset: 1, dyOffset: -1 },
+  { bit: PATH_CORNER_SE, shortLabel: 'SE', slug: 'corner_notch_se', gridCol: 1, gridRow: 4, dxOffset: 1, dyOffset: 1 },
+  { bit: PATH_CORNER_SW, shortLabel: 'SW', slug: 'corner_notch_sw', gridCol: 2, gridRow: 4, dxOffset: -1, dyOffset: 1 },
+  { bit: PATH_CORNER_NW, shortLabel: 'NW', slug: 'corner_notch_nw', gridCol: 3, gridRow: 4, dxOffset: -1, dyOffset: -1 },
+]);
+
+export interface PathAutoTileMask {
+  readonly bitmask: PathBitmask;
+  readonly cornerMask: PathCornerMask;
+}
+
 export function toPathCoordKey(coord: Pick<GridCoordinate, 'x' | 'y'>): string {
   return `${coord.x},${coord.y}`;
 }
@@ -74,6 +117,37 @@ export function computePathBitmask(
   if (occupiedPathKeys.has(`${coord.x},${coord.y + 1}`)) mask |= PATH_BIT_S;
   if (occupiedPathKeys.has(`${coord.x - 1},${coord.y}`)) mask |= PATH_BIT_W;
   return mask as PathBitmask;
+}
+
+/**
+ * Computes which inner corner notches must be overlaid on top of the flush base tile.
+ * Bit is set iff BOTH adjacent cardinals are Path AND the matching diagonal tile is NOT Path.
+ */
+export function computePathCornerMask(
+  coord: Pick<GridCoordinate, 'x' | 'y'>,
+  occupiedPathKeys: ReadonlySet<string>,
+  bitmask?: PathBitmask
+): PathCornerMask {
+  const mask = bitmask ?? computePathBitmask(coord, occupiedPathKeys);
+  const hasN = (mask & PATH_BIT_N) !== 0;
+  const hasE = (mask & PATH_BIT_E) !== 0;
+  const hasS = (mask & PATH_BIT_S) !== 0;
+  const hasW = (mask & PATH_BIT_W) !== 0;
+
+  let cornerMask = 0;
+  if (hasN && hasE && !occupiedPathKeys.has(`${coord.x + 1},${coord.y - 1}`)) {
+    cornerMask |= PATH_CORNER_NE;
+  }
+  if (hasE && hasS && !occupiedPathKeys.has(`${coord.x + 1},${coord.y + 1}`)) {
+    cornerMask |= PATH_CORNER_SE;
+  }
+  if (hasS && hasW && !occupiedPathKeys.has(`${coord.x - 1},${coord.y + 1}`)) {
+    cornerMask |= PATH_CORNER_SW;
+  }
+  if (hasW && hasN && !occupiedPathKeys.has(`${coord.x - 1},${coord.y - 1}`)) {
+    cornerMask |= PATH_CORNER_NW;
+  }
+  return cornerMask as PathCornerMask;
 }
 
 export function computePathBitmaskMap(
@@ -91,6 +165,81 @@ export function computePathBitmaskMap(
     }
   }
   return result;
+}
+
+export function computePathCornerMaskMap(
+  coords: readonly Pick<GridCoordinate, 'x' | 'y'>[]
+): Map<string, PathCornerMask> {
+  const occupied = new Set<string>();
+  for (const c of coords) {
+    occupied.add(`${c.x},${c.y}`);
+  }
+  const result = new Map<string, PathCornerMask>();
+  for (const c of coords) {
+    const key = `${c.x},${c.y}`;
+    if (!result.has(key)) {
+      result.set(key, computePathCornerMask(c, occupied));
+    }
+  }
+  return result;
+}
+
+export function computePathAutoTileMasks(
+  coords: readonly Pick<GridCoordinate, 'x' | 'y'>[]
+): Map<string, PathAutoTileMask> {
+  const occupied = new Set<string>();
+  for (const c of coords) {
+    occupied.add(`${c.x},${c.y}`);
+  }
+  const result = new Map<string, PathAutoTileMask>();
+  for (const c of coords) {
+    const key = `${c.x},${c.y}`;
+    if (!result.has(key)) {
+      const bitmask = computePathBitmask(c, occupied);
+      const cornerMask = computePathCornerMask(c, occupied, bitmask);
+      result.set(key, { bitmask, cornerMask });
+    }
+  }
+  return result;
+}
+
+/**
+ * Incrementally recomputes `bitmask` & `cornerMask` strictly within the 3x3 neighborhood
+ * around each modified coordinate (tile itself + 8 surrounding neighbors).
+ */
+export function recomputePathNeighborhoodMasks(
+  changedCoords: readonly Pick<GridCoordinate, 'x' | 'y'>[],
+  occupiedPathKeys: ReadonlySet<string>,
+  existingMasks: ReadonlyMap<string, PathAutoTileMask>
+): {
+  readonly nextMasks: Map<string, PathAutoTileMask>;
+  readonly updatedKeys: Set<string>;
+} {
+  const nextMasks = new Map<string, PathAutoTileMask>(existingMasks);
+  const updatedKeys = new Set<string>();
+
+  for (const center of changedCoords) {
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const cx = center.x + dx;
+        const cy = center.y + dy;
+        const key = `${cx},${cy}`;
+        if (updatedKeys.has(key)) continue;
+        updatedKeys.add(key);
+
+        if (!occupiedPathKeys.has(key)) {
+          nextMasks.delete(key);
+        } else {
+          const coord = { x: cx, y: cy };
+          const bitmask = computePathBitmask(coord, occupiedPathKeys);
+          const cornerMask = computePathCornerMask(coord, occupiedPathKeys, bitmask);
+          nextMasks.set(key, { bitmask, cornerMask });
+        }
+      }
+    }
+  }
+
+  return { nextMasks, updatedKeys };
 }
 
 /**
@@ -136,6 +285,26 @@ export function interpolateManhattanPath(
   return cells;
 }
 
+/**
+ * Snaps `to` strictly along the dominant cardinal axis (horizontal or vertical) from `from`
+ * when Shift straight-line lock is active during drag-painting.
+ */
+export function snapPathTargetCardinal(
+  from: GridCoordinate,
+  to: GridCoordinate
+): GridCoordinate {
+  const x0 = Math.trunc(from.x);
+  const y0 = Math.trunc(from.y);
+  const x1 = Math.trunc(to.x);
+  const y1 = Math.trunc(to.y);
+  const dx = Math.abs(x1 - x0);
+  const dy = Math.abs(y1 - y0);
+  if (dx >= dy) {
+    return { x: x1, y: y0 };
+  }
+  return { x: x0, y: y1 };
+}
+
 export type PathPlacementBlockReason =
   | PlacementFailureReason
   | 'GHOST_OVERLAP'
@@ -161,7 +330,7 @@ export function validatePathPlacementOnGrid(params: {
   const { coord, gridMap, draftGhosts, occupiedPathKeys, unrevealedChunkOrigin } = params;
 
   if (!Number.isInteger(coord.x) || !Number.isInteger(coord.y)) {
-    return { isValid: false, reason: 'CELL_OUTSIDE_GRID' };
+    return { isValid: false, reason: 'INVALID_COORDINATE' };
   }
 
   if (unrevealedChunkOrigin && isCellInChunk(coord, unrevealedChunkOrigin)) {

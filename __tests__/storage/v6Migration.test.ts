@@ -56,7 +56,7 @@ test('v6 Migration: upgrades v5 -> v6 preserving all buildings, villagers, grid,
   const firstRun = await runner.runMigrations(6);
   assert.equal(firstRun.previousVersion, 5);
   assert.equal(firstRun.currentVersion, 6);
-  assert.equal(CURRENT_SCHEMA_VERSION, 11);
+  assert.equal(CURRENT_SCHEMA_VERSION, 12);
 
   const migratedCiv = await adapter.get<Record<string, unknown>>(STORAGE_KEYS.CIVILIZATION);
   assert.ok(migratedCiv);

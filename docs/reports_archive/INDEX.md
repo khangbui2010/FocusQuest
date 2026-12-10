@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **78 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **80 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 76 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 80 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -87,16 +87,18 @@
 | 76 | *(xoay vòng từ `docs/reports/`)* | `report_era5d.md` | Milestone P7.5 / ERA-5d (`2026-12-07`) | Nâng nhiều cấp `+N` & gợi ý Casual (`933` tests) |
 | 77 | *(xoay vòng từ `docs/reports/`)* | `report_p8_2a_art1.md` | Milestone P8.2a / ART-1 (`2026-12-07`) | Công cụ xuất `500` sprite ngoài bundle (`934` tests) |
 | 78 | *(xoay vòng từ `docs/reports/`)* | `report_p8_2b_art2.md` | Milestone P8.2b / ART-2 (`2026-12-08`) | Tích hợp Batch 1 Era 1–3 (`12` slot, `938` tests) |
+| 79 | *(xoay vòng từ `docs/reports/`)* | `report_p8_2c_art3.md` | Milestone P8.2c / ART-3 (`2026-12-08`) | Sinh tự động 4 giai đoạn `_c0.._c3` cho `38` slot Band (`941` tests) |
+| 80 | *(xoay vòng từ `docs/reports/`)* | `report_design_shop_p77.md` | Milestone P7.7 / DESIGN-SHOP (`2026-12-08`) | Thiết kế Shop / Inventory / Build Bar / Đường & Nền Era (`941` tests) |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P7.8b-FIX2`):**
-  1. [`docs/reports/report_p8_2c_art3.md`](../reports/report_p8_2c_art3.md) (`P8.2c / ART-3`, `941` tests)
-  2. [`docs/reports/report_design_shop_p77.md`](../reports/report_design_shop_p77.md) (`P7.7 / DESIGN-SHOP`, `941` tests)
-  3. [`docs/reports/report_pacing_p610.md`](../reports/report_pacing_p610.md) (`P6.10 / PACE-2a`, `941` tests)
-  4. [`docs/reports/report_p611_p78a_p81b_focus_preset.md`](../reports/report_p611_p78a_p81b_focus_preset.md) (`P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1`, `955` tests)
-  5. [`docs/reports/report_p7_8b_build_bar.md`](../reports/report_p7_8b_build_bar.md) (`P7.8b / BUILD-BAR`, `961` tests)
-  6. [`docs/reports/report_p7_8b_fix.md`](../reports/report_p7_8b_fix.md) (`P7.8b-FIX`, `966` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P7.9b / PATH-CORNER`):**
+  1. [`docs/reports/report_pacing_p610.md`](../reports/report_pacing_p610.md) (`P6.10 / PACE-2a`, `941` tests)
+  2. [`docs/reports/report_p611_p78a_p81b_focus_preset.md`](../reports/report_p611_p78a_p81b_focus_preset.md) (`P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1`, `955` tests)
+  3. [`docs/reports/report_p7_8b_build_bar.md`](../reports/report_p7_8b_build_bar.md) (`P7.8b / BUILD-BAR`, `961` tests)
+  4. [`docs/reports/report_p7_8b_fix.md`](../reports/report_p7_8b_fix.md) (`P7.8b-FIX`, `966` tests)
+  5. [`docs/reports/report_p7_8b_fix2.md`](../reports/report_p7_8b_fix2.md) (`P7.8b-FIX2`, `969` tests)
+  6. [`docs/reports/report_p7_9_path1.md`](../reports/report_p7_9_path1.md) (`P7.9 / PATH-1`, `984` tests)

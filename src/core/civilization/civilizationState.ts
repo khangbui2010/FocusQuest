@@ -120,7 +120,7 @@ export interface CivilizationStateValidationResult {
 }
 
 /**
- * Creates the initial, default CivilizationState (schema v6) for a new player or migrated storage.
+ * Creates the initial, default CivilizationState (schema v7) for a new player or migrated storage.
  */
 export function createInitialCivilizationState(): CivilizationState {
   const initialMap = new GridMap();

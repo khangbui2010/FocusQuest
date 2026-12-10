@@ -84,7 +84,7 @@ async function setupEnv(opts?: {
   return { adapter, storage, civCoordinator, handler };
 }
 
-test('P7.8a PURCHASE_BUILDINGS: locks Smith discount, enforces placed+inventory cap, supports idempotency + 20-cap ring buffer, and blocks PATH_ITEM_ID', async () => {
+test('P7.8a/P7.9 PURCHASE_BUILDINGS: locks Smith discount, enforces placed+inventory cap, supports idempotency + 20-cap ring buffer, and unlocks PATH_ITEM_ID from Bronze Age', async () => {
   const baseCiv = createInitialCivilizationState();
   const gm = GridMap.fromSnapshot(baseCiv.grid);
   assert.equal(gm.placeBuilding('dw_bronze', { x: 4, y: 0 }, { width: 3, height: 3 }).success, true);
@@ -134,18 +134,22 @@ test('P7.8a PURCHASE_BUILDINGS: locks Smith discount, enforces placed+inventory 
     },
   });
 
-  // Reject PATH_ITEM_ID in P7.8a shop
-  const pathReject = await handler.handleMessage({
+  // Allow PATH_ITEM_ID in P7.9 Bronze Age Shop (2C each)
+  const pathBuy = await handler.handleMessage({
     action: 'PURCHASE_BUILDINGS',
     payload: {
       definitionId: PATH_ITEM_ID,
-      quantity: 1,
+      quantity: 2,
       expectedEra: 'BRONZE_AGE',
       clientTxId: 'tx-path-1',
     },
   });
-  assert.equal(pathReject.success, false);
-  assert.equal(pathReject.errorCode, 'CIV_INVALID_PURCHASE_PAYLOAD');
+  assert.equal(pathBuy.success, true, pathBuy.error);
+  const pathBuyData = pathBuy.data as PurchaseBuildingsResponseData;
+  assert.equal(pathBuyData.purchasedCount, 2);
+  assert.equal(pathBuyData.totalCoinsSpent, 4);
+  assert.deepStrictEqual(pathBuyData.item.unitEras, ['BRONZE_AGE', 'BRONZE_AGE']);
+  // Note remaining coins is 1996 after buying 2 Bronze paths!
 
   // Era mismatch check
   const eraMismatch = await handler.handleMessage({
@@ -175,7 +179,7 @@ test('P7.8a PURCHASE_BUILDINGS: locks Smith discount, enforces placed+inventory 
   assert.equal(buyData.purchasedCount, 2);
   assert.equal(buyData.item.paidUnitCoins.length, 2);
   // Bronze Campfire placed in Bronze starts at Lv.6 or Lv.1 (getEraMatchedPlaceJobSpec); unitCoins captured exact discounted price
-  const expectedCoinsLeft = 2000 - buyData.totalCoinsSpent;
+  const expectedCoinsLeft = 1996 - buyData.totalCoinsSpent;
   assert.equal(buyData.economy.focusCoins, expectedCoinsLeft);
 
   // Attempting to buy 1 more Campfire hits limit (1 placed + 2 inventory = 3 = max limit for line_hearth)

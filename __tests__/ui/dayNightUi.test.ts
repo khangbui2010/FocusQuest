@@ -30,7 +30,7 @@ import {
   MockNotificationsAdapter,
 } from '../mocks/chromeMock.ts';
 
-test('P8.1b Legacy Settings & Schema: legacy skyMode is ignored cleanly without bumping schemaVersion (11)', async () => {
+test('P8.1b Legacy Settings & Schema: legacy skyMode is ignored cleanly without bumping schemaVersion (12)', async () => {
   const adapter = new MemoryStorageAdapter();
   await adapter.set(STORAGE_KEYS.SETTINGS, {
     soundEnabled: false,
@@ -52,7 +52,7 @@ test('P8.1b Legacy Settings & Schema: legacy skyMode is ignored cleanly without 
     storage
   );
 
-  assert.equal(CURRENT_SCHEMA_VERSION, 11);
+  assert.equal(CURRENT_SCHEMA_VERSION, 12);
 
   const initialRes = await handler.handleMessage({ action: 'GET_SESSION_STATE' });
   assert.equal(initialRes.success, true);

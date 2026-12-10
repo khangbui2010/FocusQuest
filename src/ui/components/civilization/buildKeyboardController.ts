@@ -9,6 +9,8 @@ export type BuildKeyAction =
   | 'DESELECT_BUILD_ITEM'
   | 'CLOSE_BUILD_BAR'
   | 'DELETE_SELECTED_OR_LAST_GHOST'
+  | 'DELETE_LAST_DRAFT_PATH'
+  | 'UNDO_LAST_PATH_STROKE'
   | 'CONFIRM_BUILD_DRAFT';
 
 export interface BuildKeyboardContext {
@@ -22,6 +24,9 @@ export interface BuildKeyboardContext {
   readonly selectedItemKey: string | null;
   readonly selectedGhostId: string | null;
   readonly draftGhostCount: number;
+  readonly draftPathCount?: number;
+  readonly isPathEraserActive?: boolean;
+  readonly isCtrlOrMeta?: boolean;
   readonly isSubmitting: boolean;
   readonly hasValidationBlocker: boolean;
   readonly isTypingTarget: boolean;
@@ -51,7 +56,9 @@ export function resolveBuildKeyAction(
     if (ctx.canCancelExpansion) return 'CANCEL_EXPANSION';
     if (ctx.isCatalogOpen) return 'CLOSE_CATALOG';
     if (ctx.isBuildBarOpen) {
-      return ctx.selectedItemKey !== null ? 'DESELECT_BUILD_ITEM' : 'CLOSE_BUILD_BAR';
+      return ctx.selectedItemKey !== null || ctx.isPathEraserActive
+        ? 'DESELECT_BUILD_ITEM'
+        : 'CLOSE_BUILD_BAR';
     }
     return 'NONE';
   }
@@ -68,16 +75,32 @@ export function resolveBuildKeyAction(
     return 'NONE';
   }
 
+  const draftPathCount = ctx.draftPathCount ?? 0;
+
+  if (ctx.isCtrlOrMeta && (key === 'z' || key === 'Z')) {
+    if (!ctx.isSubmitting && draftPathCount > 0) {
+      return 'UNDO_LAST_PATH_STROKE';
+    }
+    return 'NONE';
+  }
+
   if (key === 'Delete' || key === 'Backspace') {
     if (ctx.isSubmitting) return 'NONE';
     if (ctx.selectedGhostId !== null || ctx.draftGhostCount > 0) {
       return 'DELETE_SELECTED_OR_LAST_GHOST';
     }
+    if (draftPathCount > 0) {
+      return 'DELETE_LAST_DRAFT_PATH';
+    }
     return 'NONE';
   }
 
   if (key === 'Enter') {
-    if (!ctx.isSubmitting && ctx.draftGhostCount > 0 && !ctx.hasValidationBlocker) {
+    if (
+      !ctx.isSubmitting &&
+      ctx.draftGhostCount + draftPathCount > 0 &&
+      !ctx.hasValidationBlocker
+    ) {
       return 'CONFIRM_BUILD_DRAFT';
     }
     return 'NONE';

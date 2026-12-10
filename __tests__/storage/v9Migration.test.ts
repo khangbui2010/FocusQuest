@@ -15,8 +15,8 @@ import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('ERA-4b Migration v8 -> v9: assigns staggered grace, preserves villagers & Pop=0 saves, backfills recruitedHistory and awards counters', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 11);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 6);
+  assert.equal(CURRENT_SCHEMA_VERSION, 12);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 7);
 
   // Case 1: BRONZE_AGE v8 save with Founder + 3 Stone villagers (all 3 roles!) + 2 Bronze villagers, NO lifecycle fields yet
   const adapter = new MemoryStorageAdapter();

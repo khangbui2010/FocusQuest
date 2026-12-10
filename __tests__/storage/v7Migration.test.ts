@@ -65,7 +65,7 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   const firstRun = await runner.runMigrations(7);
   assert.equal(firstRun.previousVersion, 6);
   assert.equal(firstRun.currentVersion, 7);
-  assert.equal(CURRENT_SCHEMA_VERSION, 11);
+  assert.equal(CURRENT_SCHEMA_VERSION, 12);
 
   const awards = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
   assert.ok(awards);
@@ -96,9 +96,9 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   assert.equal(secondRun.currentVersion, 7);
   assert.deepStrictEqual(await adapter.get(STORAGE_KEYS.AWARDS), awards);
 
-  // Running full chain through latest (v11) converts buildings to unified lines and unlocks master_builder with seen:true
+  // Running full chain through latest (v12) converts buildings to unified lines and unlocks master_builder with seen:true
   const latestRun = await runner.runMigrations();
-  assert.equal(latestRun.currentVersion, 11);
+  assert.equal(latestRun.currentVersion, 12);
   const awardsV8 = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
   assert.ok(awardsV8?.unlocked.master_builder?.[1]?.seen === true);
 });

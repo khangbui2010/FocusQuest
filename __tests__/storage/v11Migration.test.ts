@@ -21,8 +21,8 @@ import {
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('v11 Migration: upgrades v10 Bronze save to schema v11 / civ v6, defaults inventory/paths/txIds, and clears fq_build_draft', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 11);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 6);
+  assert.equal(CURRENT_SCHEMA_VERSION, 12);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 7);
 
   const adapter = new MemoryStorageAdapter();
   const gm = new GridMap();
@@ -79,7 +79,7 @@ test('v11 Migration: upgrades v10 Bronze save to schema v11 / civ v6, defaults i
   });
 
   const runner = new MigrationRunner(adapter);
-  const res = await runner.runMigrations();
+  const res = await runner.runMigrations(11);
   assert.equal(res.previousVersion, 10);
   assert.equal(res.currentVersion, 11);
   assert.equal(await adapter.get(STORAGE_KEYS.BUILD_DRAFT), undefined);
@@ -98,7 +98,7 @@ test('v11 Migration: upgrades v10 Bronze save to schema v11 / civ v6, defaults i
 
   // Strict idempotency on second run
   const before = JSON.stringify(civ);
-  const res2 = await runner.runMigrations();
+  const res2 = await runner.runMigrations(11);
   assert.equal(res2.previousVersion, 11);
   assert.equal(res2.currentVersion, 11);
   assert.equal(JSON.stringify(await adapter.get(STORAGE_KEYS.CIVILIZATION)), before);

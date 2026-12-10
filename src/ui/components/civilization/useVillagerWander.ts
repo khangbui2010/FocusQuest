@@ -12,10 +12,13 @@ import {
   syncWanderStates,
 } from '../../../core/civilization/villagerWander.ts';
 
+import { PathTileRecord } from '../../../core/civilization/buildingTypes.ts';
+
 export interface UseVillagerWanderOptions {
   readonly villagers: readonly AnyVillager[];
   readonly buildings: readonly BuildingInstance[];
   readonly gridMap: GridMap;
+  readonly paths?: readonly PathTileRecord[];
   readonly isPaused: boolean;
   readonly reducedMotion: boolean;
   readonly suppressedVillagerIds?: ReadonlySet<string>;
@@ -31,11 +34,12 @@ export function useVillagerWander({
   villagers,
   buildings,
   gridMap,
+  paths,
   isPaused,
   reducedMotion,
   suppressedVillagerIds,
 }: UseVillagerWanderOptions): readonly VillagerWanderState[] {
-  const world = useMemo(() => buildWanderWorld(gridMap, buildings), [gridMap, buildings]);
+  const world = useMemo(() => buildWanderWorld(gridMap, buildings, paths), [gridMap, buildings, paths]);
 
   const activeVillagers = useMemo(() => {
     if (reducedMotion || !suppressedVillagerIds || suppressedVillagerIds.size === 0) {

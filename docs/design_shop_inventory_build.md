@@ -2,8 +2,8 @@
 
 - **Mã mốc thiết kế:** **`P7.7 (DESIGN-SHOP)`**
 - **Ngày lập:** `2026-12-08`
-- **Trạng thái:** Đã duyệt và triển khai xong **`P7.8a (SHOP-1)`** + **`P7.8b (BUILD-BAR)`** (`961 / 961` tests PASS, schema `v11` / civ `v6`, `ERA_ADVANCE_ENABLED = false`); còn **`P7.9` (Đường 4-bit)** & **`P8.4` (Nền theo Era)**.
-- **Nền tảng tham chiếu hiện hành:** `941 / 941` tests PASS (`161` tệp), `npm run lint` = `0` lỗi, `CURRENT_SCHEMA_VERSION = 10`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 5`, `ERA_ADVANCE_ENABLED = false`, Era 1–5 (`STONE_AGE` → `MEDIEVAL`) `implemented: true`.
+- **Trạng thái:** Đã duyệt và triển khai xong **`P7.8a (SHOP-1)`** + **`P7.8b / FIX / FIX2 (BUILD-BAR)`** + **`P7.9 (PATH-1)`** (`984 / 984` tests PASS, schema **`v12`** / civ **`v7`**, `ERA_ADVANCE_ENABLED = false`); còn **`P8.4` (Nền theo Era)**.
+- **Nền tảng tham chiếu hiện hành:** `984 / 984` tests PASS (`171` tệp), `npm run lint` = `0` lỗi, `CURRENT_SCHEMA_VERSION = 12`, `CURRENT_CIVILIZATION_SCHEMA_VERSION = 7`, `ERA_ADVANCE_ENABLED = false`, Era 1–5 (`STONE_AGE` → `MEDIEVAL`) `implemented: true`.
 - **Phạm vi ngoài luồng (OUT OF SCOPE cho P7.7–P7.9):** **Di dời (Move/Relocate) công trình đã đặt xuống bản đồ** KHÔNG thuộc mốc này; chỉ xử lý đặt mới từ Kho, xóa/dọn draft ghost trước khi xác nhận, và phá công trình hiện hữu như cũ (sẽ tách thành milestone riêng về sau nếu cần).
 
 ---
@@ -46,10 +46,11 @@ export interface InventoryItemStack {
   readonly purchasedEra: CivilizationEra;
   readonly startLevel: number;
   /**
-   * Mảng đơn giá thực tế đã trả cho từng căn trong stack (length === quantity).
-   * Đảm bảo hoàn 100% chính xác khi Era Advance và ghi nhận đúng totalCoinsSpent khi đặt.
+   * Mảng đơn giá thực tế đã trả cho từng căn/ô trong stack (length === quantity).
+   * Với `'path'`, kết hợp `unitEras[]` FIFO để bảo toàn Era của từng ô Đường qua chuyển Era / hoàn trả Kho.
    */
   readonly paidUnitCoins: readonly number[];
+  readonly unitEras?: readonly CivilizationEra[];
   readonly lastPurchasedAt: number;
 }
 
@@ -57,7 +58,11 @@ export interface PathTileRecord {
   /** Tọa độ ô nguyên trên lưới 4x4 mở khóa (không lưu ô ngoài map hay trùng lặp) */
   readonly x: number;
   readonly y: number;
-  /** Thời điểm đặt (tùy chọn audit, không ảnh hưởng auto-tiling hay reskin) */
+  /** Era khi mua ô Đường — giữ nguyên phong cách sau khi đặt dù người chơi lên Era mới (P7.9 / v12) */
+  readonly era: CivilizationEra;
+  /** Đơn giá đã trả để hoàn trả nguyên vẹn vào Kho khi tẩy hoặc bị nhà đè (0 Coin refund ra ví) */
+  readonly paidCoins?: number;
+  /** Thời điểm đặt (audit, không ảnh hưởng auto-tiling) */
   readonly placedAt?: number;
 }
 ```
@@ -374,8 +379,8 @@ Trong `EraAdvanceModal.tsx` bước xác nhận 2 (`isConfirmStep`):
 ### 5.1. Thuộc tính Cốt lõi
 - **Mở khóa:** Từ **Era 2 (`BRONZE_AGE`)** (`STONE_AGE` chưa có đường lát, giữ đúng thẩm mỹ tiền sử cỏ/đất nện tự nhiên).
 - **Kinh tế & Chỉ số:** `0` CoinBonus, `0` giảm giá, `0` XP, `0` slot thợ, `0` slot xây dựng (`ACTIVE_JOB_SLOTS`), `0` giới hạn đặt tối đa riêng (giới hạn tự nhiên = tổng số ô đất trống đã mở khóa).
-- **Thi công:** `1×1`, **đặt tức thì (`0s`, `0` thợ, không tạo `ConstructionJob`)**.
-- **Auto-reskin theo Era:** Mọi ô `PathTileRecord` tự động đổi bộ sprite tương ứng mỗi khi chuyển Era **miễn phí (`0C`)** vì Đường chỉ lưu `(x, y)` và tham chiếu `civilization.era` lúc render.
+- **Thi công:** `1×1`, **đặt tức thì (`0s`, `0` thợ, không tạo `ConstructionJob`)**. Mua vào Kho (`PATH_ITEM_ID = 'path'`) trước rồi rải kéo qua `fq_build_draft.draftPaths` và chốt cùng công trình bằng **`CONFIRM_PLACEMENTS`**.
+- **Lưu phong cách theo Era khi đặt (`P7.9` đã chốt):** Khác với phác thảo P7.7 tự reskin toàn bộ, quyết định chốt ở `P7.9` (`schema v12 / civ v7`) giữ **nguyên `era` của từng ô `PathTileRecord` đã đặt** sau khi chuyển Era (tôn vinh dấu ấn từng thời kỳ trên bản đồ), trong khi **đường chưa đặt trong Kho được hoàn 100% Coins khi `ADVANCE_ERA`**, và tẩy/ghi đè đường đã đặt (`REMOVE_PATHS` hoặc nhà đè) trả tile về lại Kho với **0 Coin hoàn ra ví**.
 
 ### 5.2. Chủ đề Mỹ thuật Đường qua Era 2–6 (và Hướng Era 7–11)
 Toàn bộ sprite Đường tuân thủ bảng màu **26 màu `TINY_TOWN_ALLOWED_HEXES`** (`spriteData.ts:10`) ở kích thước gốc `16×16 px` / ô (lưu ý: `tilemap_packed.png` hiện tại của Tiny Town chưa có đầy đủ 16 biến thể đường nối ngã tư cho mọi chất liệu, nên cần vẽ bộ tile Đường riêng sạch sẽ hoặc ghép 1 sheet chuẩn cho mỗi Era):
@@ -390,31 +395,33 @@ Toàn bộ sprite Đường tuân thủ bảng màu **26 màu `TINY_TOWN_ALLOWED
 | **Era 6: Renaissance** | **Đại lộ gạch xương cá / cẩm thạch** (*Renaissance Brick Promenade*) | `r` (`#c34b35`), `a` (`#f28462`), viền `w` (`#c0cbdc`), `W` (`#ffffff`) | Gạch nung đỏ đất nung xếp họa tiết + dải cẩm thạch trắng sáng |
 | **Era 7–11** *(Định hướng)* | Industrial (Đá bazan/ray sắt nhỏ), Early Modern (Nhựa đường vạch trắng), Modern (Vỉa hè bê tông + nhựa mịn), Futuristic (Sàn hợp kim led mảnh), Interplanetary (Lối đi hợp kim trắng viền cam/cyan) | Mở rộng `PATH_TILE_SHEET_REGISTRY` theo nguyên tắc **2 Era / 1 skin** từ Era 7–11 giống công trình | Giữ nguyên hệ bitmask `0..15`, chỉ thay bảng tile nguồn |
 
-### 5.3. Hệ thống Auto-Tiling `4-bit Cardinal Bitmask (16 Biến thể)`
-Dùng mặt nạ 4 hướng kề trực giao (North/East/South/West) để tự động nối mượt mọi ngã rẽ, góc cua, chữ T, ngã tư và đầu cụt:
+### 5.3. Hệ thống Auto-Tiling `4-bit Cardinal Bitmask (16 Tile Nền) + 4 Mảnh Góc (Corner Notch Overlay · P7.9b)`
+Dùng mặt nạ 4 hướng kề trực giao (North/East/South/West) cho 16 tile nền khít góc + 4 mảnh góc phụ (`NE = 1, SE = 2, SW = 4, NW = 8`) để dải đường `2×N` / `3×3` liền khối không lỗ cỏ, đồng thời giữ bo góc trong cho góc cua chữ L, ngã ba T, ngã tư và vòng rỗng:
 
 ```ts
 // Quy ước bitmask: Bắc = 1, Đông = 2, Nam = 4, Tây = 8
-export function computePathBitmask(x: number, y: number, hasPathAt: (px: number, py: number) => boolean): number {
-  let mask = 0;
-  if (hasPathAt(x, y - 1)) mask |= 1; // North
-  if (hasPathAt(x + 1, y)) mask |= 2; // East
-  if (hasPathAt(x, y + 1)) mask |= 4; // South
-  if (hasPathAt(x - 1, y)) mask |= 8; // West
-  return mask; // 0..15
-}
+export function computePathBitmask(coord, occupiedPathKeys): PathBitmask { ... }
+
+// P7.9b: Mảnh góc vẽ đè lên nền khít IFF 2 hướng kề cùng là Đường VÀ ô chéo KHÔNG phải Đường
+// NE=1 (N && E && !NE), SE=2 (E && S && !SE), SW=4 (S && W && !SW), NW=8 (W && N && !NW)
+export function computePathCornerMask(coord, occupiedPathKeys, bitmask?): PathCornerMask { ... }
 ```
 
 | Bitmask | Kết nối | Hình dạng ô | Bitmask | Kết nối | Hình dạng ô |
 |---:|---|---|---:|---|---|
 | `0` | Không | Ô đá/đất tròn đơn lẻ | `8` | W | Đầu cụt mở sang Tây |
-| `1` | N | Đầu cụt mở lên Bắc | `9` | N + W | Góc cua Bắc–Tây |
+| `1` | N | Đầu cụt mở lên Bắc | `9` | N + W | Góc cua Bắc–Tây (góc nền khít + notch NW nếu thiếu ô chéo) |
 | `2` | E | Đầu cụt mở sang Đông | `10` | E + W | **Đường thẳng Ngang** |
-| `3` | N + E | Góc cua Bắc–Đông | `11` | N + E + W | **Ngã ba chữ T** (hướng Bắc) |
-| `4` | S | Đầu cụt mở xuống Nam | `12` | S + W | Góc cua Nam–Tây |
+| `3` | N + E | Góc cua Bắc–Đông (góc nền khít + notch NE nếu thiếu ô chéo) | `11` | N + E + W | **Ngã ba chữ T** (hướng Bắc) |
+| `4` | S | Đầu cụt mở xuống Nam | `12` | S + W | Góc cua Nam–Tây (góc nền khít + notch SW nếu thiếu ô chéo) |
 | `5` | N + S | **Đường thẳng Dọc** | `13` | N + S + W | **Ngã ba chữ T** (hướng Tây) |
-| `6` | E + S | Góc cua Nam–Đông | `14` | E + S + W | **Ngã ba chữ T** (hướng Nam) |
-| `7` | N + E + S | **Ngã ba chữ T** (hướng Đông) | `15` | N + E + S + W | **Ngã tư (Crossroad)** |
+| `6` | E + S | Góc cua Đông–Nam (góc nền khít + notch SE nếu thiếu ô chéo) | `14` | E + S + W | **Ngã ba chữ T** (hướng Nam) |
+| `7` | N + E + S | **Ngã ba chữ T** (hướng Đông) | `15` | N + E + S + W | **Ngã tư / Ruột khối đặc** (`256px` mặt đường, 0 viền trong) |
+
+- **Bố cục Sheet PNG `64×80 px` (`PATH_ERA_SPRITESHEET_HOOKS`, cập nhật cho `P8.4`):**
+  - Hàng `0..3` (`y = 0..63`): `16` tile nền `16×16` nối kề khít góc (mọi cặp hướng kề nối cùng lúc điền vuông góc phần tư góc chung, không vẽ viền nối).
+  - Hàng `4` (`y = 64..79`): `4` mảnh góc đè (`cột 0 = NE`, `1 = SE`, `2 = SW`, `3 = NW`), gồm phần cắt cỏ `6` pixel khớp biên hàng xóm + viền bo `borderChar` + vát `trimChar`. Hỗ trợ fallback an toàn cho sheet cũ `64×64`.
+  - `cornerMask` tính động hoàn toàn (giống `bitmask`), **không lưu xuống storage** (`schema v12 / civ v7` giữ nguyên).
 
 *Lưu ý về giao tiếp với Công trình:* Tương tự các game pixel city-builder (Townscaper / Tiny Town), có thể cân nhắc thêm rule tùy chọn ở UI (chỉ visual, không đổi data): nếu ngay phía trên `(x, y - 1)` là mặt tiền cửa một công trình đang tồn tại, không cần nối bit, vì 16 mẫu đường đã ôm sát viền rất đẹp và **0 tạo ngoại lệ phức tạp**.
 
@@ -533,7 +540,7 @@ Hướng B nâng cấp nền theo Era mà **giữ nguyên 100% logic chunk `4×4
 |---|---|---|---|---|
 | **`P7.8a` (`✅🧪`)** | **Cửa hàng (Shop) + Kho (`inventory[]`) + `PURCHASE_BUILDINGS` / `CONFIRM_PLACEMENTS` + Hoàn 100% Era Advance + Schema `v11` / civ `v6`** | Đã hoàn tất trước `P7.8b` | `storageKeys.ts`, `migrationRunner.ts` (`v11`), `v11_*.ts`, `civilizationState.ts`, `inventoryAndShop.ts`, `civilizationCoordinator.ts`, `messageHandler.ts`, `eraRules.ts`, `errors.ts`, `BuildingCatalogPanel.tsx`, `EraAdvanceModal.tsx` | Đã kiểm chứng migration `v7..v10→v11`, idempotency `clientTxId`, và `100%` refund khi `ADVANCE_ERA`. |
 | **`P7.8b` + `FIX / FIX2` (`✅🧪`)** | **Chế độ Xây dựng ngang (`HorizontalBuildBar`) + Nút `Xây dựng (N)` + Ghost `fq_build_draft` + Smart Pan Lock + Cổng dân từng công trình & cộng dồn (`FIX2`)** | Đã hoàn tất | `buildDraft.ts`, `HorizontalBuildBar.tsx`, `MapGridView.tsx`, `mapPointerController.ts`, `buildKeyboardController.ts`, `CivilizationScreen.tsx`, `BuildingCatalogPanel.tsx`, `civilizationCoordinator.ts`, `extensionClient.ts`, `src/i18n/` | Đã kiểm chứng draft persistence/reconciliation, khóa pan thông minh, cổng dân trừ dần khi đặt ghost & hoàn trả khi xóa ghost (`0` thợ cho `line_hearth`/`line_dwelling`), cặp trùng `GHOST_OVERLAP`, không chồng lấn `400×600`, và atomic `CONFIRM_PLACEMENTS`. |
-| **`P7.9`** | **Đường (`Path`) + Auto-Tiling 4-bit + Drag-to-Paint + Tẩy + Pan Lock + Reskin Era** | Không cần chia nhỏ (tự gọn khi `P7.8` đã tách `HorizontalBuildBar` & `Pointer` lock) | `civilizationState.ts`, `pathRules.ts` (mới), `civilizationCoordinator.ts`, `messageHandler.ts`, `MapGridView.tsx` (chuyển mouse→pointer + Manhattan interp + Pan Lock), `terrainBitmapRenderer.ts`, `pathSpriteData.ts` (mới), `VillagerWalker` | Rủi ro: cảm giác vẽ bằng chuột trên `400×600` bị lọt ô khi kéo nhanh hoặc giật bitmap khi vẽ từng ô → giải quyết bằng Manhattan interpolation + stroke preview trước khi commit `PLACE_PATHS`. |
+| **`P7.9` (`✅🧪`)** | **Đường (`Path`) + Kho FIFO + Auto-Tiling 4-bit + Drag-to-Paint + Tẩy + Pan Lock + Giữ Era đặt (`v12 / civ v7`)** | Hoàn tất | `buildingTypes.ts`, `pathPricing.ts`, `pathRules.ts`, `inventoryAndShop.ts`, `buildDraft.ts`, `v12_pathEraRetentionSchema.ts`, `civilizationCoordinator.ts`, `messageHandler.ts`, `extensionClient.ts`, `PathBitmapCanvas.tsx`, `pathBitmapRenderer.ts`, `pathSprites.ts`, `HorizontalBuildBar.tsx`, `BuildingCatalogPanel.tsx`, `MapGridView.tsx`, `CivilizationScreen.tsx` | Đã kiểm chứng Stone lock, 200-batch purchase, 16 bitmask, Manhattan supercover + Shift snap, pan lock, Undo `Ctrl+Z`, building overwrite + `REMOVE_PATHS` trả Kho `0C` refund, Era Advance hoàn 100% Kho / giữ Era đã đặt, `< 20ms` cho 250/500 ô. |
 | **`P8.4`** | **Nền theo Era (`Hướng B`)** *(chạy sau `P7.8`/`P7.9` hoặc song song với `P8.3` đặt vẽ art)* | Không cần chia nhỏ | `terrainDecor.ts`, `terrainBitmapRenderer.ts`, `TerrainBitmapCanvas.tsx`, `eraGroundRegistry.ts` (mới), `MapGridView.tsx` | Rủi ro: lệch độ tương phản với `0.44` rừng khóa hoặc làm mờ nét sprite nhà ban đêm `P8.1` → kiểm soát chặt trong `26` màu `TINY_TOWN_PALETTE`. |
 
 **Thứ tự so với `P7.6` (Era 6 Renaissance):**

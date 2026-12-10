@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { UNIFIED_BUILDING_LINES } from '../../../core/civilization/buildingCatalog.ts';
 import { REUSED_TINY_TOWN_TILES, STONE_AGE_SPRITE_DATA } from './spriteData.ts';
@@ -28,6 +28,20 @@ import {
   getTerrainTile,
   getVillagerVisualSpec,
 } from './spriteRegistry.ts';
+import {
+  PATH_BITMASK_VARIANTS,
+  PATH_CORNER_VARIANTS,
+  computePathAutoTileMasks,
+} from '../../../core/civilization/pathRules.ts';
+import {
+  PATH_ERA_THEMES,
+  PATH_VISUAL_ERAS,
+  PathVisualEra,
+  getAllPathCornerSpritesForEra,
+  getAllPathSpritesForEra,
+  getPathCornerSpriteSpec,
+  getPathSpriteSpec,
+} from './pathSprites.ts';
 import type { ToolKind } from './constructionTools.ts';
 import {
   TERRAIN_DECOR_SEED,
@@ -1422,7 +1436,224 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
               })}
             </div>
           </div>
+
+          {/* 8. P7.9 + P7.9b Road / Path Auto-Tiling (16 Flush Base Tiles + 4 Corner Notches, 64×80) */}
+          <PathGallerySection />
         </section>
+      </div>
+    </div>
+  );
+};
+
+interface PathDemoPattern {
+  readonly id: string;
+  readonly label: string;
+  readonly cols: number;
+  readonly rows: number;
+  readonly coords: readonly { x: number; y: number }[];
+}
+
+const PATH_GALLERY_DEMO_PATTERNS: readonly PathDemoPattern[] = [
+  {
+    id: 'strip_2x5',
+    label: '2×5 Parallel Strip (0 holes)',
+    cols: 5,
+    rows: 2,
+    coords: [
+      { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
+      { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 },
+    ],
+  },
+  {
+    id: 'solid_3x3',
+    label: '3×3 Solid Block (0 holes)',
+    cols: 3,
+    rows: 3,
+    coords: [
+      { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
+      { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 },
+      { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 },
+    ],
+  },
+  {
+    id: 'hollow_3x3',
+    label: '3×3 Hollow Ring (4 inner curbs)',
+    cols: 3,
+    rows: 3,
+    coords: [
+      { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
+      { x: 0, y: 1 },                 { x: 2, y: 1 },
+      { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 },
+    ],
+  },
+  {
+    id: 'l_t_cross',
+    label: 'L-Turn + T-Junction',
+    cols: 5,
+    rows: 3,
+    coords: [
+      { x: 0, y: 0 },
+      { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 },
+                                      { x: 2, y: 2 },
+    ],
+  },
+];
+
+const PathGallerySection: React.FC = () => {
+  const [demoEra, setDemoEra] = useState<PathVisualEra>('BRONZE_AGE');
+
+  return (
+    <div data-testid="gallery-paths-section" className="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+            8. Road / Path Auto-Tiling (16 Flush Base + 4 Corner Notches · Eras 2–6)
+          </h3>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+            Cardinal N=1, E=2, S=4, W=8 flush base (64×64 rows 0–3) + Diagonal corner notches NE=1, SE=2, SW=4, NW=8 (Row 4, 64×80 sheet).
+          </p>
+        </div>
+        <span className="text-[10px] font-mono text-slate-500">
+          16 base + 4 corners · 64×80 P8.4 PNG ready
+        </span>
+      </div>
+
+      {/* Live Composite Demo */}
+      <div
+        data-testid="gallery-paths-demo"
+        className="rounded-xl border border-emerald-300 dark:border-emerald-800 p-3 space-y-3 bg-emerald-50/50 dark:bg-emerald-950/20"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+            Live Composite Corner-Notch Clusters ({demoEra})
+          </span>
+          <div className="flex flex-wrap gap-1">
+            {PATH_VISUAL_ERAS.map((eraOpt) => (
+              <button
+                key={eraOpt}
+                type="button"
+                onClick={() => setDemoEra(eraOpt)}
+                className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                  demoEra === eraOpt
+                    ? 'bg-emerald-600 text-white border-emerald-700'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                }`}
+              >
+                {eraOpt.replace('_AGE', '')}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {PATH_GALLERY_DEMO_PATTERNS.map((pattern) => {
+            const masks = computePathAutoTileMasks(pattern.coords);
+            const cellSet = new Set(pattern.coords.map((c) => `${c.x},${c.y}`));
+            return (
+              <div
+                key={pattern.id}
+                data-testid={`gallery-paths-demo-${pattern.id}`}
+                className="flex flex-col items-center gap-1.5 p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+              >
+                <div
+                  className="bg-[#84c669] p-1 rounded border border-slate-300 dark:border-slate-700 grid gap-0"
+                  style={{ gridTemplateColumns: `repeat(${pattern.cols}, 24px)` }}
+                >
+                  {Array.from({ length: pattern.cols * pattern.rows }, (_, idx) => {
+                    const gx = idx % pattern.cols;
+                    const gy = Math.floor(idx / pattern.cols);
+                    const key = `${gx},${gy}`;
+                    if (!cellSet.has(key)) {
+                      return <div key={key} className="w-6 h-6" />;
+                    }
+                    const maskPair = masks.get(key)!;
+                    const baseSpec = getPathSpriteSpec(demoEra, maskPair.bitmask);
+                    return (
+                      <div key={key} className="relative w-6 h-6">
+                        <PixelSprite sprite={baseSpec.sprite} width={24} height={24} />
+                        {PATH_CORNER_VARIANTS.map((cv) => {
+                          if ((maskPair.cornerMask & cv.bit) === 0) return null;
+                          const cSpec = getPathCornerSpriteSpec(demoEra, cv.bit);
+                          return (
+                            <div key={cv.shortLabel} className="absolute inset-0 pointer-events-none">
+                              <PixelSprite sprite={cSpec.sprite} width={24} height={24} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+                <span className="text-[10px] font-mono text-slate-600 dark:text-slate-300 text-center">
+                  {pattern.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {PATH_VISUAL_ERAS.map((visualEra) => {
+          const theme = PATH_ERA_THEMES[visualEra];
+          const specs = getAllPathSpritesForEra(visualEra);
+          const cornerSpecs = getAllPathCornerSpritesForEra(visualEra);
+          return (
+            <div
+              key={visualEra}
+              data-testid={`gallery-paths-era-${visualEra}`}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2.5 bg-slate-50/60 dark:bg-slate-900/50"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  {visualEra} · {theme.styleKey}
+                </span>
+                <span className="text-[9px] font-mono text-slate-500">16×16px · 64×80</span>
+              </div>
+
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                {specs.map((spec) => {
+                  const variant = PATH_BITMASK_VARIANTS[spec.bitmask];
+                  return (
+                    <div
+                      key={spec.bitmask}
+                      className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                    >
+                      <div className="w-8 h-8 rounded bg-[#84c669] flex items-center justify-center border border-slate-300 dark:border-slate-700">
+                        <PixelSprite sprite={spec.sprite} width={32} height={32} />
+                      </div>
+                      <span className="text-[8px] font-mono text-slate-600 dark:text-slate-300 text-center leading-tight">
+                        {`${spec.bitmask} · ${variant.slug}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div
+                data-testid={visualEra === 'BRONZE_AGE' ? 'gallery-paths-corners' : undefined}
+                className="pt-2 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-wrap items-center gap-2"
+              >
+                <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 mr-1">
+                  Row 4 Notches:
+                </span>
+                {cornerSpecs.map((cSpec) => (
+                  <div
+                    key={cSpec.shortLabel}
+                    className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                  >
+                    <div className="w-7 h-7 rounded bg-[#84c669] flex items-center justify-center border border-slate-300 dark:border-slate-700">
+                      <PixelSprite sprite={cSpec.sprite} width={28} height={28} />
+                    </div>
+                    <span className="text-[9px] font-mono text-slate-600 dark:text-slate-300">
+                      {cSpec.sprite.id}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

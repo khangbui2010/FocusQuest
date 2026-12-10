@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất: **969/969 (167 tệp)**, schema **v11**, civ **v6**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất: **989/989 (172 tệp)**, schema **v12**, civ **v7**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -72,7 +72,8 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.7 | **Thiết kế Cửa hàng, Kho (Inventory), Chế độ Xây dựng, Đường & Nền theo Era** (`docs/design_shop_inventory_build.md`) | DESIGN-SHOP *(chỉ thiết kế)* | ✅ |
 | P7.8a | **Cửa hàng, Kho (Inventory) & giao dịch nguyên tử** (`PURCHASE_BUILDINGS`, `CONFIRM_PLACEMENTS`, `inventory[]`, hoàn 100% khi Era Advance, migration `v11` / civ `v6`) | SHOP-1 *(từ P7.7)* | ✅🧪 |
 | P7.8b | **Chế độ Xây dựng ngang trên bản đồ** (`HorizontalBuildBar`, nút `Xây dựng (N)`, `fq_build_draft`, ghost đặt thử, khóa Pan thông minh + `P7.8b-FIX`/`FIX2` cổng dân & cặp trùng `GHOST_OVERLAP`, `969/969`) | BUILD-BAR + FIX/FIX2 *(từ P7.7)* | ✅🧪 |
-| P7.9 | **Đường (`Path`)**, Auto-tiling `4-bit`, kéo vẽ `drag-to-paint`, Tẩy & Khóa Pan | Từ P7.7 | ⏳ |
+| P7.9 | **Đường (`Path`)**, Kho FIFO (`2/4/6/8/10C`), Auto-tiling `4-bit`, kéo vẽ Manhattan + `Shift`, Tẩy `0C` trả Kho, giữ `era` đặt (`v12` / `civ v7`, `984/984`) | PATH-1 *(từ P7.7)* | ✅🧪 |
+| P7.9b | **Đường: Mảnh góc (`cornerMask`)**, `16` nền khít + `4` mảnh góc đè (`64×80`), dải `2×N`/`3×3` không lỗ cỏ (`989/989`) | PATH-CORNER *(từ P7.9)* | ✅🧪 |
 
 Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 12, Classical 18, Medieval 25, Renaissance 34 ngày (tổng `357d` qua 10 chặng `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d`; Phí hiện hành: S→B `1.550C+420m`, B→I `4.700C+1.140m`, I→C `10.400C+2.340m`, C→M `18.500C+4.200m`, M→R `30.500C+6.780m`, R→Ind `48.500C+10.200m`).
 
@@ -85,7 +86,7 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 
 | P8.2b | **Tích hợp sprite Batch 1 (`ART-2`)** | Thay `12/12` placeholder Era 1–3 (`Stone 1, Bronze 5, Iron 6`) vào `spriteDataBatch1.ts` (`938/938`); còn `26` placeholder Classical + Medieval | ✅🧪 |
 | P8.2c | **Khung thi công tự động `_c0.._c3` (`ART-3`)** | Bộ sinh thuần xác định `constructionGenerator.ts` cho **12 Batch 1** (gồm `line_hearth` Bronze/Iron) + **26 placeholder** Era 4–5 (`941/941`, `0` khung vẽ tay mới) | ✅🧪 |
 | P8.3 | Sprite Era 4–6 thay `26` placeholder (`Classical 12`, `Medieval 14`) & dân làng riêng nếu cần | Sau P7.3–P7.6 | ⏳ |
-| P8.4 | **Nền bản đồ theo Era (Hướng B)** | Từ P7.7 (`ERA_GROUND_REGISTRY`, Era 1–6 + khung 7–11, hài hòa rừng tối `0.44` & ngày đêm `P8.1/P8.1b`) | ⏳ |
+| P8.4 | **Nền bản đồ theo Era (Hướng B)** | Từ P7.7 (`ERA_GROUND_REGISTRY`, Era 1–6 + khung 7–11, hài hòa rừng tối `0.44` & ngày đêm `P8.1/P8.1b`; **P8.4 vẽ tile đường theo layout `64×80`** — 4 hàng nền `4×4` + hàng 4 cho `4` mảnh góc `NE/SE/SW/NW`) | ⏳ |
 
 ## PHASE 9 — CỔNG BETA ⏳
 | Mã chuẩn | Nội dung |

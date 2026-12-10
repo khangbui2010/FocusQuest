@@ -1,9 +1,23 @@
 import React from 'react';
-import { Check, ShoppingBag, Trash2, X, AlertTriangle, Hammer } from 'lucide-react';
-import { BuildBarInventoryItem } from '../../../core/civilization/buildDraft.ts';
+import {
+  Check,
+  ShoppingBag,
+  Trash2,
+  X,
+  AlertTriangle,
+  Hammer,
+  Eraser,
+  Undo2,
+} from 'lucide-react';
+import {
+  BuildBarInventoryItem,
+  PathDraftSummary,
+} from '../../../core/civilization/buildDraft.ts';
+import { PATH_ITEM_ID } from '../../../core/civilization/buildingTypes.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { getLocalizedBuildingName } from '../../utils/buildingI18n.ts';
 import { PixelSprite, getBuildingSprite } from './spriteRegistry.ts';
+import { getPathSpriteMatrix } from './pathSprites.ts';
 import { renderBuildingIcon } from './BuildingCatalogPanel.tsx';
 
 export interface HorizontalBuildBarProps {
@@ -18,7 +32,13 @@ export interface HorizontalBuildBarProps {
   readonly totalCrew?: number;
   readonly isSubmitting: boolean;
   readonly reconcileDroppedCount?: number;
+  readonly pathSummary?: PathDraftSummary;
+  readonly isPathEraUnlocked?: boolean;
+  readonly placedPathCount?: number;
+  readonly isPathEraserActive?: boolean;
   readonly onSelectItem: (definitionId: string) => void;
+  readonly onTogglePathEraser?: () => void;
+  readonly onUndoPathStroke?: () => void;
   readonly onClearAll: () => void;
   readonly onClose: () => void;
   readonly onConfirm: () => void;
@@ -39,7 +59,13 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
   totalCrew,
   isSubmitting,
   reconcileDroppedCount = 0,
+  pathSummary,
+  isPathEraUnlocked = false,
+  placedPathCount = 0,
+  isPathEraserActive = false,
   onSelectItem,
+  onTogglePathEraser,
+  onUndoPathStroke,
   onClearAll,
   onClose,
   onConfirm,
@@ -52,17 +78,33 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
     return null;
   }
 
+  const pathDraftCount = pathSummary?.draftCount ?? 0;
+  const pathTotalInventory = pathSummary?.totalInventory ?? 0;
+  const pathRemainingCount = pathSummary?.remainingCount ?? 0;
+  const isPathBrushSelected = selectedItemKey === PATH_ITEM_ID;
+  const hasPathTools = Boolean(
+    isPathEraUnlocked && (pathTotalInventory > 0 || pathDraftCount > 0 || placedPathCount > 0)
+  );
+  const canErasePaths = pathDraftCount > 0 || placedPathCount > 0;
+
   const hasValidationBlocker = conflictingCount > 0;
   const canConfirm = draftCount > 0 && !isSubmitting && !hasValidationBlocker;
 
-  const statusText =
-    selectedItemKey !== null
-      ? t('civ.buildBar.statusPlacingHint')
-      : draftCount > 0
-      ? t('civ.buildBar.statusPanUnlocked')
-      : items.length > 0
-      ? t('civ.buildBar.statusPickItem')
-      : t('civ.buildBar.emptyInventory');
+  const statusText = isPathEraserActive
+    ? t('civ.buildBar.statusPathErasingHint')
+    : isPathBrushSelected
+    ? t('civ.buildBar.statusPathPaintingHint')
+    : selectedItemKey !== null
+    ? t('civ.buildBar.statusPlacingHint')
+    : draftCount > 0
+    ? t('civ.buildBar.statusPanUnlocked')
+    : items.length > 0 || hasPathTools
+    ? t('civ.buildBar.statusPickItem')
+    : t('civ.buildBar.emptyInventory');
+
+  const pathBrushSprite = pathSummary
+    ? getPathSpriteMatrix(pathSummary.nextBrushEra, 10)
+    : getPathSpriteMatrix('BRONZE_AGE', 10);
 
   return (
     <div
@@ -100,6 +142,21 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {pathDraftCount > 0 && onUndoPathStroke && (
+            <button
+              type="button"
+              data-testid="build-bar-undo-path-btn"
+              aria-label={t('civ.buildBar.pathUndoAria')}
+              title={t('civ.buildBar.pathUndoAria')}
+              disabled={isSubmitting}
+              onClick={onUndoPathStroke}
+              className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded text-[10px] font-medium text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800/70 disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              <Undo2 className="w-2.5 h-2.5 shrink-0" />
+              <span>{t('civ.buildBar.pathUndoBtn')}</span>
+            </button>
+          )}
+
           {draftCount > 0 && (
             <button
               type="button"
@@ -180,7 +237,75 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
       >
         {extraToolSlot}
 
-        {items.length === 0 ? (
+        {hasPathTools && (
+          <>
+            <button
+              type="button"
+              data-testid={`build-bar-item-${PATH_ITEM_ID}`}
+              aria-pressed={isPathBrushSelected}
+              aria-label={t('civ.buildBar.pathItemAria', { remaining: pathRemainingCount })}
+              disabled={pathRemainingCount <= 0 && !isPathBrushSelected}
+              onClick={() => onSelectItem(PATH_ITEM_ID)}
+              className={`relative min-w-[70px] max-w-[80px] px-1.5 py-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                isPathBrushSelected
+                  ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/70 ring-2 ring-indigo-500/75 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 hover:border-indigo-300 dark:hover:border-indigo-600'
+              }`}
+            >
+              <span
+                data-testid={`build-bar-stock-${PATH_ITEM_ID}`}
+                className={`absolute top-0.5 right-0.5 px-1 rounded text-[9px] font-bold leading-tight tabular-nums ${
+                  pathRemainingCount <= 0
+                    ? 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
+                    : isPathBrushSelected
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-800/80 dark:bg-slate-200 text-white dark:text-slate-900'
+                }`}
+              >
+                {`×${pathRemainingCount}`}
+              </span>
+
+              <div className="w-7 h-7 flex items-center justify-center shrink-0 rounded bg-[#84c669]/35">
+                <PixelSprite
+                  sprite={pathBrushSprite}
+                  width={26}
+                  height={26}
+                  className="block w-[26px] h-[26px] pointer-events-none"
+                />
+              </div>
+
+              <span className="w-full text-[9px] font-medium text-slate-800 dark:text-slate-200 truncate text-center leading-tight">
+                {t('civ.buildBar.pathLabel')}
+              </span>
+            </button>
+
+            {onTogglePathEraser && (
+              <button
+                type="button"
+                data-testid="build-bar-path-eraser-btn"
+                aria-pressed={isPathEraserActive}
+                aria-label={t('civ.buildBar.pathEraserAria')}
+                title={t('civ.buildBar.pathEraserAria')}
+                disabled={!canErasePaths || isSubmitting}
+                onClick={onTogglePathEraser}
+                className={`min-w-[66px] max-w-[76px] px-1.5 py-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  isPathEraserActive
+                    ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/70 ring-2 ring-rose-500/75 text-rose-700 dark:text-rose-200 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-rose-300 dark:hover:border-rose-600'
+                }`}
+              >
+                <div className="w-7 h-7 flex items-center justify-center shrink-0">
+                  <Eraser className="w-4 h-4 shrink-0" />
+                </div>
+                <span className="w-full text-[9px] font-medium truncate text-center leading-tight">
+                  {t('civ.buildBar.pathEraserBtn')}
+                </span>
+              </button>
+            )}
+          </>
+        )}
+
+        {items.length === 0 && !hasPathTools ? (
           <div className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700">
             <span className="text-[10px] text-slate-600 dark:text-slate-300 truncate">
               {t('civ.buildBar.emptyInventory')}
@@ -196,95 +321,108 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
             </button>
           </div>
         ) : (
-          items.map((item) => {
-            const isSelected = selectedItemKey === item.definition.id;
-            const isDepleted = item.remainingCount <= 0;
-            const isCrewLocked = !isDepleted && item.isCrewInsufficient;
-            const isCardDisabled = (isDepleted || isCrewLocked) && !isSelected;
-            const localizedName = getLocalizedBuildingName(
-              locale,
-              item.definition,
-              item.definition.name,
-              item.startLevel
-            );
-            const sprite = getBuildingSprite(item.definition.id, item.startLevel);
-            const ariaLabel = isCrewLocked
-              ? t('civ.buildBar.itemCrewLockedAria', {
-                  name: localizedName,
-                  required: item.crewRequired,
-                  available: item.availableCrew,
-                })
-              : t('civ.buildBar.itemAria', {
-                  name: localizedName,
-                  remaining: item.remainingCount,
-                });
+          <>
+            {items.map((item) => {
+              const isSelected = selectedItemKey === item.definition.id;
+              const isDepleted = item.remainingCount <= 0;
+              const isCrewLocked = !isDepleted && item.isCrewInsufficient;
+              const isCardDisabled = (isDepleted || isCrewLocked) && !isSelected;
+              const localizedName = getLocalizedBuildingName(
+                locale,
+                item.definition,
+                item.definition.name,
+                item.startLevel
+              );
+              const sprite = getBuildingSprite(item.definition.id, item.startLevel);
+              const ariaLabel = isCrewLocked
+                ? t('civ.buildBar.itemCrewLockedAria', {
+                    name: localizedName,
+                    required: item.crewRequired,
+                    available: item.availableCrew,
+                  })
+                : t('civ.buildBar.itemAria', {
+                    name: localizedName,
+                    remaining: item.remainingCount,
+                  });
 
-            return (
-              <button
-                key={item.definition.id}
-                type="button"
-                data-testid={`build-bar-item-${item.definition.id}`}
-                data-crew-locked={isCrewLocked ? 'true' : undefined}
-                aria-pressed={isSelected}
-                aria-label={ariaLabel}
-                title={isCrewLocked ? ariaLabel : undefined}
-                disabled={isCardDisabled}
-                onClick={() => {
-                  if (isCrewLocked && !isSelected) return;
-                  onSelectItem(item.definition.id);
-                }}
-                className={`relative min-w-[74px] max-w-[84px] px-1.5 py-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                  isSelected
-                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/70 ring-2 ring-indigo-500/75 shadow-xs'
-                    : isCrewLocked
-                    ? 'border-amber-300/80 dark:border-amber-700/70 bg-slate-100/80 dark:bg-slate-800/60'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 hover:border-indigo-300 dark:hover:border-indigo-600'
-                }`}
-              >
-                <span
-                  data-testid={`build-bar-stock-${item.definition.id}`}
-                  className={`absolute top-0.5 right-0.5 px-1 rounded text-[9px] font-bold leading-tight tabular-nums ${
-                    isDepleted
-                      ? 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
-                      : isSelected
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-800/80 dark:bg-slate-200 text-white dark:text-slate-900'
+              return (
+                <button
+                  key={item.definition.id}
+                  type="button"
+                  data-testid={`build-bar-item-${item.definition.id}`}
+                  data-crew-locked={isCrewLocked ? 'true' : undefined}
+                  aria-pressed={isSelected}
+                  aria-label={ariaLabel}
+                  title={isCrewLocked ? ariaLabel : undefined}
+                  disabled={isCardDisabled}
+                  onClick={() => {
+                    if (isCrewLocked && !isSelected) return;
+                    onSelectItem(item.definition.id);
+                  }}
+                  className={`relative min-w-[74px] max-w-[84px] px-1.5 py-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    isSelected
+                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/70 ring-2 ring-indigo-500/75 shadow-xs'
+                      : isCrewLocked
+                      ? 'border-amber-300/80 dark:border-amber-700/70 bg-slate-100/80 dark:bg-slate-800/60'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 hover:border-indigo-300 dark:hover:border-indigo-600'
                   }`}
                 >
-                  {`×${item.remainingCount}`}
-                </span>
-
-                <div className="w-7 h-7 flex items-center justify-center shrink-0">
-                  {sprite ? (
-                    <PixelSprite
-                      sprite={sprite}
-                      width={26}
-                      height={26}
-                      className="block w-[26px] h-[26px] pointer-events-none"
-                    />
-                  ) : (
-                    renderBuildingIcon(item.definition.iconIdentifier, 'w-5 h-5')
-                  )}
-                </div>
-
-                <span className="w-full text-[9px] font-medium text-slate-800 dark:text-slate-200 truncate text-center leading-tight">
-                  {localizedName}
-                </span>
-
-                {isCrewLocked && (
                   <span
-                    data-testid={`build-bar-crew-lock-${item.definition.id}`}
-                    className="w-full px-1 py-[1px] rounded bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 text-[8px] font-semibold leading-tight text-center truncate tabular-nums"
+                    data-testid={`build-bar-stock-${item.definition.id}`}
+                    className={`absolute top-0.5 right-0.5 px-1 rounded text-[9px] font-bold leading-tight tabular-nums ${
+                      isDepleted
+                        ? 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
+                        : isSelected
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-800/80 dark:bg-slate-200 text-white dark:text-slate-900'
+                    }`}
                   >
-                    {t('civ.buildBar.cardCrewLockedBadge', {
-                      required: item.crewRequired,
-                      available: item.availableCrew,
-                    })}
+                    {`×${item.remainingCount}`}
                   </span>
-                )}
+
+                  <div className="w-7 h-7 flex items-center justify-center shrink-0">
+                    {sprite ? (
+                      <PixelSprite
+                        sprite={sprite}
+                        width={26}
+                        height={26}
+                        className="block w-[26px] h-[26px] pointer-events-none"
+                      />
+                    ) : (
+                      renderBuildingIcon(item.definition.iconIdentifier, 'w-5 h-5')
+                    )}
+                  </div>
+
+                  <span className="w-full text-[9px] font-medium text-slate-800 dark:text-slate-200 truncate text-center leading-tight">
+                    {localizedName}
+                  </span>
+
+                  {isCrewLocked && (
+                    <span
+                      data-testid={`build-bar-crew-lock-${item.definition.id}`}
+                      className="w-full px-1 py-[1px] rounded bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 text-[8px] font-semibold leading-tight text-center truncate tabular-nums"
+                    >
+                      {t('civ.buildBar.cardCrewLockedBadge', {
+                        required: item.crewRequired,
+                        available: item.availableCrew,
+                      })}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {items.length === 0 && hasPathTools && (
+              <button
+                type="button"
+                data-testid="build-bar-open-shop-btn"
+                onClick={onOpenShop}
+                className="min-w-[66px] px-2 py-1.5 rounded-lg border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/60 dark:bg-indigo-950/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('civ.buildBar.openShopShortBtn')}</span>
               </button>
-            );
-          })
+            )}
+          </>
         )}
       </div>
     </div>

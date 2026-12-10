@@ -548,7 +548,7 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   await new MigrationRunner(mem).runMigrations();
   const afterMig = (await mem.get(STORAGE_KEYS.CIVILIZATION)) as CivilizationState;
   assert.equal(afterMig.era, 'IRON_AGE');
-  assert.equal(afterMig.schemaVersion, 6);
+  assert.equal(afterMig.schemaVersion, 7);
   const migratedVillagers = afterMig.villagers ?? [];
   assert.equal(migratedVillagers.length, 1);
   assert.equal(migratedVillagers[0].role, 'architect');

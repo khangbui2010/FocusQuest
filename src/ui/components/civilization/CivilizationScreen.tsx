@@ -7,20 +7,27 @@ import {
   BuildDraftState,
   CivilizationEra,
   DraftBuildingGhost,
+  DraftPathTile,
   PATH_ITEM_ID,
 } from '../../../core/civilization/buildingTypes.ts';
 import { getBuildingDefinition } from '../../../core/civilization/buildingCatalog.ts';
 import {
   clearBuildDraft,
+  countTotalDraftItems,
   getBuildBarInventoryItems,
   getDraftCrewSummary,
+  getPathDraftSummary,
   pickInitialBuildBarSelection,
   pickNextBuildBarSelectionAfterPlace,
   readBuildDraft,
   reconcileBuildDraft,
+  removeDraftPathsUnderFootprint,
   revalidateAllDraftGhosts,
+  undoLastDraftPathStroke,
   writeBuildDraft,
 } from '../../../core/civilization/buildDraft.ts';
+import { getNextPathBrushEra } from '../../../core/civilization/pathRules.ts';
+import { isPathEraUnlocked } from '../../../core/civilization/pathPricing.ts';
 import { countInventoryUnitsTotal } from '../../../core/civilization/inventoryAndShop.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
@@ -49,6 +56,7 @@ import {
   getCivilizationStateClient,
   purchaseBuildingsClient,
   confirmPlacementsClient,
+  removePathsClient,
   removeBuildingClient,
   upgradeBuildingClient,
   upgradeBuildingToLevelClient,
@@ -165,6 +173,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [isBuildBarOpen, setIsBuildBarOpen] = useState<boolean>(initialBuildBarOpen);
   const [buildDraft, setBuildDraft] = useState<BuildDraftState | null>(initialBuildDraft);
   const [selectedGhostId, setSelectedGhostId] = useState<string | null>(null);
+  const [isPathEraserActive, setIsPathEraserActive] = useState<boolean>(false);
   const [serverConflictingGhostIds, setServerConflictingGhostIds] = useState<readonly string[]>([]);
   const [reconcileDroppedCount, setReconcileDroppedCount] = useState<number>(0);
   const [inspectedBuilding, setInspectedBuilding] = useState<BuildingInstance | null>(null);
@@ -511,7 +520,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       if (pendingPersistDraftRef.current !== undefined) {
         const toFlush = pendingPersistDraftRef.current;
         pendingPersistDraftRef.current = undefined;
-        if (toFlush && (toFlush.ghosts.length > 0 || toFlush.selectedItemKey)) {
+        if (
+          toFlush &&
+          (toFlush.ghosts.length > 0 ||
+            (toFlush.draftPaths?.length ?? 0) > 0 ||
+            Boolean(toFlush.selectedItemKey))
+        ) {
           void writeBuildDraft(toFlush);
         } else {
           void clearBuildDraft();
@@ -805,7 +819,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     }
     const flush = () => {
       pendingPersistDraftRef.current = undefined;
-      if (nextDraft && (nextDraft.ghosts.length > 0 || nextDraft.selectedItemKey)) {
+      if (
+        nextDraft &&
+        (nextDraft.ghosts.length > 0 ||
+          (nextDraft.draftPaths?.length ?? 0) > 0 ||
+          Boolean(nextDraft.selectedItemKey))
+      ) {
         void writeBuildDraft(nextDraft);
       } else {
         void clearBuildDraft();
@@ -914,6 +933,38 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     [buildDraft?.ghosts]
   );
 
+  const draftPaths = useMemo(
+    () => buildDraft?.draftPaths ?? [],
+    [buildDraft?.draftPaths]
+  );
+
+  const pathDraftSummary = useMemo(() => {
+    if (!civState) {
+      return {
+        totalInventory: 0,
+        draftCount: 0,
+        remainingCount: 0,
+        nextBrushEra: 'BRONZE_AGE' as CivilizationEra,
+      };
+    }
+    return getPathDraftSummary(civState, draftPaths);
+  }, [civState, draftPaths]);
+
+  const isPathUnlocked = useMemo(
+    () => Boolean(civState && isPathEraUnlocked(civState.era)),
+    [civState]
+  );
+
+  const isPathBrushActive = Boolean(
+    isBuildBarOpen &&
+      !isPathEraserActive &&
+      selectedBuildItemKey === PATH_ITEM_ID &&
+      isPathUnlocked &&
+      pathDraftSummary.remainingCount > 0
+  );
+
+  const totalDraftCount = draftGhosts.length + draftPaths.length;
+
   const draftCrewSummary = useMemo(() => {
     if (!civState) return { totalCrew: 0, usedCrew: 0, availableCrew: 0 };
     return getDraftCrewSummary(civState, draftGhosts);
@@ -954,6 +1005,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     setInspectedBuilding(null);
     setInspectedClearingJobId(null);
     setIsBuildBarOpen(false);
+    setIsPathEraserActive(false);
     setIsCatalogOpen(true);
   };
 
@@ -965,6 +1017,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       setInspectedBuilding(null);
       setInspectedClearingJobId(null);
       setSelectedGhostId(null);
+      setIsPathEraserActive(false);
       setServerConflictingGhostIds([]);
       setReconcileDroppedCount(0);
       if (flowStateRef.current === 'EXPANSION_SELECTING') {
@@ -973,18 +1026,22 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       setSelectedExpansionOrigin(null);
 
       const currentGhosts = buildDraft?.ghosts ?? [];
+      const currentDraftPaths = buildDraft?.draftPaths ?? [];
       const currentItems = getBuildBarInventoryItems(civState, currentGhosts);
+      const currentPathSummary = getPathDraftSummary(civState, currentDraftPaths);
       const nextSelected = pickInitialBuildBarSelection(
         currentItems,
-        preferredDefId ?? buildDraft?.selectedItemKey ?? null
+        preferredDefId ?? buildDraft?.selectedItemKey ?? null,
+        isPathEraUnlocked(civState.era) ? currentPathSummary.remainingCount : 0
       );
 
-      if (currentGhosts.length > 0 || nextSelected !== null) {
+      if (currentGhosts.length > 0 || currentDraftPaths.length > 0 || nextSelected !== null) {
         const nextDraft: BuildDraftState = {
           schemaVersion: 1,
           era: civState.era,
           selectedItemKey: nextSelected,
           ghosts: currentGhosts,
+          ...(currentDraftPaths.length > 0 ? { draftPaths: currentDraftPaths } : {}),
           updatedAt: Date.now(),
         };
         setBuildDraft(nextDraft);
@@ -998,8 +1055,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const handleCloseBuildBar = useCallback(() => {
     setIsBuildBarOpen(false);
     setSelectedGhostId(null);
+    setIsPathEraserActive(false);
     setServerConflictingGhostIds([]);
-    if (buildDraft && buildDraft.ghosts.length > 0) {
+    if (buildDraft && (buildDraft.ghosts.length > 0 || (buildDraft.draftPaths?.length ?? 0) > 0)) {
       scheduleBuildDraftPersist(buildDraft, true);
     } else if (buildDraft) {
       setBuildDraft(null);
@@ -1012,19 +1070,28 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       if (!civState || isSubmitting) return;
       setErrorMsg(null);
       setSelectedGhostId(null);
+      setIsPathEraserActive(false);
       setReconcileDroppedCount(0);
       setBuildDraft((prev) => {
         const ghosts = prev?.ghosts ?? [];
+        const currentDraftPaths = prev?.draftPaths ?? [];
         const currentlySelected = prev?.selectedItemKey ?? null;
         if (currentlySelected !== definitionId) {
-          const items = getBuildBarInventoryItems(civState, ghosts);
-          const targetItem = items.find((entry) => entry.definition.id === definitionId);
-          if (!targetItem || targetItem.remainingCount <= 0 || targetItem.isCrewInsufficient) {
-            return prev;
+          if (definitionId === PATH_ITEM_ID) {
+            const pathSummary = getPathDraftSummary(civState, currentDraftPaths);
+            if (!isPathEraUnlocked(civState.era) || pathSummary.remainingCount <= 0) {
+              return prev;
+            }
+          } else {
+            const items = getBuildBarInventoryItems(civState, ghosts);
+            const targetItem = items.find((entry) => entry.definition.id === definitionId);
+            if (!targetItem || targetItem.remainingCount <= 0 || targetItem.isCrewInsufficient) {
+              return prev;
+            }
           }
         }
         const nextSelected = currentlySelected === definitionId ? null : definitionId;
-        if (nextSelected === null && ghosts.length === 0) {
+        if (nextSelected === null && ghosts.length === 0 && currentDraftPaths.length === 0) {
           scheduleBuildDraftPersist(null);
           return null;
         }
@@ -1033,6 +1100,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           era: civState.era,
           selectedItemKey: nextSelected,
           ghosts,
+          ...(currentDraftPaths.length > 0 ? { draftPaths: currentDraftPaths } : {}),
           updatedAt: Date.now(),
         };
         scheduleBuildDraftPersist(nextDraft);
@@ -1070,19 +1138,37 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         createdAt: Date.now(),
       };
       const nextGhosts = [...existingGhosts, newGhost];
+      const nextDraftPaths = removeDraftPathsUnderFootprint(
+        buildDraft?.draftPaths,
+        pos,
+        selectedBuildDef.footprint
+      );
       const nextItems = getBuildBarInventoryItems(civState, nextGhosts);
-      const nextSelected = pickNextBuildBarSelectionAfterPlace(nextItems, selectedBuildDef.id);
+      const nextPathSummary = getPathDraftSummary(civState, nextDraftPaths);
+      const nextSelected = pickNextBuildBarSelectionAfterPlace(
+        nextItems,
+        selectedBuildDef.id,
+        isPathEraUnlocked(civState.era) ? nextPathSummary.remainingCount : 0
+      );
       const nextDraft: BuildDraftState = {
         schemaVersion: 1,
         era: civState.era,
         selectedItemKey: nextSelected,
         ghosts: nextGhosts,
+        ...(nextDraftPaths.length > 0 ? { draftPaths: nextDraftPaths } : {}),
         updatedAt: Date.now(),
       };
       setBuildDraft(nextDraft);
       scheduleBuildDraftPersist(nextDraft);
     },
-    [civState, selectedBuildDef, buildDraft?.ghosts, isSubmitting, scheduleBuildDraftPersist]
+    [
+      civState,
+      selectedBuildDef,
+      buildDraft?.ghosts,
+      buildDraft?.draftPaths,
+      isSubmitting,
+      scheduleBuildDraftPersist,
+    ]
   );
 
   const handleDeleteGhost = useCallback(
@@ -1096,7 +1182,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       setBuildDraft((prev) => {
         if (!prev) return null;
         const nextGhosts = prev.ghosts.filter((g) => g.ghostId !== ghostId);
-        if (nextGhosts.length === 0 && prev.selectedItemKey === null) {
+        const remainingDraftPaths = prev.draftPaths ?? [];
+        if (
+          nextGhosts.length === 0 &&
+          remainingDraftPaths.length === 0 &&
+          prev.selectedItemKey === null
+        ) {
           scheduleBuildDraftPersist(null);
           return null;
         }
@@ -1112,14 +1203,216 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     [civState, isSubmitting, selectedGhostId, scheduleBuildDraftPersist]
   );
 
+  const handleTogglePathEraser = useCallback(() => {
+    if (!civState || isSubmitting) return;
+    setErrorMsg(null);
+    setSelectedGhostId(null);
+    setIsPathEraserActive((prev) => {
+      const next = !prev;
+      if (next) {
+        setBuildDraft((draftPrev) => {
+          if (!draftPrev || draftPrev.selectedItemKey === null) return draftPrev;
+          const ghosts = draftPrev.ghosts ?? [];
+          const currentDraftPaths = draftPrev.draftPaths ?? [];
+          if (ghosts.length === 0 && currentDraftPaths.length === 0) {
+            scheduleBuildDraftPersist(null);
+            return null;
+          }
+          const updated: BuildDraftState = {
+            ...draftPrev,
+            selectedItemKey: null,
+            updatedAt: Date.now(),
+          };
+          scheduleBuildDraftPersist(updated);
+          return updated;
+        });
+      }
+      return next;
+    });
+  }, [civState, isSubmitting, scheduleBuildDraftPersist]);
+
+  const handleCommitPathStroke = useCallback(
+    (coords: readonly GridCoordinate[], strokeId: string) => {
+      if (!civState || isSubmitting || !isPathEraUnlocked(civState.era) || coords.length === 0) {
+        return;
+      }
+      setErrorMsg(null);
+      setReconcileDroppedCount(0);
+      setBuildDraft((prev) => {
+        const ghosts = prev?.ghosts ?? [];
+        const existingDraftPaths = prev?.draftPaths ?? [];
+        const existingKeys = new Set<string>([
+          ...(civState.paths ?? []).map((p) => `${p.x},${p.y}`),
+          ...existingDraftPaths.map((p) => `${p.x},${p.y}`),
+        ]);
+        const summaryBefore = getPathDraftSummary(civState, existingDraftPaths);
+        if (summaryBefore.remainingCount <= 0) return prev;
+
+        const addedTiles: DraftPathTile[] = [];
+        const now = Date.now();
+        for (const coord of coords) {
+          if (addedTiles.length >= summaryBefore.remainingCount) break;
+          const key = `${coord.x},${coord.y}`;
+          if (existingKeys.has(key)) continue;
+          existingKeys.add(key);
+          const tileEra = getNextPathBrushEra(
+            civState.inventory,
+            civState.era,
+            existingDraftPaths.length + addedTiles.length
+          );
+          addedTiles.push({
+            x: coord.x,
+            y: coord.y,
+            era: tileEra,
+            strokeId,
+            createdAt: now,
+          });
+        }
+
+        if (addedTiles.length === 0) return prev;
+
+        const nextDraftPaths = [...existingDraftPaths, ...addedTiles];
+        const summaryAfter = getPathDraftSummary(civState, nextDraftPaths);
+        const itemsAfter = getBuildBarInventoryItems(civState, ghosts);
+        const nextSelected =
+          summaryAfter.remainingCount > 0
+            ? PATH_ITEM_ID
+            : pickInitialBuildBarSelection(itemsAfter, null, 0);
+
+        const nextDraft: BuildDraftState = {
+          schemaVersion: 1,
+          era: civState.era,
+          selectedItemKey: nextSelected,
+          ghosts,
+          draftPaths: nextDraftPaths,
+          updatedAt: now,
+        };
+        scheduleBuildDraftPersist(nextDraft);
+        return nextDraft;
+      });
+    },
+    [civState, isSubmitting, scheduleBuildDraftPersist]
+  );
+
+  const handleRemoveDraftPathCoords = useCallback(
+    (coords: readonly GridCoordinate[]) => {
+      if (!civState || isSubmitting || coords.length === 0) return;
+      const removeSet = new Set(coords.map((c) => `${c.x},${c.y}`));
+      setBuildDraft((prev) => {
+        if (!prev || !prev.draftPaths || prev.draftPaths.length === 0) return prev;
+        const nextDraftPaths = prev.draftPaths.filter(
+          (dp) => !removeSet.has(`${dp.x},${dp.y}`)
+        );
+        if (nextDraftPaths.length === prev.draftPaths.length) return prev;
+        if (
+          nextDraftPaths.length === 0 &&
+          prev.ghosts.length === 0 &&
+          prev.selectedItemKey === null
+        ) {
+          scheduleBuildDraftPersist(null);
+          return null;
+        }
+        const nextDraft: BuildDraftState = {
+          ...prev,
+          ...(nextDraftPaths.length > 0 ? { draftPaths: nextDraftPaths } : { draftPaths: undefined }),
+          updatedAt: Date.now(),
+        };
+        scheduleBuildDraftPersist(nextDraft);
+        return nextDraft;
+      });
+    },
+    [civState, isSubmitting, scheduleBuildDraftPersist]
+  );
+
+  const handleDeleteLastDraftPath = useCallback(() => {
+    if (!buildDraft?.draftPaths || buildDraft.draftPaths.length === 0) return;
+    const last = buildDraft.draftPaths[buildDraft.draftPaths.length - 1];
+    handleRemoveDraftPathCoords([{ x: last.x, y: last.y }]);
+  }, [buildDraft?.draftPaths, handleRemoveDraftPathCoords]);
+
+  const handleUndoPathStroke = useCallback(() => {
+    if (!civState || isSubmitting) return;
+    setErrorMsg(null);
+    setBuildDraft((prev) => {
+      if (!prev || !prev.draftPaths || prev.draftPaths.length === 0) return prev;
+      const { nextDraftPaths, removedCount } = undoLastDraftPathStroke(prev.draftPaths);
+      if (removedCount === 0) return prev;
+      const summaryAfter = getPathDraftSummary(civState, nextDraftPaths);
+      const nextSelected =
+        prev.selectedItemKey ?? (summaryAfter.remainingCount > 0 ? PATH_ITEM_ID : null);
+      if (nextDraftPaths.length === 0 && prev.ghosts.length === 0 && nextSelected === null) {
+        scheduleBuildDraftPersist(null);
+        return null;
+      }
+      const nextDraft: BuildDraftState = {
+        ...prev,
+        selectedItemKey: nextSelected,
+        ...(nextDraftPaths.length > 0 ? { draftPaths: nextDraftPaths } : { draftPaths: undefined }),
+        updatedAt: Date.now(),
+      };
+      scheduleBuildDraftPersist(nextDraft);
+      return nextDraft;
+    });
+  }, [civState, isSubmitting, scheduleBuildDraftPersist]);
+
+  const handleErasePlacedPaths = useCallback(
+    async (coords: readonly GridCoordinate[]) => {
+      if (!civState || isSubmitting || coords.length === 0) return;
+      setIsSubmitting(true);
+      setErrorMsg(null);
+      const clientTxId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `tx_rm_paths_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      try {
+        const res = await removePathsClient({
+          coords: coords.map((c) => ({ x: c.x, y: c.y })),
+          expectedEra: civState.era,
+          clientTxId,
+        });
+        if (!isMountedRef.current) return;
+        if (res.success && res.data) {
+          setCivState(res.data.civilizationState);
+          await Promise.all([refreshEraAdvanceStatus(), onStateMutated?.()]);
+        } else {
+          setErrorMsg({
+            message: res.error || 'Could not remove paths.',
+            code: res.errorCode ?? 'ACTION_FAILED',
+            params: res.errorParams,
+          });
+          await loadCivilizationData();
+        }
+      } catch (err) {
+        if (!isMountedRef.current) return;
+        setErrorMsg(
+          toUiErrorPayload(err, 'ACTION_FAILED', 'Path removal failed.')
+        );
+        await loadCivilizationData();
+      } finally {
+        if (isMountedRef.current) {
+          setIsSubmitting(false);
+        }
+      }
+    },
+    [civState, isSubmitting, refreshEraAdvanceStatus, onStateMutated, loadCivilizationData]
+  );
+
   const handleClearBuildDraft = useCallback(() => {
     if (!civState || isSubmitting) return;
     setErrorMsg(null);
     setSelectedGhostId(null);
+    setIsPathEraserActive(false);
     setServerConflictingGhostIds([]);
     setReconcileDroppedCount(0);
     const itemsAfterClear = getBuildBarInventoryItems(civState, []);
-    const nextSelected = pickInitialBuildBarSelection(itemsAfterClear, null);
+    const remainingPathAfterClear = isPathEraUnlocked(civState.era)
+      ? getPathDraftSummary(civState, []).remainingCount
+      : 0;
+    const nextSelected = pickInitialBuildBarSelection(
+      itemsAfterClear,
+      null,
+      remainingPathAfterClear
+    );
     if (nextSelected === null) {
       setBuildDraft(null);
       scheduleBuildDraftPersist(null, true);
@@ -1140,7 +1433,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     if (
       !civState ||
       !buildDraft ||
-      buildDraft.ghosts.length === 0 ||
+      countTotalDraftItems(buildDraft) === 0 ||
       isSubmitting ||
       isBuildConfirmInFlightRef.current ||
       isExpansionFlowActive(flowStateRef.current)
@@ -1148,10 +1441,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       return;
     }
 
-    const check = revalidateAllDraftGhosts(civState, buildDraft.ghosts);
-    if (check.conflictingGhostIds.length > 0) {
-      setServerConflictingGhostIds(check.conflictingGhostIds);
-      return;
+    if (buildDraft.ghosts.length > 0) {
+      const check = revalidateAllDraftGhosts(civState, buildDraft.ghosts);
+      if (check.conflictingGhostIds.length > 0) {
+        setServerConflictingGhostIds(check.conflictingGhostIds);
+        return;
+      }
     }
 
     isBuildConfirmInFlightRef.current = true;
@@ -1163,11 +1458,16 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         : `tx_confirm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     try {
+      const draftPathCoords = (buildDraft.draftPaths ?? []).map((p) => ({
+        x: p.x,
+        y: p.y,
+      }));
       const res = await confirmPlacementsClient({
         placements: buildDraft.ghosts.map((g) => ({
           definitionId: g.definitionId,
           position: g.position,
         })),
+        ...(draftPathCoords.length > 0 ? { paths: draftPathCoords } : {}),
         expectedEra: civState.era,
         clientTxId,
       });
@@ -1176,6 +1476,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         setCivState(res.data.civilizationState);
         setBuildDraft(null);
         setSelectedGhostId(null);
+        setIsPathEraserActive(false);
         setServerConflictingGhostIds([]);
         setReconcileDroppedCount(0);
         setIsBuildBarOpen(false);
@@ -1219,6 +1520,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       setInspectedBuilding(null);
       setInspectedClearingJobId(null);
       setIsBuildBarOpen(false);
+      setIsPathEraserActive(false);
       setSelectedGhostId(null);
       setSelectedExpansionOrigin(null);
       isCinematicAnimatingRef.current = false;
@@ -1282,11 +1584,63 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     }
   };
 
+  const handlePurchasePath = async (quantity: number): Promise<boolean> => {
+    if (
+      !civState ||
+      isPurchasing ||
+      isSubmitting ||
+      isExpansionFlowActive(flowStateRef.current)
+    ) {
+      return false;
+    }
+    setIsPurchasing(true);
+    setErrorMsg(null);
+    const clientTxId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `tx_buy_path_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      const res = await purchaseBuildingsClient({
+        definitionId: PATH_ITEM_ID,
+        quantity,
+        expectedEra: civState.era,
+        clientTxId,
+      });
+      if (!isMountedRef.current) return false;
+      if (res.success && res.data) {
+        setCivState(res.data.civilizationState);
+        setEconomy(res.data.economy);
+        await Promise.all([refreshEraAdvanceStatus(), onStateMutated?.()]);
+        return true;
+      }
+      setErrorMsg({
+        message: res.error || 'Could not purchase path.',
+        code: res.errorCode ?? 'ACTION_FAILED',
+        params: res.errorParams,
+      });
+      return false;
+    } catch (err) {
+      if (!isMountedRef.current) return false;
+      setErrorMsg(
+        toUiErrorPayload(err, 'ACTION_FAILED', 'Purchase request failed.')
+      );
+      return false;
+    } finally {
+      if (isMountedRef.current) {
+        setIsPurchasing(false);
+      }
+    }
+  };
+
   const handlePlaceFromInventory = (def: BuildingDefinition) => {
     handleOpenBuildBar(def.id);
   };
 
-  // Unified Keyboard Priority: EraModal > ClearingModal > BuildingDetails > ExpansionModal > ExpansionMode > Catalog > BuildBar selection/close/Delete/Enter
+  const handlePlacePathFromInventory = () => {
+    handleOpenBuildBar(PATH_ITEM_ID);
+  };
+
+  // Unified Keyboard Priority: EraModal > ClearingModal > BuildingDetails > ExpansionModal > ExpansionMode > Catalog > BuildBar selection/close/Undo/Delete/Enter
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const action = resolveBuildKeyAction(e.key, {
@@ -1304,6 +1658,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         selectedItemKey: selectedBuildItemKey,
         selectedGhostId,
         draftGhostCount: draftGhosts.length,
+        draftPathCount: draftPaths.length,
+        isPathEraserActive,
+        isCtrlOrMeta: (e.ctrlKey || e.metaKey) && !e.shiftKey,
         isSubmitting,
         hasValidationBlocker: mergedConflictingGhostIds.length > 0,
         isTypingTarget: isTypingElementTarget(e.target),
@@ -1331,12 +1688,18 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           setIsCatalogOpen(false);
           break;
         case 'DESELECT_BUILD_ITEM':
-          if (selectedBuildItemKey) {
+          if (isPathEraserActive) {
+            setIsPathEraserActive(false);
+          } else if (selectedBuildItemKey) {
             handleSelectBuildBarItem(selectedBuildItemKey);
           }
           break;
         case 'CLOSE_BUILD_BAR':
           handleCloseBuildBar();
+          break;
+        case 'UNDO_LAST_PATH_STROKE':
+          e.preventDefault();
+          handleUndoPathStroke();
           break;
         case 'DELETE_SELECTED_OR_LAST_GHOST': {
           e.preventDefault();
@@ -1348,6 +1711,10 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           }
           break;
         }
+        case 'DELETE_LAST_DRAFT_PATH':
+          e.preventDefault();
+          handleDeleteLastDraftPath();
+          break;
         case 'CONFIRM_BUILD_DRAFT':
           e.preventDefault();
           void handleConfirmBuildDraft();
@@ -1371,12 +1738,16 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     selectedBuildItemKey,
     selectedGhostId,
     draftGhosts,
+    draftPaths.length,
+    isPathEraserActive,
     mergedConflictingGhostIds.length,
     handleCloseExpansionModal,
     handleCancelExpansionMode,
     handleSelectBuildBarItem,
     handleCloseBuildBar,
+    handleUndoPathStroke,
     handleDeleteGhost,
+    handleDeleteLastDraftPath,
     handleConfirmBuildDraft,
   ]);
 
@@ -1920,6 +2291,14 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           onVillagerExitComplete={handleVillagerExitComplete}
           cameraViewportRef={mapCameraStateRef}
           skyState={skyState}
+          draftPaths={draftPaths}
+          isPathBrushActive={isPathBrushActive}
+          isPathEraserActive={isPathEraserActive}
+          nextPathBrushEra={pathDraftSummary.nextBrushEra}
+          remainingPathStock={pathDraftSummary.remainingCount}
+          onCommitPathStroke={handleCommitPathStroke}
+          onRemoveDraftPathCoords={handleRemoveDraftPathCoords}
+          onErasePlacedPaths={(coords) => void handleErasePlacedPaths(coords)}
         />
       )}
 
@@ -1934,12 +2313,12 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         >
           <Hammer className="w-3.5 h-3.5 shrink-0" />
           <span>{t('civ.buildBar.openBtn', { count: totalInventoryUnits })}</span>
-          {draftGhosts.length > 0 && (
+          {totalDraftCount > 0 && (
             <span
               data-testid="build-bar-draft-badge"
               className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold leading-tight tabular-nums"
             >
-              {t('civ.buildBar.draftBadge', { count: draftGhosts.length })}
+              {t('civ.buildBar.draftBadge', { count: totalDraftCount })}
             </span>
           )}
         </button>
@@ -1950,7 +2329,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         isOpen={isBuildBarOpen && !isLoading && Boolean(civState) && !isExpansionMode}
         items={buildBarItems}
         selectedItemKey={selectedBuildItemKey}
-        draftCount={draftGhosts.length}
+        draftCount={totalDraftCount}
         conflictingCount={mergedConflictingGhostIds.length}
         crewInsufficientForDraft={draftValidation.crewInsufficient}
         requiredCrewMin={requiredCrewMinForDraft}
@@ -1958,7 +2337,13 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         totalCrew={draftCrewSummary.totalCrew}
         isSubmitting={isSubmitting}
         reconcileDroppedCount={reconcileDroppedCount}
+        pathSummary={pathDraftSummary}
+        isPathEraUnlocked={isPathUnlocked}
+        placedPathCount={civState?.paths?.length ?? 0}
+        isPathEraserActive={isPathEraserActive}
         onSelectItem={handleSelectBuildBarItem}
+        onTogglePathEraser={handleTogglePathEraser}
+        onUndoPathStroke={handleUndoPathStroke}
         onClearAll={handleClearBuildDraft}
         onClose={handleCloseBuildBar}
         onConfirm={() => void handleConfirmBuildDraft()}
@@ -1990,7 +2375,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         eraAdvanceStatus={eraAdvanceStatus}
         onSelectBuilding={(def) => handleOpenBuildBar(def.id)}
         onPurchaseBuilding={handlePurchaseBuilding}
+        onPurchasePath={handlePurchasePath}
         onPlaceFromInventory={handlePlaceFromInventory}
+        onPlacePathFromInventory={handlePlacePathFromInventory}
         isPurchasing={isPurchasing}
       />
 

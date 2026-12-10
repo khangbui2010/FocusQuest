@@ -58,6 +58,7 @@ export interface WanderWorld {
   readonly walkableCells: readonly GridCoordinate[];
   readonly buildingOccupiedSet: ReadonlySet<string>;
   readonly attractors: readonly AttractorSpot[];
+  readonly pathKeySet: ReadonlySet<string>;
 }
 
 const BUILDING_ATTRACTOR_WEIGHTS: Readonly<Record<string, number>> = Object.freeze({
@@ -398,7 +399,8 @@ export function getWanderAttractors(
  */
 export function buildWanderWorld(
   gridMap: GridMap,
-  buildings: readonly BuildingInstance[]
+  buildings: readonly BuildingInstance[],
+  paths?: readonly Pick<GridCoordinate, 'x' | 'y'>[]
 ): WanderWorld {
   const cave = findVillageCave(buildings);
   const { walkableSet, walkableCells, buildingOccupiedSet } = collectWalkableCells(
@@ -406,6 +408,12 @@ export function buildWanderWorld(
     buildings
   );
   const attractors = getWanderAttractors(buildings, gridMap, walkableSet);
+  const pathKeySet = new Set<string>();
+  if (Array.isArray(paths)) {
+    for (const p of paths) {
+      pathKeySet.add(`${p.x},${p.y}`);
+    }
+  }
 
   return {
     gridMap,
@@ -415,6 +423,7 @@ export function buildWanderWorld(
     walkableCells,
     buildingOccupiedSet,
     attractors,
+    pathKeySet,
   };
 }
 
@@ -797,16 +806,21 @@ function planNextPath(
     }
   }
 
-  // Otherwise pick a random reachable walkable cell (prefer cells 1..8 steps away)
+  // Otherwise pick a random reachable walkable cell (prefer cells 1..8 steps away & prefer placed roads 3x)
   const candidateKeys: string[] = [];
+  const candidateWeights: number[] = [];
   for (const [k, node] of localVisited.entries()) {
     if (k !== startKey && node.depth >= 1) {
       candidateKeys.push(k);
+      candidateWeights.push(world.pathKeySet.has(k) ? 3 : 1);
     }
   }
   if (candidateKeys.length === 0) return [];
 
-  const chosenKey = candidateKeys[Math.floor(rng() * candidateKeys.length)];
+  const chosenKey =
+    world.pathKeySet.size > 0
+      ? candidateKeys[pickWeightedIndex(candidateWeights, rng)]
+      : candidateKeys[Math.floor(rng() * candidateKeys.length)];
   return reconstructPath(chosenKey, localVisited, MAX_WANDER_PATH_STEPS);
 }
 

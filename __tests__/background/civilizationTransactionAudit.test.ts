@@ -541,7 +541,7 @@ test('Audit 10: Corrupt CivilizationState re-initializes cleanly via executeCivi
 
   // getCivilizationState() must detect the corruption and reset state cleanly under mutex
   const recoveredState = await h.civilizationCoordinator.getCivilizationState();
-  assert.strictEqual(recoveredState.schemaVersion, 6);
+  assert.strictEqual(recoveredState.schemaVersion, 7);
   assert.strictEqual(recoveredState.era, 'STONE_AGE');
   assert.strictEqual(recoveredState.buildings.length, 0);
 
@@ -617,12 +617,12 @@ test('Audit 12: Corrupt storage data does NOT deadlock when concurrent mutation 
 
   // Both operations must succeed
   assert.ok(getStateRes);
-  assert.strictEqual(getStateRes.schemaVersion, 6);
+  assert.strictEqual(getStateRes.schemaVersion, 7);
   assert.strictEqual(placeRes.success, true, `Placement failed: ${placeRes.error}`);
 
   // Storage must now be fully healed and contain the new building
   const finalCiv = await h.storage.getCivilizationState();
-  assert.strictEqual(finalCiv.schemaVersion, 6);
+  assert.strictEqual(finalCiv.schemaVersion, 7);
   assert.strictEqual(finalCiv.buildings.length, 1);
   assert.strictEqual(finalCiv.buildings[0].definitionId, 'line_hearth');
 });

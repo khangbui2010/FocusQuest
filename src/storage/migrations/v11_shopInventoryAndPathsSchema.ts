@@ -17,7 +17,6 @@ import { Migration } from './types.ts';
 import { IStorageAdapter } from '../storageInterface.ts';
 import { STORAGE_KEYS } from '../storageKeys.ts';
 import {
-  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
   createInitialCivilizationState,
   sanitizeCivilizationState,
@@ -39,7 +38,7 @@ export const v11_shopInventoryAndPathsSchema: Migration = {
     if (sanitized) {
       const candidate: CivilizationState = {
         ...sanitized,
-        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        schemaVersion: 6,
         inventory: Array.isArray(sanitized.inventory) ? sanitized.inventory : [],
         paths: Array.isArray(sanitized.paths) ? sanitized.paths : [],
         processedClientTxIds: Array.isArray(sanitized.processedClientTxIds)
@@ -48,7 +47,7 @@ export const v11_shopInventoryAndPathsSchema: Migration = {
       };
       nextCiv = sanitizeCivilizationState(candidate) ?? createInitialCivilizationState();
     } else {
-      nextCiv = createInitialCivilizationState();
+      nextCiv = { ...createInitialCivilizationState(), schemaVersion: 6 };
     }
 
     await storage.setMultiple({
