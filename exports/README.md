@@ -2,6 +2,6 @@
 
 - `focusquest_sprites.zip`: Full archive (`1×`, `x4/`, contact sheets, `manifest.json`, `MANIFEST.md`).
 - `sheets/`: `15` PNG contact sheets with checkerboard background & red `PLACEHOLDER` highlights (`ALL_overview.png`, `construction_generated.png`, `buildings_*.png`, `villagers_*.png`, `terrain_decor.png`, `icons.png`).
-- `sprites/`: `577` `1×` sprites + `577` `x4/` nearest-neighbor sprites + `manifest.json` + `MANIFEST.md`.
+- `sprites/`: `591` `1×` sprites + `591` `x4/` nearest-neighbor sprites + `manifest.json` + `MANIFEST.md`.
 
 Regenerate anytime with `npm run export:sprites`.

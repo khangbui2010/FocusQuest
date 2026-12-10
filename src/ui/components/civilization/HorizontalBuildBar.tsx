@@ -380,14 +380,19 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
                     {`×${item.remainingCount}`}
                   </span>
 
-                  <div className="w-7 h-7 flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 flex items-end justify-center shrink-0">
                     {sprite ? (
-                      <PixelSprite
-                        sprite={sprite}
-                        width={26}
-                        height={26}
-                        className="block w-[26px] h-[26px] pointer-events-none"
-                      />
+                      (() => {
+                        const iconScale = Math.min(26 / sprite.width, 26 / sprite.height);
+                        return (
+                          <PixelSprite
+                            sprite={sprite}
+                            width={Math.max(1, Math.round(sprite.width * iconScale))}
+                            height={Math.max(1, Math.round(sprite.height * iconScale))}
+                            className="block pointer-events-none"
+                          />
+                        );
+                      })()
                     ) : (
                       renderBuildingIcon(item.definition.iconIdentifier, 'w-5 h-5')
                     )}

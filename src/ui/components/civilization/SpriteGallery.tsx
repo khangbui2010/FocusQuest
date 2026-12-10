@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { UNIFIED_BUILDING_LINES } from '../../../core/civilization/buildingCatalog.ts';
-import { REUSED_TINY_TOWN_TILES, STONE_AGE_SPRITE_DATA } from './spriteData.ts';
+import {
+  BUILDING_PALETTE_V2,
+  REUSED_TINY_TOWN_TILES,
+  STONE_AGE_SPRITE_DATA,
+  TINY_TOWN_PALETTE,
+} from './spriteData.ts';
 import {
   BATCH1_SPRITE_DATA,
   BRONZE_AGE_BUILDING_IDS,
@@ -11,6 +16,7 @@ import {
   MEDIEVAL_VILLAGER_ROLES,
   CLOCK_TILE_INDEX,
   CONSTRUCTION_SPRITE_STAGES,
+  STONE_STARDEW_SPRITE_DATA,
   ClockTileIcon,
   EraToolTileIcon,
   PLACEHOLDER_BUILDING_SKINS,
@@ -25,21 +31,19 @@ import {
   getAllBuildingSpritesForLine,
   getBronzeBuildingSprite,
   getBronzeVillagerSheetUrl,
+  getBuildingSprite,
   getTerrainTile,
   getVillagerVisualSpec,
 } from './spriteRegistry.ts';
 import {
   PATH_BITMASK_VARIANTS,
-  PATH_CORNER_VARIANTS,
-  computePathAutoTileMasks,
+  computePathBitmaskMap,
 } from '../../../core/civilization/pathRules.ts';
 import {
   PATH_ERA_THEMES,
   PATH_VISUAL_ERAS,
   PathVisualEra,
-  getAllPathCornerSpritesForEra,
   getAllPathSpritesForEra,
-  getPathCornerSpriteSpec,
   getPathSpriteSpec,
 } from './pathSprites.ts';
 import type { ToolKind } from './constructionTools.ts';
@@ -363,7 +367,16 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                             </span>
                           ) : (
                             <span className="px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-[9px]">
-                              {BATCH1_SPRITE_DATA[res.spriteId] ? 'Final Art' : 'Reused'}
+                              {STONE_STARDEW_SPRITE_DATA[res.spriteId]
+                                ? 'Stardew V2'
+                                : BATCH1_SPRITE_DATA[res.spriteId]
+                                ? 'Final Art'
+                                : 'Reused'}
+                            </span>
+                          )}
+                          {Boolean(res.sprite?.overflowTop) && (
+                            <span className="px-1 py-0.2 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-300 text-[9px]">
+                              {`+${res.sprite!.overflowTop}px top`}
                             </span>
                           )}
                         </div>
@@ -374,7 +387,7 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                               height: res.sprite.height * 2,
                               backgroundColor: '#84c669',
                             }}
-                            className="rounded border border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden"
+                            className="rounded border border-slate-300 dark:border-slate-700 flex items-end justify-center overflow-visible"
                           >
                             <PixelSprite
                               sprite={res.sprite}
@@ -390,6 +403,92 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* Section 2A-2: Palette V2 & Stone Age Stardew Overflow Scale Comparison (P8.5) */}
+        <section
+          data-testid="gallery-palette-v2"
+          className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold">
+                Palette V2 &amp; Stone Age Stardew Overflow Scale (P8.5 / ART-4)
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Preserves all {Object.keys(TINY_TOWN_PALETTE).length} Tiny Town colors + 37 warm Stardew pilot colors + semi-transparent ground shadow (&apos;S&apos; = rgba(34,60,26,0.35)).
+              </p>
+            </div>
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              {Object.keys(BUILDING_PALETTE_V2).length} entries · Bottom-Anchored Overflow
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(BUILDING_PALETTE_V2).map(([symbol, color]) => (
+              <div
+                key={symbol}
+                title={`${symbol}: ${color}`}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-[9px] font-mono"
+              >
+                <span
+                  className="inline-block w-3 h-3 rounded-[2px] border border-slate-400/60"
+                  style={{ backgroundColor: color }}
+                />
+                <span className="font-bold text-slate-800 dark:text-slate-100">{symbol}</span>
+                <span className="text-slate-500 dark:text-slate-400">{color}</span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            data-testid="gallery-stone-stardew-scale"
+            className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"
+          >
+            <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              Stone Age Stardew Scale vs 16×16 Villager (2× Map Scale · Dashed = Footprint North Edge)
+            </h3>
+            <div className="flex flex-wrap items-end gap-5 p-3 rounded-xl bg-[#84c669] border border-emerald-700/30">
+              <div className="flex flex-col items-center gap-1">
+                <span className="px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-mono">
+                  Villager (16×16)
+                </span>
+                <div className="relative w-8 h-8 flex items-end justify-center border border-dashed border-white/80">
+                  <VillagerSprite role="elder" animation="idle" scale={2} reducedMotion={true} />
+                </div>
+              </div>
+              {(
+                [
+                  { id: 'line_dwelling', label: 'Dwelling 48×64 (ov +16)' },
+                  { id: 'line_provisions', label: 'Provisions 32×48 (ov +16)' },
+                  { id: 'line_wisdom', label: 'Wisdom 32×56 (ov +24)' },
+                  { id: 'line_hearth', label: 'Hearth 16×16 (ov 0)' },
+                  { id: 'line_monument', label: 'Monument 16×32 (ov +16)' },
+                ] as const
+              ).map((item) => {
+                const sp = getBuildingSprite(item.id, 1);
+                if (!sp) return null;
+                const w = sp.width * 2;
+                const h = sp.height * 2;
+                const ov = (sp.overflowTop ?? 0) * 2;
+                return (
+                  <div key={item.id} className="flex flex-col items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-mono">
+                      {item.label}
+                    </span>
+                    <div className="relative" style={{ width: w, height: h }}>
+                      <PixelSprite sprite={sp} width={w} height={h} ariaLabel={item.label} />
+                      <div
+                        aria-hidden="true"
+                        style={{ top: ov, height: h - ov }}
+                        className="absolute inset-x-0 bottom-0 border border-dashed border-amber-200/90 pointer-events-none"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
 
@@ -1437,7 +1536,7 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
             </div>
           </div>
 
-          {/* 8. P7.9 + P7.9b Road / Path Auto-Tiling (16 Flush Base Tiles + 4 Corner Notches, 64×80) */}
+          {/* 8. P7.9 Road / Path Auto-Tiling (16 Variants, 64×64) */}
           <PathGallerySection />
         </section>
       </div>
@@ -1454,38 +1553,6 @@ interface PathDemoPattern {
 }
 
 const PATH_GALLERY_DEMO_PATTERNS: readonly PathDemoPattern[] = [
-  {
-    id: 'strip_2x5',
-    label: '2×5 Parallel Strip (0 holes)',
-    cols: 5,
-    rows: 2,
-    coords: [
-      { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
-      { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 },
-    ],
-  },
-  {
-    id: 'solid_3x3',
-    label: '3×3 Solid Block (0 holes)',
-    cols: 3,
-    rows: 3,
-    coords: [
-      { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
-      { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 },
-      { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 },
-    ],
-  },
-  {
-    id: 'hollow_3x3',
-    label: '3×3 Hollow Ring (4 inner curbs)',
-    cols: 3,
-    rows: 3,
-    coords: [
-      { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
-      { x: 0, y: 1 },                 { x: 2, y: 1 },
-      { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 },
-    ],
-  },
   {
     id: 'l_t_cross',
     label: 'L-Turn + T-Junction',
@@ -1507,14 +1574,14 @@ const PathGallerySection: React.FC = () => {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-            8. Road / Path Auto-Tiling (16 Flush Base + 4 Corner Notches · Eras 2–6)
+            8. Road / Path Auto-Tiling (16 Variants · Eras 2–6)
           </h3>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">
-            Cardinal N=1, E=2, S=4, W=8 flush base (64×64 rows 0–3) + Diagonal corner notches NE=1, SE=2, SW=4, NW=8 (Row 4, 64×80 sheet).
+            Cardinal N=1, E=2, S=4, W=8 4×4 sheet (64×64 rows 0–3).
           </p>
         </div>
         <span className="text-[10px] font-mono text-slate-500">
-          16 base + 4 corners · 64×80 P8.4 PNG ready
+          16 variants · 64×64 P8.4 PNG ready
         </span>
       </div>
 
@@ -1525,7 +1592,7 @@ const PathGallerySection: React.FC = () => {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-            Live Composite Corner-Notch Clusters ({demoEra})
+            Live Composite Preview ({demoEra})
           </span>
           <div className="flex flex-wrap gap-1">
             {PATH_VISUAL_ERAS.map((eraOpt) => (
@@ -1547,7 +1614,7 @@ const PathGallerySection: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {PATH_GALLERY_DEMO_PATTERNS.map((pattern) => {
-            const masks = computePathAutoTileMasks(pattern.coords);
+            const bitmasks = computePathBitmaskMap(pattern.coords);
             const cellSet = new Set(pattern.coords.map((c) => `${c.x},${c.y}`));
             return (
               <div
@@ -1566,20 +1633,11 @@ const PathGallerySection: React.FC = () => {
                     if (!cellSet.has(key)) {
                       return <div key={key} className="w-6 h-6" />;
                     }
-                    const maskPair = masks.get(key)!;
-                    const baseSpec = getPathSpriteSpec(demoEra, maskPair.bitmask);
+                    const bitmask = bitmasks.get(key) ?? 0;
+                    const baseSpec = getPathSpriteSpec(demoEra, bitmask);
                     return (
                       <div key={key} className="relative w-6 h-6">
                         <PixelSprite sprite={baseSpec.sprite} width={24} height={24} />
-                        {PATH_CORNER_VARIANTS.map((cv) => {
-                          if ((maskPair.cornerMask & cv.bit) === 0) return null;
-                          const cSpec = getPathCornerSpriteSpec(demoEra, cv.bit);
-                          return (
-                            <div key={cv.shortLabel} className="absolute inset-0 pointer-events-none">
-                              <PixelSprite sprite={cSpec.sprite} width={24} height={24} />
-                            </div>
-                          );
-                        })}
                       </div>
                     );
                   })}
@@ -1597,7 +1655,6 @@ const PathGallerySection: React.FC = () => {
         {PATH_VISUAL_ERAS.map((visualEra) => {
           const theme = PATH_ERA_THEMES[visualEra];
           const specs = getAllPathSpritesForEra(visualEra);
-          const cornerSpecs = getAllPathCornerSpritesForEra(visualEra);
           return (
             <div
               key={visualEra}
@@ -1608,7 +1665,7 @@ const PathGallerySection: React.FC = () => {
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   {visualEra} · {theme.styleKey}
                 </span>
-                <span className="text-[9px] font-mono text-slate-500">16×16px · 64×80</span>
+                <span className="text-[9px] font-mono text-slate-500">16×16px · 64×64</span>
               </div>
 
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
@@ -1628,28 +1685,6 @@ const PathGallerySection: React.FC = () => {
                     </div>
                   );
                 })}
-              </div>
-
-              <div
-                data-testid={visualEra === 'BRONZE_AGE' ? 'gallery-paths-corners' : undefined}
-                className="pt-2 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-wrap items-center gap-2"
-              >
-                <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 mr-1">
-                  Row 4 Notches:
-                </span>
-                {cornerSpecs.map((cSpec) => (
-                  <div
-                    key={cSpec.shortLabel}
-                    className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
-                  >
-                    <div className="w-7 h-7 rounded bg-[#84c669] flex items-center justify-center border border-slate-300 dark:border-slate-700">
-                      <PixelSprite sprite={cSpec.sprite} width={28} height={28} />
-                    </div>
-                    <span className="text-[9px] font-mono text-slate-600 dark:text-slate-300">
-                      {cSpec.sprite.id}
-                    </span>
-                  </div>
-                ))}
               </div>
             </div>
           );

@@ -23,11 +23,13 @@ export {
 } from '../../src/ui/components/civilization/spriteRegistry.ts';
 
 export {
+  BUILDING_PALETTE_V2,
   REUSED_TINY_TOWN_TILES,
   STONE_AGE_SPRITE_DATA,
   TINY_DUNGEON_SHEET_PATH,
   TINY_TOWN_PALETTE,
   TINY_TOWN_SHEET_PATH,
+  getSpritePalette,
 } from '../../src/ui/components/civilization/spriteData.ts';
 
 export {

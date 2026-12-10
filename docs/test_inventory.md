@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P7.9b / PATH-CORNER)
+# TEST INVENTORY — FOCUS QUEST (P8.5 / ART-4)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`172`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`172`** tệp | **`985`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`989`** ca kiểm thử thực thi (`989 PASS / 0 FAIL`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`173`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`173`** tệp | **`993`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`997`** ca kiểm thử thực thi (`996 PASS / 1 pre-existing baseline FAIL` ở `i18nStaticGuard.test.ts:104` do sót `DurationPresetChips.tsx` từ `P4.x`; `0` lỗi thuộc `P8.5`).
 
 ---
 
@@ -13,8 +13,8 @@
 | `__tests__/core/` | `52` | `354` | `354` | `0` | `354 / 354 PASS` |
 | `__tests__/storage/` | `17` | `51` | `51` | `0` | `51 / 51 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `61` | `316` | `316` | `0` | `316 / 316 PASS` |
-| **Tổng toàn repo** | **`172`** | **`985`** | **`989`** | **`+4`** | **`989 / 989 PASS`** |
+| `__tests__/ui/` | `62` | `324` | `324` | `0` | `323 / 324 PASS` *(1 pre-existing `DurationPresetChips.tsx`)* |
+| **Tổng toàn repo** | **`173`** | **`993`** | **`997`** | **`+4`** | **`996 / 997 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -50,7 +50,8 @@
 | **P7.8b-FIX** | `166` | `962` | `966` | `966` | Thêm `__tests__/ui/buildGhostInvalidFix.test.ts` (`+5` ca) + dọn 3 file test nháp `09:58` chết trên `PATH_DEFINITION_ID` → `962` tĩnh / `966` runtime |
 | **P7.8b-FIX2** | `167` | `965` | `969` | `969` | Thêm `__tests__/ui/buildGhostInvalidFix2.test.ts` (`+3` ca) và cập nhật `buildGhostInvalidFix`, `shopInventoryAndConfirm`, `horizontalBuildBar` → `965` tĩnh / `969` runtime |
 | **P7.9 / PATH-1** | `171` | `980` | `984` | `984` | Thêm `4` tệp `+15` ca: `pathSystem` (`5`), `v12Migration` (`2`), `pathTransactions` (`3`), `pathUiAndPerf` (`5`) → `980` tĩnh / `984` runtime |
-| **P7.9b / PATH-CORNER (Hiện tại)** | **`172`** | **`985`** | **`989`** | **`989`** | Thêm `__tests__/ui/pathCornerAutoTile.test.ts` (`+5` ca repro `2×7`, ma trận `64×80`, `3×3` solid/ring/L/T/Cross, cập nhật `3×3` vùng lân cận, tương thích `v12`, PNG `64×80`/`64×64`, SpriteGallery Section 8) & cập nhật `hook.rows=5` tại `pathUiAndPerf.test.ts` → `985` tĩnh / `989` runtime |
+| **P7.9b / PATH-CORNER** | `172` | `985` | `989` | `989` | Thêm `__tests__/ui/pathCornerAutoTile.test.ts` (`+5` ca) & cập nhật `hook.rows=5` tại `pathUiAndPerf.test.ts` → `985` tĩnh / `989` runtime |
+| **P8.5 / ART-4 (Hiện tại)** | **`173`** | **`993`** | **`997`** | **`996 PASS`** | Thêm `__tests__/ui/stardewOverflowP85.test.ts` (`+8` ca: `overflowTop`, `BUILDING_PALETTE_V2`, bottom-anchored rect & zoom rounding, Y-sort công trình + dân, pixel hit-testing + pass-through, `GridMap` sát biên `y=0`, 5 PNG Stone Stardew `0` quantized, construction full-height & `anchorPx` light anchors) + đồng bộ `10` tệp test liên quan (`0` fail thuộc P8.5; `1` fail pre-existing ở `i18nStaticGuard` trên `DurationPresetChips.tsx`) → `993` tĩnh / `997` runtime |
 
 ---
 
@@ -1265,3 +1266,12 @@
   3. P7.9b Auto-tile cornerMask topology: L-turn, 3x3 solid block, 3x3 hollow ring, T-junction, Crossroad
   4. P7.9b Incremental 3x3 recompute, Ghost vs Placed parity, Legacy v12 load, Signature & 64x80 vs 64x64 sheet
   5. P7.9b SpriteGallery Section 8 showcases 16 base tiles + 4 corner notches + live demo patterns
+- **`__tests__/ui/stardewOverflowP85.test.ts`** (8 ca):
+  1. P8.5 Contract: overflowTop validation accepts 0/16/24/32 and rejects >32, <0, non-integer, or width/height mismatch
+  2. P8.5 Palette V2: preserves TINY_TOWN_PALETTE (26) and adds 37 pilot hexes + S ground shadow RGBA(34,60,26,90)
+  3. P8.5 Bottom-Anchored Geometry & Zoom Rounding: handles 100%, 112.5%, 150% cleanly with bottom edge flush to footprint bottom
+  4. P8.5 Unified Y-Sort: villager north of tall building overflow renders behind building; villager south renders in front; no isolating layer z-index
+  5. P8.5 Pixel Hit-Testing & Build Mode Pass-Through: hits opaque roof pixels, ignores transparent/shadow pixels, and prefers front building
+  6. P8.5 GridMap Placement Validation: overflow height does not block top-row edge placement (3x3 at (0,0) valid)
+  7. P8.5 Converter & Integration: all 5 pilot PNGs convert with 0 quantized pixels and wire into UNIFIED_LINE_SPRITE_BANDS without mutating legacy/Bronze/Iron hashes
+  8. P8.5 Construction Generator & Light Anchors: V2 sprites generate 4 distinct full-height stages and lights align to pixel anchors

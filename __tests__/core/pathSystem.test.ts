@@ -229,7 +229,7 @@ test('P7.9 Build Draft lifecycle: sanitizeBuildDraftState, reconcileBuildDraft, 
         lastPurchasedAt: 500,
       },
     ],
-    paths: [{ x: 6, y: 6, era: 'BRONZE_AGE' as const, placedAt: 200, paidCoins: 2 }],
+    paths: [{ x: 6, y: 6, era: 'BRONZE_AGE' as const, placedAt: 200, paidCoins: 2, conn: 0 }],
   };
 
   assert.equal(getNextPathBrushEra(civBronze.inventory, civBronze.era, 0), 'BRONZE_AGE');
@@ -242,13 +242,13 @@ test('P7.9 Build Draft lifecycle: sanitizeBuildDraftState, reconcileBuildDraft, 
     selectedItemKey: PATH_ITEM_ID,
     ghosts: [],
     draftPaths: [
-      { x: 5, y: 0, era: 'BRONZE_AGE', strokeId: 's1', createdAt: 1 },
-      { x: 5, y: 0, era: 'BRONZE_AGE', strokeId: 's1', createdAt: 2 }, // duplicate coord
-      { x: 4, y: 0, era: 'BRONZE_AGE', strokeId: 's2', createdAt: 3 }, // occupied by building
-      { x: 6, y: 6, era: 'BRONZE_AGE', strokeId: 's2', createdAt: 4 }, // already placed path
-      { x: 5, y: 1, era: 'BRONZE_AGE', strokeId: 's2', createdAt: 5 },
-      { x: 5, y: 2, era: 'IRON_AGE', strokeId: 's3', createdAt: 6 },
-      { x: 5, y: 3, era: 'IRON_AGE', strokeId: 's3', createdAt: 7 }, // exceeds stock (3)
+      { x: 5, y: 0, era: 'BRONZE_AGE', conn: 4, strokeId: 's1', createdAt: 1 },
+      { x: 5, y: 0, era: 'BRONZE_AGE', conn: 4, strokeId: 's1', createdAt: 2 }, // duplicate coord
+      { x: 4, y: 0, era: 'BRONZE_AGE', conn: 0, strokeId: 's2', createdAt: 3 }, // occupied by building
+      { x: 6, y: 6, era: 'BRONZE_AGE', conn: 0, strokeId: 's2', createdAt: 4 }, // already placed path
+      { x: 5, y: 1, era: 'BRONZE_AGE', conn: 5, strokeId: 's2', createdAt: 5 },
+      { x: 5, y: 2, era: 'IRON_AGE', conn: 1, strokeId: 's3', createdAt: 6 },
+      { x: 5, y: 3, era: 'IRON_AGE', conn: 1, strokeId: 's3', createdAt: 7 }, // exceeds stock (3)
     ],
     updatedAt: 900,
   };
@@ -313,6 +313,7 @@ test('P7.9 Build Draft lifecycle: sanitizeBuildDraftState, reconcileBuildDraft, 
       y: idx < 8 ? 7 : 6,
       era: 'BRONZE_AGE' as const,
       placedAt: 100 + idx,
+      conn: 0,
     })),
   };
   const withoutPaths: CivilizationState = { ...civBronze, paths: [] };

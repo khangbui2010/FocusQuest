@@ -65,7 +65,7 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
   const firstRun = await runner.runMigrations(7);
   assert.equal(firstRun.previousVersion, 6);
   assert.equal(firstRun.currentVersion, 7);
-  assert.equal(CURRENT_SCHEMA_VERSION, 12);
+  assert.equal(CURRENT_SCHEMA_VERSION, 13);
 
   const awards = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
   assert.ok(awards);

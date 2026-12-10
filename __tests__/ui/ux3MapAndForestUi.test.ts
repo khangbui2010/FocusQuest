@@ -170,7 +170,7 @@ test('UX-3: Unlocked cells remove idle grid borders while preserving hover, plac
   assert.ok(!unlockedCellSlice.includes('outline'), 'Unlocked cell must not carry idle outline');
 
   // Buildings & map controls remain intact
-  assert.ok(idleHtml.includes('data-sprite-id="stone_age_campfire"'));
+  assert.ok(idleHtml.includes('data-sprite-id="stone_line_hearth_l1_5"'));
   assert.ok(idleHtml.includes('map-controls-toolbar'));
 
   // 2. Placement mode: unlocked cell still has hover highlight & crosshair without border-[0.5px]

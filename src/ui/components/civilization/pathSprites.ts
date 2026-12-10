@@ -5,13 +5,7 @@ import {
   PATH_BIT_S,
   PATH_BIT_W,
   PATH_BITMASK_VARIANTS,
-  PATH_CORNER_NE,
-  PATH_CORNER_NW,
-  PATH_CORNER_SE,
-  PATH_CORNER_SW,
-  PATH_CORNER_VARIANTS,
   PathBitmask,
-  PathCornerBit,
 } from '../../../core/civilization/pathRules.ts';
 import { PixelSpriteMatrix, TINY_TOWN_PALETTE } from './spriteData.ts';
 
@@ -35,20 +29,15 @@ export interface PathEraSheetHook {
   readonly assetPath: string;
   readonly tileSize: 16;
   readonly cols: 4;
-  readonly rows: 5;
+  readonly rows: 4;
   readonly sheetWidth: 64;
-  readonly sheetHeight: 80;
-  readonly cornerRow: 4;
-  readonly cornerOrder: readonly ['NE', 'SE', 'SW', 'NW'];
+  readonly sheetHeight: 64;
   readonly bitmaskConvention: 'N1_E2_S4_W8';
 }
 
 /**
  * Clean replacement hooks for P8.4 hand-drawn PNG spritesheets.
- * Canonical 64x80 packed PNG:
- * - Rows 0..3 (y=0..63): 4x4 grid of 16x16 flush base variants (`PATH_BITMASK_VARIANTS`)
- * - Row 4 (y=64..79): 4 corner notch overlays (col 0=NE, 1=SE, 2=SW, 3=NW)
- * Legacy 64x64 sheets remain supported gracefully (rows 0..3 only).
+ * Canonical 64x64 packed PNG: 4x4 grid of 16x16 variants (`PATH_BITMASK_VARIANTS`).
  */
 export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraSheetHook>> =
   Object.freeze({
@@ -57,11 +46,9 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
       assetPath: '/assets/sprites/paths/path_bronze_packed.png',
       tileSize: 16,
       cols: 4,
-      rows: 5,
+      rows: 4,
       sheetWidth: 64,
-      sheetHeight: 80,
-      cornerRow: 4,
-      cornerOrder: ['NE', 'SE', 'SW', 'NW'],
+      sheetHeight: 64,
       bitmaskConvention: 'N1_E2_S4_W8',
     },
     IRON_AGE: {
@@ -69,11 +56,9 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
       assetPath: '/assets/sprites/paths/path_iron_packed.png',
       tileSize: 16,
       cols: 4,
-      rows: 5,
+      rows: 4,
       sheetWidth: 64,
-      sheetHeight: 80,
-      cornerRow: 4,
-      cornerOrder: ['NE', 'SE', 'SW', 'NW'],
+      sheetHeight: 64,
       bitmaskConvention: 'N1_E2_S4_W8',
     },
     CLASSICAL: {
@@ -81,11 +66,9 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
       assetPath: '/assets/sprites/paths/path_classical_packed.png',
       tileSize: 16,
       cols: 4,
-      rows: 5,
+      rows: 4,
       sheetWidth: 64,
-      sheetHeight: 80,
-      cornerRow: 4,
-      cornerOrder: ['NE', 'SE', 'SW', 'NW'],
+      sheetHeight: 64,
       bitmaskConvention: 'N1_E2_S4_W8',
     },
     MEDIEVAL: {
@@ -93,11 +76,9 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
       assetPath: '/assets/sprites/paths/path_medieval_packed.png',
       tileSize: 16,
       cols: 4,
-      rows: 5,
+      rows: 4,
       sheetWidth: 64,
-      sheetHeight: 80,
-      cornerRow: 4,
-      cornerOrder: ['NE', 'SE', 'SW', 'NW'],
+      sheetHeight: 64,
       bitmaskConvention: 'N1_E2_S4_W8',
     },
     RENAISSANCE: {
@@ -105,11 +86,9 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
       assetPath: '/assets/sprites/paths/path_renaissance_packed.png',
       tileSize: 16,
       cols: 4,
-      rows: 5,
+      rows: 4,
       sheetWidth: 64,
-      sheetHeight: 80,
-      cornerRow: 4,
-      cornerOrder: ['NE', 'SE', 'SW', 'NW'],
+      sheetHeight: 64,
       bitmaskConvention: 'N1_E2_S4_W8',
     },
   });
@@ -257,8 +236,8 @@ export interface PathSpriteMatrixSpec {
   readonly spans: readonly CompiledColorSpan[];
 }
 
-const ROAD_MIN = 3;
-const ROAD_MAX = 12;
+const ROAD_MIN = 4;
+const ROAD_MAX = 11;
 
 function isRoadMaskCell(x: number, y: number, bitmask: PathBitmask): boolean {
   const hasN = (bitmask & PATH_BIT_N) !== 0;
@@ -270,7 +249,7 @@ function isRoadMaskCell(x: number, y: number, bitmask: PathBitmask): boolean {
   const inCoreY = y >= ROAD_MIN && y <= ROAD_MAX;
 
   if (inCoreX && inCoreY) {
-    // Softly chamfer ONLY disconnected outer corners so hubs, caps, and outer turns look handcrafted
+    // Softly chamfer ONLY disconnected outer corners so isolated pads, dead-ends, and outer L-turns look rounded
     const topLeftChamfer = !hasN && !hasW && x === ROAD_MIN && y === ROAD_MIN;
     const topRightChamfer = !hasN && !hasE && x === ROAD_MAX && y === ROAD_MIN;
     const bottomLeftChamfer = !hasS && !hasW && x === ROAD_MIN && y === ROAD_MAX;
@@ -282,13 +261,6 @@ function isRoadMaskCell(x: number, y: number, bitmask: PathBitmask): boolean {
   if (hasS && inCoreX && y > ROAD_MAX) return true;
   if (hasW && inCoreY && x < ROAD_MIN) return true;
 
-  // P7.9b: Fill corner quadrants flush/square whenever BOTH adjacent cardinals connect.
-  // True inner curbs are carved on top via Row 4 corner notch overlays when the diagonal is empty.
-  if (hasN && hasE && x > ROAD_MAX && y < ROAD_MIN) return true;
-  if (hasE && hasS && x > ROAD_MAX && y > ROAD_MAX) return true;
-  if (hasS && hasW && x < ROAD_MIN && y > ROAD_MAX) return true;
-  if (hasW && hasN && x < ROAD_MIN && y < ROAD_MIN) return true;
-
   return false;
 }
 
@@ -299,11 +271,11 @@ function getInteriorTextureChar(
 ): string {
   switch (theme.patternKind) {
     case 'dirt_pebble': {
-      if ((x === 6 && y === 5) || (x === 10 && y === 9) || (x === 5 && y === 11)) {
+      if ((x === 6 && y === 6) || (x === 9 && y === 9) || (x === 7 && y === 10)) {
         return theme.highlightChar;
       }
       if ((x + y * 2) % 5 === 0) return theme.altChar;
-      if ((x === 8 && y === 7) || (x === 7 && y === 10)) return theme.jointChar;
+      if ((x === 8 && y === 7) || (x === 7 && y === 9)) return theme.jointChar;
       return theme.baseChar;
     }
     case 'slate_flagstone': {
@@ -316,7 +288,7 @@ function getInteriorTextureChar(
     case 'marble_slab': {
       if (x % 4 === 0 || y % 4 === 0) return theme.jointChar;
       if ((x + y) % 6 === 2) return theme.altChar;
-      if (x === 6 && y === 6) return theme.highlightChar;
+      if (x === 7 && y === 7) return theme.highlightChar;
       return theme.baseChar;
     }
     case 'dark_cobble': {
@@ -342,8 +314,7 @@ function buildPathMatrix(theme: PathEraThemeSpec, bitmask: PathBitmask): PixelSp
 
   const isCellFilled = (x: number, y: number): boolean => {
     if (x < 0 || x >= 16 || y < 0 || y >= 16) {
-      // Clamping out-of-bounds indices wraps connected edges AND connected corner quadrants flush
-      // so interior seams & 4-way blocks render zero border/trim pixels across tile boundaries.
+      // Clamping out-of-bounds indices wraps connected edges cleanly so seams stay open across tile boundaries
       const cx = Math.max(0, Math.min(15, x));
       const cy = Math.max(0, Math.min(15, y));
       return occupied[cy][cx];
@@ -378,7 +349,13 @@ function buildPathMatrix(theme: PathEraThemeSpec, bitmask: PathBitmask): PixelSp
         !isCellFilled(x + 1, y + 1);
 
       if (diagEdge) {
-        line += theme.trimChar;
+        // 1px inner-corner curb anchor at (4,4)/(11,4)/(4,11)/(11,11) keeps L/T/+ junction curbs crisp
+        const isInnerJunctionCorner =
+          (x === ROAD_MIN && y === ROAD_MIN && isCellFilled(x - 1, y) && isCellFilled(x, y - 1)) ||
+          (x === ROAD_MAX && y === ROAD_MIN && isCellFilled(x + 1, y) && isCellFilled(x, y - 1)) ||
+          (x === ROAD_MIN && y === ROAD_MAX && isCellFilled(x - 1, y) && isCellFilled(x, y + 1)) ||
+          (x === ROAD_MAX && y === ROAD_MAX && isCellFilled(x + 1, y) && isCellFilled(x, y + 1));
+        line += isInnerJunctionCorner ? theme.borderChar : theme.trimChar;
         continue;
       }
 
@@ -426,95 +403,7 @@ function compileHorizontalSpans(
   return spans;
 }
 
-export interface PathCornerCutoutSpan {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-}
-
-export interface PathCornerSpriteSpec {
-  readonly visualEra: PathVisualEra;
-  readonly cornerBit: PathCornerBit;
-  readonly shortLabel: 'NE' | 'SE' | 'SW' | 'NW';
-  readonly sprite: PixelSpriteMatrix;
-  /** Border & bevel spans drawn over the base road corner */
-  readonly curbSpans: readonly CompiledColorSpan[];
-  /** Grass cutout spans cleared via clearRect (or painted #84c669 in standalone PixelSprite) */
-  readonly cutoutSpans: readonly PathCornerCutoutSpan[];
-  /** Combined spans for palette validation */
-  readonly spans: readonly CompiledColorSpan[];
-}
-
-function buildCornerNotchMatrix(
-  theme: PathEraThemeSpec,
-  cornerBit: PathCornerBit
-): PixelSpriteMatrix {
-  const shortLabel =
-    cornerBit === PATH_CORNER_NE
-      ? 'ne'
-      : cornerBit === PATH_CORNER_SE
-      ? 'se'
-      : cornerBit === PATH_CORNER_SW
-      ? 'sw'
-      : 'nw';
-
-  const rows: string[] = [];
-  for (let y = 0; y < 16; y += 1) {
-    let line = '';
-    for (let x = 0; x < 16; x += 1) {
-      const dx = cornerBit === PATH_CORNER_NE || cornerBit === PATH_CORNER_SE ? 15 - x : x;
-      const dy = cornerBit === PATH_CORNER_SE || cornerBit === PATH_CORNER_SW ? 15 - y : y;
-
-      if ((dy === 0 && dx <= 2) || (dy === 1 && dx <= 1) || (dy === 2 && dx === 0)) {
-        line += 'G';
-      } else if (
-        (dx === 3 && (dy === 0 || dy === 1)) ||
-        (dx === 2 && (dy === 1 || dy === 2)) ||
-        (dx === 1 && (dy === 2 || dy === 3)) ||
-        (dx === 0 && dy === 3)
-      ) {
-        line += theme.borderChar;
-      } else if ((dx === 3 && dy === 2) || (dx === 2 && dy === 3)) {
-        line += theme.trimChar;
-      } else {
-        line += '.';
-      }
-    }
-    rows.push(line);
-  }
-
-  return {
-    id: `path_${theme.visualEra.toLowerCase()}_c_${shortLabel}`,
-    width: 16,
-    height: 16,
-    rows,
-    reusedTiles: [],
-  };
-}
-
-function compileCutoutSpans(sprite: PixelSpriteMatrix): readonly PathCornerCutoutSpan[] {
-  const out: PathCornerCutoutSpan[] = [];
-  for (let y = 0; y < sprite.height; y += 1) {
-    const row = sprite.rows[y] ?? '';
-    let x = 0;
-    while (x < row.length) {
-      if (row[x] !== 'G') {
-        x += 1;
-        continue;
-      }
-      let end = x + 1;
-      while (end < row.length && row[end] === 'G') {
-        end += 1;
-      }
-      out.push({ x, y, w: end - x });
-      x = end;
-    }
-  }
-  return out;
-}
-
 const MATRIX_CACHE = new Map<string, PathSpriteMatrixSpec>();
-const CORNER_CACHE = new Map<string, PathCornerSpriteSpec>();
 
 export function getPathSpriteSpec(
   era: CivilizationEra | string | undefined | null,
@@ -538,43 +427,6 @@ export function getPathSpriteSpec(
   return spec;
 }
 
-export function getPathCornerSpriteSpec(
-  era: CivilizationEra | string | undefined | null,
-  cornerBit: PathCornerBit
-): PathCornerSpriteSpec {
-  const visualEra = resolvePathVisualEra(era);
-  const key = `${visualEra}:c${cornerBit}`;
-  const cached = CORNER_CACHE.get(key);
-  if (cached) return cached;
-
-  const theme = PATH_ERA_THEMES[visualEra];
-  const sprite = buildCornerNotchMatrix(theme, cornerBit);
-  const allSpans = compileHorizontalSpans(sprite, theme.palette);
-  const grassHex = TINY_TOWN_PALETTE.G;
-  const curbSpans = allSpans.filter((s) => s.color !== grassHex);
-  const cutoutSpans = compileCutoutSpans(sprite);
-  const shortLabel =
-    cornerBit === PATH_CORNER_NE
-      ? 'NE'
-      : cornerBit === PATH_CORNER_SE
-      ? 'SE'
-      : cornerBit === PATH_CORNER_SW
-      ? 'SW'
-      : 'NW';
-
-  const spec: PathCornerSpriteSpec = {
-    visualEra,
-    cornerBit,
-    shortLabel,
-    sprite,
-    curbSpans,
-    cutoutSpans,
-    spans: allSpans,
-  };
-  CORNER_CACHE.set(key, spec);
-  return spec;
-}
-
 export function getPathSpriteMatrix(
   era: CivilizationEra | string | undefined | null,
   bitmask: PathBitmask = 10
@@ -586,10 +438,4 @@ export function getAllPathSpritesForEra(
   era: CivilizationEra | string | undefined | null
 ): readonly PathSpriteMatrixSpec[] {
   return PATH_BITMASK_VARIANTS.map((v) => getPathSpriteSpec(era, v.bitmask));
-}
-
-export function getAllPathCornerSpritesForEra(
-  era: CivilizationEra | string | undefined | null
-): readonly PathCornerSpriteSpec[] {
-  return PATH_CORNER_VARIANTS.map((v) => getPathCornerSpriteSpec(era, v.bit));
 }

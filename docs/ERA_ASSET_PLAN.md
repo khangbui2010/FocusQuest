@@ -47,19 +47,20 @@
 
 ---
 
-## 3. TỔNG HỢP KHỐI LƯỢNG SPRITE (`11` TÁI SỬ DỤNG + `12` BATCH 1 ✅ = `23/23` ERA 1–3 HOÀN TẤT)
+## 3. TỔNG HỢP KHỐI LƯỢNG SPRITE (`11` TÁI SỬ DỤNG + `12` BATCH 1 ✅ + `5` STONE STARDEW V2 ✅ = `23/23` ERA 1–3 HOÀN TẤT)
 
 > **Cập nhật `P8.2b / ART-2` (`2026-12-08`):** Toàn bộ **`12` sprite Batch 1** (do chủ dự án vẽ trong `art_src/batch1/sprites/*.png`, chuẩn 100% `26` màu `TINY_TOWN_PALETTE`, `0%` pixel ngoài bảng màu) đã chuyển qua `npm run art:convert` vào `src/ui/components/civilization/spriteDataBatch1.ts` và gắn vào `UNIFIED_LINE_SPRITE_BANDS`. Era 1–3 (`STONE`, `BRONZE`, `IRON`) hiện còn **`0` placeholder**; tổng số slot còn giữ chỗ toàn catalog giảm **`38 → 26`** (`CLASSICAL: 12`, `MEDIEVAL: 14`).
+> **Cập nhật `P8.5 / ART-4` (`2026-12-10` ✅):** Kích hoạt cơ chế **neo đáy + nhô lên (`0 <= overflowTop <= 32`)**, **`BUILDING_PALETTE_V2`** (`64` ký tự: giữ 26 hex `TINY_TOWN_PALETTE` với `S→Z`, thêm `37` hex ấm + `S` bóng `RGBA(34,60,26,90)`), và thay thế toàn bộ **`5` sprite `STONE` Band 1** bằng bộ **Stardew Pilot** (`art_src/stone_stardew/sprites/*.png` → `stoneStardewSpriteData.ts`, **`0` pixel lượng tử hóa**): `stone_line_dwelling_l1_5` (`48×64`, `ov=16`), `stone_line_provisions_l1_5` (`32×48`, `ov=16`), `stone_line_wisdom_l1_5` (`32×56`, `ov=24`), `stone_line_hearth_l1_5` (`16×16`, `ov=0`), `stone_line_monument_l1_5` (`16×32`, `ov=16`). Bộ sinh thi công tự động `constructionGenerator.ts` bao phủ **`41` `generated` / `7` `hand_drawn` / `1` `instant`** (`49` Band Slots), giữ nguyên toàn bộ ma trận di sản trong `{spriteData,bronzeSpriteData,ironSpriteData}.ts`. Xem quy chuẩn vẽ tiếp theo tại [`docs/ART_DIRECTION.md`](./ART_DIRECTION.md).
 
-1. **Tái sử dụng nguyên bản (`11` sprite hoàn thiện):**
-   - **Stone (`4`):** `stone_age_study_cave` (`48×48`), `stone_age_elder_hut` (`32×32`), `stone_age_campfire` (`16×16`), `stone_age_totem` (`16×16`).
+1. **Tái sử dụng nguyên bản (`11` sprite hoàn thiện; `4` bản Stone được nâng cấp hiển thị lên Stardew V2 ở `P8.5`, giữ nguyên ma trận gốc trong `spriteData.ts`):**
+   - **Stone (`4` di sản + `1` Batch 1 → nâng cấp trọn `5` lên Stardew V2 `stoneStardewSpriteData.ts`):** `stone_line_dwelling_l1_5` (`48×64`, `ov=16`), `stone_line_provisions_l1_5` (`32×48`, `ov=16`), `stone_line_wisdom_l1_5` (`32×56`, `ov=24`), `stone_line_hearth_l1_5` (`16×16`, `ov=0`), `stone_line_monument_l1_5` (`16×32`, `ov=16`).
    - **Bronze (`3`):** `bronze_scribe_hall` (`32×48`), `bronze_craft_workshop` (`48×32`), `bronze_town_hall` (`64×48`).
    - **Iron (`4`):** `iron_foundry` (`48×32`), `iron_senate` (`64×48`), `iron_aqueduct` (`48×32`), `iron_guildhouse` (`48×48`).
 2. **Batch 1 đã tích hợp (`12` sprite hoàn thiện — `spriteDataBatch1.ts` ✅):**
-   - **Stone (`1`):** `stone_line_provisions_l1_5` (`line_provisions` `Lv.1–5`, `32×32`, `2×2`).
+   - **Stone (`1`, nay nâng cấp hình lên bản Stardew V2 `32×48` ở `stoneStardewSpriteData.ts`):** `stone_line_provisions_l1_5` (`line_provisions` `Lv.1–5`, `2×2`).
    - **Bronze (`5`):** `bronze_line_provisions_l6_10` (`32×32`), `bronze_line_dwelling_l6_10` (`48×48`), `bronze_line_wisdom_l6_10` (`32×32`), `bronze_line_hearth_l6_10` (`16×16`), `bronze_line_monument_l6_10` (`16×16`).
    - **Iron (`6`):** `iron_line_provisions_l11_15` (`32×32`), `iron_line_dwelling_l11_15` (`48×48`), `iron_line_wisdom_l11_15` (`32×32`), `iron_line_hearth_l11_15` (`16×16`), `iron_line_monument_l11_15` (`16×16`), `iron_line_survey_l6_10` (`32×48`).
-   - **Cập nhật `P8.2c / ART-3` (`2026-12-08` ✅):** Bộ sinh thuần xác định `src/ui/components/civilization/constructionGenerator.ts` (`generateConstructionStages`, chỉ dùng 26 màu `TINY_TOWN_PALETTE`) đã tự động tạo 4 khung thi công `_c0.._c3` cho toàn bộ **`12` slot Batch 1** (bao gồm `line_hearth` Bronze/Iron) và **`26` placeholder Era 4–5** (`38` slot Band, `21` sprite gốc duy nhất), giữ nguyên `10` slot vẽ tay cũ và `line_hearth:STONE` (`0s`). Từ nay Era 4–6 chỉ cần sprite hoàn thiện (`0` khung thi công vẽ tay).
+   - **Cập nhật `P8.2c → P8.5` (`✅`):** Bộ sinh thuần xác định `src/ui/components/civilization/constructionGenerator.ts` (`generateConstructionStages`, hỗ trợ cả `tiny_town` & `BUILDING_PALETTE_V2` ở chiều cao đầy đủ `height = footprint.height * 16 + overflowTop`) tự động tạo 4 khung thi công `_c0.._c3` cho **`41` slot Band** (`12` Batch 1 + `3` Stone V2 tái định tuyến từ hand-drawn sang generated + `26` placeholder Era 4–5 = `96` khung từ `24` sprite gốc duy nhất), giữ nguyên `7` slot vẽ tay Bronze/Iron và `line_hearth:STONE` (`0s`). Từ nay Era 4–6 chỉ cần sprite hoàn thiện theo chuẩn [`docs/ART_DIRECTION.md`](./ART_DIRECTION.md) (`0` khung thi công vẽ tay).
 3. **Sprite đưa sang kho tham chiếu / lưu trữ (`15` sprite không còn gán trực tiếp trong catalog mới, giữ nguyên ma trận gốc để tương thích ngược):**
    - Stone (`2`): `stone_age_foraging_post` (`2×2`), `stone_age_food_cache` (`2×3`, mẫu cho Kho Lương Sàn `2×2`).
    - Bronze (`7`): `bronze_longhouse` (`4×2`), `bronze_grain_silo` (`2×3`), `bronze_irrigated_field` (`3×3`), `bronze_watchtower` (`2×3`), `bronze_forge` (`3×2`), `bronze_market_stall` (`2×2`), `bronze_apiary` (`2×2`).

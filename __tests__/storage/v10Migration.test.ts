@@ -18,8 +18,8 @@ import { getVillagersForEra } from '../../src/core/civilization/villager.ts';
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('v10 Migration: Stone-only v9 save tags villagers era:STONE_AGE, drops legacy arrays, and normalizes recruitedHistory', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 12);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 7);
+  assert.equal(CURRENT_SCHEMA_VERSION, 13);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 8);
 
   const adapter = new MemoryStorageAdapter();
   const gm = new GridMap();

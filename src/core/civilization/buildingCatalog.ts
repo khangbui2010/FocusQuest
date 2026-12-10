@@ -267,6 +267,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: true,
       requiresResidents: true,
       kind: 'window',
+      maxAnchorLevel: 5,
+      anchorPx: Object.freeze({ x: 25, y: 53, overflowTopPx: 16 }),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -365,6 +367,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     buildLimitByEra: Object.freeze({ STONE_AGE: 2, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2 }),
     maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 7200 }),
+    lightSource: Object.freeze({
+      radiusTiles: 1.8,
+      color: '#ffbe6b',
+      intensity: 0.6,
+      flicker: false,
+      activeFromPhase: 'evening',
+      scaleWithLevel: true,
+      kind: 'lamp',
+      maxAnchorLevel: 5,
+      anchorPx: Object.freeze({ x: 17, y: 41, overflowTopPx: 24 }),
+    }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 2,
       minTotalFocusMinutes: 100,
@@ -488,6 +501,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'dusk',
       scaleWithLevel: true,
       kind: 'hearth',
+      maxAnchorLevel: 5,
+      anchorPx: Object.freeze({ x: 8, y: 8, overflowTopPx: 0 }),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -605,6 +620,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'torch',
+      minLevel: 6,
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,

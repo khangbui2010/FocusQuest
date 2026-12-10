@@ -54,11 +54,18 @@ import {
 } from '../../ui/components/civilization/spriteRegistry.ts';
 
 import { isPathEraUnlocked } from './pathPricing.ts';
+import {
+  PATH_CARDINAL_DIRS,
+  computeLegacyAdjacentConnMask,
+  sanitizeRailTopology,
+  stepCoordInDir,
+  toPathCoordKey,
+} from './pathRules.ts';
 
-export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 7;
+export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 8;
 
 /**
- * Top-level state of the player's civilization stored in persistent storage (schema v7).
+ * Top-level state of the player's civilization stored in persistent storage (schema v8).
  */
 export interface CivilizationState {
   readonly schemaVersion: number;
@@ -738,6 +745,7 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
       errors.push('paths must be an array when defined');
     } else {
       const seenPathKeys = new Set<string>();
+      const validTilesByKey = new Map<string, Partial<PathTileRecord>>();
       for (let i = 0; i < civExtras.paths.length; i += 1) {
         const tile = civExtras.paths[i] as Partial<PathTileRecord>;
         if (
@@ -756,11 +764,38 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
           errors.push(`Duplicate path coordinate (${key})`);
         } else {
           seenPathKeys.add(key);
+          validTilesByKey.set(key, tile);
         }
         if (!base.reconstructedMap.isCellUnlocked(tile.x, tile.y)) {
           errors.push(`Path tile (${key}) is outside unlocked chunks`);
         } else if (base.reconstructedMap.getOccupyingBuilding(tile.x, tile.y)) {
           errors.push(`Path tile (${key}) overlaps a building footprint`);
+        }
+        if (
+          typeof tile.conn !== 'number' ||
+          !Number.isInteger(tile.conn) ||
+          tile.conn < 0 ||
+          tile.conn > 15
+        ) {
+          errors.push(`Path tile (${key}) has invalid conn bitmask "${String(tile.conn)}"`);
+        }
+        if (
+          tile.blocked !== undefined &&
+          (typeof tile.blocked !== 'number' ||
+            !Number.isInteger(tile.blocked) ||
+            tile.blocked < 0 ||
+            tile.blocked > 15)
+        ) {
+          errors.push(`Path tile (${key}) has invalid blocked bitmask "${String(tile.blocked)}"`);
+        }
+        if (
+          typeof tile.conn === 'number' &&
+          Number.isInteger(tile.conn) &&
+          typeof tile.blocked === 'number' &&
+          Number.isInteger(tile.blocked) &&
+          (tile.conn & tile.blocked) !== 0
+        ) {
+          errors.push(`Path tile (${key}) has overlapping conn and blocked bits`);
         }
         if (tile.era !== undefined && (!isValidEra(tile.era) || !isPathEraUnlocked(tile.era))) {
           errors.push(`Path tile (${key}) has invalid era "${String(tile.era)}"`);
@@ -776,6 +811,40 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
           (typeof tile.paidCoins !== 'number' || !Number.isFinite(tile.paidCoins) || tile.paidCoins < 0)
         ) {
           errors.push(`Path tile (${key}) has invalid paidCoins`);
+        }
+      }
+
+      for (const [key, tile] of validTilesByKey.entries()) {
+        if (typeof tile.conn !== 'number' || !Number.isInteger(tile.conn)) continue;
+        const tileBlocked =
+          typeof tile.blocked === 'number' && Number.isInteger(tile.blocked) ? tile.blocked : 0;
+        const coord = { x: tile.x!, y: tile.y! };
+        for (const dirSpec of PATH_CARDINAL_DIRS) {
+          const nbKey = toPathCoordKey(stepCoordInDir(coord, dirSpec.bit));
+          const nb = validTilesByKey.get(nbKey);
+          const hasConn = (tile.conn & dirSpec.bit) !== 0;
+          const hasBlocked = (tileBlocked & dirSpec.bit) !== 0;
+          if (!nb) {
+            if (hasConn) {
+              errors.push(`Path tile (${key}) conn bit ${dirSpec.bit} points to missing neighbor (${nbKey})`);
+            }
+            if (hasBlocked) {
+              errors.push(`Path tile (${key}) blocked bit ${dirSpec.bit} points to missing neighbor (${nbKey})`);
+            }
+            continue;
+          }
+          if (typeof nb.conn === 'number' && Number.isInteger(nb.conn)) {
+            const nbHasConn = (nb.conn & dirSpec.opp) !== 0;
+            if (hasConn !== nbHasConn) {
+              errors.push(`Asymmetric path conn between (${key}) and (${nbKey})`);
+            }
+          }
+          const nbBlocked =
+            typeof nb.blocked === 'number' && Number.isInteger(nb.blocked) ? nb.blocked : 0;
+          const nbHasBlocked = (nbBlocked & dirSpec.opp) !== 0;
+          if (hasBlocked !== nbHasBlocked) {
+            errors.push(`Asymmetric path blocked between (${key}) and (${nbKey})`);
+          }
         }
       }
     }
@@ -915,16 +984,81 @@ export function normalizeLegacyCivilizationEraFields(raw: unknown): unknown {
 }
 
 /**
- * Defensive sanitizer for v5 CivilizationState loaded from storage.
+ * Non-destructively heals legacy or corrupted `paths[]` bitmasks without discarding valid settlement data.
+ */
+function healRailPathsForSanitize(rawCandidate: Record<string, unknown>): Record<string, unknown> | null {
+  if (!Array.isArray(rawCandidate.paths) || !rawCandidate.grid || typeof rawCandidate.grid !== 'object') {
+    return null;
+  }
+  let gridMap: GridMap;
+  try {
+    gridMap = GridMap.fromSnapshot(rawCandidate.grid as GridMapSnapshot);
+  } catch {
+    return null;
+  }
+
+  const isCellValid = (coord: { x: number; y: number }) =>
+    gridMap.isCellUnlocked(coord.x, coord.y) && !gridMap.getOccupyingBuilding(coord.x, coord.y);
+
+  const candidateTiles: Array<Record<string, unknown> & { x: number; y: number }> = [];
+  const validKeys = new Set<string>();
+  for (const rawTile of rawCandidate.paths) {
+    if (!rawTile || typeof rawTile !== 'object' || Array.isArray(rawTile)) continue;
+    const t = rawTile as Record<string, unknown>;
+    if (typeof t.x !== 'number' || !Number.isInteger(t.x) || typeof t.y !== 'number' || !Number.isInteger(t.y)) {
+      continue;
+    }
+    const coord = { x: t.x, y: t.y };
+    if (!isCellValid(coord)) continue;
+    const key = toPathCoordKey(coord);
+    if (validKeys.has(key)) continue;
+    validKeys.add(key);
+    candidateTiles.push({ ...t, x: t.x, y: t.y });
+  }
+
+  const withConn: PathTileRecord[] = candidateTiles.map((t) => {
+    const conn =
+      typeof t.conn === 'number' && Number.isFinite(t.conn)
+        ? Math.trunc(t.conn) & 0b1111
+        : computeLegacyAdjacentConnMask({ x: t.x, y: t.y }, validKeys);
+    const rawBlocked =
+      typeof t.blocked === 'number' && Number.isFinite(t.blocked) ? Math.trunc(t.blocked) & 0b1111 : 0;
+    const out: Record<string, unknown> = { ...t, conn };
+    if (rawBlocked !== 0) {
+      out.blocked = rawBlocked;
+    } else {
+      delete out.blocked;
+    }
+    return out as unknown as PathTileRecord;
+  });
+
+  const healedPaths = sanitizeRailTopology(withConn, isCellValid);
+  return {
+    ...rawCandidate,
+    paths: healedPaths,
+  };
+}
+
+/**
+ * Defensive sanitizer for CivilizationState loaded from storage.
+ * Heals legacy pre-v8 or corrupted path bitmasks non-destructively so valid saves are never reset.
  */
 export function sanitizeCivilizationState(raw: unknown): CivilizationState | null {
   if (!raw) return null;
   const normalized = normalizeLegacyCivilizationEraFields(raw);
   const validation = validateCivilizationState(normalized);
-  if (!validation.isValid) {
-    return null;
+  if (validation.isValid) {
+    return normalized as CivilizationState;
   }
-  return normalized as CivilizationState;
+
+  if (normalized && typeof normalized === 'object' && !Array.isArray(normalized)) {
+    const healed = healRailPathsForSanitize(normalized as Record<string, unknown>);
+    if (healed && validateCivilizationState(healed).isValid) {
+      return healed as unknown as CivilizationState;
+    }
+  }
+
+  return null;
 }
 
 /**

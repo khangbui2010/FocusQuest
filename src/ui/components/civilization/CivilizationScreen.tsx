@@ -1264,6 +1264,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
             x: coord.x,
             y: coord.y,
             era: tileEra,
+            conn: 0,
             strokeId,
             createdAt: now,
           });
@@ -1461,6 +1462,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       const draftPathCoords = (buildDraft.draftPaths ?? []).map((p) => ({
         x: p.x,
         y: p.y,
+        conn: p.conn,
+        ...(typeof p.blocked === 'number' && p.blocked !== 0 ? { blocked: p.blocked } : {}),
       }));
       const res = await confirmPlacementsClient({
         placements: buildDraft.ghosts.map((g) => ({

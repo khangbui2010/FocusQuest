@@ -49,7 +49,7 @@ export const ExpansionRevealOverlay: React.FC<ExpansionRevealOverlayProps> = ({
       data-reveal-origin={`${plan.origin.x},${plan.origin.y}`}
       data-impact-delay-ms={plan.impactDelayMs}
       style={overlayStyle}
-      className="fq-expansion-overlay absolute z-30 pointer-events-none overflow-visible"
+      className="fq-expansion-overlay absolute z-[960] pointer-events-none overflow-visible"
     >
       {/* Impact flash across 4x4 chunk */}
       <div

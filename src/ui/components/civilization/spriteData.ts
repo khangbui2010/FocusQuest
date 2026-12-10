@@ -83,6 +83,81 @@ export const TINY_TOWN_PALETTE: Readonly<Record<string, string>> = Object.freeze
   C: '#76e4ff',
 });
 
+export type SpritePaletteMode = 'tiny_town' | 'v2';
+
+export const MAX_SPRITE_OVERFLOW_TOP = 32;
+
+/**
+ * Single semi-transparent ground shadow value for Palette V2 buildings: RGBA(34, 60, 26, 90).
+ */
+export const V2_SHADOW_RGBA = 'rgba(34, 60, 26, 0.352941)';
+
+/**
+ * 37 opaque hex colors introduced by the Stone Age Stardew pilot (sorted canonically).
+ * Uses safe printable single ASCII keys that never collide with '.', 'S', 'Z', or TINY_TOWN_PALETTE keys.
+ */
+export const PILOT_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.freeze({
+  A: '#c6bfae',
+  E: '#3a211f',
+  F: '#9d9788',
+  H: '#746f66',
+  I: '#7e4528',
+  J: '#2e1c1e',
+  O: '#dba043',
+  P: '#b06c32',
+  Q: '#f4d06a',
+  U: '#a06238',
+  V: '#6f4029',
+  X: '#4f4c49',
+  Y: '#68a043',
+  e: '#783422',
+  f: '#e6c590',
+  h: '#ff8a2a',
+  i: '#c88a52',
+  j: '#a37649',
+  l: '#3a221e',
+  m: '#c49a6c',
+  n: '#cda26c',
+  q: '#427236',
+  v: '#34201c',
+  x: '#e8c9a0',
+  z: '#d9c9a0',
+  '0': '#ffc84a',
+  '1': '#f6ecd0',
+  '2': '#8f6a46',
+  '3': '#d95b3a',
+  '4': '#fff3b0',
+  '5': '#9ccc54',
+  '6': '#a83a2c',
+  '7': '#e0a838',
+  '8': '#34322f',
+  '9': '#d9442a',
+  '!': '#7a5434',
+  '@': '#472719',
+});
+
+/**
+ * Expanded Palette V2 for Stardew-style oblique buildings:
+ * - Reserves 'S' strictly for semi-transparent ground shadow RGBA(34, 60, 26, 90)
+ * - Preserves all 26 TINY_TOWN_PALETTE colors (with Tiny Town's 'S' '#5a6988' remapped to 'Z')
+ * - Includes all 37 opaque pilot hexes from palette_v2_stone_pilot.json
+ */
+export const BUILDING_PALETTE_V2: Readonly<Record<string, string>> = Object.freeze({
+  ...(() => {
+    const base: Record<string, string> = {};
+    for (const [key, hex] of Object.entries(TINY_TOWN_PALETTE)) {
+      if (key === 'S') {
+        base.Z = hex;
+      } else {
+        base[key] = hex;
+      }
+    }
+    return base;
+  })(),
+  S: V2_SHADOW_RGBA,
+  ...PILOT_V2_EXTRA_PALETTE,
+});
+
 export interface ReusedTileReference {
   readonly pack: 'tiny-town';
   readonly tileIndex: number;
@@ -93,8 +168,41 @@ export interface PixelSpriteMatrix {
   readonly id: string;
   readonly width: number;
   readonly height: number;
+  /** Number of pixels the sprite protrudes above its footprint's top edge (0..32). */
+  readonly overflowTop?: number;
+  /** Color palette mode: 'tiny_town' (default) or expanded 'v2'. */
+  readonly palette?: SpritePaletteMode;
   readonly rows: readonly string[];
   readonly reusedTiles: readonly ReusedTileReference[];
+}
+
+export function getSpritePalette(
+  spriteOrMode?: PixelSpriteMatrix | SpritePaletteMode
+): Readonly<Record<string, string>> {
+  const mode: SpritePaletteMode =
+    typeof spriteOrMode === 'string'
+      ? spriteOrMode
+      : spriteOrMode?.palette ?? 'tiny_town';
+  return mode === 'v2' ? BUILDING_PALETTE_V2 : TINY_TOWN_PALETTE;
+}
+
+export function isTransparentOrShadowPixel(
+  ch: string,
+  paletteMode: SpritePaletteMode = 'v2'
+): boolean {
+  if (ch === '.') return true;
+  if (paletteMode === 'v2' && ch === 'S') return true;
+  return false;
+}
+
+export function isOpaqueStructurePixel(
+  ch: string,
+  paletteMode: SpritePaletteMode = 'tiny_town'
+): boolean {
+  if (!ch || ch === '.') return false;
+  if (paletteMode === 'v2' && ch === 'S') return false;
+  const palette = getSpritePalette(paletteMode);
+  return Boolean(palette[ch]);
 }
 
 /**
@@ -458,15 +566,46 @@ export interface SpriteValidationResult {
   readonly errors: readonly string[];
 }
 
+export interface SpriteValidationOptions {
+  readonly footprint?: { readonly width: number; readonly height: number };
+}
+
 /**
- * Validates that a pixel-art sprite matrix matches exact dimensions and uses
- * only '.' or allowed Tiny Town palette color keys.
+ * Validates that a pixel-art sprite matrix matches exact dimensions, optional overflowTop/footprint bounds,
+ * and uses only '.' or allowed palette color keys for its declared palette mode.
  */
-export function validatePixelSpriteData(sprite: PixelSpriteMatrix): SpriteValidationResult {
+export function validatePixelSpriteData(
+  sprite: PixelSpriteMatrix,
+  opts: SpriteValidationOptions = {}
+): SpriteValidationResult {
   const errors: string[] = [];
 
   if (!sprite || !Array.isArray(sprite.rows)) {
     return { valid: false, errors: ['Sprite rows array is missing.'] };
+  }
+
+  const ov = sprite.overflowTop ?? 0;
+  if (sprite.overflowTop !== undefined) {
+    if (!Number.isInteger(ov) || ov < 0 || ov > MAX_SPRITE_OVERFLOW_TOP) {
+      errors.push(
+        `Sprite "${sprite.id}" invalid overflowTop=${sprite.overflowTop}: expected integer 0..${MAX_SPRITE_OVERFLOW_TOP}.`
+      );
+    }
+  }
+
+  if (opts.footprint) {
+    const expectedWidth = opts.footprint.width * 16;
+    const expectedHeight = opts.footprint.height * 16 + ov;
+    if (sprite.width !== expectedWidth) {
+      errors.push(
+        `Sprite "${sprite.id}" width mismatch for footprint ${opts.footprint.width}x${opts.footprint.height}: expected ${expectedWidth}, got ${sprite.width}.`
+      );
+    }
+    if (sprite.height !== expectedHeight) {
+      errors.push(
+        `Sprite "${sprite.id}" height mismatch for footprint ${opts.footprint.width}x${opts.footprint.height} with overflowTop=${ov}: expected ${expectedHeight}, got ${sprite.height}.`
+      );
+    }
   }
 
   if (sprite.rows.length !== sprite.height) {
@@ -474,6 +613,9 @@ export function validatePixelSpriteData(sprite: PixelSpriteMatrix): SpriteValida
       `Sprite "${sprite.id}" height mismatch: expected ${sprite.height} rows, got ${sprite.rows.length}.`
     );
   }
+
+  const paletteMode = sprite.palette ?? 'tiny_town';
+  const palette = getSpritePalette(paletteMode);
 
   sprite.rows.forEach((row, y) => {
     if (row.length !== sprite.width) {
@@ -485,11 +627,11 @@ export function validatePixelSpriteData(sprite: PixelSpriteMatrix): SpriteValida
     for (let x = 0; x < row.length; x++) {
       const ch = row[x];
       if (ch === '.') continue;
-      const hex = TINY_TOWN_PALETTE[ch];
-      if (!hex) {
-        errors.push(`Sprite "${sprite.id}" invalid palette key "${ch}" at (${x}, ${y}).`);
-      } else if (!ALLOWED_TINY_TOWN_HEX_SET.has(hex)) {
-        errors.push(`Sprite "${sprite.id}" disallowed color "${hex}" at (${x}, ${y}).`);
+      const color = palette[ch];
+      if (!color) {
+        errors.push(`Sprite "${sprite.id}" invalid palette key "${ch}" (${paletteMode}) at (${x}, ${y}).`);
+      } else if (paletteMode === 'tiny_town' && !ALLOWED_TINY_TOWN_HEX_SET.has(color)) {
+        errors.push(`Sprite "${sprite.id}" disallowed Tiny Town color "${color}" at (${x}, ${y}).`);
       }
     }
   });

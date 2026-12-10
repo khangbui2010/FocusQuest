@@ -37,6 +37,7 @@ test('P8.1 Building Lights Catalog: target lines declare lightSource while non-l
     'line_hearth',
     'line_monument',
     'line_dwelling',
+    'line_wisdom',
     'line_workshop',
     'line_guildhouse',
     'line_amphitheater',
@@ -49,7 +50,7 @@ test('P8.1 Building Lights Catalog: target lines declare lightSource while non-l
     assert.ok(def.lightSource.intensity > 0 && def.lightSource.intensity <= 1);
   }
 
-  for (const id of ['line_provisions', 'line_wisdom', 'line_survey', 'line_council', 'line_aqueduct']) {
+  for (const id of ['line_provisions', 'line_survey', 'line_council', 'line_aqueduct']) {
     const def = getBuildingDefinition(id);
     assert.equal(def?.lightSource, undefined, `${id} should not emit building light`);
   }
@@ -60,13 +61,15 @@ test('P8.1 Building Lights Catalog: target lines declare lightSource while non-l
     hearth.lightSource!.radiusTiles > monument.lightSource!.radiusTiles,
     'Campfire/hearth should cast the warmest, widest radius in Stone Age'
   );
+  assert.equal(monument.lightSource!.minLevel, 6, 'Standing Stone (Lv.1..5) stays dark in Stone Age');
   assert.ok(getAllBuildingDefinitions().length >= 12);
 });
 
 test('P8.1 Building Lights Resolution: respects phase activation, level cap, construction suppression, locked chunks, and residents', () => {
   const buildings: BuildingInstance[] = [
     makeBuilding('b-hearth', 'line_hearth', 1, 1, 5),
-    makeBuilding('b-monument', 'line_monument', 6, 1, 1),
+    makeBuilding('b-monument-stone', 'line_monument', 5, 1, 1),
+    makeBuilding('b-monument-bronze', 'line_monument', 6, 1, 6),
     makeBuilding('b-dwelling', 'line_dwelling', 0, 4, 3),
     makeBuilding('b-workshop', 'line_workshop', 4, 4, 15),
     makeBuilding('b-unbuilt-hearth', 'line_hearth', 2, 2, 1),
@@ -113,7 +116,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
   const duskIds = duskLights.map((l) => l.buildingId).sort();
   assert.deepEqual(duskIds, ['b-dwelling', 'b-hearth', 'b-workshop']);
 
-  // Night -> monument also turns on; level-15 workshop radius capped <= MAX_LIGHT_RADIUS_TILES
+  // Night -> Bronze Monument (Lv.6+) turns on while Stone Standing Stone (Lv.1..5) stays dark
   const nightLights = resolveActiveBuildingLights({
     buildings,
     jobs,
@@ -123,7 +126,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
     lightFactor: 1,
   });
   const nightIds = nightLights.map((l) => l.buildingId).sort();
-  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument', 'b-workshop']);
+  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument-bronze', 'b-workshop']);
 
   for (const light of nightLights) {
     assert.ok(light.radiusTiles <= MAX_LIGHT_RADIUS_TILES);

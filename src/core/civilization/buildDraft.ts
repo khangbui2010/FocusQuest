@@ -9,6 +9,7 @@ import {
   DraftBuildingGhost,
   DraftPathTile,
   PATH_ITEM_ID,
+  PathTileRecord,
 } from './buildingTypes.ts';
 import { getBuildingDefinition } from './buildingCatalog.ts';
 import { getFootprintCoordinates, isValidCoordinate } from './placementValidator.ts';
@@ -18,7 +19,15 @@ import { BuildingFootprint, GridCoordinate, PlacementFailureReason } from './typ
 import { getEraMatchedPlaceJobSpec, getTotalVillagerCount } from './jobs.ts';
 import { doesFootprintOverlapChunkOrigin } from '../../ui/components/civilization/expansionReveal.ts';
 import { STORAGE_KEYS } from '../../storage/storageKeys.ts';
-import { getNextPathBrushEra, validatePathPlacementOnGrid } from './pathRules.ts';
+import {
+  PATH_CARDINAL_DIRS,
+  clearNeighborRailBits,
+  computeLegacyAdjacentConnMask,
+  getNextPathBrushEra,
+  stepCoordInDir,
+  toPathCoordKey,
+  validatePathPlacementOnGrid,
+} from './pathRules.ts';
 import { isPathEraUnlocked } from './pathPricing.ts';
 
 export function sanitizeBuildDraftState(
@@ -62,30 +71,46 @@ export function sanitizeBuildDraftState(
     }
   }
 
-  const draftPaths: DraftPathTile[] = [];
-  const seenDraftPathKeys = new Set<string>();
+  const rawValidDrafts: Array<{ coord: GridCoordinate; rec: Partial<DraftPathTile> }> = [];
+  const rawDraftPathKeys = new Set<string>();
   if (Array.isArray(candidate.draftPaths)) {
     for (const rawPath of candidate.draftPaths) {
       if (!isValidCoordinate(rawPath)) continue;
       const key = `${rawPath.x},${rawPath.y}`;
-      if (seenDraftPathKeys.has(key)) continue;
-      seenDraftPathKeys.add(key);
-      const pathRec = rawPath as Partial<DraftPathTile>;
-      draftPaths.push({
-        x: rawPath.x,
-        y: rawPath.y,
-        ...(isValidEra(pathRec.era) && isPathEraUnlocked(pathRec.era) ? { era: pathRec.era } : {}),
-        ...(typeof pathRec.strokeId === 'string' && pathRec.strokeId.trim().length > 0
-          ? { strokeId: pathRec.strokeId }
-          : {}),
-        ...(typeof pathRec.createdAt === 'number' &&
-        Number.isFinite(pathRec.createdAt) &&
-        pathRec.createdAt >= 0
-          ? { createdAt: pathRec.createdAt }
-          : {}),
+      if (rawDraftPathKeys.has(key)) continue;
+      rawDraftPathKeys.add(key);
+      rawValidDrafts.push({
+        coord: { x: rawPath.x, y: rawPath.y },
+        rec: rawPath as Partial<DraftPathTile>,
       });
     }
   }
+
+  const draftPaths: DraftPathTile[] = rawValidDrafts.map(({ coord, rec }) => {
+    const conn =
+      typeof rec.conn === 'number' && Number.isFinite(rec.conn)
+        ? Math.trunc(rec.conn) & 0b1111
+        : computeLegacyAdjacentConnMask(coord, rawDraftPathKeys);
+    const blocked =
+      typeof rec.blocked === 'number' && Number.isFinite(rec.blocked)
+        ? (Math.trunc(rec.blocked) & 0b1111) & ~conn
+        : 0;
+    return {
+      x: coord.x,
+      y: coord.y,
+      conn,
+      ...(blocked !== 0 ? { blocked } : {}),
+      ...(isValidEra(rec.era) && isPathEraUnlocked(rec.era) ? { era: rec.era } : {}),
+      ...(typeof rec.strokeId === 'string' && rec.strokeId.trim().length > 0
+        ? { strokeId: rec.strokeId }
+        : {}),
+      ...(typeof rec.createdAt === 'number' &&
+      Number.isFinite(rec.createdAt) &&
+      rec.createdAt >= 0
+        ? { createdAt: rec.createdAt }
+        : {}),
+    };
+  });
 
   const selectedItemKey =
     typeof candidate.selectedItemKey === 'string' && candidate.selectedItemKey.trim().length > 0
@@ -216,18 +241,22 @@ export function reconcileBuildDraft(
   }
 
   const availablePathStock = getInventoryCountByDefinition(civState.inventory, PATH_ITEM_ID);
-  const placedPathKeys = new Set<string>(
-    (civState.paths ?? []).map((tile) => `${tile.x},${tile.y}`)
-  );
-  const keptDraftPaths: DraftPathTile[] = [];
+  const placedPathMap = new Map<string, PathTileRecord>();
+  const occupiedPathKeys = new Set<string>();
+  for (const tile of civState.paths ?? []) {
+    const key = toPathCoordKey(tile);
+    placedPathMap.set(key, tile);
+    occupiedPathKeys.add(key);
+  }
+  const keptDraftPathsRaw: DraftPathTile[] = [];
   if (Array.isArray(draft.draftPaths)) {
     for (const dp of draft.draftPaths) {
-      const key = `${dp.x},${dp.y}`;
-      if (keptDraftPaths.length >= availablePathStock) {
+      const key = toPathCoordKey(dp);
+      if (keptDraftPathsRaw.length >= availablePathStock) {
         droppedCount += 1;
         continue;
       }
-      if (placedPathKeys.has(key)) {
+      if (occupiedPathKeys.has(key)) {
         droppedCount += 1;
         continue;
       }
@@ -239,10 +268,56 @@ export function reconcileBuildDraft(
         droppedCount += 1;
         continue;
       }
-      placedPathKeys.add(key);
-      keptDraftPaths.push(dp);
+      occupiedPathKeys.add(key);
+      keptDraftPathsRaw.push(dp);
     }
   }
+
+  const keptDraftMap = new Map<string, DraftPathTile>();
+  for (const dp of keptDraftPathsRaw) {
+    keptDraftMap.set(toPathCoordKey(dp), dp);
+  }
+
+  const keptDraftPaths: DraftPathTile[] = keptDraftPathsRaw.map((dp) => {
+    let conn = Math.trunc(dp.conn) & 0b1111;
+    let blocked = Math.trunc(dp.blocked ?? 0) & 0b1111;
+
+    for (const dirSpec of PATH_CARDINAL_DIRS) {
+      const nbKey = toPathCoordKey(stepCoordInDir(dp, dirSpec.bit));
+      const nbPlaced = placedPathMap.get(nbKey);
+      const nbDraft = keptDraftMap.get(nbKey);
+      if (!nbPlaced && !nbDraft) {
+        conn &= ~dirSpec.bit;
+        blocked &= ~dirSpec.bit;
+      } else if (nbPlaced) {
+        const nbPlacedBlocked = Math.trunc(nbPlaced.blocked ?? 0) & 0b1111;
+        if ((nbPlacedBlocked & dirSpec.opp) !== 0 || (blocked & dirSpec.bit) !== 0) {
+          blocked |= dirSpec.bit;
+          conn &= ~dirSpec.bit;
+        }
+      } else if (nbDraft) {
+        const nbDraftBlocked = Math.trunc(nbDraft.blocked ?? 0) & 0b1111;
+        const nbDraftConn = Math.trunc(nbDraft.conn) & 0b1111;
+        if ((nbDraftBlocked & dirSpec.opp) !== 0 || (blocked & dirSpec.bit) !== 0) {
+          blocked |= dirSpec.bit;
+          conn &= ~dirSpec.bit;
+        } else if ((nbDraftConn & dirSpec.opp) === 0) {
+          conn &= ~dirSpec.bit;
+        }
+      }
+    }
+
+    blocked &= ~conn;
+    const copy: DraftPathTile = {
+      ...dp,
+      conn,
+      ...(blocked !== 0 ? { blocked } : {}),
+    };
+    if (blocked === 0 && 'blocked' in copy) {
+      delete (copy as { blocked?: number }).blocked;
+    }
+    return copy;
+  });
 
   const remainingCrew = Math.max(0, totalCrew - usedCrew);
   let nextSelected = draft.selectedItemKey;
@@ -426,16 +501,17 @@ export function undoLastDraftPathStroke(
   }
   const lastTile = draftPaths[draftPaths.length - 1];
   const lastStrokeId = lastTile.strokeId;
-  if (typeof lastStrokeId === 'string' && lastStrokeId.length > 0) {
-    const nextDraftPaths = draftPaths.filter((tile) => tile.strokeId !== lastStrokeId);
-    return {
-      nextDraftPaths,
-      removedCount: draftPaths.length - nextDraftPaths.length,
-    };
-  }
+  const coordsToRemove: GridCoordinate[] =
+    typeof lastStrokeId === 'string' && lastStrokeId.length > 0
+      ? draftPaths
+          .filter((tile) => tile.strokeId === lastStrokeId)
+          .map((tile) => ({ x: tile.x, y: tile.y }))
+      : [{ x: lastTile.x, y: lastTile.y }];
+
+  const cleared = clearNeighborRailBits(draftPaths, coordsToRemove);
   return {
-    nextDraftPaths: draftPaths.slice(0, -1),
-    removedCount: 1,
+    nextDraftPaths: cleared.remaining,
+    removedCount: cleared.removed.length,
   };
 }
 
@@ -445,10 +521,8 @@ export function removeDraftPathsUnderFootprint(
   footprint: BuildingFootprint
 ): DraftPathTile[] {
   if (!Array.isArray(draftPaths) || draftPaths.length === 0) return [];
-  const blocked = new Set(
-    getFootprintCoordinates(position, footprint).map((c) => `${c.x},${c.y}`)
-  );
-  return draftPaths.filter((dp) => !blocked.has(`${dp.x},${dp.y}`));
+  const footprintCoords = getFootprintCoordinates(position, footprint);
+  return clearNeighborRailBits(draftPaths, footprintCoords).remaining;
 }
 
 export function countTotalDraftItems(

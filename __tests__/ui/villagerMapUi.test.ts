@@ -55,9 +55,10 @@ test('MapGridView SSR (Villager V2): renders 3x3 Cave (96x96) and map-villagers-
     )
   );
 
-  // 3x3 * 32px = 96px Cave sprite on map stage
-  assert.ok(html.includes('data-sprite-id="stone_age_study_cave"'));
+  // 3x3 footprint (96x96) + Stardew overflow Cave sprite (96x128) on map stage
+  assert.ok(html.includes('data-sprite-id="stone_line_dwelling_l1_5"'));
   assert.ok(html.includes('width:96px;height:96px'));
+  assert.ok(html.includes('width:96px;height:128px'));
 
   // Villagers layer renders all 3 villagers using V1 VillagerSprite & V3 transform attributes
   assert.ok(html.includes('data-testid="map-villagers-layer"'));
@@ -178,7 +179,7 @@ test('BuildingDetailsModal SSR (Villager V2): displays recruitment UI, upgrade c
   );
 });
 
-test('BuildingCatalogPanel & FocusSceneArea SSR (Villager V2): Cave shows 1/1 limit & Max Lv. 5; scene-shelter stays 48x48', () => {
+test('BuildingCatalogPanel & FocusSceneArea SSR (Villager V2): Cave shows 1/1 limit & Max Lv. 5; scene-shelter preserves 48x64 Stardew aspect ratio', () => {
   const cave = {
     id: 'cave-cat-1',
     definitionId: VILLAGE_CAVE_DEFINITION_ID,
@@ -229,7 +230,7 @@ test('BuildingCatalogPanel & FocusSceneArea SSR (Villager V2): Cave shows 1/1 li
   );
 
   assert.ok(sceneHtml.includes('data-testid="scene-building-line_dwelling"'));
-  assert.ok(sceneHtml.includes('width="48"') && sceneHtml.includes('height="48"'));
+  assert.ok(sceneHtml.includes('width="48"') && sceneHtml.includes('height="64"'));
 });
 
 test('extensionClient Web Preview Simulator (Villager V2): full parity for 1-Cave cap, upgrade, recruit, and demolish block', async () => {

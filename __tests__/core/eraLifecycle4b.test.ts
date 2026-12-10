@@ -136,7 +136,7 @@ test('ERA-4b Placement: Era-matched startLevel, gross cost, duration, and line_d
 test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace buffs, Elder Quarters & crew survival', () => {
   const base = createInitialCivilizationState();
   assert.equal(base.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 7);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 8);
 
   const grid = GridMap.fromSnapshot(base.grid);
   grid.placeBuilding('dw_1', { x: 0, y: 0 }, { width: 3, height: 3 });

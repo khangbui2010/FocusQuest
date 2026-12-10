@@ -13,8 +13,9 @@ import { v9_eraLifecycleSchema } from './v9_eraLifecycleSchema.ts';
 import { v10_unifiedVillagersSchema } from './v10_unifiedVillagersSchema.ts';
 import { v11_shopInventoryAndPathsSchema } from './v11_shopInventoryAndPathsSchema.ts';
 import { v12_pathEraStyleSchema } from './v12_pathEraStyleSchema.ts';
+import { v13_pathRailConnSchema } from './v13_pathRailConnSchema.ts';
 
-export const CURRENT_SCHEMA_VERSION = 12;
+export const CURRENT_SCHEMA_VERSION = 13;
 
 export const ALL_MIGRATIONS: Migration[] = [
   v1_initialSchema,
@@ -29,6 +30,7 @@ export const ALL_MIGRATIONS: Migration[] = [
   v10_unifiedVillagersSchema,
   v11_shopInventoryAndPathsSchema,
   v12_pathEraStyleSchema,
+  v13_pathRailConnSchema,
 ];
 
 export class MigrationRunner {

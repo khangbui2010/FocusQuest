@@ -174,6 +174,7 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_PATH_ERA_LOCKED',
   'CIV_INVALID_REMOVE_PATHS_PAYLOAD',
   'CIV_NO_PATHS_AT_COORDS',
+  'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
   'ERA_ADVANCE_DISABLED',
   'ERA_REQUIREMENTS_NOT_MET',
   'ERA_ALREADY_ADVANCED',
@@ -1295,6 +1296,10 @@ function translateByErrorCode(
       return isVi
         ? 'Một hoặc nhiều ô được chọn không có đường để tẩy.'
         : 'One or more selected cells do not contain a placed path to erase.';
+    case 'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD':
+      return isVi
+        ? 'Yêu cầu cắt/nối đường không hợp lệ (kiểm tra cặp ô liền kề và mã giao dịch).'
+        : 'Invalid path connection update request (check adjacent path coordinates and transaction ID).';
     case 'ERA_ADVANCE_DISABLED':
       return isVi
         ? 'Chức năng nâng lên Thời đại tiếp theo chưa được bật trong phiên bản này.'

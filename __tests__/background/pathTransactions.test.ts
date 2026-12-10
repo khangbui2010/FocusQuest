@@ -20,9 +20,21 @@ import {
   getInventoryCountByDefinition,
 } from '../../src/core/civilization/civilizationState.ts';
 import { PATH_ITEM_ID } from '../../src/core/civilization/buildingTypes.ts';
+import {
+  PATH_CONN_E,
+  PATH_CONN_N,
+  PATH_CONN_S,
+  PATH_CONN_W,
+} from '../../src/core/civilization/pathRules.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { MAX_PATH_PURCHASE_BATCH_SIZE } from '../../src/core/civilization/inventoryAndShop.ts';
 import { applyDevMeetEraRequirements } from '../../src/dev/devStateHelpers.ts';
+import {
+  confirmPlacementsClient,
+  removePathsClient,
+  seedMockCivilizationForTest,
+  updatePathConnectionsClient,
+} from '../../src/ui/services/extensionClient.ts';
 import type { PlayerEconomy } from '../../src/types/economy.ts';
 import type { DailyStatRecord } from '../../src/types/storageSchema.ts';
 import type {
@@ -30,6 +42,7 @@ import type {
   ConfirmPlacementsResponseData,
   PurchaseBuildingsResponseData,
   RemovePathsResponseData,
+  UpdatePathConnectionsResponseData,
 } from '../../src/types/messages.ts';
 
 async function setupPathTestEnv(opts?: {
@@ -46,7 +59,7 @@ async function setupPathTestEnv(opts?: {
     founderRole: 'crafter',
   };
   await adapter.setMultiple({
-    [STORAGE_KEYS.SCHEMA_VERSION]: 12,
+    [STORAGE_KEYS.SCHEMA_VERSION]: 13,
     [STORAGE_KEYS.ECONOMY]: {
       focusCoins: opts?.coins ?? 5000,
       totalXP: 25000,
@@ -199,8 +212,8 @@ test('P7.9 Atomic CONFIRM_PLACEMENTS for Paths & Buildings, Overwrite Return (0 
     payload: {
       placements: [{ definitionId: 'line_hearth', position: { x: 5, y: 0 } }],
       paths: [
-        { x: 4, y: 0 }, // valid
-        { x: 0, y: 0 }, // overlaps dw_iron -> CONFLICT
+        { x: 4, y: 0, conn: PATH_CONN_S }, // valid
+        { x: 0, y: 0, conn: 0 }, // overlaps dw_iron -> CONFLICT
       ],
       expectedEra: 'IRON_AGE',
       clientTxId: 'tx_confirm_fail_atomic',
@@ -220,9 +233,9 @@ test('P7.9 Atomic CONFIRM_PLACEMENTS for Paths & Buildings, Overwrite Return (0 
     payload: {
       placements: [],
       paths: [
-        { x: 4, y: 0 },
-        { x: 4, y: 1 },
-        { x: 5, y: 1 },
+        { x: 4, y: 0, conn: PATH_CONN_S },
+        { x: 4, y: 1, conn: PATH_CONN_N | PATH_CONN_E },
+        { x: 5, y: 1, conn: PATH_CONN_W },
       ],
       expectedEra: 'IRON_AGE',
       clientTxId: 'tx_confirm_paths_only',
@@ -254,6 +267,12 @@ test('P7.9 Atomic CONFIRM_PLACEMENTS for Paths & Buildings, Overwrite Return (0 
   assert.equal(overwriteRes.data?.overwrittenPathCount, 1);
   assert.equal(overwriteRes.data?.returnedPathCount, 1);
   assert.equal(overwriteRes.data?.civilizationState.paths?.length, 2);
+  // Decision #6: overwriting (4,0) clears conn/blocked pointing N from (4,1)
+  const tile41AfterOverwrite = overwriteRes.data?.civilizationState.paths?.find(
+    (p) => p.x === 4 && p.y === 1
+  );
+  assert.equal(tile41AfterOverwrite?.conn, PATH_CONN_E);
+  assert.equal(tile41AfterOverwrite?.blocked ?? 0, 0);
   assert.equal(
     getInventoryCountByDefinition(overwriteRes.data?.civilizationState.inventory, PATH_ITEM_ID),
     2,
@@ -326,8 +345,8 @@ test('P7.9 Era Advance: unplaced Path inventory receives 100% Coin refund while 
     ...seeded.civ,
     grid: gm.toSnapshot(),
     paths: [
-      { x: 6, y: 0, era: 'BRONZE_AGE', placedAt: 100, paidCoins: 2 },
-      { x: 6, y: 1, era: 'BRONZE_AGE', placedAt: 101, paidCoins: 2 },
+      { x: 6, y: 0, era: 'BRONZE_AGE', placedAt: 100, paidCoins: 2, conn: PATH_CONN_S, blocked: PATH_CONN_W },
+      { x: 6, y: 1, era: 'BRONZE_AGE', placedAt: 101, paidCoins: 2, conn: PATH_CONN_N },
     ],
     inventory: [
       {
@@ -364,8 +383,190 @@ test('P7.9 Era Advance: unplaced Path inventory receives 100% Coin refund while 
     getInventoryCountByDefinition(advanceRes.data?.civilizationState.inventory, PATH_ITEM_ID),
     0
   );
-  // Placed Bronze paths stay on the map with original BRONZE_AGE visual style!
+  // Placed Bronze paths stay on the map with original BRONZE_AGE visual style and rail conn/blocked!
   assert.equal(advanceRes.data?.civilizationState.paths?.length, 2);
   assert.equal(advanceRes.data?.civilizationState.paths?.[0].era, 'BRONZE_AGE');
+  assert.equal(advanceRes.data?.civilizationState.paths?.[0].conn, PATH_CONN_S);
   assert.equal(advanceRes.data?.civilizationState.paths?.[1].era, 'BRONZE_AGE');
+  assert.equal(advanceRes.data?.civilizationState.paths?.[1].conn, PATH_CONN_N);
+});
+
+test('P7.9d Rail Transactions: UPDATE_PATH_CONNECTIONS (cut/link, idempotency, atomic rollback), Confirm neighbor merge, Decision #6 clear & SW/Client parity', async () => {
+  const base = createInitialCivilizationState();
+  const gm = GridMap.fromSnapshot(base.grid);
+
+  const buildInitialCiv = (): CivilizationState => ({
+    ...base,
+    era: 'BRONZE_AGE',
+    founderRole: 'crafter',
+    grid: gm.toSnapshot(),
+    inventory: [
+      {
+        definitionId: PATH_ITEM_ID,
+        purchasedEra: 'BRONZE_AGE',
+        startLevel: 1,
+        paidUnitCoins: [2, 2, 2],
+        unitEras: ['BRONZE_AGE', 'BRONZE_AGE', 'BRONZE_AGE'],
+        lastPurchasedAt: 100,
+      },
+    ],
+    // Placed 2-tile vertical road (3,1)-(3,2) + parallel adjacent (4,1)-(4,2) cut along horizontal axis
+    paths: [
+      { x: 3, y: 1, era: 'BRONZE_AGE', placedAt: 10, paidCoins: 2, conn: PATH_CONN_S },
+      { x: 3, y: 2, era: 'BRONZE_AGE', placedAt: 11, paidCoins: 2, conn: PATH_CONN_N },
+      { x: 4, y: 1, era: 'BRONZE_AGE', placedAt: 12, paidCoins: 2, conn: PATH_CONN_S },
+      { x: 4, y: 2, era: 'BRONZE_AGE', placedAt: 13, paidCoins: 2, conn: PATH_CONN_N },
+    ],
+  });
+
+  const env = await setupPathTestEnv({ civ: buildInitialCiv(), coins: 500 });
+  seedMockCivilizationForTest(buildInitialCiv(), { focusCoins: 500 });
+
+  // 1. Link (3,1) <-> (4,1) via UPDATE_PATH_CONNECTIONS on SW and Client simulator (parity)
+  const linkPayload = {
+    edges: [{ coordA: { x: 3, y: 1 }, coordB: { x: 4, y: 1 }, connected: true }],
+    expectedEra: 'BRONZE_AGE' as const,
+    clientTxId: 'tx_link_31_41',
+  };
+  const swLink = (await env.handler.handleMessage({
+    action: 'UPDATE_PATH_CONNECTIONS',
+    payload: linkPayload,
+  })) as { success: boolean; data?: UpdatePathConnectionsResponseData };
+  const clientLink = await updatePathConnectionsClient(linkPayload);
+
+  assert.equal(swLink.success, true);
+  assert.equal(clientLink.success, true);
+  assert.equal(swLink.data?.updatedEdgeCount, 1);
+  assert.equal(clientLink.data?.updatedEdgeCount, 1);
+  assert.equal(swLink.data?.updatedTileCount, 2);
+  assert.equal(clientLink.data?.updatedTileCount, 2);
+  assert.deepStrictEqual(
+    swLink.data?.civilizationState.paths?.map((p) => ({ x: p.x, y: p.y, conn: p.conn, blocked: p.blocked ?? 0 })),
+    clientLink.data?.civilizationState.paths?.map((p) => ({ x: p.x, y: p.y, conn: p.conn, blocked: p.blocked ?? 0 }))
+  );
+
+  // 2. Cut (3,1) <-> (4,1) sets blocked symmetrically; replay with same clientTxId is idempotent no-op
+  const cutPayload = {
+    edges: [{ coordA: { x: 3, y: 1 }, coordB: { x: 4, y: 1 }, connected: false }],
+    expectedEra: 'BRONZE_AGE' as const,
+    clientTxId: 'tx_cut_31_41',
+  };
+  const swCut = (await env.handler.handleMessage({
+    action: 'UPDATE_PATH_CONNECTIONS',
+    payload: cutPayload,
+  })) as { success: boolean; data?: UpdatePathConnectionsResponseData };
+  const clientCut = await updatePathConnectionsClient(cutPayload);
+  assert.equal(swCut.success, true);
+  assert.equal(clientCut.success, true);
+
+  const p31 = swCut.data?.civilizationState.paths?.find((p) => p.x === 3 && p.y === 1);
+  const p41 = swCut.data?.civilizationState.paths?.find((p) => p.x === 4 && p.y === 1);
+  assert.equal(p31?.conn, PATH_CONN_S);
+  assert.equal(p31?.blocked, PATH_CONN_E);
+  assert.equal(p41?.conn, PATH_CONN_S);
+  assert.equal(p41?.blocked, PATH_CONN_W);
+
+  const replayCut = (await env.handler.handleMessage({
+    action: 'UPDATE_PATH_CONNECTIONS',
+    payload: cutPayload,
+  })) as { success: boolean; data?: UpdatePathConnectionsResponseData };
+  assert.equal(replayCut.success, true);
+  assert.equal(replayCut.data?.updatedEdgeCount, 0);
+  assert.equal(replayCut.data?.updatedTileCount, 0);
+
+  // 3. Atomic rollback on missing endpoint in batch & non-adjacent edge rejection
+  const missingEndpoint = await env.handler.handleMessage({
+    action: 'UPDATE_PATH_CONNECTIONS',
+    payload: {
+      edges: [
+        { coordA: { x: 3, y: 1 }, coordB: { x: 3, y: 2 }, connected: false }, // valid
+        { coordA: { x: 7, y: 7 }, coordB: { x: 7, y: 6 }, connected: true }, // missing -> rollback
+      ],
+      expectedEra: 'BRONZE_AGE',
+      clientTxId: 'tx_missing_endpoint_rollback',
+    },
+  });
+  assert.equal(missingEndpoint.success, false);
+  assert.equal(missingEndpoint.errorCode, 'CIV_NO_PATHS_AT_COORDS');
+  const afterRollback = await env.adapter.get<CivilizationState>(STORAGE_KEYS.CIVILIZATION);
+  assert.equal(
+    afterRollback?.paths?.find((p) => p.x === 3 && p.y === 1)?.conn,
+    PATH_CONN_S,
+    'Missing endpoint rolls back earlier valid edge in same batch'
+  );
+
+  const nonAdjacent = await env.handler.handleMessage({
+    action: 'UPDATE_PATH_CONNECTIONS',
+    payload: {
+      edges: [{ coordA: { x: 3, y: 1 }, coordB: { x: 4, y: 2 }, connected: true }],
+      expectedEra: 'BRONZE_AGE',
+      clientTxId: 'tx_diag_reject',
+    },
+  });
+  assert.equal(nonAdjacent.success, false);
+  assert.equal(nonAdjacent.errorCode, 'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD');
+
+  // 4. CONFIRM_PLACEMENTS atomically updates existing placed neighbor `conn` (and preserves cut blocked)
+  const confirmExtendPayload = {
+    placements: [],
+    paths: [
+      { x: 2, y: 1, conn: PATH_CONN_E }, // connects East into existing placed (3,1)
+      { x: 2, y: 2, conn: 0 }, // parallel south of (2,1), NOT connected to (2,1) or (3,2)
+    ],
+    expectedEra: 'BRONZE_AGE' as const,
+    clientTxId: 'tx_confirm_neighbor_merge',
+  };
+  const swConfirm = (await env.handler.handleMessage({
+    action: 'CONFIRM_PLACEMENTS',
+    payload: confirmExtendPayload,
+  })) as { success: boolean; data?: ConfirmPlacementsResponseData };
+  const clientConfirm = await confirmPlacementsClient(confirmExtendPayload);
+  assert.equal(swConfirm.success, true);
+  assert.equal(clientConfirm.success, true);
+  assert.equal(
+    swConfirm.data?.civilizationState.paths?.find((p) => p.x === 3 && p.y === 1)?.conn,
+    PATH_CONN_S | PATH_CONN_W,
+    'Existing placed (3,1) automatically gains West connection bit on commit'
+  );
+  assert.equal(
+    swConfirm.data?.civilizationState.paths?.find((p) => p.x === 3 && p.y === 1)?.blocked,
+    PATH_CONN_E,
+    'Existing cut East bit on (3,1) remains intact'
+  );
+  assert.equal(
+    swConfirm.data?.civilizationState.paths?.find((p) => p.x === 2 && p.y === 2)?.conn,
+    0,
+    'Unconnected parallel tile (2,2) retains conn=0'
+  );
+  assert.deepStrictEqual(
+    swConfirm.data?.civilizationState.paths?.map((p) => ({ x: p.x, y: p.y, conn: p.conn, blocked: p.blocked ?? 0 })),
+    clientConfirm.data?.civilizationState.paths?.map((p) => ({ x: p.x, y: p.y, conn: p.conn, blocked: p.blocked ?? 0 }))
+  );
+
+  // 5. Decision #6: REMOVE_PATHS on (4,1) clears BOTH `conn` (from 4,2) and `blocked` (from 3,1)
+  const erasePayload = {
+    coords: [{ x: 4, y: 1 }],
+    expectedEra: 'BRONZE_AGE' as const,
+    clientTxId: 'tx_erase_41_clears_blocked',
+  };
+  const swErase = (await env.handler.handleMessage({
+    action: 'REMOVE_PATHS',
+    payload: erasePayload,
+  })) as { success: boolean; data?: RemovePathsResponseData };
+  const clientErase = await removePathsClient(erasePayload);
+  assert.equal(swErase.success, true);
+  assert.equal(clientErase.success, true);
+  const p31AfterErase = swErase.data?.civilizationState.paths?.find((p) => p.x === 3 && p.y === 1);
+  const p42AfterErase = swErase.data?.civilizationState.paths?.find((p) => p.x === 4 && p.y === 2);
+  assert.equal(p31AfterErase?.blocked ?? 0, 0, 'Decision #6: erasing (4,1) clears East blocked bit on (3,1)');
+  assert.equal(p31AfterErase?.conn, PATH_CONN_S | PATH_CONN_W);
+  assert.equal(p42AfterErase?.conn, 0, 'Decision #6: erasing (4,1) clears North conn bit on (4,2)');
+  assert.deepStrictEqual(
+    swErase.data?.civilizationState.paths?.map((p) => ({ x: p.x, y: p.y, conn: p.conn, blocked: p.blocked ?? 0 })),
+    clientErase.data?.civilizationState.paths?.map((p) => ({ x: p.x, y: p.y, conn: p.conn, blocked: p.blocked ?? 0 }))
+  );
+
+  // Economy balance never changed (0 Coin mutations)
+  const finalEcon = await env.adapter.get<PlayerEconomy>(STORAGE_KEYS.ECONOMY);
+  assert.equal(finalEcon?.focusCoins, 500);
 });

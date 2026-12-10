@@ -1,12 +1,13 @@
 /**
- * Pure 4-bit Cardinal Auto-Tiling, Drag-Stroke Interpolation & Placement Validation for Roads/Paths (P7.9).
+ * Pure 4-bit Explicit Rail Connection (`conn` + `blocked`), Drag-Stroke Interpolation,
+ * Edge Toggle & Placement Validation for Roads/Paths (P7.9d).
  * Zero UI, DOM, or Storage dependencies.
  *
  * Bitmask convention (canonical):
- *   N = 1 (y - 1)
- *   E = 2 (x + 1)
- *   S = 4 (y + 1)
- *   W = 8 (x - 1)
+ *   N = 1 (y - 1), opp = 4 (S)
+ *   E = 2 (x + 1), opp = 8 (W)
+ *   S = 4 (y + 1), opp = 1 (N)
+ *   W = 8 (x - 1), opp = 2 (E)
  */
 
 import {
@@ -36,7 +37,28 @@ export const PATH_BIT_E = 2 as const;
 export const PATH_BIT_S = 4 as const;
 export const PATH_BIT_W = 8 as const;
 
+export const PATH_CONN_N = PATH_BIT_N;
+export const PATH_CONN_E = PATH_BIT_E;
+export const PATH_CONN_S = PATH_BIT_S;
+export const PATH_CONN_W = PATH_BIT_W;
+
 export type PathBitmask = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+export type PathConnMask = PathBitmask;
+export type PathCardinalBit = 1 | 2 | 4 | 8;
+
+export interface PathCardinalDirSpec {
+  readonly bit: PathCardinalBit;
+  readonly opp: PathCardinalBit;
+  readonly dx: -1 | 0 | 1;
+  readonly dy: -1 | 0 | 1;
+}
+
+export const PATH_CARDINAL_DIRS: readonly PathCardinalDirSpec[] = Object.freeze([
+  { bit: PATH_CONN_N, opp: PATH_CONN_S, dx: 0, dy: -1 },
+  { bit: PATH_CONN_E, opp: PATH_CONN_W, dx: 1, dy: 0 },
+  { bit: PATH_CONN_S, opp: PATH_CONN_N, dx: 0, dy: 1 },
+  { bit: PATH_CONN_W, opp: PATH_CONN_E, dx: -1, dy: 0 },
+]);
 
 export interface PathBitmaskVariantSpec {
   readonly bitmask: PathBitmask;
@@ -47,8 +69,8 @@ export interface PathBitmaskVariantSpec {
 }
 
 /**
- * Canonical 16-variant auto-tiling lookup table (bitmask 0..15 -> 4x4 sprite sheet col/row).
- * Bitmask layout keeps art hand-off strictly deterministic across Eras 2-6.
+ * Canonical 16-variant rail connection lookup table (conn 0..15 -> 4x4 sprite sheet col/row).
+ * Layout keeps art hand-off strictly deterministic across Eras 2-6 (64x64 packed PNG).
  */
 export const PATH_BITMASK_VARIANTS: readonly PathBitmaskVariantSpec[] = Object.freeze([
   { bitmask: 0, slug: 'isolated', gridCol: 0, gridRow: 0, connections: 'None' },
@@ -69,42 +91,50 @@ export const PATH_BITMASK_VARIANTS: readonly PathBitmaskVariantSpec[] = Object.f
   { bitmask: 15, slug: 'cross_nesw', gridCol: 3, gridRow: 3, connections: 'N + E + S + W' },
 ]);
 
-export const PATH_CORNER_NE = 1 as const;
-export const PATH_CORNER_SE = 2 as const;
-export const PATH_CORNER_SW = 4 as const;
-export const PATH_CORNER_NW = 8 as const;
-
-export type PathCornerBit = 1 | 2 | 4 | 8;
-export type PathCornerMask = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
-
-export interface PathCornerVariantSpec {
-  readonly bit: PathCornerBit;
-  readonly shortLabel: 'NE' | 'SE' | 'SW' | 'NW';
-  readonly slug: 'corner_notch_ne' | 'corner_notch_se' | 'corner_notch_sw' | 'corner_notch_nw';
-  readonly gridCol: 0 | 1 | 2 | 3;
-  readonly gridRow: 4;
-  readonly dxOffset: 1 | -1;
-  readonly dyOffset: -1 | 1;
-}
-
-/**
- * Canonical Row 4 (y = 64..79) corner notch overlay slots in packed 64x80 PNG sheets.
- * A corner notch renders over the base tile iff both adjacent cardinals are Path AND the diagonal is NOT Path.
- */
-export const PATH_CORNER_VARIANTS: readonly PathCornerVariantSpec[] = Object.freeze([
-  { bit: PATH_CORNER_NE, shortLabel: 'NE', slug: 'corner_notch_ne', gridCol: 0, gridRow: 4, dxOffset: 1, dyOffset: -1 },
-  { bit: PATH_CORNER_SE, shortLabel: 'SE', slug: 'corner_notch_se', gridCol: 1, gridRow: 4, dxOffset: 1, dyOffset: 1 },
-  { bit: PATH_CORNER_SW, shortLabel: 'SW', slug: 'corner_notch_sw', gridCol: 2, gridRow: 4, dxOffset: -1, dyOffset: 1 },
-  { bit: PATH_CORNER_NW, shortLabel: 'NW', slug: 'corner_notch_nw', gridCol: 3, gridRow: 4, dxOffset: -1, dyOffset: -1 },
-]);
-
-export interface PathAutoTileMask {
-  readonly bitmask: PathBitmask;
-  readonly cornerMask: PathCornerMask;
-}
-
 export function toPathCoordKey(coord: Pick<GridCoordinate, 'x' | 'y'>): string {
   return `${coord.x},${coord.y}`;
+}
+
+export function oppositePathBit(bit: number): PathCardinalBit | 0 {
+  if (bit === PATH_CONN_N) return PATH_CONN_S;
+  if (bit === PATH_CONN_E) return PATH_CONN_W;
+  if (bit === PATH_CONN_S) return PATH_CONN_N;
+  if (bit === PATH_CONN_W) return PATH_CONN_E;
+  return 0;
+}
+
+export function popcountPathMask(mask: number): number {
+  let v = mask & 0b1111;
+  let count = 0;
+  while (v > 0) {
+    count += v & 1;
+    v >>= 1;
+  }
+  return count;
+}
+
+export function getCardinalDir(
+  from: Pick<GridCoordinate, 'x' | 'y'>,
+  to: Pick<GridCoordinate, 'x' | 'y'>
+): PathCardinalBit | null {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (dx === 0 && dy === -1) return PATH_CONN_N;
+  if (dx === 1 && dy === 0) return PATH_CONN_E;
+  if (dx === 0 && dy === 1) return PATH_CONN_S;
+  if (dx === -1 && dy === 0) return PATH_CONN_W;
+  return null;
+}
+
+export function stepCoordInDir(
+  coord: Pick<GridCoordinate, 'x' | 'y'>,
+  dirBit: number
+): GridCoordinate {
+  if (dirBit === PATH_CONN_N) return { x: coord.x, y: coord.y - 1 };
+  if (dirBit === PATH_CONN_E) return { x: coord.x + 1, y: coord.y };
+  if (dirBit === PATH_CONN_S) return { x: coord.x, y: coord.y + 1 };
+  if (dirBit === PATH_CONN_W) return { x: coord.x - 1, y: coord.y };
+  return { x: coord.x, y: coord.y };
 }
 
 export function computePathBitmask(
@@ -117,37 +147,6 @@ export function computePathBitmask(
   if (occupiedPathKeys.has(`${coord.x},${coord.y + 1}`)) mask |= PATH_BIT_S;
   if (occupiedPathKeys.has(`${coord.x - 1},${coord.y}`)) mask |= PATH_BIT_W;
   return mask as PathBitmask;
-}
-
-/**
- * Computes which inner corner notches must be overlaid on top of the flush base tile.
- * Bit is set iff BOTH adjacent cardinals are Path AND the matching diagonal tile is NOT Path.
- */
-export function computePathCornerMask(
-  coord: Pick<GridCoordinate, 'x' | 'y'>,
-  occupiedPathKeys: ReadonlySet<string>,
-  bitmask?: PathBitmask
-): PathCornerMask {
-  const mask = bitmask ?? computePathBitmask(coord, occupiedPathKeys);
-  const hasN = (mask & PATH_BIT_N) !== 0;
-  const hasE = (mask & PATH_BIT_E) !== 0;
-  const hasS = (mask & PATH_BIT_S) !== 0;
-  const hasW = (mask & PATH_BIT_W) !== 0;
-
-  let cornerMask = 0;
-  if (hasN && hasE && !occupiedPathKeys.has(`${coord.x + 1},${coord.y - 1}`)) {
-    cornerMask |= PATH_CORNER_NE;
-  }
-  if (hasE && hasS && !occupiedPathKeys.has(`${coord.x + 1},${coord.y + 1}`)) {
-    cornerMask |= PATH_CORNER_SE;
-  }
-  if (hasS && hasW && !occupiedPathKeys.has(`${coord.x - 1},${coord.y + 1}`)) {
-    cornerMask |= PATH_CORNER_SW;
-  }
-  if (hasW && hasN && !occupiedPathKeys.has(`${coord.x - 1},${coord.y - 1}`)) {
-    cornerMask |= PATH_CORNER_NW;
-  }
-  return cornerMask as PathCornerMask;
 }
 
 export function computePathBitmaskMap(
@@ -167,79 +166,658 @@ export function computePathBitmaskMap(
   return result;
 }
 
-export function computePathCornerMaskMap(
-  coords: readonly Pick<GridCoordinate, 'x' | 'y'>[]
-): Map<string, PathCornerMask> {
-  const occupied = new Set<string>();
-  for (const c of coords) {
-    occupied.add(`${c.x},${c.y}`);
-  }
-  const result = new Map<string, PathCornerMask>();
-  for (const c of coords) {
-    const key = `${c.x},${c.y}`;
-    if (!result.has(key)) {
-      result.set(key, computePathCornerMask(c, occupied));
-    }
-  }
-  return result;
+/**
+ * Legacy v12 -> v13 migration helper: derives explicit `conn` from 4-way cardinal neighbors
+ * so existing P7.9 roads keep 100% identical connectivity upon upgrading to rail topology.
+ */
+export function computeLegacyAdjacentConnMask(
+  coord: Pick<GridCoordinate, 'x' | 'y'>,
+  occupiedPathKeys: ReadonlySet<string>
+): PathConnMask {
+  return computePathBitmask(coord, occupiedPathKeys);
 }
 
-export function computePathAutoTileMasks(
-  coords: readonly Pick<GridCoordinate, 'x' | 'y'>[]
-): Map<string, PathAutoTileMask> {
-  const occupied = new Set<string>();
-  for (const c of coords) {
-    occupied.add(`${c.x},${c.y}`);
+export interface RailTileNode {
+  readonly x: number;
+  readonly y: number;
+  readonly conn: number;
+  readonly blocked?: number;
+  readonly isPlaced?: boolean;
+  readonly isNew?: boolean;
+}
+
+interface MutableRailNode {
+  x: number;
+  y: number;
+  conn: number;
+  blocked: number;
+  isPlaced: boolean;
+  isNew: boolean;
+}
+
+function connectIfNotBlocked(
+  nodes: Map<string, MutableRailNode>,
+  keyA: string,
+  keyB: string,
+  dirAtoB: PathCardinalBit
+): boolean {
+  const nodeA = nodes.get(keyA);
+  const nodeB = nodes.get(keyB);
+  const opp = oppositePathBit(dirAtoB);
+  if (!nodeA || !nodeB || opp === 0) return false;
+
+  // Decision #2 & Rule J4: blocked always beats brush
+  if ((nodeA.blocked & dirAtoB) !== 0 || (nodeB.blocked & opp) !== 0) {
+    return false;
   }
-  const result = new Map<string, PathAutoTileMask>();
-  for (const c of coords) {
-    const key = `${c.x},${c.y}`;
-    if (!result.has(key)) {
-      const bitmask = computePathBitmask(c, occupied);
-      const cornerMask = computePathCornerMask(c, occupied, bitmask);
-      result.set(key, { bitmask, cornerMask });
-    }
-  }
-  return result;
+
+  nodeA.conn = (nodeA.conn | dirAtoB) & 0b1111;
+  nodeB.conn = (nodeB.conn | opp) & 0b1111;
+  return true;
+}
+
+export interface ApplyRailStrokeParams {
+  readonly existingTiles: ReadonlyMap<string, RailTileNode>;
+  readonly rawTrace: readonly GridCoordinate[];
+  readonly maxNewTiles: number;
+  readonly isNewCellAllowed: (coord: GridCoordinate) => boolean;
+  /** Decision #5 (J3 Head-on Stop): default true */
+  readonly autoConnectHeadOnTip?: boolean;
+}
+
+export interface RailTilePatch {
+  readonly x: number;
+  readonly y: number;
+  readonly conn: PathConnMask;
+  readonly blocked?: number;
+}
+
+export interface ApplyRailStrokeResult {
+  readonly addedOrder: readonly string[];
+  readonly createdTiles: readonly RailTilePatch[];
+  readonly existingUpdates: readonly RailTilePatch[];
+  readonly nodes: ReadonlyMap<string, RailTileNode>;
 }
 
 /**
- * Incrementally recomputes `bitmask` & `cornerMask` strictly within the 3x3 neighborhood
- * around each modified coordinate (tile itself + 8 surrounding neighbors).
+ * Core Stroke-to-Conn rail routing algorithm (P7.9d).
+ *
+ * Rules enforced:
+ * - Only consecutive 4-connected steps in `rawTrace` create edges (parallel adjacent strokes never stick).
+ * - J1: Dragging from / onto / across existing tiles links into T / + junctions cleanly.
+ * - J2 (Decision #3): Single tap on 1 empty tile links ONLY to a collinear straight dead-end tip
+ *   (`popcount(nb.conn) === 1` with `nb.conn === dir(c0 -> nb)`); never sticks to side lanes or isolated `conn=0`.
+ * - J3 (Decision #5): Head-on stop links the last step into an adjacent tile directly ahead along stroke heading.
+ * - J4 (Decision #2): Respects existing `blocked` bits absolutely (`blocked` beats brush).
  */
-export function recomputePathNeighborhoodMasks(
-  changedCoords: readonly Pick<GridCoordinate, 'x' | 'y'>[],
-  occupiedPathKeys: ReadonlySet<string>,
-  existingMasks: ReadonlyMap<string, PathAutoTileMask>
-): {
-  readonly nextMasks: Map<string, PathAutoTileMask>;
-  readonly updatedKeys: Set<string>;
-} {
-  const nextMasks = new Map<string, PathAutoTileMask>(existingMasks);
-  const updatedKeys = new Set<string>();
+export function applyRailStroke(params: ApplyRailStrokeParams): ApplyRailStrokeResult {
+  const autoConnectHeadOnTip = params.autoConnectHeadOnTip ?? true;
+  const maxNewTiles = Math.max(0, Math.trunc(params.maxNewTiles));
 
-  for (const center of changedCoords) {
-    for (let dy = -1; dy <= 1; dy += 1) {
-      for (let dx = -1; dx <= 1; dx += 1) {
-        const cx = center.x + dx;
-        const cy = center.y + dy;
-        const key = `${cx},${cy}`;
-        if (updatedKeys.has(key)) continue;
-        updatedKeys.add(key);
+  const nodes = new Map<string, MutableRailNode>();
+  const initialConnByKey = new Map<string, number>();
 
-        if (!occupiedPathKeys.has(key)) {
-          nextMasks.delete(key);
-        } else {
-          const coord = { x: cx, y: cy };
-          const bitmask = computePathBitmask(coord, occupiedPathKeys);
-          const cornerMask = computePathCornerMask(coord, occupiedPathKeys, bitmask);
-          nextMasks.set(key, { bitmask, cornerMask });
+  for (const [key, node] of params.existingTiles.entries()) {
+    const cleanConn = Math.trunc(node.conn) & 0b1111;
+    const cleanBlocked = Math.trunc(node.blocked ?? 0) & 0b1111;
+    nodes.set(key, {
+      x: node.x,
+      y: node.y,
+      conn: cleanConn,
+      blocked: cleanBlocked,
+      isPlaced: Boolean(node.isPlaced),
+      isNew: false,
+    });
+    initialConnByKey.set(key, cleanConn);
+  }
+
+  const addedOrder: string[] = [];
+  type TraceStep = { readonly coord: GridCoordinate; readonly key: string } | null;
+  const traceSeq: TraceStep[] = [];
+  const validNonNullKeys: string[] = [];
+  let prevRawKey: string | null = null;
+
+  for (const rawStep of params.rawTrace) {
+    const step: GridCoordinate = { x: Math.trunc(rawStep.x), y: Math.trunc(rawStep.y) };
+    const key = toPathCoordKey(step);
+    if (key === prevRawKey) {
+      continue;
+    }
+    prevRawKey = key;
+
+    if (nodes.has(key)) {
+      traceSeq.push({ coord: step, key });
+      validNonNullKeys.push(key);
+      continue;
+    }
+
+    if (addedOrder.length < maxNewTiles && params.isNewCellAllowed(step)) {
+      nodes.set(key, {
+        x: step.x,
+        y: step.y,
+        conn: 0,
+        blocked: 0,
+        isPlaced: false,
+        isNew: true,
+      });
+      addedOrder.push(key);
+      traceSeq.push({ coord: step, key });
+      validNonNullKeys.push(key);
+    } else {
+      // Obstacle / locked cell / stock limit breaks cursor continuity cleanly
+      traceSeq.push(null);
+    }
+  }
+
+  // 1. Connect consecutive valid steps along the stroke trajectory
+  for (let i = 0; i < traceSeq.length - 1; i += 1) {
+    const a = traceSeq[i];
+    const b = traceSeq[i + 1];
+    if (!a || !b) continue;
+    const dir = getCardinalDir(a.coord, b.coord);
+    if (!dir) continue;
+    connectIfNotBlocked(nodes, a.key, b.key, dir);
+  }
+
+  // 2. Single-tap collinear dead-end extension (J2 / Decision #3)
+  if (validNonNullKeys.length === 1 && addedOrder.length === 1) {
+    const singleKey = validNonNullKeys[0];
+    const singleNode = nodes.get(singleKey);
+    if (singleNode) {
+      for (const dirSpec of PATH_CARDINAL_DIRS) {
+        const nbCoord = stepCoordInDir(singleNode, dirSpec.bit);
+        const nbKey = toPathCoordKey(nbCoord);
+        const nb = nodes.get(nbKey);
+        if (!nb) continue;
+        // Collinear dead-end tip: neighbor has popcount === 1 pointing away from singleNode (so open tip points at singleNode)
+        if (popcountPathMask(nb.conn) === 1 && (nb.conn & 0b1111) === dirSpec.bit) {
+          connectIfNotBlocked(nodes, singleKey, nbKey, dirSpec.bit);
+        }
+      }
+    }
+  } else if (autoConnectHeadOnTip && traceSeq.length >= 2) {
+    // 3. Head-on stop (J3 / Decision #5)
+    const tail = traceSeq[traceSeq.length - 1];
+    const prev = traceSeq[traceSeq.length - 2];
+    if (tail && prev) {
+      const heading = getCardinalDir(prev.coord, tail.coord);
+      if (heading) {
+        const aheadCoord = stepCoordInDir(tail.coord, heading);
+        const aheadKey = toPathCoordKey(aheadCoord);
+        if (nodes.has(aheadKey)) {
+          connectIfNotBlocked(nodes, tail.key, aheadKey, heading);
         }
       }
     }
   }
 
-  return { nextMasks, updatedKeys };
+  const createdTiles: RailTilePatch[] = [];
+  for (const key of addedOrder) {
+    const n = nodes.get(key);
+    if (!n) continue;
+    createdTiles.push({
+      x: n.x,
+      y: n.y,
+      conn: (n.conn & 0b1111) as PathConnMask,
+      ...(n.blocked !== 0 ? { blocked: n.blocked & 0b1111 } : {}),
+    });
+  }
+
+  const existingUpdates: RailTilePatch[] = [];
+  for (const [key, n] of nodes.entries()) {
+    if (n.isNew) continue;
+    const before = initialConnByKey.get(key) ?? 0;
+    const after = n.conn & 0b1111;
+    if (before !== after) {
+      existingUpdates.push({
+        x: n.x,
+        y: n.y,
+        conn: after as PathConnMask,
+        ...(n.blocked !== 0 ? { blocked: n.blocked & 0b1111 } : {}),
+      });
+    }
+  }
+
+  return {
+    addedOrder,
+    createdTiles,
+    existingUpdates,
+    nodes,
+  };
+}
+
+export interface ToggleRailEdgeResult<T extends { x: number; y: number; conn: number; blocked?: number }> {
+  readonly changed: boolean;
+  readonly connected: boolean;
+  readonly tiles: T[];
+}
+
+/**
+ * Toggles or sets the rail connection bit between two orthogonally adjacent tiles `coordA` and `coordB`.
+ * Maintains 100% symmetry on `conn` & `blocked` and enforces `(conn & blocked) === 0`.
+ */
+export function toggleRailEdge<T extends { x: number; y: number; conn: number; blocked?: number }>(
+  tiles: readonly T[],
+  coordA: Pick<GridCoordinate, 'x' | 'y'>,
+  coordB: Pick<GridCoordinate, 'x' | 'y'>,
+  targetConnected?: boolean
+): ToggleRailEdgeResult<T> {
+  const dirAtoB = getCardinalDir(coordA, coordB);
+  if (!dirAtoB) {
+    return { changed: false, connected: false, tiles: [...tiles] };
+  }
+  const dirBtoA = oppositePathBit(dirAtoB);
+  if (dirBtoA === 0) {
+    return { changed: false, connected: false, tiles: [...tiles] };
+  }
+
+  const keyA = toPathCoordKey(coordA);
+  const keyB = toPathCoordKey(coordB);
+  const idxA = tiles.findIndex((t) => toPathCoordKey(t) === keyA);
+  const idxB = tiles.findIndex((t) => toPathCoordKey(t) === keyB);
+  if (idxA === -1 || idxB === -1) {
+    return { changed: false, connected: false, tiles: [...tiles] };
+  }
+
+  const tileA = tiles[idxA];
+  const tileB = tiles[idxB];
+  const currentlyConnected =
+    ((tileA.conn & dirAtoB) !== 0) && ((tileB.conn & dirBtoA) !== 0);
+  const nextConnected =
+    typeof targetConnected === 'boolean' ? targetConnected : !currentlyConnected;
+
+  let nextConnA = Math.trunc(tileA.conn) & 0b1111;
+  let nextBlockedA = Math.trunc(tileA.blocked ?? 0) & 0b1111;
+  let nextConnB = Math.trunc(tileB.conn) & 0b1111;
+  let nextBlockedB = Math.trunc(tileB.blocked ?? 0) & 0b1111;
+
+  if (nextConnected) {
+    nextConnA = (nextConnA | dirAtoB) & 0b1111;
+    nextBlockedA = nextBlockedA & ~dirAtoB;
+    nextConnB = (nextConnB | dirBtoA) & 0b1111;
+    nextBlockedB = nextBlockedB & ~dirBtoA;
+  } else {
+    nextConnA = nextConnA & ~dirAtoB;
+    nextBlockedA = (nextBlockedA | dirAtoB) & 0b1111;
+    nextConnB = nextConnB & ~dirBtoA;
+    nextBlockedB = (nextBlockedB | dirBtoA) & 0b1111;
+  }
+
+  const changed =
+    nextConnA !== (Math.trunc(tileA.conn) & 0b1111) ||
+    nextBlockedA !== (Math.trunc(tileA.blocked ?? 0) & 0b1111) ||
+    nextConnB !== (Math.trunc(tileB.conn) & 0b1111) ||
+    nextBlockedB !== (Math.trunc(tileB.blocked ?? 0) & 0b1111);
+
+  const nextTiles = tiles.map((tile, idx) => {
+    if (idx !== idxA && idx !== idxB) return tile;
+    const nextConn = idx === idxA ? nextConnA : nextConnB;
+    const nextBlocked = idx === idxA ? nextBlockedA : nextBlockedB;
+    const copy = { ...tile, conn: nextConn };
+    if (nextBlocked !== 0) {
+      copy.blocked = nextBlocked;
+    } else {
+      delete copy.blocked;
+    }
+    return copy;
+  });
+
+  return {
+    changed,
+    connected: nextConnected,
+    tiles: nextTiles,
+  };
+}
+
+/**
+ * Removes `removedCoords` from `tiles` and clears BOTH `conn` and `blocked` bits pointing
+ * toward every removed cell on all surviving neighbors (Decision #6).
+ */
+export function clearNeighborRailBits<T extends { x: number; y: number; conn: number; blocked?: number }>(
+  tiles: readonly T[],
+  removedCoords: readonly Pick<GridCoordinate, 'x' | 'y'>[]
+): {
+  readonly remaining: T[];
+  readonly removed: T[];
+} {
+  if (removedCoords.length === 0) {
+    return { remaining: [...tiles], removed: [] };
+  }
+
+  const removedSet = new Set<string>(removedCoords.map((c) => toPathCoordKey(c)));
+  const removed: T[] = [];
+  const remaining: T[] = [];
+
+  for (const tile of tiles) {
+    const key = toPathCoordKey(tile);
+    if (removedSet.has(key)) {
+      removed.push(tile);
+      continue;
+    }
+
+    let nextConn = Math.trunc(tile.conn) & 0b1111;
+    let nextBlocked = Math.trunc(tile.blocked ?? 0) & 0b1111;
+    let dirty = false;
+
+    for (const dirSpec of PATH_CARDINAL_DIRS) {
+      const nbKey = toPathCoordKey(stepCoordInDir(tile, dirSpec.bit));
+      if (removedSet.has(nbKey)) {
+        if ((nextConn & dirSpec.bit) !== 0 || (nextBlocked & dirSpec.bit) !== 0) {
+          nextConn &= ~dirSpec.bit;
+          nextBlocked &= ~dirSpec.bit;
+          dirty = true;
+        }
+      }
+    }
+
+    if (!dirty) {
+      remaining.push(tile);
+    } else {
+      const copy = { ...tile, conn: nextConn };
+      if (nextBlocked !== 0) {
+        copy.blocked = nextBlocked;
+      } else {
+        delete copy.blocked;
+      }
+      remaining.push(copy);
+    }
+  }
+
+  return { remaining, removed };
+}
+
+/**
+ * Non-destructive topology normalizer for rail tile lists:
+ * 1. Strips out-of-range / invalid-neighbor `conn` & `blocked` bits.
+ * 2. Enforces `blocked` symmetry via union (`blocked` wins over `conn`).
+ * 3. Enforces `conn` symmetry via intersection (prevents phantom 1-sided edges).
+ */
+export function sanitizeRailTopology<T extends { x: number; y: number; conn: number; blocked?: number }>(
+  tiles: readonly T[],
+  isCellValid?: (coord: GridCoordinate) => boolean
+): T[] {
+  const byKey = new Map<
+    string,
+    {
+      base: T;
+      conn: number;
+      blocked: number;
+    }
+  >();
+  const orderedKeys: string[] = [];
+
+  for (const tile of tiles) {
+    if (!Number.isInteger(tile.x) || !Number.isInteger(tile.y)) continue;
+    if (isCellValid && !isCellValid({ x: tile.x, y: tile.y })) continue;
+    const key = toPathCoordKey(tile);
+    if (byKey.has(key)) continue;
+    byKey.set(key, {
+      base: tile,
+      conn: Number.isFinite(tile.conn) ? Math.trunc(tile.conn) & 0b1111 : 0,
+      blocked: Number.isFinite(tile.blocked) ? Math.trunc(tile.blocked!) & 0b1111 : 0,
+    });
+    orderedKeys.push(key);
+  }
+
+  // Pass 1: strip bits pointing to missing neighbors
+  for (const key of orderedKeys) {
+    const entry = byKey.get(key)!;
+    for (const dirSpec of PATH_CARDINAL_DIRS) {
+      const nbKey = toPathCoordKey(stepCoordInDir(entry.base, dirSpec.bit));
+      if (!byKey.has(nbKey)) {
+        entry.conn &= ~dirSpec.bit;
+        entry.blocked &= ~dirSpec.bit;
+      }
+    }
+  }
+
+  // Pass 2: enforce symmetry and `(conn & blocked) === 0`
+  for (const key of orderedKeys) {
+    const a = byKey.get(key)!;
+    for (const dirSpec of PATH_CARDINAL_DIRS) {
+      const nbKey = toPathCoordKey(stepCoordInDir(a.base, dirSpec.bit));
+      const b = byKey.get(nbKey);
+      if (!b) continue;
+
+      const eitherBlocked =
+        ((a.blocked & dirSpec.bit) !== 0) || ((b.blocked & dirSpec.opp) !== 0);
+      if (eitherBlocked) {
+        a.blocked |= dirSpec.bit;
+        b.blocked |= dirSpec.opp;
+        a.conn &= ~dirSpec.bit;
+        b.conn &= ~dirSpec.opp;
+      } else {
+        const bothConnected =
+          ((a.conn & dirSpec.bit) !== 0) && ((b.conn & dirSpec.opp) !== 0);
+        if (bothConnected) {
+          a.conn |= dirSpec.bit;
+          b.conn |= dirSpec.opp;
+        } else {
+          a.conn &= ~dirSpec.bit;
+          b.conn &= ~dirSpec.opp;
+        }
+      }
+    }
+  }
+
+  return orderedKeys.map((key) => {
+    const entry = byKey.get(key)!;
+    const copy = { ...entry.base, conn: entry.conn & 0b1111 };
+    const blocked = entry.blocked & 0b1111;
+    if (blocked !== 0) {
+      copy.blocked = blocked;
+    } else {
+      delete copy.blocked;
+    }
+    return copy;
+  });
+}
+
+/**
+ * Atomically merges `incomingTiles` into `placedTiles` during `CONFIRM_PLACEMENTS`,
+ * propagating incoming `conn` & `blocked` bits onto existing `placed` neighbors symmetrically
+ * before sanitizing topology.
+ */
+export function reconcileRailAdjacencyOnCommit<
+  T extends { x: number; y: number; conn: number; blocked?: number },
+>(
+  placedTiles: readonly T[],
+  incomingTiles: readonly T[],
+  isCellValid?: (coord: GridCoordinate) => boolean
+): T[] {
+  const byKey = new Map<
+    string,
+    {
+      base: T;
+      conn: number;
+      blocked: number;
+      isIncoming: boolean;
+    }
+  >();
+  const orderedKeys: string[] = [];
+
+  for (const tile of placedTiles) {
+    const key = toPathCoordKey(tile);
+    if (byKey.has(key)) continue;
+    byKey.set(key, {
+      base: tile,
+      conn: Math.trunc(tile.conn) & 0b1111,
+      blocked: Math.trunc(tile.blocked ?? 0) & 0b1111,
+      isIncoming: false,
+    });
+    orderedKeys.push(key);
+  }
+
+  const incomingKeys: string[] = [];
+  for (const tile of incomingTiles) {
+    const key = toPathCoordKey(tile);
+    if (byKey.has(key)) continue;
+    byKey.set(key, {
+      base: tile,
+      conn: Math.trunc(tile.conn) & 0b1111,
+      blocked: Math.trunc(tile.blocked ?? 0) & 0b1111,
+      isIncoming: true,
+    });
+    orderedKeys.push(key);
+    incomingKeys.push(key);
+  }
+
+  // Propagate edges between incoming tiles and existing placed neighbors
+  for (const key of incomingKeys) {
+    const inc = byKey.get(key)!;
+    for (const dirSpec of PATH_CARDINAL_DIRS) {
+      const nbKey = toPathCoordKey(stepCoordInDir(inc.base, dirSpec.bit));
+      const nb = byKey.get(nbKey);
+      if (!nb) {
+        inc.conn &= ~dirSpec.bit;
+        inc.blocked &= ~dirSpec.bit;
+        continue;
+      }
+
+      const isBlocked =
+        ((inc.blocked & dirSpec.bit) !== 0) || ((nb.blocked & dirSpec.opp) !== 0);
+      if (isBlocked) {
+        inc.blocked |= dirSpec.bit;
+        nb.blocked |= dirSpec.opp;
+        inc.conn &= ~dirSpec.bit;
+        nb.conn &= ~dirSpec.opp;
+      } else if ((inc.conn & dirSpec.bit) !== 0) {
+        nb.conn |= dirSpec.opp;
+      } else if (!nb.isIncoming) {
+        nb.conn &= ~dirSpec.opp;
+      }
+    }
+  }
+
+  const merged: T[] = orderedKeys.map((key) => {
+    const entry = byKey.get(key)!;
+    const copy = { ...entry.base, conn: entry.conn & 0b1111 };
+    const blocked = entry.blocked & 0b1111;
+    if (blocked !== 0) {
+      copy.blocked = blocked;
+    } else {
+      delete copy.blocked;
+    }
+    return copy;
+  });
+
+  return sanitizeRailTopology(merged, isCellValid);
+}
+
+export interface EffectiveRailPreviewEntry<
+  P extends { x: number; y: number; conn: number; blocked?: number } = {
+    x: number;
+    y: number;
+    conn: number;
+    blocked?: number;
+  },
+> {
+  readonly x: number;
+  readonly y: number;
+  readonly conn: PathConnMask;
+  readonly blocked: number;
+  readonly isDraft: boolean;
+  readonly source: P;
+}
+
+/**
+ * Computes non-mutating display `conn` & `blocked` for `placedPaths ∪ draftPaths` during Build Mode.
+ * Formula for any placed tile P:
+ *   effectiveConn(P) = (P.conn & ~draftCutMaskFromNeighbors(P)) | draftConnMaskFromNeighbors(P)
+ * Removing/undoing a draft tile immediately restores P's exact persisted `P.conn`.
+ */
+export function computeEffectiveRailPathsForPreview<
+  P extends { x: number; y: number; conn: number; blocked?: number },
+  D extends { x: number; y: number; conn: number; blocked?: number },
+>(
+  placedPaths: readonly P[],
+  draftPaths: readonly D[]
+): Map<string, EffectiveRailPreviewEntry<P | D>> {
+  const placedMap = new Map<string, P>();
+  for (const p of placedPaths) {
+    placedMap.set(toPathCoordKey(p), p);
+  }
+  const draftMap = new Map<string, D>();
+  for (const d of draftPaths) {
+    const key = toPathCoordKey(d);
+    if (!placedMap.has(key) && !draftMap.has(key)) {
+      draftMap.set(key, d);
+    }
+  }
+
+  const result = new Map<string, EffectiveRailPreviewEntry<P | D>>();
+
+  for (const [key, p] of placedMap.entries()) {
+    let draftCutMask = 0;
+    let draftConnMask = 0;
+    const baseConn = Math.trunc(p.conn) & 0b1111;
+    const baseBlocked = Math.trunc(p.blocked ?? 0) & 0b1111;
+
+    for (const dirSpec of PATH_CARDINAL_DIRS) {
+      const nbKey = toPathCoordKey(stepCoordInDir(p, dirSpec.bit));
+      const d = draftMap.get(nbKey);
+      if (!d) continue;
+      const dBlocked = Math.trunc(d.blocked ?? 0) & 0b1111;
+      const dConn = Math.trunc(d.conn) & 0b1111;
+      if ((dBlocked & dirSpec.opp) !== 0 || (baseBlocked & dirSpec.bit) !== 0) {
+        draftCutMask |= dirSpec.bit;
+      } else if ((dConn & dirSpec.opp) !== 0) {
+        draftConnMask |= dirSpec.bit;
+      }
+    }
+
+    const effectiveConn = (((baseConn & ~draftCutMask) | draftConnMask) & 0b1111) as PathConnMask;
+    const effectiveBlocked = (baseBlocked | draftCutMask) & 0b1111;
+    result.set(key, {
+      x: p.x,
+      y: p.y,
+      conn: effectiveConn,
+      blocked: effectiveBlocked,
+      isDraft: false,
+      source: p,
+    });
+  }
+
+  for (const [key, d] of draftMap.entries()) {
+    let conn = Math.trunc(d.conn) & 0b1111;
+    let blocked = Math.trunc(d.blocked ?? 0) & 0b1111;
+
+    for (const dirSpec of PATH_CARDINAL_DIRS) {
+      const nbKey = toPathCoordKey(stepCoordInDir(d, dirSpec.bit));
+      const nbPlaced = placedMap.get(nbKey);
+      const nbDraft = draftMap.get(nbKey);
+      if (!nbPlaced && !nbDraft) {
+        conn &= ~dirSpec.bit;
+        blocked &= ~dirSpec.bit;
+      } else if (nbPlaced) {
+        const pBlocked = Math.trunc(nbPlaced.blocked ?? 0) & 0b1111;
+        if ((pBlocked & dirSpec.opp) !== 0 || (blocked & dirSpec.bit) !== 0) {
+          blocked |= dirSpec.bit;
+          conn &= ~dirSpec.bit;
+        }
+      } else if (nbDraft) {
+        const nbBlocked = Math.trunc(nbDraft.blocked ?? 0) & 0b1111;
+        const nbConn = Math.trunc(nbDraft.conn) & 0b1111;
+        if ((nbBlocked & dirSpec.opp) !== 0 || (blocked & dirSpec.bit) !== 0) {
+          blocked |= dirSpec.bit;
+          conn &= ~dirSpec.bit;
+        } else if ((nbConn & dirSpec.opp) === 0) {
+          conn &= ~dirSpec.bit;
+        }
+      }
+    }
+
+    result.set(key, {
+      x: d.x,
+      y: d.y,
+      conn: (conn & 0b1111) as PathConnMask,
+      blocked: blocked & 0b1111,
+      isDraft: true,
+      source: d,
+    });
+  }
+
+  return result;
 }
 
 /**

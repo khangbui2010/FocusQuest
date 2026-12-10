@@ -147,7 +147,7 @@ test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7
   const migV6 = await runnerV6.runMigrations();
   assert.equal(migV6.previousVersion, 6);
   assert.equal(migV6.currentVersion, CURRENT_SCHEMA_VERSION);
-  assert.equal(CURRENT_SCHEMA_VERSION, 12);
+  assert.equal(CURRENT_SCHEMA_VERSION, 13);
 
   const storageV6 = new StorageManager(adapterV6);
   const loadedCiv = await storageV6.getCivilizationState();

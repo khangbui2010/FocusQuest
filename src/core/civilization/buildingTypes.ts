@@ -178,6 +178,13 @@ export interface BuildingUnlockRequirements {
   readonly prerequisiteBuildingIds?: readonly string[];
 }
 
+/** Pixel coordinate anchor inside a building sprite (measured from sprite top-left, scaled for 16px tiles) */
+export interface BuildingLightAnchorPx {
+  readonly x: number;
+  readonly y: number;
+  readonly overflowTopPx?: number;
+}
+
 /** Purely visual light source configuration emitted during dusk/evening/night (P8.1) */
 export interface BuildingLightSourceSpec {
   readonly radiusTiles: number;
@@ -188,6 +195,9 @@ export interface BuildingLightSourceSpec {
   readonly scaleWithLevel: boolean;
   readonly requiresResidents?: boolean;
   readonly kind?: 'hearth' | 'torch' | 'window' | 'forge' | 'lamp';
+  readonly minLevel?: number;
+  readonly maxAnchorLevel?: number;
+  readonly anchorPx?: BuildingLightAnchorPx;
 }
 
 /**
@@ -261,6 +271,10 @@ export interface InventoryItemStack {
 export interface PathTileRecord {
   readonly x: number;
   readonly y: number;
+  /** Explicit 4-bit rail connection mask (`N=1, E=2, S=4, W=8`) controlling render topology (P7.9d). */
+  readonly conn: number;
+  /** Optional 4-bit manual disconnect lock mask (`blocked & conn === 0`); prevents brush auto-relink. */
+  readonly blocked?: number;
   /** Historical Era style locked when purchased (P7.9); preserved across Era advances & returns to inventory. */
   readonly era?: CivilizationEra;
   readonly placedAt?: number;
@@ -275,6 +289,8 @@ export interface DraftBuildingGhost {
 }
 
 export interface DraftPathTile extends GridCoordinate {
+  readonly conn: number;
+  readonly blocked?: number;
   readonly era?: CivilizationEra;
   readonly strokeId?: string;
   readonly createdAt?: number;
@@ -297,5 +313,13 @@ export interface PurchaseItemSpec {
 export interface PathPlacementSpec {
   readonly x: number;
   readonly y: number;
+  readonly conn: number;
+  readonly blocked?: number;
+}
+
+export interface PathConnectionEdgeSpec {
+  readonly coordA: GridCoordinate;
+  readonly coordB: GridCoordinate;
+  readonly connected: boolean;
 }
 

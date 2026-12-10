@@ -65,7 +65,7 @@ test('Sprite Data (4a): each unified building sprite matches exact footprint * 1
     const sprite = getBuildingSprite(def.id, 1);
     assert.ok(sprite, `Missing sprite for ${def.id}`);
     const expectedWidth = def.footprint.width * 16;
-    const expectedHeight = def.footprint.height * 16;
+    const expectedHeight = def.footprint.height * 16 + (sprite.overflowTop ?? 0);
     assert.equal(sprite.width, expectedWidth, `${def.id} width mismatch`);
     assert.equal(sprite.height, expectedHeight, `${def.id} height mismatch`);
     assert.equal(sprite.rows.length, expectedHeight, `${def.id} rows length mismatch`);
@@ -262,7 +262,7 @@ test('MapGridView SSR (4a): renders Tiny Town grass tiles, building PixelSprites
   assert.ok(html.includes('image-rendering:pixelated'));
   assert.equal(html.includes('<img'), false);
   // Stone Age building sprites rendered inline via PixelSprite
-  assert.ok(html.includes('data-sprite-id="stone_age_campfire"'));
+  assert.ok(html.includes('data-sprite-id="stone_line_hearth_l1_5"'));
   assert.ok(html.includes('data-sprite-id="stone_line_provisions_l1_5"'));
   assert.ok(html.includes('Lv.2'), 'Provisions level badge must remain visible');
   // Unknown building renders safely with fallback Lucide hammer icon
@@ -308,7 +308,7 @@ test('BuildingDetailsModal SSR (4a): renders building sprite in header and falls
     })
   );
 
-  assert.ok(caveHtml.includes('data-sprite-id="stone_age_study_cave"'));
+  assert.ok(caveHtml.includes('data-sprite-id="stone_line_dwelling_l1_5"'));
   assert.ok(caveHtml.includes('Rock Shelter'));
   assert.ok(caveHtml.includes('Upgrade Building'));
   assert.ok(caveHtml.includes('data-testid="cave-village-section"'));
@@ -327,7 +327,7 @@ test('BuildingDetailsModal SSR (4a): renders building sprite in header and falls
       onRemove: async () => {},
     })
   );
-  assert.ok(elderHutHtml.includes('data-sprite-id="stone_age_elder_hut"'));
+  assert.ok(elderHutHtml.includes('data-sprite-id="stone_line_wisdom_l1_5"'));
   assert.ok(elderHutHtml.includes('Upgrade Building'));
   assert.ok(elderHutHtml.includes('Next Lv. 2'));
 

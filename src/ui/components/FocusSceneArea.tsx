@@ -522,37 +522,54 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                         />
                       </div>
                     ) : sub.job.kind === 'upgrade' && upgradeSprite ? (
-                      <div
-                        data-testid={`focus-work-subject-${sub.job.id}`}
-                        style={{
-                          width: layout.subjectWidthPx,
-                          height: layout.subjectHeightPx,
-                        }}
-                        className={`relative fq-construction-scaffold rounded-xs shrink-0 ${
-                          isPaused ? 'opacity-80' : ''
-                        }`}
-                      >
-                        <PixelSprite
-                          sprite={upgradeSprite}
-                          width={layout.subjectWidthPx}
-                          height={layout.subjectHeightPx}
-                        />
-                      </div>
+                      (() => {
+                        const upgradeHeightPx = Math.round(
+                          layout.subjectWidthPx * (upgradeSprite.height / upgradeSprite.width)
+                        );
+                        return (
+                          <div
+                            data-testid={`focus-work-subject-${sub.job.id}`}
+                            style={{
+                              width: layout.subjectWidthPx,
+                              height: upgradeHeightPx,
+                            }}
+                            className={`relative fq-construction-scaffold rounded-xs shrink-0 flex items-end justify-center ${
+                              isPaused ? 'opacity-80' : ''
+                            }`}
+                          >
+                            <PixelSprite
+                              sprite={upgradeSprite}
+                              width={layout.subjectWidthPx}
+                              height={upgradeHeightPx}
+                            />
+                          </div>
+                        );
+                      })()
                     ) : constructionSprite ? (
-                      <div
-                        data-testid={`focus-work-subject-${sub.job.id}`}
-                        style={{
-                          width: layout.subjectWidthPx,
-                          height: layout.subjectHeightPx,
-                        }}
-                        className={`shrink-0 ${isPaused ? 'opacity-80' : ''}`}
-                      >
-                        <PixelSprite
-                          sprite={constructionSprite}
-                          width={layout.subjectWidthPx}
-                          height={layout.subjectHeightPx}
-                        />
-                      </div>
+                      (() => {
+                        const constructionHeightPx = Math.round(
+                          layout.subjectWidthPx *
+                            (constructionSprite.height / constructionSprite.width)
+                        );
+                        return (
+                          <div
+                            data-testid={`focus-work-subject-${sub.job.id}`}
+                            style={{
+                              width: layout.subjectWidthPx,
+                              height: constructionHeightPx,
+                            }}
+                            className={`shrink-0 flex items-end justify-center ${
+                              isPaused ? 'opacity-80' : ''
+                            }`}
+                          >
+                            <PixelSprite
+                              sprite={constructionSprite}
+                              width={layout.subjectWidthPx}
+                              height={constructionHeightPx}
+                            />
+                          </div>
+                        );
+                      })()
                     ) : null}
                   </div>
 
@@ -768,6 +785,9 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                   {sceneModel.buildings.map((building) => {
                     const sprite = getBuildingSprite(building.definitionId, building.level);
                     if (!sprite) return null;
+                    const renderHeight = Math.round(
+                      building.width * (sprite.height / sprite.width)
+                    );
                     const isCampfire =
                       building.definitionId === 'line_hearth' ||
                       building.definitionId === 'stone_age_campfire';
@@ -787,7 +807,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                         <PixelSprite
                           sprite={sprite}
                           width={building.width}
-                          height={building.height}
+                          height={renderHeight}
                         />
                         {isCampfire && isWorking && allowAnimation && (
                           <span

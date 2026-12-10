@@ -68,6 +68,7 @@ import {
   MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
   MAX_PATH_PURCHASE_BATCH_SIZE,
   MAX_PURCHASE_BATCH_SIZE,
+  MAX_UPDATE_PATH_EDGES_BATCH_SIZE,
   addItemsToInventory,
   countInventoryUnitsTotal,
   getOwnershipLimitCheck,
@@ -80,12 +81,20 @@ import {
   removePathsAtCoords,
 } from '../core/civilization/inventoryAndShop.ts';
 import { getPathUnitCost, isPathEraUnlocked } from '../core/civilization/pathPricing.ts';
+import {
+  getCardinalDir,
+  reconcileRailAdjacencyOnCommit,
+  sanitizeRailTopology,
+  toPathCoordKey,
+  toggleRailEdge,
+} from '../core/civilization/pathRules.ts';
 import { getPlacementBatchRequiredCrew } from '../core/civilization/buildDraft.ts';
 import {
   PlaceBuildingPayload,
   PurchaseBuildingsPayload,
   ConfirmPlacementsPayload,
   RemovePathsPayload,
+  UpdatePathConnectionsPayload,
   RemoveBuildingPayload,
   UpgradeBuildingPayload,
   UpgradeBuildingToLevelPayload,
@@ -98,6 +107,7 @@ import {
   PurchaseBuildingsResponseData,
   ConfirmPlacementsResponseData,
   RemovePathsResponseData,
+  UpdatePathConnectionsResponseData,
   RemoveBuildingResponseData,
   UpgradeBuildingResponseData,
   UpgradeBuildingToLevelResponseData,
@@ -936,10 +946,24 @@ export class CivilizationCoordinator {
 
     const incomingPaths = rawPaths ?? [];
     for (const pathEntry of incomingPaths) {
-      if (!isValidCoordinate(pathEntry)) {
+      if (
+        !pathEntry ||
+        typeof pathEntry !== 'object' ||
+        typeof pathEntry.conn !== 'number' ||
+        !Number.isInteger(pathEntry.conn) ||
+        pathEntry.conn < 0 ||
+        pathEntry.conn > 15 ||
+        (pathEntry.blocked !== undefined &&
+          (typeof pathEntry.blocked !== 'number' ||
+            !Number.isInteger(pathEntry.blocked) ||
+            pathEntry.blocked < 0 ||
+            pathEntry.blocked > 15)) ||
+        (pathEntry.conn & (pathEntry.blocked ?? 0)) !== 0 ||
+        !isValidCoordinate(pathEntry)
+      ) {
         throw new AppError(
           'CIV_INVALID_CONFIRM_PAYLOAD',
-          'Each path placement must specify valid integer coordinates'
+          'Each path placement must specify valid integer coordinates and valid conn/blocked masks'
         );
       }
     }
@@ -1157,6 +1181,7 @@ export class CivilizationCoordinator {
 
       if (incomingPaths.length > 0) {
         const workingPathKeys = new Set<string>(workingPaths.map((p) => `${p.x},${p.y}`));
+        const incomingPathRecords: PathTileRecord[] = [];
         for (const pathEntry of incomingPaths) {
           const key = `${pathEntry.x},${pathEntry.y}`;
           if (!tempGridMap.isCellUnlocked(pathEntry.x, pathEntry.y)) {
@@ -1188,14 +1213,28 @@ export class CivilizationCoordinator {
           }
           tempInventory = poppedPath.nextInventory;
           workingPathKeys.add(key);
-          workingPaths.push({
+          const blockedMask =
+            typeof pathEntry.blocked === 'number' ? pathEntry.blocked & 0b1111 : 0;
+          incomingPathRecords.push({
             x: pathEntry.x,
             y: pathEntry.y,
             era: isPathEraUnlocked(poppedPath.era) ? poppedPath.era : civilization.era,
             placedAt: now,
             paidCoins: poppedPath.paidCost,
+            conn: pathEntry.conn & 0b1111,
+            ...(blockedMask !== 0 ? { blocked: blockedMask } : {}),
           });
         }
+        workingPaths = reconcileRailAdjacencyOnCommit(
+          workingPaths,
+          incomingPathRecords,
+          (c) => tempGridMap.isCellUnlocked(c.x, c.y) && !tempGridMap.getOccupyingBuilding(c.x, c.y)
+        );
+      } else if (totalOverwrittenPaths > 0) {
+        workingPaths = sanitizeRailTopology(
+          workingPaths,
+          (c) => tempGridMap.isCellUnlocked(c.x, c.y) && !tempGridMap.getOccupyingBuilding(c.x, c.y)
+        );
       }
 
       const finalJobs =
@@ -1346,6 +1385,142 @@ export class CivilizationCoordinator {
       civilizationState: tx.civilization,
       removedCount: tx.result.removedCount,
       returnedPathCount: tx.result.returnedPathCount,
+    };
+  }
+
+  /**
+   * Atomically updates rail connection/blocked bits across `placed <-> placed` edges (P7.9d).
+   * Costs 0 Coins, preserves Inventory & Era, and validates every endpoint atomically.
+   */
+  async updatePathConnections(
+    payload: UpdatePathConnectionsPayload
+  ): Promise<UpdatePathConnectionsResponseData> {
+    if (!payload || typeof payload !== 'object') {
+      throw new AppError(
+        'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
+        'Invalid payload: expected object for UPDATE_PATH_CONNECTIONS'
+      );
+    }
+
+    if (!isValidClientTxId(payload.clientTxId)) {
+      throw new AppError(
+        'CIV_INVALID_CLIENT_TX_ID',
+        'UPDATE_PATH_CONNECTIONS requires a valid non-empty clientTxId (max 64 chars)'
+      );
+    }
+
+    if (
+      !Array.isArray(payload.edges) ||
+      payload.edges.length < 1 ||
+      payload.edges.length > MAX_UPDATE_PATH_EDGES_BATCH_SIZE ||
+      !isValidEra(payload.expectedEra) ||
+      payload.edges.some(
+        (edge) =>
+          !edge ||
+          typeof edge !== 'object' ||
+          !isValidCoordinate(edge.coordA) ||
+          !isValidCoordinate(edge.coordB) ||
+          getCardinalDir(edge.coordA, edge.coordB) === null ||
+          typeof edge.connected !== 'boolean'
+      )
+    ) {
+      throw new AppError(
+        'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
+        `UPDATE_PATH_CONNECTIONS requires expectedEra and 1..${MAX_UPDATE_PATH_EDGES_BATCH_SIZE} orthogonally adjacent edges`
+      );
+    }
+
+    const tx = await this.storage.executeCivilizationTransaction<{
+      updatedEdgeCount: number;
+      updatedTileCount: number;
+    }>(({ civilization }) => {
+      if (hasProcessedClientTxId(civilization.processedClientTxIds, payload.clientTxId)) {
+        return {
+          result: {
+            updatedEdgeCount: 0,
+            updatedTileCount: 0,
+          },
+          skipAwardsEvaluation: true,
+        };
+      }
+
+      if (!isPathEraUnlocked(civilization.era)) {
+        throw new AppError(
+          'CIV_PATH_ERA_LOCKED',
+          `Paths unlock in BRONZE_AGE (current: ${civilization.era})`,
+          { currentEra: civilization.era }
+        );
+      }
+
+      if (civilization.era !== payload.expectedEra) {
+        throw new AppError(
+          'CIV_PURCHASE_ERA_MISMATCH',
+          `Era changed (expected ${payload.expectedEra}, current ${civilization.era})`,
+          { expectedEra: payload.expectedEra, currentEra: civilization.era }
+        );
+      }
+
+      const beforePaths = civilization.paths ?? [];
+      const beforeMap = new Map<string, PathTileRecord>();
+      for (const tile of beforePaths) {
+        beforeMap.set(toPathCoordKey(tile), tile);
+      }
+
+      for (const edge of payload.edges) {
+        if (!beforeMap.has(toPathCoordKey(edge.coordA)) || !beforeMap.has(toPathCoordKey(edge.coordB))) {
+          throw new AppError(
+            'CIV_NO_PATHS_AT_COORDS',
+            'One or more selected cells do not contain a placed path.'
+          );
+        }
+      }
+
+      let workingPaths: PathTileRecord[] = [...beforePaths];
+      let updatedEdgeCount = 0;
+      for (const edge of payload.edges) {
+        const toggled = toggleRailEdge(workingPaths, edge.coordA, edge.coordB, edge.connected);
+        workingPaths = toggled.tiles;
+        if (toggled.changed) {
+          updatedEdgeCount += 1;
+        }
+      }
+
+      const sanitizedPaths = sanitizeRailTopology(workingPaths);
+      let updatedTileCount = 0;
+      for (const nextTile of sanitizedPaths) {
+        const prev = beforeMap.get(toPathCoordKey(nextTile));
+        if (
+          !prev ||
+          prev.conn !== nextTile.conn ||
+          (prev.blocked ?? 0) !== (nextTile.blocked ?? 0)
+        ) {
+          updatedTileCount += 1;
+        }
+      }
+
+      const now = Date.now();
+      const nextCivilization: CivilizationState = {
+        ...civilization,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        paths: sanitizedPaths,
+        processedClientTxIds: recordClientTxId(civilization.processedClientTxIds, payload.clientTxId),
+        lastUpdated: now,
+      };
+
+      return {
+        result: {
+          updatedEdgeCount,
+          updatedTileCount,
+        },
+        nextCivilization,
+        skipAwardsEvaluation: true,
+      };
+    });
+
+    return {
+      civilizationState: tx.civilization,
+      updatedEdgeCount: tx.result.updatedEdgeCount,
+      updatedTileCount: tx.result.updatedTileCount,
     };
   }
 

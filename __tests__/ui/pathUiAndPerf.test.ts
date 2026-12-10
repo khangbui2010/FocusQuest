@@ -40,10 +40,9 @@ test('P7.9 i18n EN/VI Parity & Spritesheet Hooks + Tiny Town Palette Integrity',
     const hook = PATH_ERA_SPRITESHEET_HOOKS[era];
     assert.equal(hook.tileSize, 16);
     assert.equal(hook.cols, 4);
-    assert.equal(hook.rows, 5);
+    assert.equal(hook.rows, 4);
     assert.equal(hook.sheetWidth, 64);
-    assert.equal(hook.sheetHeight, 80);
-    assert.equal(hook.cornerRow, 4);
+    assert.equal(hook.sheetHeight, 64);
     assert.equal(hook.bitmaskConvention, 'N1_E2_S4_W8');
     assert.ok(hook.assetPath.startsWith('/assets/sprites/paths/'));
 
@@ -136,7 +135,7 @@ test('P7.9 HorizontalBuildBar Path Brush / Eraser / Undo + MapGridView data-pan-
         lastPurchasedAt: 100,
       },
     ],
-    paths: [{ x: 4, y: 0, era: 'BRONZE_AGE' as const, placedAt: 90, paidCoins: 2 }],
+    paths: [{ x: 4, y: 0, era: 'BRONZE_AGE' as const, placedAt: 90, paidCoins: 2, conn: 0 }],
   };
 
   for (const locale of ['en', 'vi'] as const) {
@@ -184,7 +183,7 @@ test('P7.9 HorizontalBuildBar Path Brush / Eraser / Undo + MapGridView data-pan-
         onInspectBuilding: () => {},
         isBuildBarOpen: true,
         isPathBrushActive: true,
-        draftPaths: [{ x: 4, y: 1, era: 'BRONZE_AGE', strokeId: 's1', createdAt: 1 }],
+        draftPaths: [{ x: 4, y: 1, era: 'BRONZE_AGE', conn: 0, strokeId: 's1', createdAt: 1 }],
       })
     );
     assert.ok(mapBrushHtml.includes('data-testid="map-path-bitmap"'));
@@ -214,7 +213,7 @@ test('P7.9 HorizontalBuildBar Path Brush / Eraser / Undo + MapGridView data-pan-
           era: 'BRONZE_AGE',
           selectedItemKey: PATH_ITEM_ID,
           ghosts: [],
-          draftPaths: [{ x: 4, y: 1, era: 'BRONZE_AGE', strokeId: 's1', createdAt: 1 }],
+          draftPaths: [{ x: 4, y: 1, era: 'BRONZE_AGE', conn: 0, strokeId: 's1', createdAt: 1 }],
           updatedAt: 100,
         },
         lifetimeFocusMinutes: 500,
@@ -307,6 +306,7 @@ test('P7.9 Path Bitmap Render Performance: 250 & 500 path tiles render < 20ms wi
         y: Math.floor(i / 24),
         era: eras[i % eras.length],
         placedAt: i,
+        conn: 0,
       });
     }
     return out;

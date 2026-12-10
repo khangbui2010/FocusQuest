@@ -169,7 +169,7 @@ export const MapLightingOverlay: React.FC<MapLightingOverlayProps> = ({
       data-testid="map-lighting-overlay"
       data-sky-phase={skyState.phase}
       data-render-signature={renderSignature}
-      className="absolute inset-0 z-[14] pointer-events-none overflow-hidden"
+      className="absolute inset-0 z-[800] pointer-events-none overflow-hidden"
     >
       <canvas
         ref={canvasRef}

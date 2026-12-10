@@ -17,8 +17,8 @@ import { PATH_ITEM_ID } from '../../src/core/civilization/buildingTypes.ts';
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('v12 Migration: upgrades v11 save to schema v12 / civ v7, backfills missing path Eras while preserving existing path Eras & Economy', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 12);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 7);
+  assert.equal(CURRENT_SCHEMA_VERSION, 13);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 8);
 
   const adapter = new MemoryStorageAdapter();
   const gm = new GridMap();

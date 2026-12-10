@@ -19,6 +19,9 @@ import {
   BATCH1_SPRITE_DATA,
 } from './spriteDataBatch1.ts';
 import {
+  STONE_STARDEW_SPRITE_DATA,
+} from './stoneStardewSpriteData.ts';
+import {
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
   getConstructionSprite as getStoneConstructionSprite,
@@ -93,6 +96,7 @@ export {
   IRON_CONSTRUCTION_STAGE_COUNT,
   IRON_CONSTRUCTION_SPRITE_STAGES,
   BATCH1_SPRITE_DATA,
+  STONE_STARDEW_SPRITE_DATA,
   getCellDecor,
   TERRAIN_DECOR_SEED,
   VillagerSprite,
@@ -536,12 +540,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_dwelling:STONE',
-      spriteId: 'stone_age_study_cave',
+      spriteId: 'stone_line_dwelling_l1_5',
       isPlaceholder: false,
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Hang Trú Ẩn',
       expectedNameEn: 'Rock Shelter',
-      constructionSourceId: 'stone_age_study_cave',
+      constructionMode: 'generated',
     },
     {
       bandId: 'BRONZE',
@@ -598,12 +602,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_wisdom:STONE',
-      spriteId: 'stone_age_elder_hut',
+      spriteId: 'stone_line_wisdom_l1_5',
       isPlaceholder: false,
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Lều Trưởng Lão',
       expectedNameEn: "Elder's Hut",
-      constructionSourceId: 'stone_age_elder_hut',
+      constructionMode: 'generated',
     },
     {
       bandId: 'BRONZE',
@@ -660,7 +664,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_hearth:STONE',
-      spriteId: 'stone_age_campfire',
+      spriteId: 'stone_line_hearth_l1_5',
       isPlaceholder: false,
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Bếp Lửa Trại',
@@ -721,12 +725,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_monument:STONE',
-      spriteId: 'stone_age_totem',
+      spriteId: 'stone_line_monument_l1_5',
       isPlaceholder: false,
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Đá Dựng',
       expectedNameEn: 'Standing Stone',
-      constructionSourceId: 'stone_age_totem',
+      constructionMode: 'generated',
     },
     {
       bandId: 'BRONZE',
@@ -1110,6 +1114,7 @@ export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] 
 
 function lookupRawSpriteMatrix(spriteId: string): PixelSpriteMatrix | null {
   return (
+    STONE_STARDEW_SPRITE_DATA[spriteId] ??
     BATCH1_SPRITE_DATA[spriteId] ??
     STONE_AGE_SPRITE_DATA[spriteId] ??
     BRONZE_AGE_SPRITE_DATA[spriteId] ??
@@ -1279,19 +1284,20 @@ const generatedConstructionCache = new Map<
  * Returns memoized auto-generated 4-stage construction matrices for a given base sprite.
  */
 export function getGeneratedConstructionStages(
-  baseSprite: PixelSpriteMatrix
+  baseSprite: PixelSpriteMatrix,
+  explicitFootprint?: { readonly width: number; readonly height: number }
 ): readonly [PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix] {
-  const cached = generatedConstructionCache.get(baseSprite.id);
+  const footprint = explicitFootprint ?? {
+    width: Math.max(1, Math.round(baseSprite.width / 16)),
+    height: Math.max(1, Math.round((baseSprite.height - (baseSprite.overflowTop ?? 0)) / 16)),
+  };
+  const cacheKey = `${baseSprite.id}:${footprint.width}x${footprint.height}:${baseSprite.overflowTop ?? 0}:${baseSprite.palette ?? 'tiny_town'}`;
+  const cached = generatedConstructionCache.get(cacheKey);
   if (cached) {
     return cached;
   }
-  const generated = generateConstructionStages(baseSprite, {
-    footprint: {
-      width: Math.max(1, Math.round(baseSprite.width / 16)),
-      height: Math.max(1, Math.round(baseSprite.height / 16)),
-    },
-  });
-  generatedConstructionCache.set(baseSprite.id, generated);
+  const generated = generateConstructionStages(baseSprite, { footprint });
+  generatedConstructionCache.set(cacheKey, generated);
   return generated;
 }
 
@@ -1335,7 +1341,7 @@ export function listBandConstructionDescriptors(): readonly BandConstructionDesc
           spriteId: band.spriteId,
           isPlaceholder: band.isPlaceholder,
           mode: 'generated',
-          stages: baseSprite ? getGeneratedConstructionStages(baseSprite) : null,
+          stages: baseSprite ? getGeneratedConstructionStages(baseSprite, band.footprint) : null,
         });
       } else if (band.constructionSourceId) {
         descriptors.push({
@@ -1383,7 +1389,7 @@ export function getConstructionSprite(
       if (!baseSprite) {
         return null;
       }
-      const stages = getGeneratedConstructionStages(baseSprite);
+      const stages = getGeneratedConstructionStages(baseSprite, band.footprint);
       const stageIndex = getConstructionStageIndex(remaining, total);
       return stages[stageIndex] ?? stages[0] ?? null;
     }

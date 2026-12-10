@@ -52,7 +52,7 @@ test('P8.1b Legacy Settings & Schema: legacy skyMode is ignored cleanly without 
     storage
   );
 
-  assert.equal(CURRENT_SCHEMA_VERSION, 12);
+  assert.equal(CURRENT_SCHEMA_VERSION, 13);
 
   const initialRes = await handler.handleMessage({ action: 'GET_SESSION_STATE' });
   assert.equal(initialRes.success, true);

@@ -1,0 +1,163 @@
+{
+ "description": "Colours used by the Stone Age Stardew-style pilot (37 opaque). Compare with TINY_TOWN_PALETTE (26) and add the missing ones as BUILDING_PALETTE_V2.",
+ "shadow": {
+  "key": "S",
+  "rgba": [
+   34,
+   60,
+   26,
+   90
+  ],
+  "note": "single semi-transparent ground-shadow value, alpha 90/255"
+ },
+ "colours": [
+  {
+   "hex": "#c6bfae",
+   "pixelsUsed": 690
+  },
+  {
+   "hex": "#3a211f",
+   "pixelsUsed": 649
+  },
+  {
+   "hex": "#9d9788",
+   "pixelsUsed": 503
+  },
+  {
+   "hex": "#746f66",
+   "pixelsUsed": 296
+  },
+  {
+   "hex": "#7e4528",
+   "pixelsUsed": 233
+  },
+  {
+   "hex": "#2e1c1e",
+   "pixelsUsed": 215
+  },
+  {
+   "hex": "#dba043",
+   "pixelsUsed": 210
+  },
+  {
+   "hex": "#b06c32",
+   "pixelsUsed": 198
+  },
+  {
+   "hex": "#f4d06a",
+   "pixelsUsed": 197
+  },
+  {
+   "hex": "#a06238",
+   "pixelsUsed": 164
+  },
+  {
+   "hex": "#6f4029",
+   "pixelsUsed": 125
+  },
+  {
+   "hex": "#4f4c49",
+   "pixelsUsed": 111
+  },
+  {
+   "hex": "#68a043",
+   "pixelsUsed": 106
+  },
+  {
+   "hex": "#783422",
+   "pixelsUsed": 94
+  },
+  {
+   "hex": "#e6c590",
+   "pixelsUsed": 76
+  },
+  {
+   "hex": "#ff8a2a",
+   "pixelsUsed": 75
+  },
+  {
+   "hex": "#c88a52",
+   "pixelsUsed": 74
+  },
+  {
+   "hex": "#a37649",
+   "pixelsUsed": 73
+  },
+  {
+   "hex": "#3a221e",
+   "pixelsUsed": 65
+  },
+  {
+   "hex": "#c49a6c",
+   "pixelsUsed": 51
+  },
+  {
+   "hex": "#cda26c",
+   "pixelsUsed": 44
+  },
+  {
+   "hex": "#427236",
+   "pixelsUsed": 44
+  },
+  {
+   "hex": "#34201c",
+   "pixelsUsed": 38
+  },
+  {
+   "hex": "#e8c9a0",
+   "pixelsUsed": 35
+  },
+  {
+   "hex": "#d9c9a0",
+   "pixelsUsed": 33
+  },
+  {
+   "hex": "#ffc84a",
+   "pixelsUsed": 32
+  },
+  {
+   "hex": "#f6ecd0",
+   "pixelsUsed": 31
+  },
+  {
+   "hex": "#8f6a46",
+   "pixelsUsed": 28
+  },
+  {
+   "hex": "#d95b3a",
+   "pixelsUsed": 26
+  },
+  {
+   "hex": "#fff3b0",
+   "pixelsUsed": 20
+  },
+  {
+   "hex": "#9ccc54",
+   "pixelsUsed": 16
+  },
+  {
+   "hex": "#a83a2c",
+   "pixelsUsed": 14
+  },
+  {
+   "hex": "#e0a838",
+   "pixelsUsed": 10
+  },
+  {
+   "hex": "#34322f",
+   "pixelsUsed": 7
+  },
+  {
+   "hex": "#d9442a",
+   "pixelsUsed": 3
+  },
+  {
+   "hex": "#7a5434",
+   "pixelsUsed": 2
+  },
+  {
+   "hex": "#472719",
+   "pixelsUsed": 1
+  }
+ ]
+}

@@ -1,4 +1,8 @@
-import { PixelSpriteMatrix, TINY_TOWN_PALETTE } from './spriteData.ts';
+import {
+  getSpritePalette,
+  PixelSpriteMatrix,
+  SpritePaletteMode,
+} from './spriteData.ts';
 
 export interface StageProfileConfig {
   /** Bottom-up fraction of active opaque height revealed at stages [0, 1, 2, 3]. */
@@ -81,6 +85,18 @@ export const DEFAULT_CONSTRUCTION_GENERATOR_CONFIG: ConstructionGeneratorConfig 
   }),
 });
 
+const V2_CONSTRUCTION_PALETTE: ConstructionGeneratorPalette = Object.freeze({
+  outline: 'k',
+  darkWood: 'd',
+  midWood: 'b',
+  lightWood: 'c',
+  plankHighlight: 't',
+  stoneDark: 'Z',
+  stoneMid: 'g',
+  tarpLight: 's',
+  tarpShade: 'p',
+});
+
 export interface GenerateConstructionOptions {
   readonly footprint?: { readonly width: number; readonly height: number };
   readonly config?: ConstructionGeneratorConfig;
@@ -99,8 +115,9 @@ interface OpaqueBounds {
   readonly rowMaxX: readonly number[];
 }
 
-function assertPaletteKey(key: string): string {
-  if (key === '.' || TINY_TOWN_PALETTE[key]) {
+function assertPaletteKey(key: string, paletteMode: SpritePaletteMode = 'tiny_town'): string {
+  const palette = getSpritePalette(paletteMode);
+  if (key === '.' || palette[key]) {
     return key;
   }
   return 'b';
@@ -163,14 +180,15 @@ function setPixel(
   y: number,
   ch: string,
   overwriteBase = true,
-  baseRows?: readonly string[]
+  baseRows?: readonly string[],
+  paletteMode: SpritePaletteMode = 'tiny_town'
 ): void {
   const height = grid.length;
   const width = height > 0 ? grid[0].length : 0;
   if (x < 0 || x >= width || y < 0 || y >= height) return;
   if (!overwriteBase && baseRows && baseRows[y]?.[x] !== '.') return;
   if (!overwriteBase && grid[y][x] !== '.') return;
-  grid[y][x] = assertPaletteKey(ch);
+  grid[y][x] = assertPaletteKey(ch, paletteMode);
 }
 
 function computeCutRows(
@@ -319,6 +337,7 @@ function drawFoundationBed(
   const padRight = Math.min(grid[0].length - 1, rightX + (isCompact ? 0 : 1));
   const groundY = bounds.maxY;
 
+  const paletteMode: SpritePaletteMode = palette.stoneDark === 'Z' ? 'v2' : 'tiny_town';
   for (let x = padLeft; x <= padRight; x++) {
     // Only fill transparent cells or outer corners so real base pixels stay preserved
     if (baseRows[groundY]?.[x] === '.' && grid[groundY][x] === '.') {
@@ -329,14 +348,14 @@ function drawFoundationBed(
           : pattern === 2
             ? palette.stoneMid
             : palette.darkWood;
-      setPixel(grid, x, groundY, ch);
+      setPixel(grid, x, groundY, ch, true, baseRows, paletteMode);
     }
   }
 
   if (!isCompact && groundY - 1 >= bounds.minY) {
     for (let x = padLeft + 1; x <= padRight - 1; x += 2) {
       if (baseRows[groundY - 1]?.[x] === '.' && grid[groundY - 1][x] === '.') {
-        setPixel(grid, x, groundY - 1, (x % 4 === 0 ? palette.midWood : palette.stoneDark));
+        setPixel(grid, x, groundY - 1, (x % 4 === 0 ? palette.midWood : palette.stoneDark), true, baseRows, paletteMode);
       }
     }
   }
@@ -352,6 +371,7 @@ function drawVerticalPole(
   overwriteBase: boolean,
   baseRows: readonly string[]
 ): void {
+  const paletteMode: SpritePaletteMode = palette.stoneDark === 'Z' ? 'v2' : 'tiny_town';
   for (let y = topY; y <= bottomY; y++) {
     const isJoint = y === topY || y === bottomY || (y - topY) % 6 === 0;
     const ch =
@@ -360,7 +380,7 @@ function drawVerticalPole(
         : isJoint
           ? palette.darkWood
           : palette.midWood;
-    setPixel(grid, x, y, ch, overwriteBase, baseRows);
+    setPixel(grid, x, y, ch, overwriteBase, baseRows, paletteMode);
   }
 }
 
@@ -374,6 +394,7 @@ function drawHorizontalPlank(
   overwriteEveryNth = 1,
   baseRows?: readonly string[]
 ): void {
+  const paletteMode: SpritePaletteMode = palette.stoneDark === 'Z' ? 'v2' : 'tiny_town';
   for (let x = leftX; x <= rightX; x++) {
     if (overwriteEveryNth > 1 && baseRows?.[y]?.[x] !== '.' && (x - leftX) % overwriteEveryNth !== 0) {
       continue;
@@ -385,7 +406,7 @@ function drawHorizontalPlank(
         : (x - leftX) % 3 === 1
           ? palette.plankHighlight
           : palette.lightWood;
-    setPixel(grid, x, y, ch, true, baseRows);
+    setPixel(grid, x, y, ch, true, baseRows, paletteMode);
   }
 }
 
@@ -756,11 +777,18 @@ export function generateConstructionStages(
   opts: GenerateConstructionOptions = {}
 ): readonly [PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix, PixelSpriteMatrix] {
   const config = opts.config ?? DEFAULT_CONSTRUCTION_GENERATOR_CONFIG;
-  const palette = config.palette;
+  const paletteMode: SpritePaletteMode = matrix.palette ?? 'tiny_town';
+  const palette =
+    opts.config?.palette ?? (paletteMode === 'v2' ? V2_CONSTRUCTION_PALETTE : config.palette);
   const isCompact =
     matrix.width <= config.compactMaxPx && matrix.height <= config.compactMaxPx;
   const profile = isCompact ? config.compact1x1 : config.standard;
   const bounds = analyzeOpaqueBounds(matrix);
+
+  const extraMeta = {
+    ...(matrix.overflowTop !== undefined ? { overflowTop: matrix.overflowTop } : {}),
+    ...(matrix.palette !== undefined ? { palette: matrix.palette } : {}),
+  };
 
   if (!bounds) {
     const fallbackBounds: OpaqueBounds = {
@@ -789,6 +817,7 @@ export function generateConstructionStages(
       id: `${matrix.id}_construction_${idx}`,
       width: matrix.width,
       height: matrix.height,
+      ...extraMeta,
       rows: grid.map((r) => r.join('')),
       reusedTiles: [],
     })) as unknown as readonly [
@@ -824,6 +853,7 @@ export function generateConstructionStages(
     id: `${matrix.id}_construction_${idx}`,
     width: matrix.width,
     height: matrix.height,
+    ...extraMeta,
     rows: grid.map((r) => r.join('')),
     reusedTiles: [],
   })) as unknown as readonly [

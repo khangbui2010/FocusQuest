@@ -12,8 +12,10 @@ import {
   MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
   MAX_PATH_PURCHASE_BATCH_SIZE,
   MAX_PURCHASE_BATCH_SIZE,
+  MAX_UPDATE_PATH_EDGES_BATCH_SIZE,
   isValidClientTxId,
 } from '../core/civilization/inventoryAndShop.ts';
+import { getCardinalDir } from '../core/civilization/pathRules.ts';
 import { CHUNK_WIDTH, CHUNK_HEIGHT } from '../core/civilization/constants.ts';
 import { isSupportedLocale } from '../i18n/locale.ts';
 import { MusicCoordinator } from './musicCoordinator.ts';
@@ -519,10 +521,24 @@ export class MessageHandler {
           }
           if (Array.isArray(rawPaths)) {
             for (const pathEntry of rawPaths) {
-              if (!isValidCoordinate(pathEntry)) {
+              if (
+                !pathEntry ||
+                typeof pathEntry !== 'object' ||
+                typeof pathEntry.conn !== 'number' ||
+                !Number.isInteger(pathEntry.conn) ||
+                pathEntry.conn < 0 ||
+                pathEntry.conn > 15 ||
+                (pathEntry.blocked !== undefined &&
+                  (typeof pathEntry.blocked !== 'number' ||
+                    !Number.isInteger(pathEntry.blocked) ||
+                    pathEntry.blocked < 0 ||
+                    pathEntry.blocked > 15)) ||
+                (pathEntry.conn & (pathEntry.blocked ?? 0)) !== 0 ||
+                !isValidCoordinate(pathEntry)
+              ) {
                 return {
                   success: false,
-                  error: 'Each path placement must include integer position.',
+                  error: 'Each path placement must include integer position and valid conn/blocked masks.',
                   errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
                 };
               }
@@ -561,6 +577,46 @@ export class MessageHandler {
             };
           }
           const result = await this.civilizationCoordinator.removePaths(msg.payload);
+          return { success: true, data: result };
+        }
+
+        case 'UPDATE_PATH_CONNECTIONS': {
+          if (!msg.payload || typeof msg.payload !== 'object') {
+            return {
+              success: false,
+              error: 'UPDATE_PATH_CONNECTIONS requires payload object.',
+              errorCode: 'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
+            };
+          }
+          if (!isValidClientTxId(msg.payload.clientTxId)) {
+            return {
+              success: false,
+              error: 'UPDATE_PATH_CONNECTIONS requires valid clientTxId.',
+              errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+            };
+          }
+          if (
+            !Array.isArray(msg.payload.edges) ||
+            msg.payload.edges.length < 1 ||
+            msg.payload.edges.length > MAX_UPDATE_PATH_EDGES_BATCH_SIZE ||
+            !isValidEra(msg.payload.expectedEra) ||
+            msg.payload.edges.some(
+              (edge) =>
+                !edge ||
+                typeof edge !== 'object' ||
+                !isValidCoordinate(edge.coordA) ||
+                !isValidCoordinate(edge.coordB) ||
+                getCardinalDir(edge.coordA, edge.coordB) === null ||
+                typeof edge.connected !== 'boolean'
+            )
+          ) {
+            return {
+              success: false,
+              error: `UPDATE_PATH_CONNECTIONS requires expectedEra and 1..${MAX_UPDATE_PATH_EDGES_BATCH_SIZE} orthogonally adjacent edges.`,
+              errorCode: 'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
+            };
+          }
+          const result = await this.civilizationCoordinator.updatePathConnections(msg.payload);
           return { success: true, data: result };
         }
 

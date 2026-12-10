@@ -295,8 +295,8 @@ test('P7.8a CONFIRM_PLACEMENTS: atomic batch rollback on overlap, FIFO job assig
       },
     ],
     paths: [
-      { x: 4, y: 0, paidCoins: unitCost, placedAt: 90 },
-      { x: 4, y: 1, paidCoins: unitCost, placedAt: 90 },
+      { x: 4, y: 0, paidCoins: unitCost, placedAt: 90, conn: 4 },
+      { x: 4, y: 1, paidCoins: unitCost, placedAt: 90, conn: 1 },
     ],
   };
 

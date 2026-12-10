@@ -7,6 +7,7 @@ import {
   BuildingInstance,
   CivilizationEra,
   InventoryItemStack,
+  PathConnectionEdgeSpec,
   PathPlacementSpec,
 } from '../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../core/civilization/civilizationState.ts';
@@ -50,6 +51,7 @@ export type MessageAction =
   | 'PURCHASE_BUILDINGS'
   | 'CONFIRM_PLACEMENTS'
   | 'REMOVE_PATHS'
+  | 'UPDATE_PATH_CONNECTIONS'
   | 'REMOVE_BUILDING'
   | 'UPGRADE_BUILDING'
   | 'UPGRADE_BUILDING_TO_LEVEL'
@@ -138,6 +140,12 @@ export interface ConfirmPlacementsPayload {
 
 export interface RemovePathsPayload {
   coords: readonly GridCoordinate[];
+  expectedEra: CivilizationEra;
+  clientTxId: string;
+}
+
+export interface UpdatePathConnectionsPayload {
+  edges: readonly PathConnectionEdgeSpec[];
   expectedEra: CivilizationEra;
   clientTxId: string;
 }
@@ -244,6 +252,12 @@ export interface RemovePathsResponseData {
   civilizationState: CivilizationState;
   removedCount: number;
   returnedPathCount: number;
+}
+
+export interface UpdatePathConnectionsResponseData {
+  civilizationState: CivilizationState;
+  updatedEdgeCount: number;
+  updatedTileCount: number;
 }
 
 export interface RemoveBuildingResponseData {
@@ -364,6 +378,7 @@ export type ExtensionMessage =
   | { action: 'PURCHASE_BUILDINGS'; payload: PurchaseBuildingsPayload }
   | { action: 'CONFIRM_PLACEMENTS'; payload: ConfirmPlacementsPayload }
   | { action: 'REMOVE_PATHS'; payload: RemovePathsPayload }
+  | { action: 'UPDATE_PATH_CONNECTIONS'; payload: UpdatePathConnectionsPayload }
   | { action: 'REMOVE_BUILDING'; payload: RemoveBuildingPayload }
   | { action: 'UPGRADE_BUILDING'; payload: UpgradeBuildingPayload }
   | { action: 'UPGRADE_BUILDING_TO_LEVEL'; payload: UpgradeBuildingToLevelPayload }

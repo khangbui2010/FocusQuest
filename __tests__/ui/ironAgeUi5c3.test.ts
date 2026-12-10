@@ -151,7 +151,7 @@ test('5C-3 UI: BuildingDetailsModal renders Dwelling Iron tier tab, buff summary
   }
 });
 
-test('5C-3 UI: LandExpansionModal, DurationPresetChips, StatsView, RewardHelpModal, EraAdvanceModal & VillagerSprite Iron support', () => {
+test('5C-3 UI: LandExpansionModal, StatsView, RewardHelpModal, EraAdvanceModal & VillagerSprite Iron support', () => {
   for (const locale of ['en', 'vi'] as const) {
     // 1. LandExpansionModal Architect discount
     const expandHtml = renderWithLocale(

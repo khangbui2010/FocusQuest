@@ -108,6 +108,12 @@ import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from '../../../core/v
 import { isCellIlluminated, resolveActiveBuildingLights } from '../../../core/visuals/buildingLights.ts';
 import { MapLightingOverlay } from './MapLightingOverlay.tsx';
 import { getSkyHudLabel } from '../../utils/skyI18n.ts';
+import {
+  HitTestBuildingCandidate,
+  computeBuildingRenderRect,
+  computeYSortZIndex,
+  hitTestBuildingAtMapPixel,
+} from './buildingRenderMath.ts';
 
 export {
   EXPANSION_CINEMATIC_MS,
@@ -588,6 +594,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   const [zoom, setZoom] = useState<number>(1.0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoverCoord, setHoverCoord] = useState<GridCoordinate | null>(null);
+  const [hoveredBuildingId, setHoveredBuildingId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isZoomTransitionActive, setIsZoomTransitionActive] = useState(false);
   const [liveStrokeCoords, setLiveStrokeCoords] = useState<readonly GridCoordinate[]>([]);
@@ -1024,6 +1031,85 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     return { x: gx, y: gy };
   }, []);
 
+  const isBuildOrToolPassThrough = Boolean(
+    placementDef || isBuildBarOpen || isExpansionActive || effectivePathToolActive
+  );
+
+  useEffect(() => {
+    if (isBuildOrToolPassThrough || cameraLocked) {
+      setHoveredBuildingId(null);
+    }
+  }, [isBuildOrToolPassThrough, cameraLocked]);
+
+  const buildingRenderEntries = useMemo(() => {
+    return civilizationState.buildings.map((inst) => {
+      const def = getBuildingDefinition(inst.definitionId);
+      const baseSprite = getBuildingSprite(inst.definitionId, inst.level);
+      const placeJob = getPlaceJobForBuilding(inst.id, effectiveJobs);
+      const upgradeJobs = getUpgradeJobsForBuilding(inst.id, effectiveJobs);
+      const nextUpgrade = upgradeJobs[0];
+      const constructionSprite = placeJob
+        ? getConstructionSprite(
+            inst.definitionId,
+            placeJob.remainingSeconds,
+            placeJob.totalSeconds,
+            inst.level
+          )
+        : null;
+      const sprite = constructionSprite ?? baseSprite;
+      const footprint = def?.footprint ?? { width: 1, height: 1 };
+      const rect = computeBuildingRenderRect({
+        position: inst.position,
+        footprint,
+        sprite,
+        renderMinX: renderBox.minX,
+        renderMinY: renderBox.minY,
+        cellSize: CELL_SIZE,
+      });
+      const zIndex = computeYSortZIndex({
+        bottomEdgeRow: inst.position.y + footprint.height,
+        renderMinY: renderBox.minY,
+      });
+      return {
+        inst,
+        def,
+        footprint,
+        sprite,
+        placeJob,
+        nextUpgrade,
+        rect,
+        zIndex,
+      };
+    });
+  }, [civilizationState.buildings, effectiveJobs, renderBox.minX, renderBox.minY]);
+
+  const buildingHitCandidates = useMemo<readonly HitTestBuildingCandidate[]>(
+    () =>
+      buildingRenderEntries.map((entry) => ({
+        building: entry.inst,
+        footprint: entry.footprint,
+        sprite: entry.sprite,
+        zIndex: entry.zIndex,
+      })),
+    [buildingRenderEntries]
+  );
+
+  const clientToMapPixel = useCallback(
+    (clientX: number, clientY: number): { mapX: number; mapY: number } | null => {
+      const stageEl = stageRef.current;
+      if (!stageEl) return null;
+      const rect = stageEl.getBoundingClientRect();
+      const box = renderBoxRef.current;
+      if (rect.width <= 0 || rect.height <= 0 || box.width <= 0 || box.height <= 0) {
+        return null;
+      }
+      const mapX = ((clientX - rect.left) / rect.width) * (box.width * CELL_SIZE) + box.minX * CELL_SIZE;
+      const mapY = ((clientY - rect.top) / rect.height) * (box.height * CELL_SIZE) + box.minY * CELL_SIZE;
+      return { mapX, mapY };
+    },
+    []
+  );
+
   const placedAndDraftPathKeySet = useMemo(() => {
     const set = new Set<string>();
     for (const p of placedPaths) set.add(toPathCoordKey(p));
@@ -1054,6 +1140,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
         x: c.x,
         y: c.y,
         era: effectiveBrushEra,
+        conn: 0,
       })),
     ];
   }, [draftPaths, liveStrokeCoords, effectiveBrushEra]);
@@ -1249,7 +1336,21 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       return;
     }
 
-    if (!dragStartRef.current || isPanLocked) return;
+    if (!dragStartRef.current || isPanLocked) {
+      if (!isBuildOrToolPassThrough && !cameraLocked && !isDragging) {
+        const pt = clientToMapPixel(e.clientX, e.clientY);
+        const hit = pt
+          ? hitTestBuildingAtMapPixel({
+              mapX: pt.mapX,
+              mapY: pt.mapY,
+              cellSize: CELL_SIZE,
+              candidates: buildingHitCandidates,
+            })
+          : null;
+        setHoveredBuildingId(hit?.id ?? null);
+      }
+      return;
+    }
     const prevMoved = hasMovedRef.current;
     const next = reduceMapPointerPan(
       {
@@ -1267,6 +1368,9 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     );
     hasMovedRef.current = next.hasMoved;
     setIsDragging(next.isDragging);
+    if (next.hasMoved) {
+      setHoveredBuildingId(null);
+    }
     if (!prevMoved && next.hasMoved && capturedPointerIdRef.current !== e.pointerId) {
       try {
         e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -1398,6 +1502,23 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       onPointerLeave={() => {
         handlePointerUpOrCancel();
         setHoverCoord(null);
+        setHoveredBuildingId(null);
+      }}
+      onClick={(e) => {
+        if (hasMovedRef.current || isSubmitting || cameraLocked || isBuildOrToolPassThrough) {
+          return;
+        }
+        const pt = clientToMapPixel(e.clientX, e.clientY);
+        if (!pt) return;
+        const hit = hitTestBuildingAtMapPixel({
+          mapX: pt.mapX,
+          mapY: pt.mapY,
+          cellSize: CELL_SIZE,
+          candidates: buildingHitCandidates,
+        });
+        if (hit) {
+          onInspectBuilding(hit);
+        }
       }}
       onWheel={handleWheel}
       className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none bg-slate-100 dark:bg-slate-950 flex items-center justify-center ${
@@ -1552,7 +1673,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                   onSelectExpansionSlot?.(slot);
                 }}
                 style={{ left, top, width, height }}
-                className={`absolute z-20 box-border rounded-sm flex flex-col items-center justify-center gap-0.5 transition-all ${
+                className={`absolute z-[950] box-border rounded-sm flex flex-col items-center justify-center gap-0.5 transition-all ${
                   isSelected
                     ? 'border-2 border-amber-300 bg-amber-300/30 ring-2 ring-amber-300/80 shadow-lg text-white cursor-default'
                     : 'border-2 border-emerald-300/90 bg-emerald-400/20 hover:bg-emerald-300/35 hover:border-emerald-200 animate-pulse text-emerald-50 shadow-md cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed disabled:animate-none'
@@ -1602,7 +1723,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                 onInspectClearingChunk?.(job);
               }}
               style={{ left, top, width, height }}
-              className="absolute z-[15] box-border rounded-sm bg-transparent hover:bg-amber-950/10 hover:ring-1 hover:ring-amber-300/75 focus-visible:ring-2 focus-visible:ring-amber-300 text-amber-50 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer disabled:cursor-default overflow-visible"
+              className="absolute z-[850] box-border rounded-sm bg-transparent hover:bg-amber-950/10 hover:ring-1 hover:ring-amber-300/75 focus-visible:ring-2 focus-visible:ring-amber-300 text-amber-50 flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer disabled:cursor-default overflow-visible"
             >
               {/* 4-stake perimeter construction fence leaving interior transparent */}
               <ConstructionFence
@@ -1638,29 +1759,11 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           );
         })}
 
-        {/* Placed Buildings (aligned to renderBox origin) */}
-        {civilizationState.buildings.map((inst) => {
-          const def = getBuildingDefinition(inst.definitionId);
-          const baseSprite = getBuildingSprite(inst.definitionId, inst.level);
-          const placeJob = getPlaceJobForBuilding(inst.id, effectiveJobs);
-          const upgradeJobs = getUpgradeJobsForBuilding(inst.id, effectiveJobs);
-          const nextUpgrade = upgradeJobs[0];
-          const constructionSprite = placeJob
-            ? getConstructionSprite(
-                inst.definitionId,
-                placeJob.remainingSeconds,
-                placeJob.totalSeconds,
-                inst.level
-              )
-            : null;
-          const sprite = constructionSprite ?? baseSprite;
-
-          const widthCells = def?.footprint.width ?? 1;
-          const heightCells = def?.footprint.height ?? 1;
-          const left = (inst.position.x - renderBox.minX) * CELL_SIZE;
-          const top = (inst.position.y - renderBox.minY) * CELL_SIZE;
-          const width = widthCells * CELL_SIZE;
-          const height = heightCells * CELL_SIZE;
+        {/* Placed Buildings (bottom-anchored overflow & unified Y-sort inside map-shake-layer) */}
+        {buildingRenderEntries.map(({ inst, def, footprint, sprite, placeJob, nextUpgrade, rect, zIndex }) => {
+          const widthCells = footprint.width;
+          const width = rect.footprintWidthPx;
+          const height = rect.footprintHeightPx;
 
           const categoryStyle =
             def?.category === 'ECONOMY_EFFECT'
@@ -1704,6 +1807,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               (inst.definitionId === 'line_dwelling' ||
                 inst.definitionId === 'stone_age_study_cave')
           );
+          const isPixelHovered = !isBuildOrToolPassThrough && hoveredBuildingId === inst.id;
 
           return (
             <button
@@ -1712,44 +1816,86 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               data-building-id={inst.id}
               data-building-construction={placeJob ? placeJob.status : undefined}
               data-building-upgrade-job={nextUpgrade ? nextUpgrade.status : undefined}
+              tabIndex={isBuildOrToolPassThrough ? -1 : 0}
               title={t('civ.map.buildingTooltip', {
                 name: localizedName,
                 level: inst.level,
               })}
               onPointerDown={(e) => {
                 hasMovedRef.current = false;
-                if (!effectivePathToolActive) {
+                if (!effectivePathToolActive && !isBuildOrToolPassThrough) {
                   e.stopPropagation();
                 }
               }}
               onMouseDown={(e) => {
                 hasMovedRef.current = false;
-                if (!effectivePathToolActive) {
+                if (!effectivePathToolActive && !isBuildOrToolPassThrough) {
                   e.stopPropagation();
                 }
               }}
               onClick={(e) => {
-                if (!effectivePathToolActive) {
+                if (!effectivePathToolActive && !isBuildOrToolPassThrough) {
                   e.stopPropagation();
                 }
-                if (hasMovedRef.current || isSubmitting || cameraLocked) return;
-                if (placementDef || isBuildBarOpen || isExpansionActive || effectivePathToolActive) return;
+                if (hasMovedRef.current || isSubmitting || cameraLocked || isBuildOrToolPassThrough) return;
+                if (e.detail > 0) {
+                  const pt = clientToMapPixel(e.clientX, e.clientY);
+                  if (pt) {
+                    const hit = hitTestBuildingAtMapPixel({
+                      mapX: pt.mapX,
+                      mapY: pt.mapY,
+                      cellSize: CELL_SIZE,
+                      candidates: buildingHitCandidates,
+                    });
+                    if (hit) {
+                      onInspectBuilding(hit);
+                    }
+                    return;
+                  }
+                }
                 onInspectBuilding(inst);
               }}
-              style={{ left, top, width, height }}
+              style={{
+                left: rect.leftPx,
+                top: rect.footprintTopPx,
+                width,
+                height,
+                zIndex,
+              }}
               className={
                 sprite
-                  ? 'absolute z-10 flex items-center justify-center rounded-xs transition-all hover:brightness-110 hover:ring-1 hover:ring-white/80 cursor-pointer overflow-visible'
-                  : `absolute z-10 border rounded-sm shadow-xs flex flex-col items-center justify-center p-0.5 transition-transform hover:brightness-105 cursor-pointer overflow-visible ${categoryStyle}`
+                  ? `absolute flex items-center justify-center rounded-xs transition-all overflow-visible ${
+                      isBuildOrToolPassThrough
+                        ? 'pointer-events-none'
+                        : isPixelHovered
+                        ? 'brightness-110 ring-1 ring-white/80 cursor-pointer'
+                        : 'cursor-pointer'
+                    }`
+                  : `absolute border rounded-sm shadow-xs flex flex-col items-center justify-center p-0.5 transition-transform overflow-visible ${
+                      isBuildOrToolPassThrough
+                        ? 'pointer-events-none'
+                        : 'hover:brightness-105 cursor-pointer'
+                    } ${categoryStyle}`
               }
             >
               {sprite ? (
-                <PixelSprite
-                  sprite={sprite}
-                  width={width}
-                  height={height}
-                  className="block w-full h-full pointer-events-none drop-shadow-[0_1px_1px_rgba(38,43,68,0.45)]"
-                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    bottom: 0,
+                    width: rect.spriteWidthPx,
+                    height: rect.spriteHeightPx,
+                  }}
+                  className="pointer-events-none"
+                >
+                  <PixelSprite
+                    sprite={sprite}
+                    width={rect.spriteWidthPx}
+                    height={rect.spriteHeightPx}
+                    className="block w-full h-full pointer-events-none drop-shadow-[0_1px_1px_rgba(38,43,68,0.45)]"
+                  />
+                </div>
               ) : (
                 renderBuildingIcon(def?.iconIdentifier ?? '', widthCells > 1 ? 'w-4 h-4' : 'w-3 h-3')
               )}
@@ -1841,13 +1987,17 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           visibleExitFrames.length > 0) && (
           <div
             data-testid="map-villagers-layer"
-            className="absolute inset-0 z-[11] pointer-events-none"
+            className="contents pointer-events-none"
           >
             {villagerWanderStates.map((v) => {
               const xPx = (v.cell.x - renderBox.minX) * CELL_SIZE;
               const yPx = (v.cell.y - renderBox.minY) * CELL_SIZE;
               const roleLabel = t(`civ.villager.role.${v.role}`);
-              const rowZIndex = Math.max(1, v.cell.y - renderBox.minY + 1);
+              const rowZIndex = computeYSortZIndex({
+                bottomEdgeRow: v.cell.y + 1,
+                renderMinY: renderBox.minY,
+                laneOffset: 1,
+              });
               const isLit = isCellIlluminated(v.cell, activeBuildingLights);
               return (
                 <div
@@ -1887,7 +2037,11 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               const xPx = (frame.x - renderBox.minX) * CELL_SIZE;
               const yPx = (frame.y - renderBox.minY) * CELL_SIZE;
               const roleLabel = getLocalizedVillagerRoleName(locale, entry.villager.role);
-              const rowZIndex = Math.max(1, Math.round(frame.y) - renderBox.minY + 1);
+              const rowZIndex = computeYSortZIndex({
+                bottomEdgeRow: Math.round(frame.y) + 1,
+                renderMinY: renderBox.minY,
+                laneOffset: 1,
+              });
               return (
                 <div
                   key={`entry-${entry.villager.id}`}
@@ -1923,7 +2077,11 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               const xPx = (frame.x - renderBox.minX) * CELL_SIZE;
               const yPx = (frame.y - renderBox.minY) * CELL_SIZE;
               const roleLabel = getLocalizedVillagerRoleName(locale, exit.record.role);
-              const rowZIndex = Math.max(1, Math.round(frame.y) - renderBox.minY + 1);
+              const rowZIndex = computeYSortZIndex({
+                bottomEdgeRow: Math.round(frame.y) + 1,
+                renderMinY: renderBox.minY,
+                laneOffset: 1,
+              });
               return (
                 <div
                   key={`exit-${exit.record.id}`}
@@ -1972,16 +2130,24 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
 
         {/* P7.8b Draft Building Ghosts Layer */}
         {draftGhosts.length > 0 && (
-          <div data-testid="map-draft-ghosts-layer" className="absolute inset-0 z-[18] pointer-events-none">
+          <div data-testid="map-draft-ghosts-layer" className="absolute inset-0 z-[900] pointer-events-none">
             {draftGhosts.map((ghost) => {
               const def = getBuildingDefinition(ghost.definitionId);
               if (!def) return null;
               const startLevel = getEraMatchedPlaceJobSpec(def, civilizationState.era).startLevel;
               const sprite = getBuildingSprite(ghost.definitionId, startLevel);
-              const left = (ghost.position.x - renderBox.minX) * CELL_SIZE;
-              const top = (ghost.position.y - renderBox.minY) * CELL_SIZE;
-              const width = def.footprint.width * CELL_SIZE;
-              const height = def.footprint.height * CELL_SIZE;
+              const ghostRect = computeBuildingRenderRect({
+                position: ghost.position,
+                footprint: def.footprint,
+                sprite,
+                renderMinX: renderBox.minX,
+                renderMinY: renderBox.minY,
+                cellSize: CELL_SIZE,
+              });
+              const left = ghostRect.leftPx;
+              const top = ghostRect.footprintTopPx;
+              const width = ghostRect.footprintWidthPx;
+              const height = ghostRect.footprintHeightPx;
               const isSelected = selectedGhostId === ghost.ghostId;
               const isConflicting = conflictingGhostSet.has(ghost.ghostId);
               const localizedName = getLocalizedBuildingName(locale, def, def.name, startLevel);
@@ -1994,7 +2160,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                   data-ghost-conflict={isConflicting ? 'true' : 'false'}
                   data-ghost-selected={isSelected ? 'true' : 'false'}
                   style={{ left, top, width, height }}
-                  className={`absolute pointer-events-auto box-border rounded-sm border-2 border-dashed flex items-center justify-center transition-colors ${
+                  className={`absolute pointer-events-auto box-border rounded-sm border-2 border-dashed flex items-center justify-center transition-colors overflow-visible ${
                     isConflicting
                       ? 'border-rose-500 bg-rose-500/25 ring-2 ring-rose-400/90'
                       : isSelected
@@ -2014,15 +2180,26 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                       if (hasMovedRef.current || isSubmitting) return;
                       onSelectGhost?.(ghost.ghostId);
                     }}
-                    className="w-full h-full flex items-center justify-center opacity-60 cursor-pointer"
+                    className="relative w-full h-full flex items-center justify-center opacity-60 cursor-pointer overflow-visible"
                   >
                     {sprite ? (
-                      <PixelSprite
-                        sprite={sprite}
-                        width={width}
-                        height={height}
-                        className="block w-full h-full pointer-events-none"
-                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          bottom: 0,
+                          width: ghostRect.spriteWidthPx,
+                          height: ghostRect.spriteHeightPx,
+                        }}
+                        className="pointer-events-none"
+                      >
+                        <PixelSprite
+                          sprite={sprite}
+                          width={ghostRect.spriteWidthPx}
+                          height={ghostRect.spriteHeightPx}
+                          className="block w-full h-full pointer-events-none"
+                        />
+                      </div>
                     ) : (
                       renderBuildingIcon(def.iconIdentifier, 'w-4 h-4')
                     )}
@@ -2042,7 +2219,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                         if (isSubmitting) return;
                         onDeleteGhost(ghost.ghostId);
                       }}
-                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white border border-white shadow-xs flex items-center justify-center text-[10px] font-bold leading-none cursor-pointer z-[19]"
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white border border-white shadow-xs flex items-center justify-center text-[10px] font-bold leading-none cursor-pointer z-[910]"
                     >
                       {'×'}
                     </button>
@@ -2062,7 +2239,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               width: placementDef.footprint.width * CELL_SIZE,
               height: placementDef.footprint.height * CELL_SIZE,
             }}
-            className={`absolute z-20 pointer-events-none border-2 rounded-sm flex items-center justify-center ${
+            className={`absolute z-[950] pointer-events-none border-2 rounded-sm flex items-center justify-center ${
               placementValidation.isValid
                 ? 'border-emerald-400 bg-emerald-500/30 text-emerald-950 dark:text-emerald-100'
                 : 'border-rose-500 bg-rose-500/35 text-rose-950 dark:text-rose-100'
@@ -2094,7 +2271,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               width: CELL_SIZE,
               height: CELL_SIZE,
             }}
-            className={`absolute z-20 pointer-events-none border-2 rounded-xs flex items-center justify-center ${
+            className={`absolute z-[950] pointer-events-none border-2 rounded-xs flex items-center justify-center ${
               pathHoverValidation.isValid
                 ? 'border-emerald-400 bg-emerald-500/25'
                 : 'border-rose-500 bg-rose-500/30'
@@ -2122,7 +2299,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                   width: CELL_SIZE,
                   height: CELL_SIZE,
                 }}
-                className={`absolute z-20 pointer-events-none border-2 rounded-xs ${
+                className={`absolute z-[950] pointer-events-none border-2 rounded-xs ${
                   hasPathHere
                     ? 'border-rose-500 bg-rose-500/40'
                     : 'border-slate-300/70 bg-slate-500/15'

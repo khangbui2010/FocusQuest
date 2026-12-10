@@ -66,10 +66,11 @@ test('ART-2 Batch 1: all 12 Era 1-3 slots resolve non-placeholder PixelSpriteMat
     assert.ok(resolved.sprite, `Null matrix for ${spec.spriteId}`);
     assert.equal(resolved.sprite.id, spec.spriteId);
     assert.equal(resolved.sprite.width, spec.widthCells * 16);
-    assert.equal(resolved.sprite.height, spec.heightCells * 16);
-    assert.equal(resolved.sprite.rows.length, spec.heightCells * 16);
+    const expectedHeight = spec.heightCells * 16 + (resolved.sprite.overflowTop ?? 0);
+    assert.equal(resolved.sprite.height, expectedHeight);
+    assert.equal(resolved.sprite.rows.length, expectedHeight);
 
-    const validation = validatePixelSpriteData(resolved.sprite);
+    const validation = validatePixelSpriteData(resolved.sprite, { footprint: resolved.footprint });
     assert.equal(validation.valid, true, `${spec.spriteId} palette validation failed: ${validation.errors.join('; ')}`);
 
     // Also verify getBuildingSprite(lineId, level) matches

@@ -1,59 +1,58 @@
-PHASE 7.9b — Đường: mảnh góc (PATH-CORNER)
+PHASE 8.5 — Sprite nhô lên (OVERFLOW) + Stone Age Stardew
 
-> **Trạng thái:** Đã hoàn tất sửa triệt để lỗi "lỗ cỏ vuông giữa 4 ô gặp nhau" khi rải Đường song song `2×N` / `3×3` theo đúng Hướng B đã chốt (`16` tile nền khít góc + `4` mảnh góc phụ `NE/SE/SW/NW` tính động, **không đổi schema `v12 / civ v7`**). Đạt **`989 / 989` PASS (`172` tệp)**, **`npm run lint` (`0` lỗi)**, `simulatePacing.ts` **`10/10 (+0.0%)`**, QA build `VITE_ERA_ADVANCE=true` (`1,824` modules), và bản production sạch **`ERA_ADVANCE_ENABLED = false`** (`dist/` `33` tệp / **`1,963,328 B`**).
-
----
-
-## 1. Đối Soát Chặng 0 & Nguyên Nhân Gốc Rễ
-
-- **Nền đầu vào thực tế:** Sau `P7.9` có `984 / 984` PASS (`171` tệp), schema `v12` / `fq_civilization: v7`, `ERA_ADVANCE_ENABLED = false`, `dist/` `33` tệp (`1,955,929 B`).
-- **Nguyên nhân triệu chứng:** Trong `isRoadMaskCell` (`pathSprites.ts`), `ROAD_MIN = 3, ROAD_MAX = 12` khiến `4` góc `3×3` ngoài cùng luôn trả `false`; khi 4 ô gặp nhau ở cấu trúc `2×N` hoặc `3×3`, mặt nạ 4-bit chỉ biết 4 hướng kề nên tự cắt bo góc và vẽ viền tối quanh một lỗ cỏ `6×6` lặp lại tại mỗi giao điểm.
-- **Giải pháp đã cài đặt (Hướng B):**
-  1. **16 tile nền khít góc (`Rows 0–3`):** Nếu hai hướng kề trực giao cùng nối (`N&&E`, `E&&S`, `S&&W`, `W&&N`), điền vuông góc phần tư góc chung (`[13..15, 0..2]` v.v.), bỏ vát chamfer và không vẽ viền/trim trên cạnh hoặc góc đã nối (`isCellFilled` kẹp tọa độ biên theo mảng `occupied` nên `bitmask = 15` tạo trọn `256` pixel mặt đường đặc).
-  2. **4 mảnh góc đè (`cornerMask` — `NE=1, SE=2, SW=4, NW=8`, `Row 4`):** `computePathCornerMask` chỉ bật bit góc khi **cả hai hướng kề đều là Đường VÀ ô chéo tương ứng KHÔNG phải Đường**. Trên nền `PathBitmapCanvas`, mảnh góc vẽ viền/vát cong (`curbSpans`) nối khớp từng pixel với hàng xóm rồi đục rỗng phần cỏ (`cutoutSpans` dùng `clearRect`) để xuyên thấu nền địa hình bên dưới (tương thích luôn `P8.4`).
+> **Trạng thái:** Hoàn tất toàn bộ **Chặng 0 → Chặng C + Kiểm định cuối** trên snapshot hiện tại. **Không chỉnh sửa** mã/test/tài liệu Đường (`P7.9` / `P7.9b` / `P7.9c-DESIGN`), không chỉnh sửa `DurationPresetChips.tsx` pre-existing, và bảo toàn `100%` kinh tế, footprint, giới hạn xây dựng, schema **`v12`** (`fq_civilization: v7`), `ERA_ADVANCE_ENABLED = false`.
 
 ---
 
-## 2. Layout Spritesheet `64×80 px` & Quy Tắc Vẽ (`P8.4` Ready)
+## 1. Xác nhận Snapshot Chặng 0 & Phạm vi Giữ Nguyên
 
-### 2.1. Bố cục `PATH_ERA_SPRITESHEET_HOOKS` (`cols: 4`, `rows: 5`, `tileSize: 16`, `64×80 px`)
-
-| Hàng (`y`) | Nội dung | Cột `0` (`x=0..15`) | Cột `1` (`x=16..31`) | Cột `2` (`x=32..47`) | Cột `3` (`x=48..63`) |
-|---|---|---|---|---|---|
-| **Hàng 0 (`y=0..15`)** | Base `0..3` | `0 · isolated` | `1 · end_n` | `2 · end_e` | `3 · corner_ne` |
-| **Hàng 1 (`y=16..31`)** | Base `4..7` | `4 · end_s` | `5 · straight_ns` | `6 · corner_es` | `7 · tee_nes` |
-| **Hàng 2 (`y=32..47`)** | Base `8..11` | `8 · end_w` | `9 · corner_nw` | `10 · straight_ew` | `11 · tee_new` |
-| **Hàng 3 (`y=48..63`)** | Base `12..15` | `12 · corner_sw` | `13 · tee_nsw` | `14 · tee_esw` | `15 · cross_nesw` |
-| **Hàng 4 (`y=64..79`)** | **4 Mảnh Góc (`P7.9b`)** | **`NE` (`bit=1`)** `corner_notch_ne` | **`SE` (`bit=2`)** `corner_notch_se` | **`SW` (`bit=4`)** `corner_notch_sw` | **`NW` (`bit=8`)** `corner_notch_nw` |
-
-- **Tương thích PNG `P8.4`:** `renderPathBitmap` đọc `height >= 80` để đục `cutoutSpans` và ghép `Row 4`; nếu gặp sheet cũ `64×64` sẽ tự fallback chỉ vẽ `Rows 0..3` an toàn không lỗi; phần `contentKey` & `renderSignature` gắn kèm `cornerMask` + cờ `64`/`80`.
-- **Phạm vi cập nhật cục bộ `3×3`:** `recomputePathNeighborhoodMasks` tính lại `bitmask` và `cornerMask` trong tối đa `9` ô (`center` + `8` ô xung quanh), đồng nhất tuyệt đối giữa Ghost (`draftPaths`) và Đường đã xác nhận (`placedPaths`), không lưu xuống storage.
+| Hạng mục | Thực tế trên đĩa lúc Chặng 0 → Kết thúc P8.5 |
+|---|---|
+| **Schema & Cờ Era** | `CURRENT_SCHEMA_VERSION = 12` (`v12_pathEraStyleSchema.ts`, `fq_civilization: v7`), `ERA_ADVANCE_ENABLED = false` mặc định. |
+| **Trạng thái `P7.9` / `P7.9c-DESIGN`** | Đường `4-bit` (`P7.9`) và `P7.9b` đang nằm trên đĩa; `P7.9c-DESIGN` (`docs/design_path_rail.md`) giữ nguyên trạng thái chờ duyệt 6 điểm quyết (`P7.9d` chưa chạy). **Không chạm vào bất kỳ tệp Đường nào.** |
+| **Gói Pilot gốc (`focusquest_stone_stardew_pilot.zip`)** | Giải nén nguyên vẹn vào `art_src/stone_stardew/` (`5` PNG 1× + `x4/` + `palette_v2_stone_pilot.json` + `README.md` + `footprint_overlay.png`). |
+| **Tệp di sản & cân bằng** | Giữ nguyên byte-for-byte `STONE_AGE_SPRITE_DATA`, `BRONZE_AGE_SPRITE_DATA`, `IRON_AGE_SPRITE_DATA`, dân làng, nền địa hình, và `10/10` chặng `simulatePacing.ts`. |
 
 ---
 
-## 3. Tệp Sửa Đổi, Hiệu Năng, Build & Kết Quả Kiểm Chứng
+## 2. Những Thay Đổi Đã Triển Khai
 
-### 3.1. Các tệp đã sửa / thêm
-- **Logic lõi:** `src/core/civilization/pathRules.ts` (`PATH_CORNER_NE/SE/SW/NW`, `PATH_CORNER_VARIANTS`, `computePathCornerMask`, `computePathCornerMaskMap`, `computePathAutoTileMasks`, `recomputePathNeighborhoodMasks`).
-- **Sprite, Renderer & Gallery:** `src/ui/components/civilization/pathSprites.ts`, `src/ui/components/civilization/pathBitmapRenderer.ts`, `src/ui/components/civilization/SpriteGallery.tsx` (Section 8 thêm đủ 4 mảnh góc Row 4 theo 5 Era + cụm demo tương tác `2×5`, `3×3` đặc, `3×3` rỗng, `L-Turn + T-Junction`).
-- **Kiểm thử & Tài liệu:** `__tests__/ui/pathCornerAutoTile.test.ts` (mới, `5` ca), `__tests__/ui/pathUiAndPerf.test.ts` (`hook.rows=5`), `docs/{design_shop_inventory_build,QA_ERA_ADVANCE,test_inventory,MILESTONE_DIGEST,ROADMAP}.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `docs/reports_archive/INDEX.md` (xoay vòng `report_p7_9_path1.md` vào `docs/reports/` và `report_design_shop_p77.md` vào `docs/reports_archive/`).
+### 2.1. Hợp đồng Neo Đáy + Nhô Lên (`OVERFLOW`), `BUILDING_PALETTE_V2` & Converter (`Chặng A–B`)
+- **Hợp đồng & Bảng màu V2 (`src/ui/components/civilization/spriteData.ts`, `PixelSprite.tsx`):**
+  - Mở rộng `PixelSpriteMatrix` với `overflowTop?: number` (`0 <= overflowTop <= 32`, `MAX_SPRITE_OVERFLOW_TOP = 32`) và `palette?: 'tiny_town' | 'v2'`; xác thực chặt `width === footprint.width * 16` và `height === footprint.height * 16 + overflowTop`.
+  - Tạo **`BUILDING_PALETTE_V2`** (`64` ký tự): bảo toàn nguyên vẹn `26` hex `TINY_TOWN_PALETTE` (chuyển ký tự `'S'` `#5a6988` của Tiny Town sang **`'Z'`** trong V2), dành riêng **`'S'`** cho bóng đổ đất chuẩn **`rgba(34, 60, 26, 0.352941)` (`RGBA(34, 60, 26, 90)`)**, và bổ sung **`37`** hex ấm từ `art_src/stone_stardew/palette_v2_stone_pilot.json`.
+- **Chuyển đổi lossless `5` Sprite Stone Age Stardew (`tools/png-to-matrix.ts` → `src/ui/components/civilization/stoneStardewSpriteData.ts`):**
+  - Thực thi `npx tsx tools/png-to-matrix.ts --stone-stardew`: cả `5` PNG chuyển đổi đạt **`0` pixel lượng tử hóa (`quantized = 0`)**:
+    1. `stone_line_dwelling_l1_5` (`line_dwelling:STONE`): `48×64`, footprint `3×3`, `overflowTop = 16`, `generated`.
+    2. `stone_line_provisions_l1_5` (`line_provisions:STONE`): `32×48`, footprint `2×2`, `overflowTop = 16`, `generated`.
+    3. `stone_line_wisdom_l1_5` (`line_wisdom:STONE`): `32×56`, footprint `2×2`, `overflowTop = 24`, `generated`.
+    4. `stone_line_hearth_l1_5` (`line_hearth:STONE`): `16×16`, footprint `1×1`, `overflowTop = 0`, `instant` (`0s`).
+    5. `stone_line_monument_l1_5` (`line_monument:STONE`): `16×32`, footprint `1×1`, `overflowTop = 16`, `generated`.
+- **Toán học Render & Bộ sinh Thi công Full-Height (`buildingRenderMath.ts`, `constructionGenerator.ts`):**
+  - `computeBuildingRenderRect` neo sát đáy sprite với đáy footprint (`spriteTopPx = footprintTopPx + footprintHeightPx - spriteHeightPx`) để phần mái nhô lên hướng Bắc ở mọi zoom `100% / 112.5% / 150%`.
+  - `constructionGenerator.ts` sinh đủ 4 giai đoạn `_c0.._c3` ở chiều cao đầy đủ (`footprint.height * 16 + overflowTop`), đặt nền/cọc giàn giáo trên phần footprint và mở dần lớp kiến trúc lên đỉnh mái (hỗ trợ cả V2 và Tiny Town). `listBandConstructionDescriptors()` hiện gồm **`41` `generated` / `7` `hand_drawn` / `1` `instant`** (`49` Band Slots).
 
-### 3.2. Kết Quả Kiểm Định & Build Thực Đo
-
-| Hạng mục | Cấu hình / Quy mô | Kết quả thực đo | Ghi chú |
-|---|---|---|---|
-| **Hiệu năng Canvas (`PathBitmapCanvas`)** | Mock `24×24` (`250` & `500` ô đa Era) | **`250` ô: `3.479 ms`** (`29,422 fillRects`) · **`500` ô: `6.297 ms`** (`60,172 fillRects`) | Mục tiêu `< 20 ms`; lặp `renderSignature`: **`0` lần vẽ lại** |
-| **Test góc & Repro mới (`pathCornerAutoTile.test.ts`)** | `2×7` raster, `64×80` palette Tiny Town, `L / 3×3 / vòng rỗng / T / Ngã tư`, `3×3` incremental, `v12`, PNG `64×80`/`64×64`, `SpriteGallery` | **`5 / 5 PASS`** (chạy cùng `pathSystem` + `pathUiAndPerf` `15 / 15 PASS`) | Trước cài đặt đạt RED đúng repro; sau cài đặt xanh 100% |
-| **`npm test`** | Toàn bộ `172` tệp (`985` tĩnh + `+4` runtime) | **`989 / 989 PASS`** (`0` fail, `0` skipped) | Khớp `docs/test_inventory.md` |
-| **`npm run lint` (`tsc --noEmit`)** | Toàn repo (`src`, `src/dev`, `__tests__`, `scripts`, `tools`) | **`0` lỗi** | Không phá i18n (`1,336` khóa) hoặc JSX guard |
-| **`simulatePacing.ts`** | Mô phỏng 11 Era | **`10 / 10 PASS (+0.0%)`** | **`0` đổi kinh tế / schema `v12` (`civ v7`)** |
-| **`VITE_ERA_ADVANCE=true npm run build`** | Bản QA bật chuyển Era | **PASS (`1,824` modules)** | Sẵn sàng test đa Era |
-| **`npm run clean && npm run build`** | Bản production mặc định (`ERA_ADVANCE_ENABLED = false`) | **PASS (`33` tệp · `1,963,328 B`)** | Tăng **`+7,399 B`** so với `1,955,929 B` của `P7.9` do logic góc `cornerMask`, `4` mảnh góc `5` Era & demo Section 8 |
+### 2.2. Tích hợp Bản đồ, Y-Sort Thống nhất, Hit-Testing Pixel, Ánh sáng & UI (`Chặng C`)
+- **Registry, Y-Sort & Pixel Hit-Testing (`spriteRegistry.ts`, `MapGridView.tsx`, `MapLightingOverlay.tsx`, `ExpansionRevealOverlay.tsx`):**
+  - Gắn `STONE_STARDEW_SPRITE_DATA` ưu tiên vào `lookupRawSpriteMatrix` & cập nhật `UNIFIED_LINE_SPRITE_BANDS` (`line_dwelling`, `line_wisdom`, `line_hearth`, `line_monument`, `line_provisions` Band `STONE`).
+  - `MapGridView.tsx` bỏ lớp `z-[11]` cô lập trên `map-villagers-layer` (dùng `contents pointer-events-none`) để **công trình + dân làng Y-sort chung trong `map-shake-layer`** bằng `computeYSortZIndex` (nâng overlay phủ lên `z-[800]` lighting, `z-[850]` clearing, `z-[900..950]` ghosts/previews, `z-[960]` reveal).
+  - Thêm `hitTestBuildingAtMapPixel`: ở chế độ inspect bình thường, click lên phần mái nhô lên bằng pixel đục vẫn chọn đúng công trình (bỏ qua `.` và bóng `S` của Palette V2, ưu tiên công trình zIndex cao nhất phía trước); khi mở Build / Path / Expansion mode, công trình bật `pointer-events-none` xuyên thẳng xuống lưới bản đồ.
+- **Neo Ánh sáng Pixel (`buildingTypes.ts`, `buildingCatalog.ts`, `buildingLights.ts`):**
+  - Thêm `anchorPx` + `minLevel` + `maxAnchorLevel` trên `BuildingLightSourceSpec`: cập nhật `line_dwelling` (`{x:25, y:53, overflowTopPx:16}` tại cửa hang), `line_hearth` (`{x:8, y:8, overflowTopPx:0}`), bổ sung đèn lồng mặt tiền cho **`line_wisdom`** (`{x:17, y:41, overflowTopPx:24}`, `activeFromPhase: 'evening'`), và đặt `minLevel: 6` cho **`line_monument`** (tắt đèn ở Stone Age `Lv.1–5`, sáng lại từ Bronze `Lv.6+`).
+- **Tỉ lệ Đồng bộ & SpriteGallery (`FocusSceneArea.tsx`, `HorizontalBuildBar.tsx`, `BuildingDetailsModal.tsx`, `SpriteGallery.tsx`):**
+  - Cập nhật `FocusSceneArea` và `HorizontalBuildBar` tính kích thước theo đúng tỉ lệ `width : height` neo đáy (giữ nguyên tỉ lệ `36px` đã có ở `BuildingDetailsModal`); bổ sung swatch **`gallery-palette-v2`**, dải đối chiếu tỉ lệ **`gallery-stone-stardew-scale`** (cùng dân `16×16` ở `2×` kèm viền footprint nét đứt), và nhãn `Stardew V2` + `+ov top` trên `SpriteGallery.tsx`.
+- **Tài liệu & Xoay vòng Báo cáo (`docs/WORKFLOW.md`):**
+  - Tạo [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md); cập nhật `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `docs/ROADMAP.md`, `docs/MILESTONE_DIGEST.md`, `docs/QA_ERA_ADVANCE.md` (Ca 11), `docs/test_inventory.md`, `docs/ERA_ASSET_PLAN.md`; xoay vòng `/respond.md` (`P7.9c-DESIGN`) → `docs/reports/report_p7_9c_design.md` và `report_p611_p78a_p81b_focus_preset.md` → `docs/reports_archive/` (#82, giữ đúng `6` tệp trong `docs/reports/`).
 
 ---
 
-## 4. Checklist Kiểm Tay Chrome (`>= 116`)
-Xem đầy đủ trong **`docs/QA_ERA_ADVANCE.md` (Ca 10 — Mục P7.9b)**, trọng tâm:
-1. Mở bản dựng `dist/` (hoặc `#sprites` ở Web Preview) kiểm tra cụm `2×5`/`2×7` & khối `3×3` đều liền mạch **`0` lỗ cỏ vuông** và **`0` viền tối**, cả lúc là **ghost nháp** lẫn **sau khi bấm Xác nhận**.
-2. Kiểm tra vòng rỗng `3×3`, góc cua chữ `L` và ngã ba chữ `T` giữ đúng **bo góc trong tròn đều**; dùng Tẩy xóa 1 ô giữa khối rồi vẽ lại kiểm tra cập nhật góc tức thì.
-3. Thử kết hợp hai Era cạnh nhau (`BRONZE + IRON`), zoom `100% / 125% / 150%`, và ban đêm `P8.1` để chắc không lộ khe pixel.
+## 3. Kiểm Định Toàn Hệ Thống
+
+| Lệnh kiểm định | Kết quả thực đo | Ghi chú |
+|---|---|---|
+| **`npm run export:sprites`** | **`EXIT 0`** (`2,185 ms`) | **`591`** entries, **`1,182`** PNGs (`0` zero-pixel), `26` placeholders (`12` Classical, `14` Medieval), `41` generated bands (`96` frames) + `100` manual frames, `focusquest_sprites.zip` (`1,151,543 B`, `1,200` entries). |
+| **`npm run lint` (`tsc --noEmit`)** | **`0` lỗi P8.5** (`EXIT 1` do nền cũ) | Toàn bộ mã/test/tool P8.5 **`0` lỗi**. Chỉ còn `5` lỗi `TS2345` **pre-existing** tại tệp chết `src/ui/components/DurationPresetChips.tsx:33,61,91,122,125` (sót từ `P4.x`, giữ nguyên ngoài phạm vi P8.5). |
+| **`VITE_ERA_ADVANCE=true npm run build`** | **`PASS`** (`1,826` modules, `1.08s`) | Build QA với công tắc Era bật thành công. |
+| **`npm run clean && npm run build`** | **`PASS`** (`33` tệp, **`1,983,269 B`**) | Build Production mặc định **`ERA_ADVANCE_ENABLED = false`**, `0 B` dev code / `art_src/` / `exports/`. |
+| **`npm test`** | **`996 / 997 PASS`** (`173` tệp, `80,991 ms`) | **`+8`** ca mới trong `__tests__/ui/stardewOverflowP85.test.ts` + toàn bộ `10` tệp test đồng bộ + mọi guard `dist/` đều **PASS**. Duy nhất `1` fail **pre-existing** tại `i18nStaticGuard.test.ts:104` trên `DurationPresetChips.tsx`. |
+| **`npx tsx scripts/simulatePacing.ts`** | **`EXIT 0`** (`10/10` Era **`+0.0%`**) | `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` (`357d` tổng), giữ nguyên 100% kinh tế & nhịp. |

@@ -98,7 +98,7 @@ test('ART-1 sprite exporter runs deterministically, matches live registries, and
   assert.ok(summary.sheetFiles.includes('sheets/ALL_overview.png'));
   assert.ok(summary.sheetFiles.includes('sheets/construction_generated.png'));
   assert.equal(summary.constructionManualFrames, 100);
-  assert.equal(summary.constructionGeneratedBands, 38);
+  assert.equal(summary.constructionGeneratedBands, 41);
   assert.ok(summary.constructionGeneratedFrames > 0);
   assert.equal(
     parsed.entries.filter((e) => e.group === 'building_construction_generated').length,

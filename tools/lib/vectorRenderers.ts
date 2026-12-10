@@ -8,7 +8,7 @@
 
 import type { PixelSpriteMatrix } from '../../src/ui/components/civilization/spriteData.ts';
 import { STONE_AGE_SPARK_OFFSETS } from '../../src/ui/components/FocusSceneArea.tsx';
-import { createImage, fillRect, parseHexRgba, RgbaImage, setPixel, setPixelRaw } from './pngCodec.ts';
+import { createImage, fillRect, parseHexRgba, parsePaletteColorRgba, RgbaImage, setPixel, setPixelRaw } from './pngCodec.ts';
 
 export function rasterizePixelMatrix(
   matrix: PixelSpriteMatrix,
@@ -20,9 +20,9 @@ export function rasterizePixelMatrix(
     for (let x = 0; x < row.length; x++) {
       const ch = row[x];
       if (ch === '.') continue;
-      const hex = palette[ch];
-      if (!hex) continue;
-      const [r, g, b, a] = parseHexRgba(hex, 255);
+      const color = palette[ch];
+      if (!color) continue;
+      const [r, g, b, a] = parsePaletteColorRgba(color, 255);
       setPixelRaw(img, x, y, r, g, b, a);
     }
   }

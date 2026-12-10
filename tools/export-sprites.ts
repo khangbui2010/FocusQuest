@@ -35,7 +35,6 @@ import {
   REUSED_TINY_TOWN_TILES,
   STONE_AGE_SPRITE_DATA,
   TINY_DUNGEON_SHEET_PATH,
-  TINY_TOWN_PALETTE,
   TINY_TOWN_SHEET_PATH,
   TOOL_SKIN_COLS,
   TOOL_SKINS_SHEET_PATH,
@@ -49,6 +48,7 @@ import {
   getAwardToolKind,
   getBuildingSprite,
   getEraToolSkinSpec,
+  getSpritePalette,
   listBandConstructionDescriptors,
 } from './lib/registryBridge.ts';
 import {
@@ -107,6 +107,8 @@ export interface ManifestEntry {
   readonly footprint: string;
   readonly widthPx: number;
   readonly heightPx: number;
+  readonly overflowTopPx?: number;
+  readonly palette?: string;
   readonly exportFile: string;
   readonly exportFile4x: string;
   readonly repoSource: string;
@@ -369,7 +371,7 @@ export function runSpriteExport(): ExportSummary {
         continue;
       }
 
-      const img = rasterizePixelMatrix(res.sprite, TINY_TOWN_PALETTE);
+      const img = rasterizePixelMatrix(res.sprite, getSpritePalette(res.sprite));
       const pair = trackPng(rel, img);
       const status: ExportStatus = res.isPlaceholder ? 'placeholder' : 'final';
 
@@ -387,6 +389,8 @@ export function runSpriteExport(): ExportSummary {
           footprint: `${res.footprint.width}x${res.footprint.height}`,
           widthPx: img.width,
           heightPx: img.height,
+          overflowTopPx: res.sprite.overflowTop ?? 0,
+          palette: res.sprite.palette ?? 'tiny_town',
           exportFile: phPair.rel1x,
           exportFile4x: phPair.rel4x,
           repoSource: `spriteRegistry.ts PLACEHOLDER_BUILDING_SKINS (fallback: ${res.fallbackSpriteId})`,
@@ -397,8 +401,11 @@ export function runSpriteExport(): ExportSummary {
         finalBuildingsByEra[res.bandId] = (finalBuildingsByEra[res.bandId] ?? 0) + 1;
       }
 
+      const isStoneStardew = res.sprite.palette === 'v2';
       const isBatch1 = Boolean(BATCH1_SPRITE_DATA[res.spriteId]);
-      const sourceFile = isBatch1
+      const sourceFile = isStoneStardew
+        ? 'src/ui/components/civilization/stoneStardewSpriteData.ts'
+        : isBatch1
         ? 'src/ui/components/civilization/spriteDataBatch1.ts'
         : res.spriteId.startsWith('bronze_')
         ? 'src/ui/components/civilization/bronzeSpriteData.ts'
@@ -415,12 +422,16 @@ export function runSpriteExport(): ExportSummary {
         footprint: `${res.footprint.width}x${res.footprint.height}`,
         widthPx: img.width,
         heightPx: img.height,
+        overflowTopPx: res.sprite.overflowTop ?? 0,
+        palette: res.sprite.palette ?? 'tiny_town',
         exportFile: pair.rel1x,
         exportFile4x: pair.rel4x,
         repoSource: `${sourceFile} [${res.spriteId}]`,
         status,
         licenseNote: status === 'placeholder'
           ? `Project fallback (${res.fallbackSpriteId}); Tiny Town CC0 palette`
+          : isStoneStardew
+          ? 'Project original pixel art — Stone Age Stardew pilot (BUILDING_PALETTE_V2 + OVERFLOW)'
           : isBatch1
           ? 'Project original pixel art — Batch 1 (Tiny Town CC0 palette)'
           : 'Project original pixel art (Tiny Town CC0 palette)',
@@ -452,18 +463,21 @@ export function runSpriteExport(): ExportSummary {
   for (const src of rawSources) {
     for (const [spriteId, matrix] of Object.entries(src.dict)) {
       if (usedBandSpriteIds.has(spriteId)) continue;
-      const img = rasterizePixelMatrix(matrix, TINY_TOWN_PALETTE);
+      const img = rasterizePixelMatrix(matrix, getSpritePalette(matrix));
       const rel = `buildings/_legacy/${eraSlug(src.era)}/${sanitizeSegment(spriteId)}.png`;
       const pair = trackPng(rel, img);
+      const ov = matrix.overflowTop ?? 0;
       entries.push({
         id: `legacy:${spriteId}`,
         group: 'building_legacy',
         era: src.era,
         line: '-',
         variant: 'archived_raw_matrix',
-        footprint: `${Math.round(img.width / 16)}x${Math.round(img.height / 16)}`,
+        footprint: `${Math.max(1, Math.round(img.width / 16))}x${Math.max(1, Math.round((img.height - ov) / 16))}`,
         widthPx: img.width,
         heightPx: img.height,
+        overflowTopPx: ov,
+        palette: matrix.palette ?? 'tiny_town',
         exportFile: pair.rel1x,
         exportFile4x: pair.rel4x,
         repoSource: `src/ui/components/civilization/${src.file} [${spriteId}]`,
@@ -488,18 +502,21 @@ export function runSpriteExport(): ExportSummary {
   for (const src of constructionSources) {
     for (const [baseId, stages] of Object.entries(src.dict)) {
       stages.forEach((matrix, stageIdx) => {
-        const img = rasterizePixelMatrix(matrix, TINY_TOWN_PALETTE);
+        const img = rasterizePixelMatrix(matrix, getSpritePalette(matrix));
         const rel = `buildings/_construction/${eraSlug(src.era)}/${sanitizeSegment(baseId)}_c${stageIdx}.png`;
         const pair = trackPng(rel, img);
+        const ov = matrix.overflowTop ?? 0;
         entries.push({
           id: `${baseId}_c${stageIdx}`,
           group: 'building_construction',
           era: src.era,
           line: baseId,
           variant: `stage_${stageIdx}`,
-          footprint: `${Math.round(img.width / 16)}x${Math.round(img.height / 16)}`,
+          footprint: `${Math.max(1, Math.round(img.width / 16))}x${Math.max(1, Math.round((img.height - ov) / 16))}`,
           widthPx: img.width,
           heightPx: img.height,
+          overflowTopPx: ov,
+          palette: matrix.palette ?? 'tiny_town',
           exportFile: pair.rel1x,
           exportFile4x: pair.rel4x,
           repoSource: `src/ui/components/civilization/${src.file}`,
@@ -518,7 +535,7 @@ export function runSpriteExport(): ExportSummary {
     }
   }
 
-  // Export auto-generated 4-stage Construction matrices (ART-3: Batch 1 + all placeholders)
+  // Export auto-generated 4-stage Construction matrices (ART-3: Batch 1 + Stone Stardew + all placeholders)
   const bandDescriptors = listBandConstructionDescriptors();
   const generatedDescriptors = bandDescriptors.filter((d) => d.mode === 'generated' && d.stages);
   const generatedByBaseId = new Map<
@@ -555,23 +572,27 @@ export function runSpriteExport(): ExportSummary {
       .every((d) => d.isPlaceholder);
 
     gen.stages.forEach((stageMatrix, stageIdx) => {
-      const img = rasterizePixelMatrix(stageMatrix, TINY_TOWN_PALETTE);
+      const img = rasterizePixelMatrix(stageMatrix, getSpritePalette(stageMatrix));
       const rel = `buildings/_construction_generated/${sanitizeSegment(gen.spriteId)}_c${stageIdx}.png`;
       const pair = trackPng(rel, img);
+      const ov = stageMatrix.overflowTop ?? 0;
+      const pal = stageMatrix.palette ?? 'tiny_town';
       entries.push({
         id: `${gen.spriteId}_generated_c${stageIdx}`,
         group: 'building_construction_generated',
         era: gen.primaryEra,
         line: gen.slotKeys.join(', '),
         variant: `generated_stage_${stageIdx}`,
-        footprint: `${Math.round(img.width / 16)}x${Math.round(img.height / 16)}`,
+        footprint: `${Math.max(1, Math.round(img.width / 16))}x${Math.max(1, Math.round((img.height - ov) / 16))}`,
         widthPx: img.width,
         heightPx: img.height,
+        overflowTopPx: ov,
+        palette: pal,
         exportFile: pair.rel1x,
         exportFile4x: pair.rel4x,
         repoSource: 'src/ui/components/civilization/constructionGenerator.ts',
         status: 'derived',
-        licenseNote: `Auto-generated stage ${stageIdx} from ${gen.spriteId} (Tiny Town palette; slots: ${gen.slotKeys.join(', ')})`,
+        licenseNote: `Auto-generated stage ${stageIdx} from ${gen.spriteId} (${pal === 'v2' ? 'BUILDING_PALETTE_V2' : 'Tiny Town palette'}; slots: ${gen.slotKeys.join(', ')})`,
       });
       generatedConstructionSheetItems.push({
         labelId: `${gen.spriteId}`,
@@ -583,7 +604,7 @@ export function runSpriteExport(): ExportSummary {
 
     const finalMatrix = getBuildingSprite(gen.spriteId);
     const finalImg = finalMatrix
-      ? rasterizePixelMatrix(finalMatrix, TINY_TOWN_PALETTE)
+      ? rasterizePixelMatrix(finalMatrix, getSpritePalette(finalMatrix))
       : createImage(gen.stages[0].width, gen.stages[0].height);
     generatedConstructionSheetItems.push({
       labelId: `${gen.spriteId}`,
@@ -1254,7 +1275,7 @@ export function runSpriteExport(): ExportSummary {
     '### 2. Tổng hợp toàn bộ nhóm khác',
     `- **Ma trận công trình legacy chưa gán vào Band:** \`${entries.filter((x) => x.group === 'building_legacy').length}\` sprite (lưu tại \`buildings/_legacy/\`).`,
     `- **Khung thi công vẽ tay (\`_c0.._c3\`):** \`${constructionManualFrames}\` khung (\`25\` công trình gốc × \`4\` giai đoạn, lưu tại \`buildings/_construction/\`).`,
-    `- **Khung thi công tự sinh (\`_c0.._c3\` — ART-3):** \`${constructionGeneratedFrames}\` khung (\`${generatedByBaseId.size}\` sprite gốc duy nhất × \`4\` giai đoạn, phủ \`${generatedDescriptors.length}\` slot Band gồm 12 Batch 1 + 26 placeholder, lưu tại \`buildings/_construction_generated/\`, contact sheet \`sheets/construction_generated.png\`).`,
+    `- **Khung thi công tự sinh (\`_c0.._c3\` — ART-3 / P8.5):** \`${constructionGeneratedFrames}\` khung (\`${generatedByBaseId.size}\` sprite gốc duy nhất × \`4\` giai đoạn, phủ \`${generatedDescriptors.length}\` slot Band, lưu tại \`buildings/_construction_generated/\`, contact sheet \`sheets/construction_generated.png\`).`,
     `- **Dân làng (\`5\` Era):** \`${villagerRoleCount}\` vai trò × \`14\` animation frame + \`1\` sheet = \`${entries.filter((x) => x.group === 'villager').length}\` file (\`9\` vai trò Iron/Classical/Medieval dùng CSS tint từ 6 sheet gốc).`,
     `- **Địa hình & Đường:** \`${entries.filter((x) => x.group === 'terrain').length}\` file (cỏ, đất \`3×3\`, đá rêu, mẫu clearing tối \`0.44\`; chưa có hệ thống đường riêng VIS-3).`,
     `- **Cây & Trang trí (\`M1..M6\` + props):** \`${entries.filter((x) => x.group === 'decor').length}\` file (gồm \`6\` cụm cây ghép đa ô + \`2\` cây nón \`27/28\` đã nghỉ dùng).`,

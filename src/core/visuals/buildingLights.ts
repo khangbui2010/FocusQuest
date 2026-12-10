@@ -102,6 +102,11 @@ export function resolveActiveBuildingLights(
     const spec = def?.lightSource;
     if (!def || !spec) continue;
 
+    const buildingLevel = building.level || 1;
+    if (spec.minLevel !== undefined && buildingLevel < spec.minLevel) {
+      continue;
+    }
+
     if (!isPhaseActiveForLight(skyPhase, spec.activeFromPhase)) {
       continue;
     }
@@ -116,7 +121,7 @@ export function resolveActiveBuildingLights(
     }
 
     const levelDelta = spec.scaleWithLevel
-      ? Math.max(0, Math.min(MAX_LEVEL_SCALE_STEPS, (building.level || 1) - 1))
+      ? Math.max(0, Math.min(MAX_LEVEL_SCALE_STEPS, buildingLevel - 1))
       : 0;
 
     const radiusTiles = Math.min(
@@ -126,10 +131,20 @@ export function resolveActiveBuildingLights(
     const rawIntensity = spec.intensity * (1 + levelDelta * LEVEL_INTENSITY_STEP) * lightFactor;
     const intensity = Math.max(0.05, Math.min(1, rawIntensity));
 
+    const useAnchor =
+      Boolean(spec.anchorPx) &&
+      (spec.maxAnchorLevel === undefined || buildingLevel <= spec.maxAnchorLevel);
+    const xTiles = useAnchor
+      ? building.position.x + spec.anchorPx!.x / 16
+      : building.position.x + def.footprint.width / 2;
+    const yTiles = useAnchor
+      ? building.position.y + (spec.anchorPx!.y - (spec.anchorPx!.overflowTopPx ?? 0)) / 16
+      : building.position.y + def.footprint.height / 2;
+
     lights.push({
       buildingId: building.id,
-      xTiles: building.position.x + def.footprint.width / 2,
-      yTiles: building.position.y + def.footprint.height / 2,
+      xTiles,
+      yTiles,
       radiusTiles,
       color: spec.color,
       intensity,

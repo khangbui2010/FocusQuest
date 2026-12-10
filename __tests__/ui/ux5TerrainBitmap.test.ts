@@ -331,7 +331,7 @@ test('UX-5 (SSR & Interaction): MapGridView uses single pixelated bitmap canvas,
   // 2. Transparent interactive grid, buildings, chunk frames, and zoom toolbar preserved
   assert.ok(idleHtml.includes('data-testid="map-interaction-grid"'));
   assert.ok(idleHtml.includes('data-cell-coord="0,0"'));
-  assert.ok(idleHtml.includes('data-sprite-id="stone_age_campfire"'));
+  assert.ok(idleHtml.includes('data-sprite-id="stone_line_hearth_l1_5"'));
   assert.ok(idleHtml.includes('(0,0)'));
   assert.ok(idleHtml.includes('border-emerald-500/35'));
   assert.ok(idleHtml.includes('map-controls-toolbar'));

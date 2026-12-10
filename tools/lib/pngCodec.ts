@@ -82,6 +82,20 @@ export function parseHexRgba(hex: string, alpha = 255): [number, number, number,
   return [r, g, b, alpha];
 }
 
+export function parsePaletteColorRgba(color: string, defaultAlpha = 255): [number, number, number, number] {
+  const trimmed = color.trim();
+  const rgbaMatch = /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?))?\s*\)$/i.exec(trimmed);
+  if (rgbaMatch) {
+    const r = Math.max(0, Math.min(255, Math.round(Number.parseFloat(rgbaMatch[1]))));
+    const g = Math.max(0, Math.min(255, Math.round(Number.parseFloat(rgbaMatch[2]))));
+    const b = Math.max(0, Math.min(255, Math.round(Number.parseFloat(rgbaMatch[3]))));
+    const aRaw = rgbaMatch[4] !== undefined ? Number.parseFloat(rgbaMatch[4]) : 1;
+    const a = aRaw <= 1 ? Math.max(0, Math.min(255, Math.round(aRaw * 255))) : Math.max(0, Math.min(255, Math.round(aRaw)));
+    return [r, g, b, a];
+  }
+  return parseHexRgba(trimmed, defaultAlpha);
+}
+
 export function setPixel(img: RgbaImage, x: number, y: number, r: number, g: number, b: number, a: number): void {
   const ix = Math.floor(x);
   const iy = Math.floor(y);

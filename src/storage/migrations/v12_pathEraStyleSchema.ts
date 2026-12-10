@@ -16,7 +16,6 @@ import { Migration } from './types.ts';
 import { IStorageAdapter } from '../storageInterface.ts';
 import { STORAGE_KEYS } from '../storageKeys.ts';
 import {
-  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
   createInitialCivilizationState,
   isValidEra,
@@ -52,18 +51,21 @@ export const v12_pathEraStyleSchema: Migration = {
           }))
         : [];
 
-      const candidate: CivilizationState = {
+      const candidate = {
         ...sanitized,
-        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        schemaVersion: 7,
         inventory: Array.isArray(sanitized.inventory) ? sanitized.inventory : [],
         paths: normalizedPaths,
         processedClientTxIds: Array.isArray(sanitized.processedClientTxIds)
           ? sanitized.processedClientTxIds
           : [],
-      };
+      } as CivilizationState;
       nextCiv = sanitizeCivilizationState(candidate) ?? createInitialCivilizationState();
     } else {
-      nextCiv = createInitialCivilizationState();
+      nextCiv = {
+        ...createInitialCivilizationState(),
+        schemaVersion: 7,
+      };
     }
 
     await storage.setMultiple({

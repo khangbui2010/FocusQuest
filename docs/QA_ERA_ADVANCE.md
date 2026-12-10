@@ -100,4 +100,12 @@
   2. **Vòng rỗng `3×3` & Góc cua chữ L / Ngã ba chữ T:** Xóa `1` ô giữa của khối `3×3` (hoặc rải 8 ô xung quanh) → `4` góc chéo hướng vào ô rỗng hiện **bo góc cỏ tròn có viền đều**; cua chữ `L` và ngã ba chữ `T` giữ đúng lề góc trong, không vuông cùn.
   3. **Tẩy / Đục lỗ giữa dải & Phóng thu `0.5×..2×`:** Dùng `Tẩy Đường` xóa `1` ô giữa dải `3×5`, sau đó kéo vẽ lại → phần xung quanh cập nhật góc trong/lấp kín tức thì; đổi zoom `100% / 125% / 150%` và bật đêm `P8.1` kiểm tra không còn vết hở hay khe pixel ở góc nối.
 
-
+### Ca 11: Sprite Nhô Lên (`OVERFLOW`), Y-Sort, Hit-Test Pixel & 5 Sprite Stone Age Stardew (`P8.5 / ART-4`)
+- [ ] **Neo đáy & Nhô lên ở biên Bắc:** Đặt `Hang Trú Ẩn` (`48×64`, `overflowTop=16`), `Kho Lương Sàn` (`32×48`, `overflowTop=16`), `Lều Trưởng Lão` (`32×56`, `overflowTop=24`), `Đá Dựng` (`16×32`, `overflowTop=16`), `Bếp Lửa Trại` (`16×16`) sát hàng `y = 0` và rải đều bản đồ; kiểm tra chân công trình luôn khít đáy footprint, phần mái nhô lên hướng Bắc không đẩy nút hay làm lệch vị trí đất chiếm, đặt ở `y = 0` bình thường và nâng cấp lên Bronze/Iron (`Lv.6`/`Lv.11`) giữ nguyên vị trí không va chạm.
+- [ ] **Y-Sort Thống nhất (Công trình + Dân làng):** Quan sát dân làng đi ngang qua phía Bắc (sau mái `Hang Trú Ẩn` / `Lều Trưởng Lão`) và phía Nam (trước cửa công trình) — dân phía Bắc bị phần mái nhô lên che tự nhiên; dân phía Nam vẽ đè lên phần chân đế công trình. Công trình ở hàng phía Nam che phần mái nhô lên của công trình ngay phía Bắc nó.
+- [ ] **Pixel Hit-Testing & Build Mode Pass-Through:**
+  - Ở chế độ bình thường: bấm trực tiếp lên phần mái nhô lên (ví dụ đỉnh mái `Lều Trưởng Lão` hoặc `Đá Dựng` nằm ở ô phía Bắc ngoài footprint) → mở đúng `BuildingDetailsModal` của công trình đó.
+  - Bấm vào phần nền cỏ trong suốt (`.`) hoặc bóng đổ xanh lục nhạt (`S` V2) bên cạnh mái → không chọn nhầm công trình (hoặc chọn đúng công trình phía dưới nếu đang che).
+  - Mở Build Bar / Cọ Đường / Expansion Mode: bấm qua phần mái nhô lên của nhà đã xây vẫn đặt ghost / vẽ đường / chọn chunk xuyên suốt mà không bật modal chi tiết.
+- [ ] **Neo Ánh sáng Mặt tiền (`P8.1b` + `P8.5`):** Chuyển giờ trời sang `Evening`/`Night`: `Hang Trú Ẩn` (có dân) sáng đúng cửa hang phía trước; `Lều Trưởng Lão` (`line_wisdom`) sáng đèn lồng mặt tiền; `Đá Dựng` (`line_monument`) tắt đèn ở Stone Age (`Lv.1–5`) và sáng lại từ Bronze Age (`Lv.6+`).
+- [ ] **Tỉ lệ hiển thị đồng bộ:** Kiểm tra `FocusSceneArea`, `HorizontalBuildBar`, `BuildingDetailsModal`, và `#sprites` (`SpriteGallery` có `gallery-palette-v2` + `gallery-stone-stardew-scale` đối chiếu cùng dân `16×16`): không bị bóp méo về `1:1`; thi công `_c0.._c3` hiển thị khung giàn giáo đủ chiều cao.

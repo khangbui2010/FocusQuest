@@ -7,6 +7,7 @@ import {
   PurchaseBuildingsPayload,
   ConfirmPlacementsPayload,
   RemovePathsPayload,
+  UpdatePathConnectionsPayload,
   RemoveBuildingPayload,
   UpgradeBuildingPayload,
   UpgradeBuildingToLevelPayload,
@@ -19,6 +20,7 @@ import {
   PurchaseBuildingsResponseData,
   ConfirmPlacementsResponseData,
   RemovePathsResponseData,
+  UpdatePathConnectionsResponseData,
   RemoveBuildingResponseData,
   UpgradeBuildingResponseData,
   UpgradeBuildingToLevelResponseData,
@@ -116,6 +118,7 @@ import {
   MAX_CONFIRM_PLACEMENTS_BATCH_SIZE,
   MAX_PATH_PURCHASE_BATCH_SIZE,
   MAX_PURCHASE_BATCH_SIZE,
+  MAX_UPDATE_PATH_EDGES_BATCH_SIZE,
   addItemsToInventory,
   countInventoryUnitsTotal,
   getOwnershipLimitCheck,
@@ -128,6 +131,13 @@ import {
   removePathsAtCoords,
 } from '../../core/civilization/inventoryAndShop.ts';
 import { getPathUnitCost, isPathEraUnlocked } from '../../core/civilization/pathPricing.ts';
+import {
+  getCardinalDir,
+  reconcileRailAdjacencyOnCommit,
+  sanitizeRailTopology,
+  toPathCoordKey,
+  toggleRailEdge,
+} from '../../core/civilization/pathRules.ts';
 import {
   clearBuildDraft,
   getPlacementBatchRequiredCrew,
@@ -2781,10 +2791,24 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       }
       const incomingPaths = rawPaths ?? [];
       for (const pathEntry of incomingPaths) {
-        if (!isValidCoordinate(pathEntry)) {
+        if (
+          !pathEntry ||
+          typeof pathEntry !== 'object' ||
+          typeof pathEntry.conn !== 'number' ||
+          !Number.isInteger(pathEntry.conn) ||
+          pathEntry.conn < 0 ||
+          pathEntry.conn > 15 ||
+          (pathEntry.blocked !== undefined &&
+            (typeof pathEntry.blocked !== 'number' ||
+              !Number.isInteger(pathEntry.blocked) ||
+              pathEntry.blocked < 0 ||
+              pathEntry.blocked > 15)) ||
+          (pathEntry.conn & (pathEntry.blocked ?? 0)) !== 0 ||
+          !isValidCoordinate(pathEntry)
+        ) {
           return {
             success: false,
-            error: 'Each path placement must include integer position.',
+            error: 'Each path placement must include integer position and valid conn/blocked masks.',
             errorCode: 'CIV_INVALID_CONFIRM_PAYLOAD',
           };
         }
@@ -2999,6 +3023,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
 
       if (incomingPaths.length > 0) {
         const workingPathKeys = new Set<string>(workingPaths.map((p) => `${p.x},${p.y}`));
+        const incomingPathRecords: PathTileRecord[] = [];
         for (const pathEntry of incomingPaths) {
           const key = `${pathEntry.x},${pathEntry.y}`;
           if (!tempGridMap.isCellUnlocked(pathEntry.x, pathEntry.y)) {
@@ -3033,14 +3058,28 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           }
           tempInventory = poppedPath.nextInventory;
           workingPathKeys.add(key);
-          workingPaths.push({
+          const blockedMask =
+            typeof pathEntry.blocked === 'number' ? pathEntry.blocked & 0b1111 : 0;
+          incomingPathRecords.push({
             x: pathEntry.x,
             y: pathEntry.y,
             era: isPathEraUnlocked(poppedPath.era) ? poppedPath.era : mockCivilizationState.era,
             placedAt: now,
             paidCoins: poppedPath.paidCost,
+            conn: pathEntry.conn & 0b1111,
+            ...(blockedMask !== 0 ? { blocked: blockedMask } : {}),
           });
         }
+        workingPaths = reconcileRailAdjacencyOnCommit(
+          workingPaths,
+          incomingPathRecords,
+          (c) => tempGridMap.isCellUnlocked(c.x, c.y) && !tempGridMap.getOccupyingBuilding(c.x, c.y)
+        );
+      } else if (totalOverwrittenPaths > 0) {
+        workingPaths = sanitizeRailTopology(
+          workingPaths,
+          (c) => tempGridMap.isCellUnlocked(c.x, c.y) && !tempGridMap.getOccupyingBuilding(c.x, c.y)
+        );
       }
 
       const finalJobs =
@@ -3155,6 +3194,120 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         civilizationState: mockCivilizationState,
         removedCount: removal.removedCount,
         returnedPathCount: removal.removedCount,
+      };
+      return { success: true, data: resData as unknown as T };
+    }
+
+    case 'UPDATE_PATH_CONNECTIONS': {
+      const payload = (message as { payload?: UpdatePathConnectionsPayload }).payload;
+      if (!payload || typeof payload !== 'object') {
+        return {
+          success: false,
+          error: 'UPDATE_PATH_CONNECTIONS requires payload object.',
+          errorCode: 'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
+        };
+      }
+      if (!isValidClientTxId(payload.clientTxId)) {
+        return {
+          success: false,
+          error: 'UPDATE_PATH_CONNECTIONS requires valid clientTxId.',
+          errorCode: 'CIV_INVALID_CLIENT_TX_ID',
+        };
+      }
+      if (
+        !Array.isArray(payload.edges) ||
+        payload.edges.length < 1 ||
+        payload.edges.length > MAX_UPDATE_PATH_EDGES_BATCH_SIZE ||
+        !isValidEra(payload.expectedEra) ||
+        payload.edges.some(
+          (edge) =>
+            !edge ||
+            typeof edge !== 'object' ||
+            !isValidCoordinate(edge.coordA) ||
+            !isValidCoordinate(edge.coordB) ||
+            getCardinalDir(edge.coordA, edge.coordB) === null ||
+            typeof edge.connected !== 'boolean'
+        )
+      ) {
+        return {
+          success: false,
+          error: `UPDATE_PATH_CONNECTIONS requires expectedEra and 1..${MAX_UPDATE_PATH_EDGES_BATCH_SIZE} orthogonally adjacent edges.`,
+          errorCode: 'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
+        };
+      }
+      if (hasProcessedClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId)) {
+        const replayData: UpdatePathConnectionsResponseData = {
+          civilizationState: mockCivilizationState,
+          updatedEdgeCount: 0,
+          updatedTileCount: 0,
+        };
+        return { success: true, data: replayData as unknown as T };
+      }
+      if (!isPathEraUnlocked(mockCivilizationState.era)) {
+        return {
+          success: false,
+          error: `Paths unlock in BRONZE_AGE (current: ${mockCivilizationState.era})`,
+          errorCode: 'CIV_PATH_ERA_LOCKED',
+          errorParams: { currentEra: mockCivilizationState.era },
+        };
+      }
+      if (mockCivilizationState.era !== payload.expectedEra) {
+        return {
+          success: false,
+          error: `Era changed (expected ${payload.expectedEra}, current ${mockCivilizationState.era})`,
+          errorCode: 'CIV_PURCHASE_ERA_MISMATCH',
+          errorParams: { expectedEra: payload.expectedEra, currentEra: mockCivilizationState.era },
+        };
+      }
+
+      const beforePaths = mockCivilizationState.paths ?? [];
+      const beforeMap = new Map<string, PathTileRecord>();
+      for (const tile of beforePaths) {
+        beforeMap.set(toPathCoordKey(tile), tile);
+      }
+      for (const edge of payload.edges) {
+        if (!beforeMap.has(toPathCoordKey(edge.coordA)) || !beforeMap.has(toPathCoordKey(edge.coordB))) {
+          return {
+            success: false,
+            error: 'One or more selected cells do not contain a placed path.',
+            errorCode: 'CIV_NO_PATHS_AT_COORDS',
+          };
+        }
+      }
+
+      let workingPaths: PathTileRecord[] = [...beforePaths];
+      let updatedEdgeCount = 0;
+      for (const edge of payload.edges) {
+        const toggled = toggleRailEdge(workingPaths, edge.coordA, edge.coordB, edge.connected);
+        workingPaths = toggled.tiles;
+        if (toggled.changed) {
+          updatedEdgeCount += 1;
+        }
+      }
+      const sanitizedPaths = sanitizeRailTopology(workingPaths);
+      let updatedTileCount = 0;
+      for (const nextTile of sanitizedPaths) {
+        const prev = beforeMap.get(toPathCoordKey(nextTile));
+        if (
+          !prev ||
+          prev.conn !== nextTile.conn ||
+          (prev.blocked ?? 0) !== (nextTile.blocked ?? 0)
+        ) {
+          updatedTileCount += 1;
+        }
+      }
+
+      mockCivilizationState = {
+        ...mockCivilizationState,
+        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        paths: sanitizedPaths,
+        processedClientTxIds: recordClientTxId(mockCivilizationState.processedClientTxIds, payload.clientTxId),
+        lastUpdated: now,
+      };
+      const resData: UpdatePathConnectionsResponseData = {
+        civilizationState: mockCivilizationState,
+        updatedEdgeCount,
+        updatedTileCount,
       };
       return { success: true, data: resData as unknown as T };
     }
@@ -4816,6 +4969,18 @@ export async function removePathsClient(
 ): Promise<MessageResponse<RemovePathsResponseData>> {
   return sendExtensionMessage<RemovePathsResponseData>({
     action: 'REMOVE_PATHS',
+    payload,
+  });
+}
+
+/**
+ * Typed client helper: atomically toggle/cut/link rail connections on placed Path tiles (P7.9d).
+ */
+export async function updatePathConnectionsClient(
+  payload: UpdatePathConnectionsPayload
+): Promise<MessageResponse<UpdatePathConnectionsResponseData>> {
+  return sendExtensionMessage<UpdatePathConnectionsResponseData>({
+    action: 'UPDATE_PATH_CONNECTIONS',
     payload,
   });
 }

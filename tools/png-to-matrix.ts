@@ -17,8 +17,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { decodePng, parseHexRgba } from './lib/pngCodec.ts';
+import { decodePng, parseHexRgba, parsePaletteColorRgba } from './lib/pngCodec.ts';
 import {
+  BUILDING_PALETTE_V2,
+  MAX_SPRITE_OVERFLOW_TOP,
   PixelSpriteMatrix,
   TINY_TOWN_PALETTE,
   validatePixelSpriteData,
@@ -395,13 +397,313 @@ export function runBatch1Conversion(options: { writeFile?: boolean } = {}): {
   };
 }
 
+// ===========================================================================
+// PHASE 8.5 (ART-4): Stone Age Stardew-Style Pilot (BUILDING_PALETTE_V2 + OVERFLOW)
+// ===========================================================================
+
+export interface StoneStardewSlotSpec {
+  readonly spriteId: string;
+  readonly lineId: string;
+  readonly bandId: 'STONE';
+  readonly levelRange: string;
+  readonly footprint: { readonly width: number; readonly height: number };
+  readonly overflowTop: number;
+  readonly pngRelativePath: string;
+}
+
+export const STONE_STARDEW_SLOT_SPECS: readonly StoneStardewSlotSpec[] = Object.freeze([
+  {
+    spriteId: 'stone_line_dwelling_l1_5',
+    lineId: 'line_dwelling',
+    bandId: 'STONE',
+    levelRange: 'L1-5',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/stone_stardew/sprites/line_dwelling_l1_5.png',
+  },
+  {
+    spriteId: 'stone_line_provisions_l1_5',
+    lineId: 'line_provisions',
+    bandId: 'STONE',
+    levelRange: 'L1-5',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/stone_stardew/sprites/line_provisions_l1_5.png',
+  },
+  {
+    spriteId: 'stone_line_wisdom_l1_5',
+    lineId: 'line_wisdom',
+    bandId: 'STONE',
+    levelRange: 'L1-5',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 24,
+    pngRelativePath: 'art_src/stone_stardew/sprites/line_wisdom_l1_5.png',
+  },
+  {
+    spriteId: 'stone_line_hearth_l1_5',
+    lineId: 'line_hearth',
+    bandId: 'STONE',
+    levelRange: 'L1-5',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 0,
+    pngRelativePath: 'art_src/stone_stardew/sprites/line_hearth_l1_5.png',
+  },
+  {
+    spriteId: 'stone_line_monument_l1_5',
+    lineId: 'line_monument',
+    bandId: 'STONE',
+    levelRange: 'L1-5',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/stone_stardew/sprites/line_monument_l1_5.png',
+  },
+]);
+
+const STONE_STARDEW_OUTPUT_TS_PATH = path.join(
+  ROOT_DIR,
+  'src/ui/components/civilization/stoneStardewSpriteData.ts'
+);
+
+const V2_OPAQUE_ENTRIES: readonly PaletteEntry[] = Object.entries(BUILDING_PALETTE_V2)
+  .filter(([char, val]) => char !== 'S' && val.startsWith('#'))
+  .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  .map(([char, hex]) => {
+    const [r, g, b] = parsePaletteColorRgba(hex);
+    return { char, hex: hex.toLowerCase(), r, g, b };
+  });
+
+const V2_HEX_TO_CHAR = new Map<string, string>(
+  V2_OPAQUE_ENTRIES.map((entry) => [entry.hex, entry.char])
+);
+
+function findNearestV2OpaqueEntry(r: number, g: number, b: number): {
+  entry: PaletteEntry;
+  distance: number;
+} {
+  let best = V2_OPAQUE_ENTRIES[0];
+  let bestDistSq = Number.POSITIVE_INFINITY;
+  for (const entry of V2_OPAQUE_ENTRIES) {
+    const dr = r - entry.r;
+    const dg = g - entry.g;
+    const db = b - entry.b;
+    const distSq = dr * dr + dg * dg + db * db;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      best = entry;
+    }
+  }
+  return { entry: best, distance: Math.round(Math.sqrt(bestDistSq) * 100) / 100 };
+}
+
+export function convertPilotPngToPixelSprite(
+  spec: StoneStardewSlotSpec,
+  rootDir = ROOT_DIR
+): SpriteConversionAudit {
+  if (!Number.isInteger(spec.overflowTop) || spec.overflowTop < 0 || spec.overflowTop > MAX_SPRITE_OVERFLOW_TOP) {
+    throw new Error(`Invalid overflowTop ${spec.overflowTop} for ${spec.spriteId}`);
+  }
+  const absPngPath = path.join(rootDir, spec.pngRelativePath);
+  if (!fs.existsSync(absPngPath)) {
+    throw new Error(`Missing Stone Stardew pilot PNG: ${spec.pngRelativePath}`);
+  }
+
+  const img = decodePng(fs.readFileSync(absPngPath));
+  const expectedWidth = spec.footprint.width * 16;
+  const expectedHeight = spec.footprint.height * 16 + spec.overflowTop;
+  if (img.width !== expectedWidth || img.height !== expectedHeight) {
+    throw new Error(
+      `Dimension mismatch for ${spec.spriteId}: expected ${expectedWidth}x${expectedHeight} ` +
+        `(footprint ${spec.footprint.width}x${spec.footprint.height}, overflowTop=${spec.overflowTop}), got ${img.width}x${img.height}`
+    );
+  }
+
+  const rows: string[] = [];
+  const usedChars = new Set<string>();
+  const nearestMappedPixels: OutOfPalettePixel[] = [];
+  let opaquePixels = 0;
+  let transparentPixels = 0;
+  let semiTransparentPixels = 0;
+
+  for (let y = 0; y < img.height; y++) {
+    let row = '';
+    for (let x = 0; x < img.width; x++) {
+      const idx = (y * img.width + x) * 4;
+      const r = img.data[idx];
+      const g = img.data[idx + 1];
+      const b = img.data[idx + 2];
+      const a = img.data[idx + 3];
+
+      if (a === 0) {
+        row += '.';
+        transparentPixels++;
+        continue;
+      }
+
+      // Single canonical ground shadow RGBA(34, 60, 26, 90) -> 'S'
+      if (r === 34 && g === 60 && b === 26 && a === 90) {
+        row += 'S';
+        usedChars.add('S');
+        semiTransparentPixels++;
+        continue;
+      }
+
+      const hex = toHex(r, g, b);
+      const exactChar = a === 255 ? V2_HEX_TO_CHAR.get(hex) : undefined;
+      if (exactChar) {
+        row += exactChar;
+        usedChars.add(exactChar);
+        opaquePixels++;
+        continue;
+      }
+
+      if (a < 255) {
+        semiTransparentPixels++;
+      } else {
+        opaquePixels++;
+      }
+
+      if (a < 128) {
+        row += '.';
+        nearestMappedPixels.push({
+          x,
+          y,
+          hex,
+          alpha: a,
+          mappedChar: '.',
+          mappedHex: 'transparent',
+          distance: 0,
+        });
+      } else {
+        const { entry, distance } = findNearestV2OpaqueEntry(r, g, b);
+        row += entry.char;
+        usedChars.add(entry.char);
+        nearestMappedPixels.push({
+          x,
+          y,
+          hex,
+          alpha: a,
+          mappedChar: entry.char,
+          mappedHex: entry.hex,
+          distance,
+        });
+      }
+    }
+    rows.push(row);
+  }
+
+  const totalPixels = img.width * img.height;
+  const outOfPaletteCount = nearestMappedPixels.length;
+  const outOfPaletteRatio = totalPixels > 0 ? outOfPaletteCount / totalPixels : 0;
+  const outOfPalettePercent = Math.round(outOfPaletteRatio * 10000) / 100;
+
+  if (outOfPaletteCount > 0) {
+    throw new Error(
+      `Expected lossless V2 conversion for ${spec.spriteId}, got ${outOfPaletteCount} out-of-palette pixels`
+    );
+  }
+
+  const matrix: PixelSpriteMatrix = Object.freeze({
+    id: spec.spriteId,
+    width: img.width,
+    height: img.height,
+    overflowTop: spec.overflowTop,
+    palette: 'v2',
+    rows: Object.freeze(rows),
+    reusedTiles: Object.freeze([]),
+  });
+
+  const validation = validatePixelSpriteData(matrix, { footprint: spec.footprint });
+  if (!validation.valid) {
+    throw new Error(
+      `Generated V2 matrix failed validation for ${spec.spriteId}: ${validation.errors.join('; ')}`
+    );
+  }
+
+  return {
+    spriteId: spec.spriteId,
+    lineId: spec.lineId,
+    bandId: spec.bandId,
+    width: img.width,
+    height: img.height,
+    totalPixels,
+    opaquePixels,
+    transparentPixels,
+    semiTransparentPixels,
+    outOfPaletteCount,
+    outOfPalettePercent,
+    uniqueCharsUsed: [...usedChars].sort(),
+    nearestMappedPixels,
+    matrix,
+  };
+}
+
+function renderStoneStardewSpriteDataTs(audits: readonly SpriteConversionAudit[]): string {
+  const lines: string[] = [
+    '/**',
+    ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --stone-stardew`).',
+    ' * Phase 8.5 (ART-4): 5 Stardew-style Stone Age building sprites with bottom-anchored OVERFLOW.',
+    ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), 37 pilot colors).',
+    ' * Source PNGs: art_src/stone_stardew/sprites/*.png',
+    ' */',
+    '',
+    "import { PixelSpriteMatrix } from './spriteData.ts';",
+    '',
+    'export const STONE_STARDEW_SPRITE_DATA: Readonly<Record<string, PixelSpriteMatrix>> = Object.freeze({',
+  ];
+
+  for (const audit of audits) {
+    const m = audit.matrix;
+    lines.push(`  ${m.id}: Object.freeze({`);
+    lines.push(`    id: '${m.id}',`);
+    lines.push(`    width: ${m.width},`);
+    lines.push(`    height: ${m.height},`);
+    lines.push(`    overflowTop: ${m.overflowTop ?? 0},`);
+    lines.push("    palette: 'v2',");
+    lines.push('    rows: Object.freeze([');
+    for (const row of m.rows) {
+      lines.push(`      '${row}',`);
+    }
+    lines.push('    ]),');
+    lines.push('    reusedTiles: Object.freeze([]),');
+    lines.push('  }),');
+  }
+
+  lines.push('});');
+  lines.push('');
+  return lines.join('\n');
+}
+
+export function runStoneStardewConversion(options: { writeFile?: boolean } = {}): {
+  readonly audits: readonly SpriteConversionAudit[];
+  readonly outputPath: string;
+  readonly code: string;
+} {
+  const writeFile = options.writeFile ?? true;
+  const audits = STONE_STARDEW_SLOT_SPECS.map((spec) => convertPilotPngToPixelSprite(spec, ROOT_DIR));
+  const code = renderStoneStardewSpriteDataTs(audits);
+
+  if (writeFile) {
+    fs.writeFileSync(STONE_STARDEW_OUTPUT_TS_PATH, code, 'utf8');
+  }
+
+  return {
+    audits,
+    outputPath: STONE_STARDEW_OUTPUT_TS_PATH,
+    code,
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const result = runBatch1Conversion({ writeFile: true });
+  const isStoneStardew = process.argv.includes('--stone-stardew');
+  const result = isStoneStardew
+    ? runStoneStardewConversion({ writeFile: true })
+    : runBatch1Conversion({ writeFile: true });
   const summary = result.audits.map((a) => ({
     spriteId: a.spriteId,
     lineId: a.lineId,
     bandId: a.bandId,
     size: `${a.width}x${a.height}`,
+    overflowTop: a.matrix.overflowTop ?? 0,
     totalPixels: a.totalPixels,
     opaquePixels: a.opaquePixels,
     transparentPixels: a.transparentPixels,

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { PixelSpriteMatrix, TINY_TOWN_PALETTE } from './spriteData.ts';
+import { getSpritePalette, PixelSpriteMatrix } from './spriteData.ts';
 
 export interface SpriteRectRun {
   readonly x: number;
@@ -14,13 +14,14 @@ export interface SpriteRectRun {
  */
 export function computeSpriteRects(sprite: PixelSpriteMatrix): readonly SpriteRectRun[] {
   const runs: SpriteRectRun[] = [];
+  const palette = getSpritePalette(sprite);
 
   for (let y = 0; y < sprite.rows.length; y++) {
     const row = sprite.rows[y];
     let x = 0;
     while (x < row.length) {
       const ch = row[x];
-      if (ch === '.' || !TINY_TOWN_PALETTE[ch]) {
+      if (ch === '.' || !palette[ch]) {
         x++;
         continue;
       }
@@ -32,7 +33,7 @@ export function computeSpriteRects(sprite: PixelSpriteMatrix): readonly SpriteRe
         x,
         y,
         width: runEnd - x,
-        fill: TINY_TOWN_PALETTE[ch],
+        fill: palette[ch],
       });
       x = runEnd;
     }

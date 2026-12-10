@@ -15,12 +15,14 @@ import {
 import { getBuildingPlacementLimit } from './buildingUpgrade.ts';
 import { getInventoryCountByDefinition } from './civilizationState.ts';
 import { getPathUnitCost, isPathEraUnlocked } from './pathPricing.ts';
+import { clearNeighborRailBits } from './pathRules.ts';
 import { GridCoordinate } from './types.ts';
 
 export const MAX_PURCHASE_BATCH_SIZE = 20;
 export const MAX_CONFIRM_PLACEMENTS_BATCH_SIZE = 20;
 export const MAX_PATH_PURCHASE_BATCH_SIZE = 200;
 export const MAX_CONFIRM_PATHS_BATCH_SIZE = 500;
+export const MAX_UPDATE_PATH_EDGES_BATCH_SIZE = 100;
 export const MAX_PROCESSED_CLIENT_TX_IDS = 20;
 
 export function isValidClientTxId(value: unknown): value is string {
@@ -260,44 +262,34 @@ export function overwritePathsUnderCoords(
     };
   }
 
-  const occupiedKeys = new Set<string>();
-  for (const c of coords) {
-    occupiedKeys.add(`${c.x},${c.y}`);
-  }
-
-  const nextPaths: PathTileRecord[] = [];
-  const returnedUnitCoins: number[] = [];
-  const returnedUnitEras: CivilizationEra[] = [];
-
-  for (const pathTile of safePaths) {
-    const key = `${pathTile.x},${pathTile.y}`;
-    if (occupiedKeys.has(key)) {
-      const tileEra: CivilizationEra =
-        pathTile.era && isPathEraUnlocked(pathTile.era)
-          ? pathTile.era
-          : isPathEraUnlocked(era)
-          ? era
-          : 'BRONZE_AGE';
-      const unitCost =
-        typeof pathTile.paidCoins === 'number' &&
-        Number.isFinite(pathTile.paidCoins) &&
-        pathTile.paidCoins >= 0
-          ? pathTile.paidCoins
-          : getPathUnitCost(tileEra);
-      returnedUnitCoins.push(unitCost);
-      returnedUnitEras.push(tileEra);
-    } else {
-      nextPaths.push(pathTile);
-    }
-  }
-
-  if (returnedUnitCoins.length === 0) {
+  const cleared = clearNeighborRailBits(safePaths, coords);
+  if (cleared.removed.length === 0) {
     return {
-      nextPaths,
+      nextPaths: [...safePaths],
       nextInventory: safeInventory,
       overwrittenCount: 0,
       returnedPathCount: 0,
     };
+  }
+
+  const returnedUnitCoins: number[] = [];
+  const returnedUnitEras: CivilizationEra[] = [];
+
+  for (const pathTile of cleared.removed) {
+    const tileEra: CivilizationEra =
+      pathTile.era && isPathEraUnlocked(pathTile.era)
+        ? pathTile.era
+        : isPathEraUnlocked(era)
+        ? era
+        : 'BRONZE_AGE';
+    const unitCost =
+      typeof pathTile.paidCoins === 'number' &&
+      Number.isFinite(pathTile.paidCoins) &&
+      pathTile.paidCoins >= 0
+        ? pathTile.paidCoins
+        : getPathUnitCost(tileEra);
+    returnedUnitCoins.push(unitCost);
+    returnedUnitEras.push(tileEra);
   }
 
   const nextInventory = addItemsToInventory(safeInventory, {
@@ -310,7 +302,7 @@ export function overwritePathsUnderCoords(
   });
 
   return {
-    nextPaths,
+    nextPaths: cleared.remaining,
     nextInventory,
     overwrittenCount: returnedUnitCoins.length,
     returnedPathCount: returnedUnitCoins.length,
