@@ -98,7 +98,7 @@ test('v7 Migration: backfills earned tiers as seen:true from v6 history while pr
 
   // Running full chain through latest (v12) converts buildings to unified lines and unlocks master_builder with seen:true
   const latestRun = await runner.runMigrations();
-  assert.equal(latestRun.currentVersion, 12);
+  assert.equal(latestRun.currentVersion, 13);
   const awardsV8 = await adapter.get<AwardState>(STORAGE_KEYS.AWARDS);
   assert.ok(awardsV8?.unlocked.master_builder?.[1]?.seen === true);
 });

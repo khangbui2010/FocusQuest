@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **996/997 PASS (`173` tệp; `0` lỗi P8.5, duy nhất `1` fail `i18nStaticGuard` + `5` lỗi `tsc` pre-existing do sót file chết `DurationPresetChips.tsx` từ `P4.x`)**, `dist/` `33` tệp / `1,983,269 B`, schema **v12**, civ **v7**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,001/1,001 PASS (`174` tệp, `0` FAIL · `npm run lint` `0` lỗi sau khi xóa `DurationPresetChips.tsx`)**, `dist/` `33` tệp / `2,003,212 B`, schema **v13**, civ **v8**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -73,9 +73,9 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.8a | **Cửa hàng, Kho (Inventory) & giao dịch nguyên tử** (`PURCHASE_BUILDINGS`, `CONFIRM_PLACEMENTS`, `inventory[]`, hoàn 100% khi Era Advance, migration `v11` / civ `v6`) | SHOP-1 *(từ P7.7)* | ✅🧪 |
 | P7.8b | **Chế độ Xây dựng ngang trên bản đồ** (`HorizontalBuildBar`, nút `Xây dựng (N)`, `fq_build_draft`, ghost đặt thử, khóa Pan thông minh + `P7.8b-FIX`/`FIX2` cổng dân & cặp trùng `GHOST_OVERLAP`, `969/969`) | BUILD-BAR + FIX/FIX2 *(từ P7.7)* | ✅🧪 |
 | P7.9 | **Đường (`Path`)**, Kho FIFO (`2/4/6/8/10C`), Auto-tiling `4-bit`, kéo vẽ Manhattan + `Shift`, Tẩy `0C` trả Kho, giữ `era` đặt (`v12` / `civ v7`, `984/984`) | PATH-1 *(từ P7.7)* | ✅🧪 |
-| P7.9b | **Đường: Mảnh góc (`cornerMask`)**, `16` nền khít + `4` mảnh góc đè (`64×80`) — **ĐÃ HỦY (đang nằm trên đĩa, sẽ gỡ sạch ở `P7.9d` Chặng 0)** | PATH-CORNER *(từ P7.9)* | ❌ Đã hủy |
-| P7.9c-DESIGN | **Thiết kế Đường kiểu "ray" (`Rail Path`)**: đường mảnh `8px`, `conn` 4-bit + `blocked` theo nét kéo, công cụ `Cắt/Nối`, `64×64`, dự kiến `v13 / civ v8` (`docs/design_path_rail.md`) | *(chỉ thiết kế, 0 sửa code)* | ✅ Chờ duyệt 6 điểm quyết |
-| P7.9d | **Cài đặt Đường kiểu "ray"** & gỡ `P7.9b` + dọn `DurationPresetChips.tsx` (`Chặng 0 → C` theo `docs/design_path_rail.md`) | *(sau khi duyệt `P7.9c-DESIGN`)* | 🔄 kế tiếp |
+| P7.9b | **Đường: Mảnh góc (`cornerMask`)**, `16` nền khít + `4` mảnh góc đè (`64×80`) — **ĐÃ HỦY & GỠ SẠCH ở `P7.9d` Chặng 0** | PATH-CORNER *(từ P7.9)* | ❌ Đã hủy |
+| P7.9c-DESIGN | **Thiết kế Đường kiểu "ray" (`Rail Path`)**: đường mảnh `8px`, `conn` 4-bit + `blocked` theo nét kéo, công cụ `Cắt/Nối`, `64×64`, dự kiến `v13 / civ v8` (`docs/design_path_rail.md`) | *(chỉ thiết kế, 0 sửa code)* | ✅ Đã duyệt (6 điểm Phương án A) |
+| P7.9d | **Cài đặt Đường kiểu "ray" (`RAIL-CODE`)** & gỡ sạch `P7.9b` + xóa `DurationPresetChips.tsx` (`Chặng 0 → C` theo `docs/design_path_rail.md`, `Schema v13 / civ v8`, `UPDATE_PATH_CONNECTIONS`, `1,001/1,001 PASS`) | RAIL-CODE *(sau P7.9c-DESIGN)* | ✅🧪 |
 
 Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 12, Classical 18, Medieval 25, Renaissance 34 ngày (tổng `357d` qua 10 chặng `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d`; Phí hiện hành: S→B `1.550C+420m`, B→I `4.700C+1.140m`, I→C `10.400C+2.340m`, C→M `18.500C+4.200m`, M→R `30.500C+6.780m`, R→Ind `48.500C+10.200m`).
 

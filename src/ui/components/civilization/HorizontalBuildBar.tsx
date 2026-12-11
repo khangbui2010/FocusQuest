@@ -8,6 +8,7 @@ import {
   Hammer,
   Eraser,
   Undo2,
+  Scissors,
 } from 'lucide-react';
 import {
   BuildBarInventoryItem,
@@ -36,8 +37,10 @@ export interface HorizontalBuildBarProps {
   readonly isPathEraUnlocked?: boolean;
   readonly placedPathCount?: number;
   readonly isPathEraserActive?: boolean;
+  readonly isPathUnlinkActive?: boolean;
   readonly onSelectItem: (definitionId: string) => void;
   readonly onTogglePathEraser?: () => void;
+  readonly onTogglePathUnlink?: () => void;
   readonly onUndoPathStroke?: () => void;
   readonly onClearAll: () => void;
   readonly onClose: () => void;
@@ -63,8 +66,10 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
   isPathEraUnlocked = false,
   placedPathCount = 0,
   isPathEraserActive = false,
+  isPathUnlinkActive = false,
   onSelectItem,
   onTogglePathEraser,
+  onTogglePathUnlink,
   onUndoPathStroke,
   onClearAll,
   onClose,
@@ -86,11 +91,14 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
     isPathEraUnlocked && (pathTotalInventory > 0 || pathDraftCount > 0 || placedPathCount > 0)
   );
   const canErasePaths = pathDraftCount > 0 || placedPathCount > 0;
+  const canTogglePathEdges = pathDraftCount + placedPathCount >= 2;
 
   const hasValidationBlocker = conflictingCount > 0;
   const canConfirm = draftCount > 0 && !isSubmitting && !hasValidationBlocker;
 
-  const statusText = isPathEraserActive
+  const statusText = isPathUnlinkActive
+    ? t('civ.buildBar.statusPathUnlinkingHint')
+    : isPathEraserActive
     ? t('civ.buildBar.statusPathErasingHint')
     : isPathBrushSelected
     ? t('civ.buildBar.statusPathPaintingHint')
@@ -299,6 +307,30 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
                 </div>
                 <span className="w-full text-[9px] font-medium truncate text-center leading-tight">
                   {t('civ.buildBar.pathEraserBtn')}
+                </span>
+              </button>
+            )}
+
+            {onTogglePathUnlink && (
+              <button
+                type="button"
+                data-testid="build-bar-path-unlink-btn"
+                aria-pressed={isPathUnlinkActive}
+                aria-label={t('civ.buildBar.pathUnlinkAria')}
+                title={t('civ.buildBar.pathUnlinkAria')}
+                disabled={!canTogglePathEdges || isSubmitting}
+                onClick={onTogglePathUnlink}
+                className={`min-w-[66px] max-w-[76px] px-1.5 py-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 shrink-0 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  isPathUnlinkActive
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/70 ring-2 ring-amber-500/75 text-amber-800 dark:text-amber-200 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-amber-300 dark:hover:border-amber-600'
+                }`}
+              >
+                <div className="w-7 h-7 flex items-center justify-center shrink-0">
+                  <Scissors className="w-4 h-4 shrink-0" />
+                </div>
+                <span className="w-full text-[9px] font-medium truncate text-center leading-tight">
+                  {t('civ.buildBar.pathUnlinkBtn')}
                 </span>
               </button>
             )}

@@ -1,49 +1,32 @@
-# ĐẶC TẢ THIẾT KẾ: ĐƯỜNG KIỂU "RAY" — ĐƯỜNG MẢNH, NỐI THEO NÉT KÉO (`P7.9c-DESIGN`)
+# ĐẶC TẢ THIẾT KẾ: ĐƯỜNG KIỂU "RAY" — ĐƯỜNG MẢNH, NỐI THEO NÉT KÉO (`P7.9c-DESIGN` → ĐÃ CÀI TẠI `P7.9d`)
 
-> **Trạng thái:** Chỉ Thiết kế (`CHỈ THIẾT KẾ, KHÔNG CODE`). Dừng chờ Chủ dự án duyệt 6 Điểm quyết ở Mục 10 trước khi mở prompt code **`P7.9d`**.
-> **Phạm vi thay thế:** Hủy bỏ hoàn toàn hướng **`P7.9b` (`PATH-CORNER`, `cornerMask`, `64×80` Row 4)**; thay bằng mô hình **đường mảnh kiểu ray (`Rail Path`)** nối theo nét kéo với mặt nạ **`conn` 4-bit lưu tường minh** (**Schema `v13` / Civilization `v8`**) và spritesheet **`64×64` (`16` ô `16×16`)**.
+> **Trạng thái:** **ĐÃ DUYỆT 6 ĐIỂM QUYẾT (PHƯƠNG ÁN A) & HOÀN TẤT CÀI ĐẶT TẠI `P7.9d` (`RAIL-CODE`).**
+> **Phạm vi thay thế:** Đã gỡ bỏ hoàn toàn **`P7.9b` (`PATH-CORNER`, `cornerMask`, `64×80` Row 4)** và tệp chết `DurationPresetChips.tsx` ở `P7.9d` Chặng 0; cài đặt mô hình **đường mảnh kiểu ray (`Rail Path`, `8px [4..11]`, khe cỏ `8px`)** nối theo nét kéo với mặt nạ **`conn` 4-bit + `blocked` 4-bit lưu tường minh** (**Schema `v13` / Civilization `v8`**) và spritesheet **`64×64` (`16` ô `16×16`)**.
 > **Tác động kinh tế & nhịp:** **`0`** thay đổi bảng giá Đường (`2/4/6/8/10 C` Era 2–6), **`0`** buff, **`0s`**, **`0` thợ**, **`0` đổi công thức Focus / Quest / Era Advance / `simulatePacing.ts` (`+0.0%`)**.
 
 ---
 
-## 0. CHẶNG 0 — ĐỐI SOÁT HIỆN TRẠNG ĐĨA THẬT, KIỂM TOÁN `P7.9b` & KHẢ THI KIẾN TRÚC
+## 0. CHẶNG 0 — ĐỐI SOÁT HIỆN TRẠNG ĐĨA THẬT, GỠ `P7.9b` & KIỂM TOÁN KIẾN TRÚC
 
-### 0.1. Đối chiếu Hiện trạng Thực tế trên Đĩa Đã Khôi Phục vs Báo cáo Cũ (`P7.9b` / `P7.9` / `P4.x`)
-Sau khi khôi phục đầy đủ các tệp bị thiếu từ snapshot trước, toàn bộ **`5` tệp nguồn Đường** (`pathRules.ts`, `v12_pathEraStyleSchema.ts`, `pathSprites.ts`, `pathBitmapRenderer.ts`, `PathBitmapCanvas.tsx`) và **`7` tệp kiểm thử liên quan** (`__tests__/core/pathSystem.test.ts`, `__tests__/storage/v12Migration.test.ts`, `__tests__/background/pathTransactions.test.ts`, `__tests__/ui/buildGhostInvalidFix.test.ts`, `__tests__/ui/buildGhostInvalidFix2.test.ts`, `__tests__/ui/pathCornerAutoTile.test.ts`, `__tests__/ui/pathUiAndPerf.test.ts`) **đã hiện diện đầy đủ trên đĩa** (`172` tệp `.test.ts`). Tuy nhiên, chạy kiểm định trực tiếp vẫn phát hiện **`4` sai lệch thật** so với báo cáo cũ:
+### 0.1. Đối chiếu Hiện trạng Đĩa Khôi Phục vs Thực thi `P7.9d` (Sau `P8.5`)
+- **Nền nhận lúc mở `P7.9d` (sau `P8.5 / ART-4`):**
+  - Toàn bộ **`5` tệp nguồn Đường** (`pathRules.ts`, `v12_pathEraStyleSchema.ts`, `pathSprites.ts`, `pathBitmapRenderer.ts`, `PathBitmapCanvas.tsx`) và `7` tệp kiểm thử liên quan đều hiện diện trên đĩa; `P7.9b` (`PATH-CORNER`: `cornerMask`, `Row 4`, `64×80`, `pathCornerAutoTile.test.ts`) và tệp chết `DurationPresetChips.tsx` (`5` lỗi `tsc` + `1` lỗi `i18nStaticGuard`) đều còn nguyên trên đĩa.
+  - **Đã dọn sạch trong `P7.9d` Chặng 0:**
+    1. Xác minh 0 import và xóa tệp chết `src/ui/components/DurationPresetChips.tsx` (`tsc --noEmit` về **`0` lỗi**, `i18nStaticGuard` xanh).
+    2. Gỡ sạch 100% `P7.9b`: xóa `__tests__/ui/pathCornerAutoTile.test.ts`; gỡ `PATH_CORNER_*`, `cornerMask`, `computePathCornerMask*`, `recomputePathNeighborhoodMasks` khỏi `pathRules.ts`; gỡ `Row 4`, `curbSpans`, `cutoutSpans`, phần tư góc khít và kẹp biên khỏi `pathSprites.ts` & `pathBitmapRenderer.ts`; khôi phục `PATH_ERA_SPRITESHEET_HOOKS` về `rows: 4, 64×64`.
+    3. Giữ nguyên `v12_pathEraStyleSchema.ts` và thêm `v13_pathRailConnSchema.ts` (**Schema `v13` / civ `v8`**).
+    4. Xoay vòng báo cáo đúng chuẩn `docs/WORKFLOW.md`: dọn 6 bản trùng SHA-256 trong `docs/reports/`, lưu `report_p8_5_overflow.md`, đưa `report_p7_8b_build_bar.md` vào `docs/reports_archive/` (#83).
 
-| Hạng mục kiểm tra | Báo cáo cũ (`P7.9b` / `P4.x`) ghi nhận | Thực tế đo trực tiếp trên đĩa hiện tại |
-|---|---|---|
-| **`npm run lint` (`tsc --noEmit`)** | `0` lỗi toàn repo | **FAIL — `5` lỗi `TS2345`**, toàn bộ nằm trong tệp chết **`src/ui/components/DurationPresetChips.tsx`** (dòng `33, 61, 91, 122, 125` gọi 5 khóa `timer.setup.*Presets` đã xóa; báo cáo `P4.x FOCUS-PRESET-1` từng ghi đã xóa tệp này nhưng thực tế vẫn sót trên đĩa). Toàn bộ mã Đường, Migration và Test đều **`0` lỗi TS**. |
-| **`npm test`** | `989 / 989 PASS` trên `172` tệp | **`985 / 989 PASS` (`4 FAIL`)** trên **`172`** tệp:<br>• `3` ca FAIL do **chưa có `dist/`** (`musicPackaging.test.ts:31`, `devGodModeBuildIsolation5e2b.test.ts:63`, `eraAssets5g.test.ts:421`).<br>• `1` ca FAIL (`i18nStaticGuard.test.ts:104`) do đúng `5` dòng sót trong `DurationPresetChips.tsx`.<br>• Toàn bộ **`985/985`** ca logic/UI/Migration/Đường (gồm cả `7/7` bộ test `P7.8b-FIX`/`P7.9`/`P7.9b`) đều **PASS**. |
-| **Gói build (`dist/`)** | `33` tệp / `1,963,328 B` | **Chưa tồn tại** thư mục `dist/` trên snapshot đĩa (cần chạy `npm run build` trong `P7.9d`). |
-| **Tên tệp Migration `v12`** | `MILESTONE_DIGEST.md:444` & `design_shop_inventory_build.md:543` ghi `v12_pathEraRetentionSchema.ts` | Tên thật trên đĩa (được `migrationRunner.ts:15` & `v12Migration.test.ts` import) là **`src/storage/migrations/v12_pathEraStyleSchema.ts`** (`75` dòng). |
-| **Thư mục `docs/reports/`** | Tối đa `6` báo cáo gần nhất theo `WORKFLOW.md` | Snapshot khôi phục làm dư thành **`9` tệp** (`report_p8_2c_art3.md` & `report_design_shop_p77.md` trùng 100% SHA-256 với #79/#80 ở `docs/reports_archive/`, plus `report_pacing_p610.md` cần xoay vòng thành #81 để giữ `6` bản mới nhất). *(Đã dọn đồng bộ ngay trong đợt `P7.9c-DESIGN` này).* |
-
-### 0.2. Hiện trạng `P7.9` và `P7.9b` Trên Đĩa & Kế hoạch Gỡ bỏ `P7.9b`
-- **Các phần `P7.9` đã chạy xanh & tái sử dụng trọn vẹn trong `P7.9d`:**
-  - `src/core/civilization/buildingTypes.ts:248–300`: `PATH_ITEM_ID = 'path'`, `InventoryItemStack.unitEras`, `PathTileRecord`, `DraftPathTile`, `BuildDraftState.draftPaths`, `PathPlacementSpec`.
-  - `src/core/civilization/pathPricing.ts`: `PATH_UNIT_COST_BY_ERA` (`2/4/6/8/10 C` Era 2–6; `14/18/24/30/40 C` Era 7–11), `isPathEraUnlocked`, `getPathUnitCost`.
-  - `src/core/civilization/pathRules.ts:106, 249–388`: `toPathCoordKey`, `interpolateManhattanPath`, `snapPathTargetCardinal`, `validatePathPlacementOnGrid`, `getNextPathBrushEra`, `PATH_BIT_*`, `PATH_BITMASK_VARIANTS`.
-  - `src/core/civilization/inventoryAndShop.ts:233–376`: `overwritePathsUnderCoords`, `removePathsAtCoords` (trả Kho giữ nguyên `era` + `paidCoins`, **`0C` hoàn ví**).
-  - `src/core/civilization/civilizationState.ts`: `CURRENT_CIVILIZATION_SCHEMA_VERSION = 7`, `paths?: PathTileRecord[]`.
-  - `src/storage/migrations/migrationRunner.ts:15` + `src/storage/migrations/v12_pathEraStyleSchema.ts`: `CURRENT_SCHEMA_VERSION = 12` (giữ nguyên 100% chuỗi `v11 → v12`, `P7.9d` chỉ thêm `v13`).
-  - `src/background/civilizationCoordinator.ts:890–1350`, `src/ui/services/extensionClient.ts`, `src/types/messages.ts`: `CONFIRM_PLACEMENTS` (`placements[]` + `paths[]`, max `500`, xóa `fq_build_draft`) & `REMOVE_PATHS`.
-  - `src/ui/components/civilization/HorizontalBuildBar.tsx`, `MapGridView.tsx:1027–1495, 2088–2132`, `CivilizationScreen.tsx:1206–1514`, `buildKeyboardController.ts`, `PathBitmapCanvas.tsx`: Cọ Đường, Tẩy Đường, `Undo Stroke` (`Ctrl+Z`), `Delete`, Manhattan drag + `Shift` snap, khóa Pan thông minh, layer `<PathBitmapCanvas />` ở `z-[1]`.
-- **Dấu vết `P7.9b` (`PATH-CORNER`) ĐANG CÀI ĐẦY ĐỦ trên đĩa & PHẢI GỠ BỎ ở `P7.9d` Chặng 0:**
-  - `src/core/civilization/pathRules.ts:72–104, 126–151, 170–243`: `PATH_CORNER_NE/SE/SW/NW`, `PATH_CORNER_VARIANTS`, `PathAutoTileMask`, `computePathCornerMask`, `computePathCornerMaskMap`, `computePathAutoTileMasks`, `recomputePathNeighborhoodMasks` (quét vùng `3×3` theo ô kề).
-  - `src/ui/components/civilization/pathSprites.ts:8–15, 33–115, 260–293, 343–352, 429–595`: `PATH_ERA_SPRITESHEET_HOOKS` (`cols: 4, rows: 5, 64×80, cornerRow: 4`), thân đường dày **`10px`** (`ROAD_MIN = 3, ROAD_MAX = 12`, chỉ chừa lề `3px` mỗi bên nên 2 đường song song hở tối đa `6px`), điền khít góc phần tư (`285–290`), `isCellFilled` kẹp biên (`343–352`), và `PathCornerSpriteSpec` (`curbSpans`, `cutoutSpans`, `buildCornerNotchMatrix`, `getPathCornerSpriteSpec`, `getAllPathCornerSpritesForEra`). *(Ghi chú: ở `P7.9d`, thu hẹp thân đường về **`8px`** `[4..11]` — `6px` mặt + `1px` viền — để lộ khe cỏ `4+4 = 8px` tách bạch tuyệt đối 2 đường song song).*
-  - `src/ui/components/civilization/pathBitmapRenderer.ts:56–74, 124–280`: `sheetSupportsCornerRow`, đính `cornerMask` vào `contentKey`, `clearRect` `cutoutSpans` và đè lớp `Row 4`.
-  - `src/ui/components/civilization/SpriteGallery.tsx:1448–1660` (`PathGallerySection`): demo `2×5 Parallel Strip (0 holes)`, `3×3 Solid Block`, `3×3 Hollow Ring`, `Row 4 Notches` (`64×80`).
-  - Kiểm thử & tài liệu: `__tests__/ui/pathCornerAutoTile.test.ts` (`5` ca `P7.9b`), `__tests__/ui/pathUiAndPerf.test.ts` (`hook.rows = 5`), và mục `P7.9b` trong `docs/ROADMAP.md`, `PROJECT_STATUS.md`, `docs/MILESTONE_DIGEST.md`, `docs/design_shop_inventory_build.md`, `docs/QA_ERA_ADVANCE.md`, `docs/test_inventory.md`.
-- **Kế hoạch xử lý trong Chặng 0 của `P7.9d`:**
-  1. **Xóa tệp thừa `src/ui/components/DurationPresetChips.tsx`** → xóa sạch cả `5` lỗi `tsc --noEmit` lẫn lỗi `i18nStaticGuard.test.ts`.
-  2. **HỦY & GỠ BỎ HOÀN TOÀN `P7.9b` (`PATH-CORNER`):** xóa `__tests__/ui/pathCornerAutoTile.test.ts`; gỡ `PATH_CORNER_*`, `cornerMask`, `computePathCornerMask*`, `recomputePathNeighborhoodMasks` khỏi `pathRules.ts`; gỡ `Row 4`, `curbSpans`, `cutoutSpans`, phần tư góc khít và kẹp biên khỏi `pathSprites.ts` + `pathBitmapRenderer.ts`; đưa `PATH_ERA_SPRITESHEET_HOOKS` về `rows: 4, 64×64`; cập nhật `SpriteGallery.tsx` & `pathUiAndPerf.test.ts` về **16 biến thể ray mảnh `64×64`** + demo 2 đường song song tách khe cỏ.
-  3. Giữ nguyên `v12_pathEraStyleSchema.ts` trên đĩa để đảm bảo mạch migration `v11 → v12 → v13` (`P7.9d`) liền lạc trên mọi bản lưu cũ.
+### 0.2. Quyết định 6 Điểm mở Đã Chốt (Toàn bộ Phương án A)
+1. **Điểm #1 (`Cắt/Nối` Persistence):** Cạnh `placed ↔ placed` gọi ngay `UPDATE_PATH_CONNECTIONS` tại SW; cạnh chạm `draftPaths` (`draft ↔ draft` / `draft ↔ placed`) lưu trong `fq_build_draft` (Undo được).
+2. **Điểm #2 (`blocked` vs Cọ Đường):** Giữ nguyên ngắt nối (**`blocked` thắng `brush`**); muốn nối lại thì bấm chính cạnh đó bằng `Cắt/Nối`.
+3. **Điểm #3 (Click đơn `1` ô trống):** Chỉ tự nối nếu hàng xóm là đầu mút cụt thẳng hàng (`popcount(conn) === 1` mở về phía ô mới); chạm hông song song hoặc ô cô lập giữ `conn = 0`.
+4. **Điểm #4 (Độ rộng đường ray):** Thân **`8px`** (`[4..11]` = `6px` lòng + `1px` viền 2 bên) trong ô `16×16` (`64×64` PNG), chừa **`8px` khe cỏ** giữa hai đường song song, thuần `TINY_TOWN_PALETTE` (`26` màu).
+5. **Điểm #5 (`J3 — Head-on Stop`):** **BẬT** — thả mũi nét ngay trước ô Đường thẳng hướng phía trước (không `blocked`) tự nối luôn.
+6. **Điểm #6 (Tẩy ô ở giữa):** Xóa sạch cả `conn` lẫn `blocked` hướng về ô bị xóa trên 4 hàng xóm.
 
 ### 0.3. Khẳng định Khả thi Kiến trúc Giao dịch Nguyên tử (`CONFIRM_PLACEMENTS`)
-- Đã kiểm toán `CivilizationCoordinator.confirmPlacements` (`src/background/civilizationCoordinator.ts:890–1255`) và đối tác mô phỏng tại `src/ui/services/extensionClient.ts`:
-  - Toàn bộ hành động chạy bên trong **1 khối `executeCivilizationTransaction` duy nhất dưới `StorageMutex`**: đọc `civilization` hiện tại → trừ `inventory` → đặt `buildings` & `overwritePathsUnderCoords` → thêm `paths` → cập nhật `processedClientTxIds` → ghi `civilization` mới và xóa `[STORAGE_KEYS.BUILD_DRAFT]` trong **cùng một lần ghi/xóa nguyên tử**.
-  - **Kết luận khả thi:** Mở rộng `CONFIRM_PLACEMENTS` để vừa chèn các ô Đường mới mang `(conn, blocked)` vừa cập nhật bit `conn` tương ứng trên các ô Đường cũ kề cạnh (nếu nét mới nối vào) là **khả thi 100%**, không cần đổi cơ chế lock hay tách thành 2 message riêng. **Không có điều kiện dừng.**
+- Đã hiện thực hóa trọn vẹn trong `CivilizationCoordinator.confirmPlacements`, `CivilizationCoordinator.updatePathConnections` (`src/background/civilizationCoordinator.ts`) và đối tác simulator tại `src/ui/services/extensionClient.ts` dưới **1 khối `executeCivilizationTransaction` duy nhất dưới `StorageMutex`**, không đổi cơ chế lock.
 
 ---
 

@@ -63,3 +63,11 @@
 4. **Hiển thị Đồng bộ Tỉ lệ & Khung Thi công (`_c0.._c3`):**
    - Khung thi công tự động (`constructionGenerator.ts`) giữ nguyên chiều cao đầy đủ `footprint.height * 16 + overflowTop`, dùng nền đất + cọc/giàn giáo đặt trên nền footprint và mở dần lớp cấu trúc thật từ đáy lên đỉnh mái.
    - `FocusSceneArea`, `HorizontalBuildBar`, và `BuildingDetailsModal` luôn scale theo **đúng tỉ lệ khung hình thực (`sprite.width : sprite.height`)** neo đáy, tuyệt đối không bóp méo công trình cao về hình vuông `1:1`.
+
+---
+
+## 5. Đường Kiểu Ray (`Rail Path`, `64×64`, `P7.9d` → `P8.4`)
+
+- **Bảng đóng gói chuẩn (`PATH_ERA_SPRITESHEET_HOOKS`):** Mỗi Era 2–6 (`BRONZE_AGE`, `IRON_AGE`, `CLASSICAL`, `MEDIEVAL`, `RENAISSANCE`) dùng **1 PNG `64×64 px`** gồm **`4×4 = 16` ô `16×16 px`** không có Row 4 phụ trợ (`N=1, E=2, S=4, W=8`, ánh xạ `0..15` theo `PATH_BITMASK_VARIANTS`).
+- **Tỷ lệ nét đường mảnh `8px`:** Thân đường rộng **`8px` (`[4..11]` — `6px` lòng đường + `1px` viền tối 2 bên)**, chừa `4px` cỏ trong suốt ở mỗi cạnh không nối → khi rải 2 đường song song kề nhau luôn lộ **`8px` khe cỏ (`50%` ô)** phân tách rõ ràng.
+- **Bảng màu:** Thuần **`26` màu `TINY_TOWN_PALETTE`**, dựng trực tiếp vào `<PathBitmapCanvas />` (`z-[1]`, dưới mọi công trình/dân đã Y-sort ở `map-shake-layer` và dưới `MapLightingOverlay` `z-[800]`).

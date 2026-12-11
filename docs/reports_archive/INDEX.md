@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **82 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **83 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 82 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 83 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -91,16 +91,17 @@
 | 80 | *(xoay vòng từ `docs/reports/`)* | `report_design_shop_p77.md` | Milestone P7.7 / DESIGN-SHOP (`2026-12-08`) | Thiết kế Shop / Inventory / Build Bar / Đường & Nền Era (`941` tests) |
 | 81 | *(xoay vòng từ `docs/reports/`)* | `report_pacing_p610.md` | Milestone P6.10 / PACE-2a (`2026-12-08`) | Thiết kế & mô phỏng retune nhịp 11 Era (`941` tests) |
 | 82 | *(xoay vòng từ `docs/reports/`)* | `report_p611_p78a_p81b_focus_preset.md` | Milestone P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1 (`2026-12-09`) | Cài nhịp 11 Era, Shop/Inventory v11, Đồng hồ `HH:MM`, bỏ Focus Preset (`955` tests) |
+| 83 | *(xoay vòng từ `docs/reports/`)* | `report_p7_8b_build_bar.md` | Milestone P7.8b / BUILD-BAR (`2026-12-09`) | Nút `Xây dựng (N)`, `HorizontalBuildBar`, `fq_build_draft`, khóa Pan (`961` tests) |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.5 / ART-4`):**
-  1. [`docs/reports/report_p7_8b_build_bar.md`](../reports/report_p7_8b_build_bar.md) (`P7.8b / BUILD-BAR`, `961` tests)
-  2. [`docs/reports/report_p7_8b_fix.md`](../reports/report_p7_8b_fix.md) (`P7.8b-FIX`, `966` tests)
-  3. [`docs/reports/report_p7_8b_fix2.md`](../reports/report_p7_8b_fix2.md) (`P7.8b-FIX2`, `969` tests)
-  4. [`docs/reports/report_p7_9_path1.md`](../reports/report_p7_9_path1.md) (`P7.9 / PATH-1`, `984` tests)
-  5. [`docs/reports/report_p7_9b_path_corner.md`](../reports/report_p7_9b_path_corner.md) (`P7.9b / PATH-CORNER`, `989` tests — đã hủy ở `P7.9c-DESIGN`, chờ gỡ ở `P7.9d` Chặng 0)
-  6. [`docs/reports/report_p7_9c_design.md`](../reports/report_p7_9c_design.md) (`P7.9c-DESIGN` — Thiết kế Đường kiểu ray, chờ duyệt 6 điểm quyết)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P7.9d`):**
+  1. [`docs/reports/report_p7_8b_fix.md`](../reports/report_p7_8b_fix.md) (`P7.8b-FIX`, `966` tests)
+  2. [`docs/reports/report_p7_8b_fix2.md`](../reports/report_p7_8b_fix2.md) (`P7.8b-FIX2`, `969` tests)
+  3. [`docs/reports/report_p7_9_path1.md`](../reports/report_p7_9_path1.md) (`P7.9 / PATH-1`, `984` tests)
+  4. [`docs/reports/report_p7_9b_path_corner.md`](../reports/report_p7_9b_path_corner.md) (`P7.9b / PATH-CORNER`, `989` tests — đã hủy ở `P7.9c-DESIGN`, đã gỡ ở `P7.9d` Chặng 0)
+  5. [`docs/reports/report_p7_9c_design.md`](../reports/report_p7_9c_design.md) (`P7.9c-DESIGN` — Thiết kế Đường kiểu ray, 6 điểm quyết đã chốt Phương án A)
+  6. [`docs/reports/report_p8_5_overflow.md`](../reports/report_p8_5_overflow.md) (`P8.5 / ART-4` — Sprite nhô lên `OVERFLOW` + Stone Age Stardew, `996/997`)

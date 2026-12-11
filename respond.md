@@ -1,58 +1,106 @@
-PHASE 8.5 — Sprite nhô lên (OVERFLOW) + Stone Age Stardew
+PHASE 7.9d — Đường kiểu ray (RAIL-CODE)
 
-> **Trạng thái:** Hoàn tất toàn bộ **Chặng 0 → Chặng C + Kiểm định cuối** trên snapshot hiện tại. **Không chỉnh sửa** mã/test/tài liệu Đường (`P7.9` / `P7.9b` / `P7.9c-DESIGN`), không chỉnh sửa `DurationPresetChips.tsx` pre-existing, và bảo toàn `100%` kinh tế, footprint, giới hạn xây dựng, schema **`v12`** (`fq_civilization: v7`), `ERA_ADVANCE_ENABLED = false`.
-
----
-
-## 1. Xác nhận Snapshot Chặng 0 & Phạm vi Giữ Nguyên
-
-| Hạng mục | Thực tế trên đĩa lúc Chặng 0 → Kết thúc P8.5 |
-|---|---|
-| **Schema & Cờ Era** | `CURRENT_SCHEMA_VERSION = 12` (`v12_pathEraStyleSchema.ts`, `fq_civilization: v7`), `ERA_ADVANCE_ENABLED = false` mặc định. |
-| **Trạng thái `P7.9` / `P7.9c-DESIGN`** | Đường `4-bit` (`P7.9`) và `P7.9b` đang nằm trên đĩa; `P7.9c-DESIGN` (`docs/design_path_rail.md`) giữ nguyên trạng thái chờ duyệt 6 điểm quyết (`P7.9d` chưa chạy). **Không chạm vào bất kỳ tệp Đường nào.** |
-| **Gói Pilot gốc (`focusquest_stone_stardew_pilot.zip`)** | Giải nén nguyên vẹn vào `art_src/stone_stardew/` (`5` PNG 1× + `x4/` + `palette_v2_stone_pilot.json` + `README.md` + `footprint_overlay.png`). |
-| **Tệp di sản & cân bằng** | Giữ nguyên byte-for-byte `STONE_AGE_SPRITE_DATA`, `BRONZE_AGE_SPRITE_DATA`, `IRON_AGE_SPRITE_DATA`, dân làng, nền địa hình, và `10/10` chặng `simulatePacing.ts`. |
+> **Trạng thái:** Hoàn tất trọn vẹn **Chặng 0 → Chặng C + Kiểm định toàn phần** theo đặc tả [`docs/design_path_rail.md`](./docs/design_path_rail.md) và **`6` quyết định Phương án A** của Chủ dự án. Giữ nguyên `100%` cân bằng kinh tế (`simulatePacing.ts` `10/10 +0.0%`), giữ nguyên toàn bộ cơ chế `P8.5` (`PathBitmapCanvas` tại `z-[1]` dưới Y-sort công trình/dân `map-shake-layer` và `MapLightingOverlay` `z-[800]`), nâng Storage Schema lên **`v13`** (`fq_civilization: v8`), và giữ **`ERA_ADVANCE_ENABLED = false`** mặc định trong production `dist/`.
 
 ---
 
-## 2. Những Thay Đổi Đã Triển Khai
+## 1. Kết quả Từng Cổng Chặng (Chặng 0 → A → B → C)
 
-### 2.1. Hợp đồng Neo Đáy + Nhô Lên (`OVERFLOW`), `BUILDING_PALETTE_V2` & Converter (`Chặng A–B`)
-- **Hợp đồng & Bảng màu V2 (`src/ui/components/civilization/spriteData.ts`, `PixelSprite.tsx`):**
-  - Mở rộng `PixelSpriteMatrix` với `overflowTop?: number` (`0 <= overflowTop <= 32`, `MAX_SPRITE_OVERFLOW_TOP = 32`) và `palette?: 'tiny_town' | 'v2'`; xác thực chặt `width === footprint.width * 16` và `height === footprint.height * 16 + overflowTop`.
-  - Tạo **`BUILDING_PALETTE_V2`** (`64` ký tự): bảo toàn nguyên vẹn `26` hex `TINY_TOWN_PALETTE` (chuyển ký tự `'S'` `#5a6988` của Tiny Town sang **`'Z'`** trong V2), dành riêng **`'S'`** cho bóng đổ đất chuẩn **`rgba(34, 60, 26, 0.352941)` (`RGBA(34, 60, 26, 90)`)**, và bổ sung **`37`** hex ấm từ `art_src/stone_stardew/palette_v2_stone_pilot.json`.
-- **Chuyển đổi lossless `5` Sprite Stone Age Stardew (`tools/png-to-matrix.ts` → `src/ui/components/civilization/stoneStardewSpriteData.ts`):**
-  - Thực thi `npx tsx tools/png-to-matrix.ts --stone-stardew`: cả `5` PNG chuyển đổi đạt **`0` pixel lượng tử hóa (`quantized = 0`)**:
-    1. `stone_line_dwelling_l1_5` (`line_dwelling:STONE`): `48×64`, footprint `3×3`, `overflowTop = 16`, `generated`.
-    2. `stone_line_provisions_l1_5` (`line_provisions:STONE`): `32×48`, footprint `2×2`, `overflowTop = 16`, `generated`.
-    3. `stone_line_wisdom_l1_5` (`line_wisdom:STONE`): `32×56`, footprint `2×2`, `overflowTop = 24`, `generated`.
-    4. `stone_line_hearth_l1_5` (`line_hearth:STONE`): `16×16`, footprint `1×1`, `overflowTop = 0`, `instant` (`0s`).
-    5. `stone_line_monument_l1_5` (`line_monument:STONE`): `16×32`, footprint `1×1`, `overflowTop = 16`, `generated`.
-- **Toán học Render & Bộ sinh Thi công Full-Height (`buildingRenderMath.ts`, `constructionGenerator.ts`):**
-  - `computeBuildingRenderRect` neo sát đáy sprite với đáy footprint (`spriteTopPx = footprintTopPx + footprintHeightPx - spriteHeightPx`) để phần mái nhô lên hướng Bắc ở mọi zoom `100% / 112.5% / 150%`.
-  - `constructionGenerator.ts` sinh đủ 4 giai đoạn `_c0.._c3` ở chiều cao đầy đủ (`footprint.height * 16 + overflowTop`), đặt nền/cọc giàn giáo trên phần footprint và mở dần lớp kiến trúc lên đỉnh mái (hỗ trợ cả V2 và Tiny Town). `listBandConstructionDescriptors()` hiện gồm **`41` `generated` / `7` `hand_drawn` / `1` `instant`** (`49` Band Slots).
-
-### 2.2. Tích hợp Bản đồ, Y-Sort Thống nhất, Hit-Testing Pixel, Ánh sáng & UI (`Chặng C`)
-- **Registry, Y-Sort & Pixel Hit-Testing (`spriteRegistry.ts`, `MapGridView.tsx`, `MapLightingOverlay.tsx`, `ExpansionRevealOverlay.tsx`):**
-  - Gắn `STONE_STARDEW_SPRITE_DATA` ưu tiên vào `lookupRawSpriteMatrix` & cập nhật `UNIFIED_LINE_SPRITE_BANDS` (`line_dwelling`, `line_wisdom`, `line_hearth`, `line_monument`, `line_provisions` Band `STONE`).
-  - `MapGridView.tsx` bỏ lớp `z-[11]` cô lập trên `map-villagers-layer` (dùng `contents pointer-events-none`) để **công trình + dân làng Y-sort chung trong `map-shake-layer`** bằng `computeYSortZIndex` (nâng overlay phủ lên `z-[800]` lighting, `z-[850]` clearing, `z-[900..950]` ghosts/previews, `z-[960]` reveal).
-  - Thêm `hitTestBuildingAtMapPixel`: ở chế độ inspect bình thường, click lên phần mái nhô lên bằng pixel đục vẫn chọn đúng công trình (bỏ qua `.` và bóng `S` của Palette V2, ưu tiên công trình zIndex cao nhất phía trước); khi mở Build / Path / Expansion mode, công trình bật `pointer-events-none` xuyên thẳng xuống lưới bản đồ.
-- **Neo Ánh sáng Pixel (`buildingTypes.ts`, `buildingCatalog.ts`, `buildingLights.ts`):**
-  - Thêm `anchorPx` + `minLevel` + `maxAnchorLevel` trên `BuildingLightSourceSpec`: cập nhật `line_dwelling` (`{x:25, y:53, overflowTopPx:16}` tại cửa hang), `line_hearth` (`{x:8, y:8, overflowTopPx:0}`), bổ sung đèn lồng mặt tiền cho **`line_wisdom`** (`{x:17, y:41, overflowTopPx:24}`, `activeFromPhase: 'evening'`), và đặt `minLevel: 6` cho **`line_monument`** (tắt đèn ở Stone Age `Lv.1–5`, sáng lại từ Bronze `Lv.6+`).
-- **Tỉ lệ Đồng bộ & SpriteGallery (`FocusSceneArea.tsx`, `HorizontalBuildBar.tsx`, `BuildingDetailsModal.tsx`, `SpriteGallery.tsx`):**
-  - Cập nhật `FocusSceneArea` và `HorizontalBuildBar` tính kích thước theo đúng tỉ lệ `width : height` neo đáy (giữ nguyên tỉ lệ `36px` đã có ở `BuildingDetailsModal`); bổ sung swatch **`gallery-palette-v2`**, dải đối chiếu tỉ lệ **`gallery-stone-stardew-scale`** (cùng dân `16×16` ở `2×` kèm viền footprint nét đứt), và nhãn `Stardew V2` + `+ov top` trên `SpriteGallery.tsx`.
-- **Tài liệu & Xoay vòng Báo cáo (`docs/WORKFLOW.md`):**
-  - Tạo [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md); cập nhật `ARCHITECTURE.md`, `PROJECT_STATUS.md`, `docs/ROADMAP.md`, `docs/MILESTONE_DIGEST.md`, `docs/QA_ERA_ADVANCE.md` (Ca 11), `docs/test_inventory.md`, `docs/ERA_ASSET_PLAN.md`; xoay vòng `/respond.md` (`P7.9c-DESIGN`) → `docs/reports/report_p7_9c_design.md` và `report_p611_p78a_p81b_focus_preset.md` → `docs/reports_archive/` (#82, giữ đúng `6` tệp trong `docs/reports/`).
-
----
-
-## 3. Kiểm Định Toàn Hệ Thống
-
-| Lệnh kiểm định | Kết quả thực đo | Ghi chú |
+| Chặng | Cổng kiểm tra bắt buộc | Kết quả thực đo |
 |---|---|---|
-| **`npm run export:sprites`** | **`EXIT 0`** (`2,185 ms`) | **`591`** entries, **`1,182`** PNGs (`0` zero-pixel), `26` placeholders (`12` Classical, `14` Medieval), `41` generated bands (`96` frames) + `100` manual frames, `focusquest_sprites.zip` (`1,151,543 B`, `1,200` entries). |
-| **`npm run lint` (`tsc --noEmit`)** | **`0` lỗi P8.5** (`EXIT 1` do nền cũ) | Toàn bộ mã/test/tool P8.5 **`0` lỗi**. Chỉ còn `5` lỗi `TS2345` **pre-existing** tại tệp chết `src/ui/components/DurationPresetChips.tsx:33,61,91,122,125` (sót từ `P4.x`, giữ nguyên ngoài phạm vi P8.5). |
-| **`VITE_ERA_ADVANCE=true npm run build`** | **`PASS`** (`1,826` modules, `1.08s`) | Build QA với công tắc Era bật thành công. |
-| **`npm run clean && npm run build`** | **`PASS`** (`33` tệp, **`1,983,269 B`**) | Build Production mặc định **`ERA_ADVANCE_ENABLED = false`**, `0 B` dev code / `art_src/` / `exports/`. |
-| **`npm test`** | **`996 / 997 PASS`** (`173` tệp, `80,991 ms`) | **`+8`** ca mới trong `__tests__/ui/stardewOverflowP85.test.ts` + toàn bộ `10` tệp test đồng bộ + mọi guard `dist/` đều **PASS**. Duy nhất `1` fail **pre-existing** tại `i18nStaticGuard.test.ts:104` trên `DurationPresetChips.tsx`. |
-| **`npx tsx scripts/simulatePacing.ts`** | **`EXIT 0`** (`10/10` Era **`+0.0%`**) | `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` (`357d` tổng), giữ nguyên 100% kinh tế & nhịp. |
+| **Chặng 0 — Dọn nền & Gỡ `P7.9b`** | Xóa tệp chết `DurationPresetChips.tsx`, gỡ 100% `P7.9b` (`PATH-CORNER`, `cornerMask`, `64×80` Row 4), giữ `v12_pathEraStyleSchema.ts`, sửa assertion `Schema 7→8 / 12→13` ở 6 test cũ | **`39/39` test kiểm tra PASS**, **`0` lỗi `tsc --noEmit`**, `0` tham chiếu còn sót tới `DurationPresetChips` / `cornerMask` / `64×80` Row 4 |
+| **Chặng A — Lõi Ray & Sprite `64×64`** | Đầy đủ `9` ca biên `(a)–(i)` (`applyRailStroke`, `toggleRailEdge`, `clearNeighborRailBits`, `reconcileRailAdjacencyOnCommit`, `sanitizeRailTopology`, `computeEffectiveRailPathsForPreview`) + `16` biến thể `8px` (`64×64`) | **`pathRailRules.test.ts` (`5/5` PASS)** + **`pathSystem.test.ts` (`5/5` PASS)**, thuần `26` màu `TINY_TOWN_PALETTE` |
+| **Chặng B — Schema `v13 / civ v8` & SW/Client Parity** | Migration `v11→v12→v13`, tự chữa save bất đối xứng, atomicity `CONFIRM_PLACEMENTS` / `REMOVE_PATHS` / `UPDATE_PATH_CONNECTIONS` / `ADVANCE_ERA` | **`v13Migration.test.ts` (`2/2` PASS)** + **`pathTransactions.test.ts` (`4/4` PASS)** + **`errorCodesAndTranslator.test.ts` (`4/4` PASS)** |
+| **Chặng C — Renderer, UI `Cắt/Nối`, Docs & Final Gate** | `npm run lint`, `npm test -- --run`, `simulatePacing.ts`, `i18nStaticGuard`, `2×7` song song lộ `8px` cỏ ở Draft & Confirmed, Perf `< 20ms`, `build` `OFF` & `ON` | **`npm run lint` `0` lỗi · `1,001/1,001 PASS` (`174` tệp) · `10/10 +0.0%` · `dist/` `33` tệp / `2,003,212 B`** |
+
+---
+
+## 2. Dọn sạch `P7.9b` & Tệp Chết (`Chặng 0`)
+
+- **Xóa tệp chết từ `P4.x`:** Kiểm tra không còn import nào rồi xóa `src/ui/components/DurationPresetChips.tsx` (chấm dứt cả `5` lỗi `TS2345` lẫn fail `i18nStaticGuard.test.ts:104`).
+- **Gỡ bỏ hoàn toàn `P7.9b` (`PATH-CORNER`):**
+  - Xóa tệp test `__tests__/ui/pathCornerAutoTile.test.ts` (`5` ca).
+  - Gỡ khỏi `src/core/civilization/pathRules.ts`: `PATH_CORNER_NE/SE/SW/NW`, `PATH_CORNER_VARIANTS`, `PathAutoTileMask`, `computePathCornerMask`, `computePathCornerMaskMap`, `computePathAutoTileMasks`, `recomputePathNeighborhoodMasks`.
+  - Gỡ khỏi `src/ui/components/civilization/pathSprites.ts` & `pathBitmapRenderer.ts`: `cornerRow: 4` (`64×80`), `PathCornerSpriteSpec`, `curbSpans`, `cutoutSpans`, `buildCornerNotchMatrix`, `getPathCornerSpriteSpec`, `getAllPathCornerSpritesForEra`, `sheetSupportsCornerRow`, phần tư góc khít `10px`, và `isCellFilled` kẹp biên; khôi phục `PATH_ERA_SPRITESHEET_HOOKS` về **`rows: 4, 64×64`**.
+  - Thay `PathGallerySection` trong `SpriteGallery.tsx` từ `2×5` mảng đặc / `Row 4 Notches` sang `5` demo Đường kiểu ray `64×64`.
+- **Xoay vòng báo cáo (`docs/WORKFLOW.md`):** Dọn `6` bản trùng SHA-256 trong `docs/reports/`, lưu `/respond.md` (`P8.5 / ART-4`) → `docs/reports/report_p8_5_overflow.md`, đưa `report_p7_8b_build_bar.md` → `docs/reports_archive/` (#83, giữ đúng `6` báo cáo tại `docs/reports/`).
+
+---
+
+## 3. Hiện thực hóa `6` Quyết định Phương án A & Quy tắc `J1–J4` (`Chặng A–C`)
+
+1. **Quyết định #1 (`Cắt/Nối` Persistence — `UPDATE_PATH_CONNECTIONS` vs Draft):** Cạnh `placed ↔ placed` gửi ngay `UPDATE_PATH_CONNECTIONS` qua `CivilizationCoordinator` & `extensionClient.ts` (`StorageMutex` + `clientTxId` chống lặp, `confirmed = true` ngay cả khi `draftPaths = 0`); cạnh chạm `draftPaths` (`draft ↔ draft` hoặc `draft ↔ placed`) lưu trực tiếp trong `fq_build_draft` (hỗ trợ `Undo` / `Clear All`).
+2. **Quyết định #2 & `J4` (`blocked` thắng `brush`):** `connectIfNotBlocked` trong `applyRailStroke` từ chối nối bất kỳ cạnh nào có bit `blocked` ở một trong hai đầu; muốn nối lại khe đã cắt phải bấm trực tiếp lên cạnh đó bằng công cụ **`Cắt/Nối`**.
+3. **Quyết định #3 & `J2` (`Single Tap`):** Tap đơn `1` ô trống (`rawTrace.length === 1` & `addedOrder.length === 1`) chỉ tự nối với hàng xóm là **đầu mút cụt thẳng hàng** (`popcount(nb.conn) === 1` và bit mở hướng đúng về ô mới); cạnh hông đường đang chạy hoặc ô cô lập giữ `conn = 0`.
+4. **Quyết định #4 (Bề rộng ray `8px` & Khe cỏ `8px`, `TINY_TOWN_PALETTE`):** `pathSprites.ts` dùng `ROAD_MIN = 4, ROAD_MAX = 11` (`8px` thân = `6px` lòng + `1px` viền 2 phía), chừa `4px` trong suốt mỗi phía nên 2 đường song song kề nhau luôn lộ **`8px` khe cỏ (`50%` ô)**, `100%` thuộc `26` hex `TINY_TOWN_PALETTE`.
+5. **Quyết định #5 & `J3` (`Head-on Stop`):** Bật mặc định (`autoConnectHeadOnTip = true`) — khi bước cuối của `rawTrace` hướng thẳng vào ô Đường có sẵn ngay phía trước (và cạnh không `blocked`), tự nối nối tiếp khi thả chuột.
+6. **Quyết định #6 (Tẩy / Đè ô giữa):** `clearNeighborRailBits` xóa **cả `conn` lẫn `blocked`** hướng về ô bị tẩy hoặc bị công trình mới đè ở cả `Draft`, `REMOVE_PATHS`, và `CONFIRM_PLACEMENTS`.
+7. **Quy tắc `J1` & `Shift` Lock:** `MapGridView.tsx` ghi `liveRawTrace` gồm cả các ô Đường cũ (`placed ∪ draft`) mà con trỏ đi qua (nội suy `interpolateManhattanPath`, hỗ trợ giữ `Shift` khóa trục). Kéo từ/qua ô cũ tạo ngã rẽ `L / T / +` chuẩn; hai nét song song không giao nhau giữ `conn` ngang `[2, 10..10, 8]` hoàn toàn độc lập.
+
+---
+
+## 4. Schema `v13 / Civ v8`, Action mới & ErrorCode (`Chặng B`)
+
+- **Schema & Migration (`src/storage/migrations/v13_pathRailConnSchema.ts`, `migrationRunner.ts`, `civilizationState.ts`):**
+  - Nâng `CURRENT_SCHEMA_VERSION = 13` và `CURRENT_CIVILIZATION_SCHEMA_VERSION = 8` (giữ nguyên `v12_pathEraStyleSchema.ts` cho chuỗi `v11 → v12 → v13`).
+  - Migration `v12 → v13`: giữ nguyên mọi ô Đường đã có bit `conn` hợp lệ hoặc tự suy `conn` từ 4 hướng kề bằng `computeLegacyAdjacentConnMask` cho đường `P7.9` cũ (không làm đứt mạng đường đang chơi), chuẩn hóa đối xứng `sanitizeRailTopology` (`blocked` hợp, `conn` giao, `(conn & blocked) === 0`), bảo toàn nguyên vẹn `Economy`, `Draft`, và tự chữa save lỗi.
+- **Giao dịch Nguyên tử (`civilizationCoordinator.ts`, `extensionClient.ts`, `messages.ts`):**
+  - Thêm `UPDATE_PATH_CONNECTIONS` (`edgeA`, `edgeB`, `connected?`, `clientTxId`) dưới `StorageMutex` + vòng đệm `processedClientTxIds`; cập nhật đồng thời `CONFIRM_PLACEMENTS` (`reconcileRailAdjacencyOnCommit` cộng đối xứng `conn`/`blocked` với hàng xóm đặt trước) và `REMOVE_PATHS` (`clearNeighborRailBits`).
+- **Mã lỗi & i18n (`src/types/errors.ts`, `src/i18n/errorTranslator.ts`, `src/i18n/locales/{en,vi}.ts`):**
+  - Bổ sung **`CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD`** → tổng cộng **`166` `ErrorCode`** có bản dịch EN/VI đầy đủ.
+  - Bổ sung **`5` khóa i18n EN/VI** (`civ.buildBar.statusPathUnlinkingHint`, `civ.buildBar.pathUnlinkBtn`, `civ.buildBar.pathUnlinkAria`, `civ.map.cutEdgeHint`, `civ.map.linkEdgeHint`) → tổng cộng **`1,341`** khóa parity `100%`.
+
+---
+
+## 5. Bảng 16 Biến thể `64×64` cho Giai đoạn Vẽ `P8.4` (`PATH_BITMASK_VARIANTS`)
+
+| `conn` | `slug` | `(col, row)` | Pixel gốc `(x, y)` | Hướng nối |
+|---:|---|---|---:|---|
+| **`0`** | `isolated` | `(0, 0)` | `(0, 0)` | Không nối (Pad tròn `8×8` ở `[4..11]`) |
+| **`1`** | `end_n` | `(1, 0)` | `(16, 0)` | `N` |
+| **`2`** | `end_e` | `(2, 0)` | `(32, 0)` | `E` |
+| **`3`** | `corner_ne` | `(3, 0)` | `(48, 0)` | `N + E` |
+| **`4`** | `end_s` | `(0, 1)` | `(0, 16)` | `S` |
+| **`5`** | `straight_ns` | `(1, 1)` | `(16, 16)` | `N + S` |
+| **`6`** | `corner_es` | `(2, 1)` | `(32, 16)` | `E + S` |
+| **`7`** | `tee_nes` | `(3, 1)` | `(48, 16)` | `N + E + S` |
+| **`8`** | `end_w` | `(0, 2)` | `(0, 32)` | `W` |
+| **`9`** | `corner_nw` | `(1, 2)` | `(16, 32)` | `N + W` |
+| **`10`** | `straight_ew` | `(2, 2)` | `(32, 32)` | `E + W` |
+| **`11`** | `tee_new` | `(3, 2)` | `(48, 32)` | `N + E + W` |
+| **`12`** | `corner_sw` | `(0, 3)` | `(0, 48)` | `S + W` |
+| **`13`** | `tee_nsw` | `(1, 3)` | `(16, 48)` | `N + S + W` |
+| **`14`** | `tee_esw` | `(2, 3)` | `(32, 48)` | `E + S + W` |
+| **`15`** | `cross_nesw` | `(3, 3)` | `(48, 48)` | `N + E + S + W` |
+
+> Đường dẫn hook PNG tại `PATH_ERA_SPRITESHEET_HOOKS`: `/assets/sprites/paths/path_<bronze|iron|classical|medieval|renaissance>_packed.png` (`64×64`, `4×4` ô `16×16`, `bitmaskConvention: 'N1_E2_S4_W8'`).
+
+---
+
+## 6. Kết quả Đo Thực Tế `9` Ca Biên, Hiệu năng Canvas & Gói `dist/`
+
+- **`9` ca biên thuật toán & UX (tất cả PASS trong `pathRailRules.test.ts` + `pathUiAndPerf.test.ts`):**
+  1. **(a) Hai hàng song song `2×7` (`(0..6, 0)` & `(0..6, 1)`):** `bitmask ∈ {2, 10, 8}` (`0` bit N/S), **`0` pixel thân đường trong dải cỏ `y=[12..19]`** ở cả **Draft** lẫn **Confirmed** → khe cỏ **`8px`** liền mạch.
+  2. **(b–e) Ngã rẽ `L`, `T` (`J1` & `J3`), `+`, Vòng kín `2×2`/`3×3`:** Tạo đúng `conn` đối xứng hai phía trên toàn bộ vòng và ngã rẽ.
+  3. **(f) Vật cản công trình/ghost/khóa:** Ngắt liên kết sạch tại ô bị chặn, không tự băng xuyên nhà.
+  4. **(g) Cầu nối & `Cắt/Nối`:** `hitTestRailEdgeAtFraction` (`<= 0.42`) bắt đúng biên 2 ô liền kề (từ chối biên giáp ô trống); toggle `Cắt` (`blocked`) và `Nối` lại đối xứng cả `placed ↔ placed` lẫn `draft`.
+  5. **(h–i) `Undo` nét kéo & Tẩy ô giữa (`Decision #6`):** `Ctrl+Z` rút nét phụ tự đưa hàng xóm từ `T` về đường thẳng; tẩy ô giữa xóa sạch cả `conn` lẫn `blocked` trên 4 hàng xóm.
+- **Benchmark Canvas (`buildPathBitmapPlan` + `renderPathBitmapIfNeeded`):**
+  - **`250` ô Đường:** **`3.028 ms`** (`17,432` `fillRect`), lặp lại cùng plan (mô phỏng pan/zoom) → **`drawn: false` (`0` redraw)**.
+  - **`500` ô Đường:** **`9.425 ms`** (`34,963` `fillRect`), dưới ngưỡng `20 ms` hơn `2.1×`; lặp lại → **`drawn: false` (`0` redraw)**.
+- **Kiểm định toàn repo & Build cuối cùng:**
+  - `npm run lint` (`tsc --noEmit`): **`0` lỗi**.
+  - `npm test -- --run`: **`1,001 / 1,001 PASS` (`0` FAIL)** trên **`174`** tệp (`84,939.94 ms`).
+  - `npx tsx scripts/simulatePacing.ts`: **`EXIT 0`** (`10/10` Era **`+0.0%`**).
+  - `VITE_ERA_ADVANCE=true npm run build`: **`PASS`** (`1,827` modules, `1.07s`).
+  - `npm run clean && npm run build`: **`PASS` (`33` tệp / `2,003,212 B`)**, **`ERA_ADVANCE_ENABLED = false`** mặc định, `0 B` dev/`art_src/`/`exports/`.
+
+---
+
+## 7. Rủi ro & Checklist Kiểm tay Chrome (`>= 116`)
+
+- **Rủi ro đã rà soát:** Save v11/v12 nâng lên v13 suy dẫn đúng kết nối cũ (chưa từng lưu khe cắt tay), còn đường song song từng vẽ trước đây chỉ cần quét nhanh bằng `Cắt/Nối` hoặc tẩy rải lại nếu muốn tách khe `8px`; khi kéo chuột rất nhanh vẫn đã qua `interpolateManhattanPath` nên không rơi bước.
+- **Checklist QA Chrome thật (`400×600px` & zoom `100%/125%/150%`):**
+  1. Mua Đường ở `BRONZE_AGE` (`2C/ô`), bật Cọ Đường rải 2 hàng `2×7` sát nhau → kiểm tra **`8px` khe cỏ** rõ ràng ở cả Draft lẫn sau bấm `Confirm`, không trôi map (`data-pan-locked="true"`).
+  2. Bật **`Cắt/Nối`** (`Scissors`), rê chuột lên ranh giới 2 ô liền kề → thấy viền hover **`Cắt` (cam)** hoặc **`Nối` (xanh)**; cắt 1 cạnh `placed ↔ placed` rồi kéo Cọ Đường đè qua → cạnh cắt vẫn giữ nguyên (`blocked` thắng `brush`); bấm `Cắt/Nối` nối lại cầu nối chữ `H`.
+  3. Kiểm tra `J3 Head-on Stop`, `Undo Ctrl+Z` trả ngã ba `T` về thẳng, tẩy ô giữa rồi rải lại nối bình thường, và đứng dân/công trình `OVERFLOW` `P8.5` vẫn Y-sort đè đúng phía trên lớp đường `z-[1]`.

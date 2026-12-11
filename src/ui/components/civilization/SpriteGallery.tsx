@@ -37,7 +37,11 @@ import {
 } from './spriteRegistry.ts';
 import {
   PATH_BITMASK_VARIANTS,
-  computePathBitmaskMap,
+  PATH_CONN_E,
+  PATH_CONN_N,
+  PATH_CONN_S,
+  PATH_CONN_W,
+  computeEffectiveRailPathsForPreview,
 } from '../../../core/civilization/pathRules.ts';
 import {
   PATH_ERA_THEMES,
@@ -1544,24 +1548,98 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
   );
 };
 
+interface PathDemoTile {
+  readonly x: number;
+  readonly y: number;
+  readonly conn: number;
+  readonly blocked?: number;
+}
+
 interface PathDemoPattern {
   readonly id: string;
   readonly label: string;
   readonly cols: number;
   readonly rows: number;
-  readonly coords: readonly { x: number; y: number }[];
+  readonly tiles: readonly PathDemoTile[];
 }
 
 const PATH_GALLERY_DEMO_PATTERNS: readonly PathDemoPattern[] = [
   {
+    id: 'parallel_rows',
+    label: 'Parallel Rows (8px Grass Gap)',
+    cols: 5,
+    rows: 2,
+    tiles: [
+      { x: 0, y: 0, conn: PATH_CONN_E },
+      { x: 1, y: 0, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 2, y: 0, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 3, y: 0, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 4, y: 0, conn: PATH_CONN_W },
+      { x: 0, y: 1, conn: PATH_CONN_E },
+      { x: 1, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 2, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 3, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 4, y: 1, conn: PATH_CONN_W },
+    ],
+  },
+  {
     id: 'l_t_cross',
-    label: 'L-Turn + T-Junction',
+    label: 'L-Turn · T-Junction · + Cross',
     cols: 5,
     rows: 3,
-    coords: [
-      { x: 0, y: 0 },
-      { x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 },
-                                      { x: 2, y: 2 },
+    tiles: [
+      { x: 0, y: 0, conn: PATH_CONN_S },
+      { x: 2, y: 0, conn: PATH_CONN_S },
+      { x: 0, y: 1, conn: PATH_CONN_N | PATH_CONN_E },
+      { x: 1, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 2, y: 1, conn: PATH_CONN_N | PATH_CONN_E | PATH_CONN_S | PATH_CONN_W },
+      { x: 3, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 4, y: 1, conn: PATH_CONN_W },
+      { x: 2, y: 2, conn: PATH_CONN_N },
+    ],
+  },
+  {
+    id: 'closed_loop',
+    label: 'Closed 3×2 Loop',
+    cols: 4,
+    rows: 2,
+    tiles: [
+      { x: 0, y: 0, conn: PATH_CONN_E | PATH_CONN_S },
+      { x: 1, y: 0, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 2, y: 0, conn: PATH_CONN_S | PATH_CONN_W },
+      { x: 0, y: 1, conn: PATH_CONN_N | PATH_CONN_E },
+      { x: 1, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 2, y: 1, conn: PATH_CONN_N | PATH_CONN_W },
+    ],
+  },
+  {
+    id: 'parallel_bridge',
+    label: 'Parallel + 1 Bridge',
+    cols: 5,
+    rows: 2,
+    tiles: [
+      { x: 0, y: 0, conn: PATH_CONN_E },
+      { x: 1, y: 0, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 2, y: 0, conn: PATH_CONN_E | PATH_CONN_S | PATH_CONN_W },
+      { x: 3, y: 0, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 4, y: 0, conn: PATH_CONN_W },
+      { x: 0, y: 1, conn: PATH_CONN_E },
+      { x: 1, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 2, y: 1, conn: PATH_CONN_N | PATH_CONN_E | PATH_CONN_W },
+      { x: 3, y: 1, conn: PATH_CONN_E | PATH_CONN_W },
+      { x: 4, y: 1, conn: PATH_CONN_W },
+    ],
+  },
+  {
+    id: 'cut_edge',
+    label: 'Cut Edge (blocked)',
+    cols: 4,
+    rows: 1,
+    tiles: [
+      { x: 0, y: 0, conn: PATH_CONN_E },
+      { x: 1, y: 0, conn: PATH_CONN_W, blocked: PATH_CONN_E },
+      { x: 2, y: 0, conn: PATH_CONN_E, blocked: PATH_CONN_W },
+      { x: 3, y: 0, conn: PATH_CONN_W },
     ],
   },
 ];
@@ -1574,10 +1652,10 @@ const PathGallerySection: React.FC = () => {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-            8. Road / Path Auto-Tiling (16 Variants · Eras 2–6)
+            8. Rail Path 4-Bit Explicit Conn (16 Variants · 8px Body · Eras 2–6)
           </h3>
           <p className="text-[10px] text-slate-500 dark:text-slate-400">
-            Cardinal N=1, E=2, S=4, W=8 4×4 sheet (64×64 rows 0–3).
+            Cardinal N=1, E=2, S=4, W=8 · 8px body [4..11] · 64×64 sheet rows 0–3.
           </p>
         </div>
         <span className="text-[10px] font-mono text-slate-500">
@@ -1592,7 +1670,7 @@ const PathGallerySection: React.FC = () => {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-            Live Composite Preview ({demoEra})
+            Live Rail Topology Preview ({demoEra})
           </span>
           <div className="flex flex-wrap gap-1">
             {PATH_VISUAL_ERAS.map((eraOpt) => (
@@ -1612,10 +1690,9 @@ const PathGallerySection: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {PATH_GALLERY_DEMO_PATTERNS.map((pattern) => {
-            const bitmasks = computePathBitmaskMap(pattern.coords);
-            const cellSet = new Set(pattern.coords.map((c) => `${c.x},${c.y}`));
+            const previewMap = computeEffectiveRailPathsForPreview(pattern.tiles, []);
             return (
               <div
                 key={pattern.id}
@@ -1630,14 +1707,21 @@ const PathGallerySection: React.FC = () => {
                     const gx = idx % pattern.cols;
                     const gy = Math.floor(idx / pattern.cols);
                     const key = `${gx},${gy}`;
-                    if (!cellSet.has(key)) {
+                    const entry = previewMap.get(key);
+                    if (!entry) {
                       return <div key={key} className="w-6 h-6" />;
                     }
-                    const bitmask = bitmasks.get(key) ?? 0;
-                    const baseSpec = getPathSpriteSpec(demoEra, bitmask);
+                    const baseSpec = getPathSpriteSpec(demoEra, entry.conn);
+                    const hasCutEast = (entry.blocked & PATH_CONN_E) !== 0;
                     return (
                       <div key={key} className="relative w-6 h-6">
                         <PixelSprite sprite={baseSpec.sprite} width={24} height={24} />
+                        {hasCutEast && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-0 top-1 bottom-1 w-0.5 border-r-2 border-dashed border-amber-500 translate-x-[1px]"
+                          />
+                        )}
                       </div>
                     );
                   })}

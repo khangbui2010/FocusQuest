@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.5 / ART-4)
+# TEST INVENTORY — FOCUS QUEST (P7.9d / RAIL-CODE)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`173`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`173`** tệp | **`993`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`997`** ca kiểm thử thực thi (`996 PASS / 1 pre-existing baseline FAIL` ở `i18nStaticGuard.test.ts:104` do sót `DurationPresetChips.tsx` từ `P4.x`; `0` lỗi thuộc `P8.5`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`174`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`174`** tệp | **`997`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,001`** ca kiểm thử thực thi (`1,001 / 1,001 PASS`, `0` FAIL).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `39` | `257` | `261` | `+4` | `261 / 261 PASS` |
-| `__tests__/core/` | `52` | `354` | `354` | `0` | `354 / 354 PASS` |
-| `__tests__/storage/` | `17` | `51` | `51` | `0` | `51 / 51 PASS` |
+| `__tests__/background/` | `39` | `258` | `262` | `+4` | `262 / 262 PASS` |
+| `__tests__/core/` | `53` | `359` | `359` | `0` | `359 / 359 PASS` |
+| `__tests__/storage/` | `18` | `53` | `53` | `0` | `53 / 53 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `62` | `324` | `324` | `0` | `323 / 324 PASS` *(1 pre-existing `DurationPresetChips.tsx`)* |
-| **Tổng toàn repo** | **`173`** | **`993`** | **`997`** | **`+4`** | **`996 / 997 PASS`** |
+| `__tests__/ui/` | `61` | `320` | `320` | `0` | `320 / 320 PASS` |
+| **Tổng toàn repo** | **`174`** | **`997`** | **`1,001`** | **`+4`** | **`1,001 / 1,001 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -51,7 +51,8 @@
 | **P7.8b-FIX2** | `167` | `965` | `969` | `969` | Thêm `__tests__/ui/buildGhostInvalidFix2.test.ts` (`+3` ca) và cập nhật `buildGhostInvalidFix`, `shopInventoryAndConfirm`, `horizontalBuildBar` → `965` tĩnh / `969` runtime |
 | **P7.9 / PATH-1** | `171` | `980` | `984` | `984` | Thêm `4` tệp `+15` ca: `pathSystem` (`5`), `v12Migration` (`2`), `pathTransactions` (`3`), `pathUiAndPerf` (`5`) → `980` tĩnh / `984` runtime |
 | **P7.9b / PATH-CORNER** | `172` | `985` | `989` | `989` | Thêm `__tests__/ui/pathCornerAutoTile.test.ts` (`+5` ca) & cập nhật `hook.rows=5` tại `pathUiAndPerf.test.ts` → `985` tĩnh / `989` runtime |
-| **P8.5 / ART-4 (Hiện tại)** | **`173`** | **`993`** | **`997`** | **`996 PASS`** | Thêm `__tests__/ui/stardewOverflowP85.test.ts` (`+8` ca: `overflowTop`, `BUILDING_PALETTE_V2`, bottom-anchored rect & zoom rounding, Y-sort công trình + dân, pixel hit-testing + pass-through, `GridMap` sát biên `y=0`, 5 PNG Stone Stardew `0` quantized, construction full-height & `anchorPx` light anchors) + đồng bộ `10` tệp test liên quan (`0` fail thuộc P8.5; `1` fail pre-existing ở `i18nStaticGuard` trên `DurationPresetChips.tsx`) → `993` tĩnh / `997` runtime |
+| **P8.5 / ART-4** | `173` | `993` | `997` | `996 PASS` | Thêm `__tests__/ui/stardewOverflowP85.test.ts` (`+8` ca: `overflowTop`, `BUILDING_PALETTE_V2`, bottom-anchored rect & zoom rounding, Y-sort công trình + dân, pixel hit-testing + pass-through, `GridMap` sát biên `y=0`, 5 PNG Stone Stardew `0` quantized, construction full-height & `anchorPx` light anchors) + đồng bộ `10` tệp test liên quan (`0` fail thuộc P8.5; `1` fail pre-existing ở `i18nStaticGuard` trên `DurationPresetChips.tsx`) → `993` tĩnh / `997` runtime |
+| **P7.9d / RAIL-CODE (Hiện tại)** | **`174`** | **`997`** | **`1,001`** | **`1,001 PASS`** | Xóa `pathCornerAutoTile.test.ts` (`-5` `P7.9b`), thêm `pathRailRules.test.ts` (`+5`, đủ 9 ca biên `a–i` + `64×64` `8px`), `v13Migration.test.ts` (`+2`), mở rộng `pathTransactions.test.ts` (`+1` `UPDATE_PATH_CONNECTIONS` & commit/erase symmetry) & `pathUiAndPerf.test.ts` (`+1` `2×7` khe cỏ `8px` Draft/Confirmed, `Cắt/Nối`, Undo/erase), xóa `DurationPresetChips.tsx` đưa `i18nStaticGuard` & toàn suite về **`1,001 / 1,001 PASS`** |
 
 ---
 
@@ -1241,6 +1242,12 @@
   4. VillagerSprite SSR (V1): renders correct CSS variables, dimensions, steps, and attributes
   5. Villager PNG Assets (V1): all 3 role sheets exist as valid 64x64 RGBA PNGs
   6. SpriteGallery SSR (V1): renders Section 5 showcasing all 3 villager roles across all animations
+- **`__tests__/core/pathRailRules.test.ts`** (5 ca):
+  1. P7.9d Case (a): Two parallel horizontal strokes never stick vertically (2x4 & 2x7)
+  2. P7.9d Case (b)(c)(d)(e): L-turn, T-junction (J1 & J3 Head-on Stop), 4-way Cross, Closed 2x2 & 3x3 Loops
+  3. P7.9d Case (f)(g)(h)(i): Building obstacle stop, Bridge link, Erase clears conn+blocked, Draft preview & Undo
+  4. P7.9d Decision #3 (J2 Single Tap) & Stock Limit & Legacy/Reconcile/Sanitize self-healing
+  5. P7.9d Spritesheet 64x64 Thin Rail (8px body [4..11], 8px parallel grass gap, 26-color Tiny Town purity)
 - **`__tests__/core/pathSystem.test.ts`** (5 ca):
   1. P7.9 Path Pricing & Era Gate: Stone Age locked, Bronze-Interplanetary unit costs (`2/4/6/8/10/14/18/24/30/40`)
   2. P7.9 4-Bit Cardinal Auto-Tiling: full 16-variant bitmask truth table (`0..15`) & dynamic neighbor recomputation
@@ -1250,22 +1257,21 @@
 - **`__tests__/storage/v12Migration.test.ts`** (2 ca):
   1. P7.9 Storage v11 -> v12 Migration: backfills missing PathTileRecord.era & unitEras without mutating placed data and is idempotent
   2. P7.9 Storage v11 -> v12 Recovery: invalid path entries or corrupt v11 civilization snapshot recovers cleanly without losing economy
-- **`__tests__/background/pathTransactions.test.ts`** (3 ca):
-  1. P7.9 PURCHASE_BUILDINGS Path: rejects Stone Age with CIV_PATH_ERA_LOCKED, allows 200-batch purchase into inventory with idempotency
-  2. P7.9 CONFIRM_PLACEMENTS & REMOVE_PATHS: atomic rollback, FIFO multi-era order, building overwrite & eraser return to inventory with 0 Coin refund
-  3. P7.9 ADVANCE_ERA & Path Retention: refunds 100% Coins for unplaced paths in inventory while preserving placed path tile eras
-- **`__tests__/ui/pathUiAndPerf.test.ts`** (5 ca):
+- **`__tests__/storage/v13Migration.test.ts`** (2 ca):
+  1. v13 Migration: upgrades v12 (and v11->v12->v13) pre-v8 paths with 4-way conn, preserves Era/Economy/Draft, and is idempotent
+  2. v13 Migration: preserves explicit rail conn/blocked & heals corrupted/asymmetric/overlapping masks cleanly
+- **`__tests__/background/pathTransactions.test.ts`** (4 ca):
+  1. P7.9 Stone Age Path Lock & Era-scaled PURCHASE_BUILDINGS up to 200 batch limit with idempotency
+  2. P7.9 Atomic CONFIRM_PLACEMENTS for Paths & Buildings, Overwrite Return (0 Coin Refund), and REMOVE_PATHS
+  3. P7.9 Era Advance: unplaced Path inventory receives 100% Coin refund while placed Paths retain purchase Era style
+  4. P7.9d Rail Transactions: UPDATE_PATH_CONNECTIONS (cut/link, idempotency, atomic rollback), Confirm neighbor merge, Decision #6 clear & SW/Client parity
+- **`__tests__/ui/pathUiAndPerf.test.ts`** (6 ca):
   1. P7.9 i18n EN/VI Parity & Spritesheet Hooks + Tiny Town Palette Integrity
   2. P7.9 Shop Catalog Path Card: Stone locked vs Bronze+ 200-batch stepper & owned badge (EN & VI)
-  3. P7.9 HorizontalBuildBar Path Brush / Eraser / Undo + MapGridView data-pan-locked + SpriteGallery Section 8 (EN & VI)
-  4. P7.9 Keyboard Controller: Ctrl+Z Undo Stroke, Delete Ghost->Path priority, Esc Eraser->Item->Close, Enter Confirm Paths
-  5. P7.9 Path Bitmap Render Performance: 250 & 500 path tiles render < 20ms with memoized cache hits
-- **`__tests__/ui/pathCornerAutoTile.test.ts`** (5 ca):
-  1. P7.9b Repro: 2x7 parallel strip renders solid seamless road without grass holes or interior borders
-  2. P7.9b Base tiles & 4 corner notches: bitmask=15 is 256 solid road pixels & all 5 Eras stay in Tiny Town palette
-  3. P7.9b Auto-tile cornerMask topology: L-turn, 3x3 solid block, 3x3 hollow ring, T-junction, Crossroad
-  4. P7.9b Incremental 3x3 recompute, Ghost vs Placed parity, Legacy v12 load, Signature & 64x80 vs 64x64 sheet
-  5. P7.9b SpriteGallery Section 8 showcases 16 base tiles + 4 corner notches + live demo patterns
+  3. P7.9 HorizontalBuildBar Path Brush / Eraser / Unlink / Undo + MapGridView data-pan-locked + SpriteGallery Section 8 (EN & VI)
+  4. P7.9 Keyboard Controller: Ctrl+Z Undo Stroke, Delete Ghost->Path priority, Esc Eraser/Unlink->Item->Close, Enter Confirm Paths
+  5. P7.9d Visual & UX Verification: 2x7 parallel rows retain 8px grass gap, Cut/Link edge hit-test, Undo & middle-erase symmetry
+  6. P7.9 Path Bitmap Render Performance: 250 & 500 path tiles render < 20ms with memoized cache hits
 - **`__tests__/ui/stardewOverflowP85.test.ts`** (8 ca):
   1. P8.5 Contract: overflowTop validation accepts 0/16/24/32 and rejects >32, <0, non-integer, or width/height mismatch
   2. P8.5 Palette V2: preserves TINY_TOWN_PALETTE (26) and adds 37 pilot hexes + S ground shadow RGBA(34,60,26,90)

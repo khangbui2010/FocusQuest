@@ -26,6 +26,7 @@ export interface BuildKeyboardContext {
   readonly draftGhostCount: number;
   readonly draftPathCount?: number;
   readonly isPathEraserActive?: boolean;
+  readonly isPathUnlinkActive?: boolean;
   readonly isCtrlOrMeta?: boolean;
   readonly isSubmitting: boolean;
   readonly hasValidationBlocker: boolean;
@@ -56,7 +57,7 @@ export function resolveBuildKeyAction(
     if (ctx.canCancelExpansion) return 'CANCEL_EXPANSION';
     if (ctx.isCatalogOpen) return 'CLOSE_CATALOG';
     if (ctx.isBuildBarOpen) {
-      return ctx.selectedItemKey !== null || ctx.isPathEraserActive
+      return ctx.selectedItemKey !== null || ctx.isPathEraserActive || ctx.isPathUnlinkActive
         ? 'DESELECT_BUILD_ITEM'
         : 'CLOSE_BUILD_BAR';
     }

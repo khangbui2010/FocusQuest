@@ -6,7 +6,7 @@ import {
 import {
   PATH_BITMASK_VARIANTS,
   PathBitmask,
-  computePathBitmaskMap,
+  computeEffectiveRailPathsForPreview,
 } from '../../../core/civilization/pathRules.ts';
 import { TerrainCanvasContext2D } from './terrainBitmapRenderer.ts';
 import {
@@ -49,7 +49,7 @@ export interface BuildPathBitmapPlanOptions {
 }
 
 /**
- * Builds deterministic combined auto-tiling bitmap plan for `placedPaths ∪ draftPaths`.
+ * Builds deterministic explicit-rail (`conn`/`blocked`) bitmap plan for `placedPaths ∪ draftPaths`.
  * Pan/zoom state MUST NOT appear in `contentKey`, so camera motion causes zero bitmap redraws.
  */
 export function buildPathBitmapPlan(options: BuildPathBitmapPlanOptions): PathBitmapPlan {
@@ -60,51 +60,23 @@ export function buildPathBitmapPlan(options: BuildPathBitmapPlanOptions): PathBi
   const maxX = minX + safeCols;
   const maxY = minY + safeRows;
 
-  type MergedEntry = {
-    readonly x: number;
-    readonly y: number;
-    readonly visualEra: PathVisualEra;
-    readonly isDraft: boolean;
-  };
+  const previewMap = computeEffectiveRailPathsForPreview(
+    options.placedPaths,
+    options.draftPaths ?? []
+  );
 
-  const merged = new Map<string, MergedEntry>();
-
-  for (const tile of options.placedPaths) {
-    const key = `${tile.x},${tile.y}`;
-    merged.set(key, {
-      x: tile.x,
-      y: tile.y,
-      visualEra: resolvePathVisualEra(tile.era ?? options.currentEra),
-      isDraft: false,
-    });
-  }
-
-  if (Array.isArray(options.draftPaths)) {
-    for (const draft of options.draftPaths) {
-      const key = `${draft.x},${draft.y}`;
-      if (!merged.has(key)) {
-        merged.set(key, {
-          x: draft.x,
-          y: draft.y,
-          visualEra: resolvePathVisualEra(draft.era ?? options.currentEra),
-          isDraft: true,
-        });
-      }
-    }
-  }
-
-  const allEntries = Array.from(merged.values()).sort((a, b) =>
+  const allEntries = Array.from(previewMap.values()).sort((a, b) =>
     a.y !== b.y ? a.y - b.y : a.x - b.x
   );
-  const bitmasks = computePathBitmaskMap(allEntries);
 
   const cells: PathRenderCellSpec[] = [];
   const keyTokens: string[] = [];
 
   for (const entry of allEntries) {
-    const bitmask = bitmasks.get(`${entry.x},${entry.y}`) ?? (0 as PathBitmask);
+    const bitmask = entry.conn as PathBitmask;
+    const visualEra = resolvePathVisualEra(entry.source.era ?? options.currentEra);
     keyTokens.push(
-      `${entry.x},${entry.y}:${entry.visualEra}:${entry.isDraft ? 'd' : 'p'}:${bitmask}`
+      `${entry.x},${entry.y}:${visualEra}:${entry.isDraft ? 'd' : 'p'}:${bitmask}:${entry.blocked}`
     );
     if (entry.x >= minX && entry.x < maxX && entry.y >= minY && entry.y < maxY) {
       cells.push({
@@ -112,7 +84,7 @@ export function buildPathBitmapPlan(options: BuildPathBitmapPlanOptions): PathBi
         row: entry.y - minY,
         gx: entry.x,
         gy: entry.y,
-        visualEra: entry.visualEra,
+        visualEra,
         bitmask,
         isDraft: entry.isDraft,
       });
