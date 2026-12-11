@@ -19,6 +19,7 @@ import {
   getClassicalVillagerRoleCounts,
   getIronVillagerRoleCounts,
   getMedievalVillagerRoleCounts,
+  getRenaissanceVillagerRoleCounts,
   getVillagerRoleCounts,
 } from './villagerBuffs.ts';
 import {
@@ -28,6 +29,7 @@ import {
   isClassicalVillagerRole,
   isIronVillagerRole,
   isMedievalVillagerRole,
+  isRenaissanceVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import { ConstructionJob, isBuildingUnderConstruction } from './jobs.ts';
@@ -142,6 +144,7 @@ const IMPLEMENTED_ERAS: ReadonlySet<CivilizationEra> = new Set([
   'IRON_AGE',
   'CLASSICAL',
   'MEDIEVAL',
+  'RENAISSANCE',
 ]);
 
 export const ERA_CONFIG_TABLE: Readonly<Record<CivilizationEra, EraConfigEntry>> = (() => {
@@ -452,6 +455,7 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
   const ironRoleCounts = getIronVillagerRoleCounts(input.villagers);
   const classicalRoleCounts = getClassicalVillagerRoleCounts(input.villagers);
   const medievalRoleCounts = getMedievalVillagerRoleCounts(input.villagers);
+  const renaissanceRoleCounts = getRenaissanceVillagerRoleCounts(input.villagers);
   const safeLandExpansions = Math.floor(toNonNegativeFinite(input.landExpansions ?? 0));
   const safeLevel = Math.floor(toNonNegativeFinite(input.playerLevel));
   const safeMinutes = toNonNegativeFinite(input.totalFocusMinutes);
@@ -489,6 +493,8 @@ export function evaluateEraAdvance(input: EvaluateEraAdvanceInput | null | undef
       ? classicalRoleCounts[vReq.role]
       : isMedievalVillagerRole(vReq.role)
       ? medievalRoleCounts[vReq.role]
+      : isRenaissanceVillagerRole(vReq.role)
+      ? renaissanceRoleCounts[vReq.role]
       : 0;
     checks.push({
       id: `villager:${vReq.role}`,

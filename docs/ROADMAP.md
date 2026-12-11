@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,001/1,001 PASS (`174` tệp, `0` FAIL · `npm run lint` `0` lỗi sau khi xóa `DurationPresetChips.tsx`)**, `dist/` `33` tệp / `2,003,212 B`, schema **v13**, civ **v8**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,011/1,011 PASS (`176` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,055,161 B`, schema **v13**, civ **v8**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -14,7 +14,7 @@
 | **4** | Popup UI | Popup 400×600, allowlist, thống kê ngày | ✅ |
 | **5** | Kinh tế & Văn minh Stone Age | Kinh tế/thưởng, bản đồ, công trình, dân làng, job, quest, awards, i18n, nhạc, asset | ✅ 🧪 |
 | **6** | Hệ thống Era (Stone → Bronze → Iron) | Chuyển Era, công trình thống nhất đa hiệu ứng, vòng đời dân, retune nhịp | ✅ 🧪 |
-| **7** | Mở rộng Era 4–6 | Classical, Medieval, Renaissance + nâng nhiều cấp | 🔄 |
+| **7** | Mở rộng Era 4–6 | Classical, Medieval, Renaissance + nâng nhiều cấp | ✅ 🧪 |
 | **8** | Không khí & Hình ảnh | Chu kỳ ngày đêm, nguồn sáng, sprite mới, icon | 🔄 |
 | **9** | Cổng Beta | QA lớn, sửa lỗi, kiểm Chrome thật, bật cờ Era, phát hành bản beta | ⏳ |
 | **10** | Era 7–11 | Industrial → Interplanetary | ⏳ |
@@ -68,7 +68,7 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.3 | **Era 4 Classical (Cổ Đại)** + cân lại giá Lửa trại (`line_hearth` `6C / ×1,20`) | ERA-5c-1 | ✅🧪 |
 | P7.4 | **Era 5 Medieval (Trung Cổ)** (`line_windmill`, `line_keep`, `925/925`) | ERA-5c-2 | ✅🧪 |
 | P7.5 | **Nâng nhiều cấp (+N)** & gợi ý **"Hiệu quả thu nhập"** cho Casual (`933/933`) | ERA-5d | ✅🧪 |
-| P7.6 | **Era 6 Renaissance (Phục Hưng)** *(chạy sau `P6.11 / PACE-2b` đã cài)* | ERA-5c-3 | 🔄 kế tiếp |
+| P7.6 | **Era 6 Renaissance (Phục Hưng)** (`line_printing_press`, `line_observatory`, `16` dòng / `30` công trình / `148` ô, `banker`/`humanist`/`inventor`, `+800%` CoinBonus, `24` thành tựu, `1,011/1,011`, giữ `FOCUS-PRESET-1`) | ERA-5c-3 | ✅🧪 |
 | P7.7 | **Thiết kế Cửa hàng, Kho (Inventory), Chế độ Xây dựng, Đường & Nền theo Era** (`docs/design_shop_inventory_build.md`) | DESIGN-SHOP *(chỉ thiết kế)* | ✅ |
 | P7.8a | **Cửa hàng, Kho (Inventory) & giao dịch nguyên tử** (`PURCHASE_BUILDINGS`, `CONFIRM_PLACEMENTS`, `inventory[]`, hoàn 100% khi Era Advance, migration `v11` / civ `v6`) | SHOP-1 *(từ P7.7)* | ✅🧪 |
 | P7.8b | **Chế độ Xây dựng ngang trên bản đồ** (`HorizontalBuildBar`, nút `Xây dựng (N)`, `fq_build_draft`, ghost đặt thử, khóa Pan thông minh + `P7.8b-FIX`/`FIX2` cổng dân & cặp trùng `GHOST_OVERLAP`, `969/969`) | BUILD-BAR + FIX/FIX2 *(từ P7.7)* | ✅🧪 |
@@ -87,7 +87,7 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 
 | P8.2a | **Công cụ xuất toàn bộ sprite (`ART-1`)** | `npm run export:sprites` (chỉ-đọc `tools/` → `exports/`): `1×`/`x4/` PNG, contact sheets, `manifest.json`/`MANIFEST.md`, `.zip` | ✅ |
 | P8.2b | **Tích hợp sprite Batch 1 (`ART-2`)** | Thay `12/12` placeholder Era 1–3 (`Stone 1, Bronze 5, Iron 6`) vào `spriteDataBatch1.ts` (`938/938`); còn `26` placeholder Classical + Medieval | ✅🧪 |
 | P8.2c | **Khung thi công tự động `_c0.._c3` (`ART-3`)** | Bộ sinh thuần xác định `constructionGenerator.ts` cho **12 Batch 1** (gồm `line_hearth` Bronze/Iron) + **26 placeholder** Era 4–5 (`941/941`, `0` khung vẽ tay mới) | ✅🧪 |
-| P8.3 | Sprite Era 4–6 thay `26` placeholder (`Classical 12`, `Medieval 14`) & dân làng riêng nếu cần | Sau P7.3–P7.6 & P8.5 (`ART-4` phong cách Stardew V2) | ⏳ |
+| P8.3 | Sprite Era 4–6 thay `42` placeholder (`Classical 12`, `Medieval 14`, `Renaissance 16`) & dân làng riêng nếu cần | Sau P7.3–P7.6 & P8.5 (`ART-4` phong cách Stardew V2) | ⏳ |
 | P8.4 | **Nền bản đồ theo Era (Hướng B)** | Từ P7.7 (`ERA_GROUND_REGISTRY`, Era 1–6 + khung 7–11, hài hòa rừng tối `0.44` & ngày đêm `P8.1/P8.1b`; **P8.4 vẽ tile đường kiểu ray theo layout `64×64`** — `4×4` biến thể `conn 0..15` đường mảnh `8px`) | ⏳ |
 | P8.5 | **Sprite nhô lên (`OVERFLOW`) + Stone Age Stardew (`ART-4`)** | Neo đáy (`0 <= overflowTop <= 32`), `BUILDING_PALETTE_V2` (`64` entries + bóng `S`), tích hợp `5` sprite Stone Stardew (`0` quantized), Y-sort thống nhất, pixel hit-test, neo ánh sáng `anchorPx`, `docs/ART_DIRECTION.md` (`996/997 PASS`) | ✅🧪 |
 

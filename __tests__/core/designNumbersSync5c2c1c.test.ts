@@ -9,6 +9,7 @@ import {
   CLASSICAL_AGE_BUILDING_DEFINITIONS,
   IRON_AGE_BUILDING_DEFINITIONS,
   MEDIEVAL_AGE_BUILDING_DEFINITIONS,
+  RENAISSANCE_AGE_BUILDING_DEFINITIONS,
   STONE_AGE_BUILDING_DEFINITIONS,
   calculateUpgradeCost,
   getBuildingDefinition,
@@ -107,6 +108,16 @@ import {
   MEDIEVAL_VILLAGER_RECRUIT_COST_RATIO,
   MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
   MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
+  RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP,
+  RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_RATE,
+  RENAISSANCE_VILLAGER_BASE_RECRUIT_COST,
+  RENAISSANCE_VILLAGER_GUILD_COIN_BONUS,
+  RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_CAP,
+  RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_RATE,
+  RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP,
+  RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_RATE,
+  RENAISSANCE_VILLAGER_MAX_PER_ROLE,
+  RENAISSANCE_VILLAGER_RECRUIT_COST_RATIO,
 } from '../../src/core/civilization/constants.ts';
 import {
   VILLAGER_ERA_REGISTRY,
@@ -338,6 +349,38 @@ interface DesignNumbersJson {
       masterCarpenterUpgradeTimeDiscountRate: number;
       masterCarpenterUpgradeTimeDiscountCap: number;
       medievalGuildCoinBonus: number;
+    };
+  };
+  renaissance: {
+    buildingTypesCount: number;
+    maxCumulativeBuildings: number;
+    maxCumulativeBuildingCells: number;
+    coinBonusCapRate: number;
+    entryFloor: number;
+    upgradeCap: number;
+    dwellingSlotsRange: string;
+    dwellingRenaissanceSlotsSchedule: number[];
+    dwellingRenaissanceMaxSlots: number;
+    advanceRequirementsFromMedieval: {
+      feeCoins: number;
+      minTotalFocusMinutes: number;
+    };
+    villagerRecruitment: {
+      baseCost: number;
+      costRatio: number;
+      maxPaidVillagers: number;
+      maxPerRole: number;
+      costs_n0to9: number[];
+      total_n0to9: number;
+    };
+    villagerBuffs: {
+      bankerCoinBonusRate: number;
+      bankerCoinBonusCap: number;
+      humanistRecruitDiscountRate: number;
+      humanistRecruitDiscountCap: number;
+      inventorAllJobTimeDiscountRate: number;
+      inventorAllJobTimeDiscountCap: number;
+      renaissanceGuildCoinBonus: number;
     };
   };
 }
@@ -881,5 +924,56 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
     masterCarpenterUpgradeTimeDiscountRate: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE,
     masterCarpenterUpgradeTimeDiscountCap: MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_CAP,
     medievalGuildCoinBonus: MEDIEVAL_VILLAGER_GUILD_COIN_BONUS,
+  });
+
+  // 9. Renaissance Era counts, CoinBonus cap, Medieval->Renaissance advance, and Renaissance villager costs/buffs
+  let renaissanceCumBuildings = 0;
+  let renaissanceCumCells = 0;
+  for (const def of ALL_BUILDING_DEFINITIONS) {
+    const limit = getBuildingPlacementLimit(def, 'RENAISSANCE') ?? 0;
+    renaissanceCumBuildings += limit;
+    renaissanceCumCells += limit * def.footprint.width * def.footprint.height;
+  }
+  const renaissanceRecruitCosts = Array.from(
+    { length: designNumbers.renaissance.villagerRecruitment.maxPaidVillagers },
+    (_, n) => getVillagerRecruitCostForEra('RENAISSANCE', n)
+  );
+  const renaissanceReg = VILLAGER_ERA_REGISTRY.RENAISSANCE!;
+  const renaissanceSchedule = renaissanceReg.slotsPerLevelSchedule ?? [];
+  assert.equal(designNumbers.renaissance.buildingTypesCount, RENAISSANCE_AGE_BUILDING_DEFINITIONS.length);
+  assert.equal(designNumbers.renaissance.maxCumulativeBuildings, renaissanceCumBuildings);
+  assert.equal(designNumbers.renaissance.maxCumulativeBuildingCells, renaissanceCumCells);
+  assert.equal(designNumbers.renaissance.coinBonusCapRate, getEraCoinBonusCap('RENAISSANCE'));
+  assert.equal(designNumbers.renaissance.entryFloor, ERA_LEVEL_RULES.RENAISSANCE.entryFloor);
+  assert.equal(designNumbers.renaissance.upgradeCap, ERA_LEVEL_RULES.RENAISSANCE.upgradeCap);
+  assert.equal(
+    designNumbers.renaissance.dwellingSlotsRange,
+    `${renaissanceReg.dwellingMinLevel}..${renaissanceReg.dwellingMaxLevel}`
+  );
+  assert.deepStrictEqual(designNumbers.renaissance.dwellingRenaissanceSlotsSchedule, [...renaissanceSchedule]);
+  assert.equal(
+    designNumbers.renaissance.dwellingRenaissanceMaxSlots,
+    renaissanceSchedule.reduce((a, b) => a + b, 0)
+  );
+  assert.deepStrictEqual(designNumbers.renaissance.advanceRequirementsFromMedieval, {
+    feeCoins: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.feeCoins,
+    minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.minTotalFocusMinutes,
+  });
+  assert.equal(designNumbers.renaissance.villagerRecruitment.baseCost, RENAISSANCE_VILLAGER_BASE_RECRUIT_COST);
+  assert.equal(designNumbers.renaissance.villagerRecruitment.costRatio, RENAISSANCE_VILLAGER_RECRUIT_COST_RATIO);
+  assert.equal(designNumbers.renaissance.villagerRecruitment.maxPerRole, RENAISSANCE_VILLAGER_MAX_PER_ROLE);
+  assert.deepStrictEqual(designNumbers.renaissance.villagerRecruitment.costs_n0to9, renaissanceRecruitCosts);
+  assert.equal(
+    designNumbers.renaissance.villagerRecruitment.total_n0to9,
+    renaissanceRecruitCosts.reduce((a, b) => a + b, 0)
+  );
+  assert.deepStrictEqual(designNumbers.renaissance.villagerBuffs, {
+    bankerCoinBonusRate: RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_RATE,
+    bankerCoinBonusCap: RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP,
+    humanistRecruitDiscountRate: RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_RATE,
+    humanistRecruitDiscountCap: RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_CAP,
+    inventorAllJobTimeDiscountRate: RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_RATE,
+    inventorAllJobTimeDiscountCap: RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP,
+    renaissanceGuildCoinBonus: RENAISSANCE_VILLAGER_GUILD_COIN_BONUS,
   });
 });

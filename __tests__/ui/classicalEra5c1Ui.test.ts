@@ -48,7 +48,7 @@ test('5C-1 UI & i18n: Classical building bands, new lines, Classical villager ro
     assert.ok(getLocalizedEraName(locale, 'CLASSICAL').length > 0);
 
     for (const def of ALL_BUILDING_DEFINITIONS) {
-      if (def.era === 'MEDIEVAL') continue;
+      if (def.era === 'MEDIEVAL' || def.era === 'RENAISSANCE') continue;
       const classicalBand = def.skinBands?.find((b) => b.era === 'CLASSICAL');
       assert.ok(classicalBand, `${def.id} missing CLASSICAL skinBand`);
       const name = getLocalizedBuildingName(locale, def, undefined, classicalBand!.minLevel);
@@ -374,7 +374,7 @@ test('5C-1 DevTools & State Migration: classical_ready, classical_started, DEV_M
     4
   );
 
-  // 5. sanitizeImportedBundle preserves implemented CLASSICAL/MEDIEVAL era and downgrades unimplemented RENAISSANCE to STONE_AGE
+  // 5. sanitizeImportedBundle preserves implemented CLASSICAL/MEDIEVAL/RENAISSANCE era and downgrades unimplemented INDUSTRIAL to STONE_AGE
   const sanitizedClassical = sanitizeImportedBundle({
     version: 1,
     exportedAt: fixedNow,
@@ -389,7 +389,7 @@ test('5C-1 DevTools & State Migration: classical_ready, classical_started, DEV_M
     version: 1,
     exportedAt: fixedNow,
     economy: ready.economy,
-    civilization: { ...started.civ, era: 'RENAISSANCE' },
+    civilization: { ...started.civ, era: 'INDUSTRIAL' },
     quests: started.questState,
     dailyStats: started.dailyStats,
   });

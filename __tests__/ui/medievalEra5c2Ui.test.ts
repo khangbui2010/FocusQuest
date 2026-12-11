@@ -52,6 +52,7 @@ test('5C-2 UI & i18n: Medieval building bands, new lines (windmill/keep), Mediev
     assert.ok(getLocalizedEraName(locale, 'MEDIEVAL').length > 0);
 
     for (const def of ALL_BUILDING_DEFINITIONS) {
+      if (def.era === 'RENAISSANCE') continue;
       const medievalBand = def.skinBands?.find((b) => b.era === 'MEDIEVAL');
       assert.ok(medievalBand, `${def.id} missing MEDIEVAL skinBand`);
       const name = getLocalizedBuildingName(locale, def, undefined, medievalBand!.minLevel);
@@ -246,7 +247,7 @@ test('5C-2 UI: EraAdvanceModal (Classical->Medieval & Medieval terminal), StatsV
       })
     );
     assert.ok(medievalSuccessHtml.includes('data-testid="era-advance-success-view"'));
-    assert.ok(medievalSuccessHtml.includes(EN_MESSAGES['civ.era.renaissanceComingLater']) || medievalSuccessHtml.includes(VI_MESSAGES['civ.era.renaissanceComingLater']));
+    assert.ok(medievalSuccessHtml.includes(EN_MESSAGES['civ.era.renaissanceNowAvailable']) || medievalSuccessHtml.includes(VI_MESSAGES['civ.era.renaissanceNowAvailable']));
     assertNoRawI18nKeys(medievalSuccessHtml, `EraAdvanceModal(MedievalSuccess:${locale})`);
 
     // 3. Classical success banner mentions Medieval Age now available
@@ -419,7 +420,7 @@ test('5C-2 DevTools & State Migration: medieval_ready, medieval_started, DEV_MEE
     4
   );
 
-  // 5. sanitizeImportedBundle preserves implemented MEDIEVAL era and downgrades unimplemented RENAISSANCE to STONE_AGE
+  // 5. sanitizeImportedBundle preserves implemented MEDIEVAL/RENAISSANCE era and downgrades unimplemented INDUSTRIAL to STONE_AGE
   const sanitizedMedieval = sanitizeImportedBundle({
     version: 1,
     exportedAt: fixedNow,
@@ -434,7 +435,7 @@ test('5C-2 DevTools & State Migration: medieval_ready, medieval_started, DEV_MEE
     version: 1,
     exportedAt: fixedNow,
     economy: ready.economy,
-    civilization: { ...started.civ, era: 'RENAISSANCE' },
+    civilization: { ...started.civ, era: 'INDUSTRIAL' },
     quests: started.questState,
     dailyStats: started.dailyStats,
   });

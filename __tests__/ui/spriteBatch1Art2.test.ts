@@ -123,8 +123,8 @@ test('ART-2 Batch 1: pixel-for-pixel roundtrip between art_src/batch1/sprites/*.
   }
 });
 
-test('ART-2 Batch 1: placeholder count drops strictly from 38 -> 26 (Stone/Bronze/Iron = 0, Classical = 12, Medieval = 14)', () => {
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 26);
+test('ART-2 Batch 1: placeholder count reflects 42 placeholders (Stone/Bronze/Iron = 0, Classical = 12, Medieval = 14, Renaissance = 16)', () => {
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 42);
 
   const byBand: Record<string, number> = {
     STONE: 0,
@@ -132,6 +132,7 @@ test('ART-2 Batch 1: placeholder count drops strictly from 38 -> 26 (Stone/Bronz
     IRON: 0,
     CLASSICAL: 0,
     MEDIEVAL: 0,
+    RENAISSANCE: 0,
   };
   for (const ph of PLACEHOLDER_BUILDING_SKINS) {
     byBand[ph.bandId] = (byBand[ph.bandId] ?? 0) + 1;
@@ -143,9 +144,10 @@ test('ART-2 Batch 1: placeholder count drops strictly from 38 -> 26 (Stone/Bronz
     IRON: 0,
     CLASSICAL: 12,
     MEDIEVAL: 14,
+    RENAISSANCE: 16,
   });
 
-  // Verify total skin bands across all 12 building lines remains intact and 1:1 with footprints
+  // Verify total skin bands across all 16 building lines remains intact and 1:1 with footprints
   let totalBands = 0;
   let finalBands = 0;
   for (const line of UNIFIED_BUILDING_LINES) {
@@ -157,7 +159,7 @@ test('ART-2 Batch 1: placeholder count drops strictly from 38 -> 26 (Stone/Bronz
       if (!band.isPlaceholder) finalBands++;
     }
   }
-  assert.equal(totalBands, 49);
+  assert.equal(totalBands, 65);
   assert.equal(finalBands, 23);
 });
 

@@ -200,7 +200,7 @@ test('5C-2a UI: EraAdvanceModal renders enabled eligible button, localized error
     })
   );
   assert.ok(enAlready.includes('data-testid="era-already-advanced-view"'));
-  assert.ok(enAlready.includes('Renaissance Era: coming later'));
+  assert.ok(enAlready.includes('Industrial Era: coming later'));
   assert.ok(!enAlready.includes('data-testid="era-advance-step1-btn"'));
 
   const viAlready = renderWithLocale(
@@ -213,7 +213,7 @@ test('5C-2a UI: EraAdvanceModal renders enabled eligible button, localized error
       onAdvanceEra: async () => {},
     })
   );
-  assert.ok(viAlready.includes('Thời kỳ Phục Hưng: sẽ có sau'));
+  assert.ok(viAlready.includes('Thời đại Công Nghiệp: sẽ có sau'));
 });
 
 test('5C-2a UI: CivilizationHeader interactive Era button & top Header BRONZE_AGE display', () => {

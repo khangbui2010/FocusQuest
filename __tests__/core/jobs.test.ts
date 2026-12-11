@@ -58,7 +58,9 @@ test('Stage A Design Table: getPlaceJobSpec, getUpgradeJobSpec, EXPAND_JOB_SPEC 
   assert.deepEqual(getPlaceJobSpec('line_academy'), { crew: 2, durationSeconds: 10800 });
   assert.deepEqual(getPlaceJobSpec('line_windmill'), { crew: 2, durationSeconds: 14400 });
   assert.deepEqual(getPlaceJobSpec('line_keep'), { crew: 3, durationSeconds: 14400 });
-  assert.equal(Object.keys(CONSTRUCTION_PLACE_SPEC).length, 14);
+  assert.deepEqual(getPlaceJobSpec('line_printing_press'), { crew: 2, durationSeconds: 16800 });
+  assert.deepEqual(getPlaceJobSpec('line_observatory'), { crew: 3, durationSeconds: 18000 });
+  assert.equal(Object.keys(CONSTRUCTION_PLACE_SPEC).length, 16);
 
   // Upgrade spec: crew = 1 if L <= 2 else 2; Stone 5*L, Bronze 15*(L-3), Iron 20*(L-5)
   assert.deepEqual(getUpgradeJobSpec(1), { crew: 1, durationSeconds: 300 });

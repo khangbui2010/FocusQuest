@@ -239,12 +239,36 @@ export function getMedievalVillagerSheetUrl(role: string): string | null {
   return MEDIEVAL_VILLAGER_SHEETS[role];
 }
 
+export const RENAISSANCE_VILLAGER_ROLES = ['banker', 'humanist', 'inventor'] as const;
+export type RenaissanceVillagerRole = (typeof RENAISSANCE_VILLAGER_ROLES)[number];
+
+export const RENAISSANCE_VILLAGER_SHEETS: Readonly<Record<RenaissanceVillagerRole, string>> = Object.freeze({
+  banker: '/assets/sprites/villagers/merchant.png',
+  humanist: '/assets/sprites/villagers/elder.png',
+  inventor: '/assets/sprites/villagers/mason.png',
+});
+
+export function isRenaissanceVillagerRole(role: unknown): role is RenaissanceVillagerRole {
+  return (
+    typeof role === 'string' &&
+    (RENAISSANCE_VILLAGER_ROLES as readonly string[]).includes(role)
+  );
+}
+
+export function getRenaissanceVillagerSheetUrl(role: string): string | null {
+  if (!isRenaissanceVillagerRole(role)) {
+    return null;
+  }
+  return RENAISSANCE_VILLAGER_SHEETS[role];
+}
+
 export const ALL_VILLAGER_ROLES = [
   ...VILLAGER_ROLES,
   ...BRONZE_VILLAGER_ROLES,
   ...IRON_VILLAGER_ROLES,
   ...CLASSICAL_VILLAGER_ROLES,
   ...MEDIEVAL_VILLAGER_ROLES,
+  ...RENAISSANCE_VILLAGER_ROLES,
 ] as const;
 export type AnyVillagerRole = (typeof ALL_VILLAGER_ROLES)[number];
 
@@ -259,6 +283,7 @@ export const VILLAGER_ROLES_BY_ERA: Readonly<Record<CivilizationEra, readonly An
     map.IRON_AGE = IRON_VILLAGER_ROLES;
     map.CLASSICAL = CLASSICAL_VILLAGER_ROLES;
     map.MEDIEVAL = MEDIEVAL_VILLAGER_ROLES;
+    map.RENAISSANCE = RENAISSANCE_VILLAGER_ROLES;
     return Object.freeze(map as Record<CivilizationEra, readonly AnyVillagerRole[]>);
   })();
 
@@ -268,6 +293,7 @@ export function getVillagerRoleEra(role: unknown): CivilizationEra | null {
   if (isIronVillagerRole(role)) return 'IRON_AGE';
   if (isClassicalVillagerRole(role)) return 'CLASSICAL';
   if (isMedievalVillagerRole(role)) return 'MEDIEVAL';
+  if (isRenaissanceVillagerRole(role)) return 'RENAISSANCE';
   return null;
 }
 
@@ -344,6 +370,19 @@ export const VILLAGER_VISUAL_REGISTRY: Readonly<
       ])
     )
   ),
+  RENAISSANCE: Object.freeze(
+    Object.fromEntries(
+      RENAISSANCE_VILLAGER_ROLES.map((role) => [
+        role,
+        Object.freeze({
+          era: 'RENAISSANCE' as const,
+          role,
+          sheetUrl: RENAISSANCE_VILLAGER_SHEETS[role],
+          cssFilter: 'sepia(0.18) hue-rotate(305deg) saturate(1.24) contrast(1.06)',
+        }),
+      ])
+    )
+  ),
 });
 
 export function getVillagerVisualSpec(
@@ -369,7 +408,8 @@ export function isAnyVillagerRole(role: unknown): role is AnyVillagerRole {
     isBronzeVillagerRole(role) ||
     isIronVillagerRole(role) ||
     isClassicalVillagerRole(role) ||
-    isMedievalVillagerRole(role)
+    isMedievalVillagerRole(role) ||
+    isRenaissanceVillagerRole(role)
   );
 }
 
@@ -380,7 +420,8 @@ export function getAnyVillagerSheetUrl(role: string): string | null {
     getBronzeVillagerSheetUrl(role) ??
     getIronVillagerSheetUrl(role) ??
     getClassicalVillagerSheetUrl(role) ??
-    getMedievalVillagerSheetUrl(role)
+    getMedievalVillagerSheetUrl(role) ??
+    getRenaissanceVillagerSheetUrl(role)
   );
 }
 
@@ -429,7 +470,13 @@ export interface TerrainTileSelection {
   readonly sheetPath: string;
 }
 
-export type BuildingSpriteBand = 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL' | 'MEDIEVAL';
+export type BuildingSpriteBand =
+  | 'STONE'
+  | 'BRONZE'
+  | 'IRON'
+  | 'CLASSICAL'
+  | 'MEDIEVAL'
+  | 'RENAISSANCE';
 
 export interface LineSpriteResolution {
   readonly lineId: string;
@@ -533,6 +580,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Tithe Barn',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 31,
+      maxLevel: 39,
+      slotKey: 'line_provisions:RENAISSANCE',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Kho Cảng Phục Hưng',
+      expectedNameEn: 'Renaissance Merchant Warehouse',
+      constructionMode: 'generated',
+    },
   ],
   line_dwelling: [
     {
@@ -593,6 +652,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Trang Viên Trung Cổ',
       expectedNameEn: 'Medieval Manor House',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 31,
+      maxLevel: 39,
+      slotKey: 'line_dwelling:RENAISSANCE',
+      spriteId: 'iron_quarry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Dinh Thự Phục Hưng',
+      expectedNameEn: 'Renaissance Palazzo',
       constructionMode: 'generated',
     },
   ],
@@ -657,6 +728,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Scriptorium',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 31,
+      maxLevel: 39,
+      slotKey: 'line_wisdom:RENAISSANCE',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Thư Viện Nhân Văn Phục Hưng',
+      expectedNameEn: 'Renaissance Humanist Library',
+      constructionMode: 'generated',
+    },
   ],
   line_hearth: [
     {
@@ -716,6 +799,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Lò Bễ Trung Cổ',
       expectedNameEn: 'Medieval Forge Hearth',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 31,
+      maxLevel: 39,
+      slotKey: 'line_hearth:RENAISSANCE',
+      spriteId: 'stone_age_campfire',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Lò Nung Thủy Tinh Phục Hưng',
+      expectedNameEn: 'Renaissance Glassworks Furnace',
       constructionMode: 'generated',
     },
   ],
@@ -780,6 +875,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Belfry Pillar',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 31,
+      maxLevel: 39,
+      slotKey: 'line_monument:RENAISSANCE',
+      spriteId: 'stone_age_totem',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Tượng Đài Đồng Phục Hưng',
+      expectedNameEn: 'Renaissance Civic Sculpture',
+      constructionMode: 'generated',
+    },
   ],
   line_survey: [
     {
@@ -828,6 +935,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Phủ Địa Chính Trung Cổ',
       expectedNameEn: 'Medieval Reeve Chancery',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 26,
+      maxLevel: 34,
+      slotKey: 'line_survey:RENAISSANCE',
+      spriteId: 'bronze_scribe_hall',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Sở Trắc Địa Phục Hưng',
+      expectedNameEn: 'Renaissance Cartography Hall',
       constructionMode: 'generated',
     },
   ],
@@ -880,6 +999,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Masterwright Guild',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 26,
+      maxLevel: 34,
+      slotKey: 'line_workshop:RENAISSANCE',
+      spriteId: 'iron_foundry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Công Xưởng Sáng Chế Phục Hưng',
+      expectedNameEn: "Renaissance Inventor's Bottega",
+      constructionMode: 'generated',
+    },
   ],
   line_council: [
     {
@@ -930,6 +1061,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Royal Council',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 5,
+      maxLevel: 5,
+      slotKey: 'line_council:RENAISSANCE',
+      spriteId: 'iron_senate',
+      isPlaceholder: true,
+      footprint: { width: 4, height: 3 },
+      expectedNameVi: 'Tòa Thị Chính Phục Hưng',
+      expectedNameEn: 'Renaissance Palazzo Vecchio',
+      constructionMode: 'generated',
+    },
   ],
   line_aqueduct: [
     {
@@ -966,6 +1109,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Kênh Đào & Cổng Đá',
       expectedNameEn: 'Medieval Stone Canal',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 21,
+      maxLevel: 29,
+      slotKey: 'line_aqueduct:RENAISSANCE',
+      spriteId: 'iron_aqueduct',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Kênh Vòm Phục Hưng',
+      expectedNameEn: 'Renaissance Grand Canal',
       constructionMode: 'generated',
     },
   ],
@@ -1006,6 +1161,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Charter Guildhall',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 21,
+      maxLevel: 29,
+      slotKey: 'line_guildhouse:RENAISSANCE',
+      spriteId: 'iron_guildhouse',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Ngân Hàng & Thương Hội Phục Hưng',
+      expectedNameEn: 'Renaissance Merchant Exchange',
+      constructionMode: 'generated',
+    },
   ],
   line_amphitheater: [
     {
@@ -1030,6 +1197,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Sân Đấu Kỵ Sĩ',
       expectedNameEn: 'Medieval Tournament Yard',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 16,
+      maxLevel: 24,
+      slotKey: 'line_amphitheater:RENAISSANCE',
+      spriteId: 'bronze_scribe_hall',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Nhà Hát Opera Phục Hưng',
+      expectedNameEn: 'Renaissance Grand Theater',
       constructionMode: 'generated',
     },
   ],
@@ -1058,6 +1237,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Abbey College',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 16,
+      maxLevel: 24,
+      slotKey: 'line_academy:RENAISSANCE',
+      spriteId: 'iron_foundry',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Đại Học Phục Hưng',
+      expectedNameEn: 'Renaissance University',
+      constructionMode: 'generated',
+    },
   ],
   line_windmill: [
     {
@@ -1070,6 +1261,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Cối Xay Gió Trung Cổ',
       expectedNameEn: 'Medieval Windmill',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 9,
+      maxLevel: 17,
+      slotKey: 'line_windmill:RENAISSANCE',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Xưởng Gió Phục Hưng',
+      expectedNameEn: 'Renaissance Hydraulic Mill',
       constructionMode: 'generated',
     },
   ],
@@ -1086,12 +1289,52 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Medieval Keep',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 9,
+      maxLevel: 17,
+      slotKey: 'line_keep:RENAISSANCE',
+      spriteId: 'iron_guildhouse',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Pháo Đài Sao Phục Hưng',
+      expectedNameEn: 'Renaissance Star Bastion',
+      constructionMode: 'generated',
+    },
+  ],
+  line_printing_press: [
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 1,
+      maxLevel: 9,
+      slotKey: 'line_printing_press:RENAISSANCE',
+      spriteId: 'iron_milestone_arch',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Nhà In Phục Hưng',
+      expectedNameEn: 'Renaissance Printing Press',
+      constructionMode: 'generated',
+    },
+  ],
+  line_observatory: [
+    {
+      bandId: 'RENAISSANCE',
+      minLevel: 1,
+      maxLevel: 9,
+      slotKey: 'line_observatory:RENAISSANCE',
+      spriteId: 'iron_guildhouse',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Đài Thiên Văn Phục Hưng',
+      expectedNameEn: 'Renaissance Observatory',
+      constructionMode: 'generated',
+    },
   ],
 };
 
 /**
  * Documented manifest of the remaining placeholder skin slots awaiting dedicated pixel art
- * (Classical 12 + Medieval 14 = 26; see docs/ERA_ASSET_PLAN.md). Each fallback guarantees 1:1 footprint match.
+ * (Classical 12 + Medieval 14 + Renaissance 16 = 42; see docs/ERA_ASSET_PLAN.md). Each fallback guarantees 1:1 footprint match.
  */
 export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] = Object.freeze(
   Object.entries(UNIFIED_LINE_SPRITE_BANDS).flatMap(([lineId, bands]) =>
@@ -1326,7 +1569,7 @@ function getHandDrawnStagesById(
 }
 
 /**
- * Resolves full construction descriptor (generated vs hand-drawn vs instant) across all 49 SkinBands.
+ * Resolves full construction descriptor (generated vs hand-drawn vs instant) across all 65 SkinBands.
  */
 export function listBandConstructionDescriptors(): readonly BandConstructionDescriptor[] {
   const descriptors: BandConstructionDescriptor[] = [];

@@ -33,9 +33,9 @@ test('EraRules: ERA_LEVEL_RULES caps, provisional flags, getEraUpgradeCap & getE
   assert.strictEqual(ERA_LEVEL_RULES.IRON_AGE.provisional, false);
 
   assert.strictEqual(ERA_LEVEL_RULES.MEDIEVAL.provisional, false);
+  assert.strictEqual(ERA_LEVEL_RULES.RENAISSANCE.provisional, false);
 
   const provisionalEras: CivilizationEra[] = [
-    'RENAISSANCE',
     'INDUSTRIAL',
     'ELECTRIC',
     'MODERN',
@@ -99,7 +99,11 @@ test('EraRules: STONE_TO_BRONZE_ADVANCE_REQUIREMENTS & evaluateEraAdvance truth 
   assert.ok(classicalAdv);
   assert.strictEqual(classicalAdv.feeCoins, ERA_ADVANCE_FEE_DATA.CLASSICAL!.feeCoins);
   assert.strictEqual(classicalAdv.minTotalFocusMinutes, ERA_ADVANCE_FEE_DATA.CLASSICAL!.minTotalFocusMinutes);
-  assert.strictEqual(getEraAdvanceRequirements('MEDIEVAL'), null);
+  const medievalAdv = getEraAdvanceRequirements('MEDIEVAL');
+  assert.ok(medievalAdv);
+  assert.strictEqual(medievalAdv.feeCoins, ERA_ADVANCE_FEE_DATA.MEDIEVAL!.feeCoins);
+  assert.strictEqual(medievalAdv.minTotalFocusMinutes, ERA_ADVANCE_FEE_DATA.MEDIEVAL!.minTotalFocusMinutes);
+  assert.strictEqual(getEraAdvanceRequirements('RENAISSANCE'), null);
   assert.strictEqual(getEraAdvanceRequirements('BAD'), null);
 
   assert.strictEqual(req.minPlayerLevel, 1);

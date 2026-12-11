@@ -60,11 +60,13 @@ test('PACE-2b: all 10 Era advance gates match approved values and PROPOSED_GATES
   }
   assert.equal(ERA_ADVANCE_FEE_DATA.INTERPLANETARY, undefined);
 
-  // Eras 6-11 stay unimplemented (no active advancement beyond MEDIEVAL)
-  for (const era of ['RENAISSANCE', 'INDUSTRIAL', 'ELECTRIC', 'MODERN', 'FUTURISTIC', 'INTERPLANETARY'] as const) {
+  // Eras 7-11 stay unimplemented (no active advancement beyond RENAISSANCE)
+  assert.equal(isEraImplemented('RENAISSANCE'), true);
+  for (const era of ['INDUSTRIAL', 'ELECTRIC', 'MODERN', 'FUTURISTIC', 'INTERPLANETARY'] as const) {
     assert.equal(isEraImplemented(era), false);
   }
-  assert.equal(getEraAdvanceRequirements('MEDIEVAL'), null);
+  assert.equal(getEraAdvanceRequirements('MEDIEVAL')?.nextEra, 'RENAISSANCE');
+  assert.equal(getEraAdvanceRequirements('RENAISSANCE'), null);
   assert.equal(getEraAdvanceRequirements('INDUSTRIAL'), null);
   assert.equal(getEraAdvanceRequirements('ELECTRIC'), null);
 });

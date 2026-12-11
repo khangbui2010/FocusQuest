@@ -294,7 +294,7 @@ test('Milestone 5G-2 UI & Preview: #sprites, MapGridView, FocusSceneArea, and Ir
       })
     )
   );
-  assert.equal(UNIFIED_BUILDING_LINES.length, 14);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 16);
   assert.ok(mapHtml.includes('data-sprite-id="bronze_line_provisions_l6_10"'));
   assert.ok(mapHtml.includes('data-sprite-id="bronze_line_dwelling_l6_10"'));
   assert.ok(mapHtml.includes('data-sprite-id="bronze_line_wisdom_l6_10"'));

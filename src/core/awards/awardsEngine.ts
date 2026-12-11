@@ -24,6 +24,7 @@ import {
   getVillagerRoleCounts,
   hasIronGuildSynergy,
   hasMedievalGuildSynergy,
+  hasRenaissanceGuildSynergy,
 } from '../civilization/villagerBuffs.ts';
 import { calculatePlayerLevel } from '../economy/levelSystem.ts';
 import { getActiveQuestDefinitions } from '../quests/questEngine.ts';
@@ -212,6 +213,12 @@ export function computeAwardMetrics(
   const hasCompletedMedievalKeep = completedIronBuildings.some(
     (b) => b.definitionId === 'line_keep'
   );
+  const hasCompletedPrintingPress = completedIronBuildings.some(
+    (b) => b.definitionId === 'line_printing_press'
+  );
+  const hasCompletedObservatory = completedIronBuildings.some(
+    (b) => b.definitionId === 'line_observatory'
+  );
   const totalUnlockedChunks = context.civilization.grid?.chunks?.length ?? INITIAL_CHUNK_COUNT;
 
   const metrics: Record<string, number> = {
@@ -238,6 +245,13 @@ export function computeAwardMetrics(
     classical_scribe_master: totalCompletedBuildingLevels,
     medieval_guild_lord: hasMedievalGuildSynergy(context.civilization.villagers) ? 1 : 0,
     medieval_citadel: hasCompletedMedievalKeep && totalUnlockedChunks >= 10 ? 1 : 0,
+    renaissance_polymath:
+      hasRenaissanceGuildSynergy(context.civilization.villagers) &&
+      hasCompletedPrintingPress &&
+      hasCompletedObservatory
+        ? 1
+        : 0,
+    renaissance_enlightenment: lifetimeMinutes,
   };
 
   if (metricOverrides) {

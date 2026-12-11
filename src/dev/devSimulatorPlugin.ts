@@ -386,7 +386,9 @@ export function handleSimDevMessage(message: {
       case 'DEV_MEET_ERA_REQUIREMENTS': {
         const rawTarget = (payload as { targetEra?: unknown } | undefined)?.targetEra;
         const targetEra =
-          rawTarget === 'MEDIEVAL'
+          rawTarget === 'RENAISSANCE'
+            ? 'RENAISSANCE'
+            : rawTarget === 'MEDIEVAL'
             ? 'MEDIEVAL'
             : rawTarget === 'CLASSICAL'
             ? 'CLASSICAL'

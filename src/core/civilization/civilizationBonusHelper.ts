@@ -47,6 +47,7 @@ import {
   extractVillagerCoinBonuses,
   getClassicalVillagerBuffSummary,
   getMedievalVillagerBuffSummary,
+  getRenaissanceVillagerBuffSummary,
   getVillagerBuffSummary,
 } from './villagerBuffs.ts';
 import {
@@ -280,15 +281,24 @@ export function getCivilizationEffectSummary(state: {
   );
   const cVSummary = getClassicalVillagerBuffSummary(state.villagers);
   const mVSummary = getMedievalVillagerBuffSummary(state.villagers);
+  const rVSummary = getRenaissanceVillagerBuffSummary(state.villagers);
   const vCoinTotal = roundRate(
-    vSummary.totalCoinBonus + cVSummary.totalCoinBonus + mVSummary.totalCoinBonus
+    vSummary.totalCoinBonus +
+      cVSummary.totalCoinBonus +
+      mVSummary.totalCoinBonus +
+      rVSummary.totalCoinBonus
   );
   const vUpgradeTotal = roundRate(vSummary.upgradeDiscountRate + cVSummary.oratorUpgradeDiscountRate);
   const vBuildCostTotal = roundRate(vSummary.placeDiscountRate + mVSummary.scribeBuildDiscountRate);
+  const vRecruitTotal = roundRate(
+    vSummary.recruitDiscountRate + rVSummary.humanistRecruitDiscountRate
+  );
   const vUpgradeTimeTotal = roundRate(
     vSummary.constructionTimeDiscountRate + mVSummary.masterCarpenterUpgradeTimeDiscountRate
   );
-  const vAllJobTimeTotal = cVSummary.legionAllJobTimeDiscountRate;
+  const vAllJobTimeTotal = roundRate(
+    cVSummary.legionAllJobTimeDiscountRate + rVSummary.inventorAllJobTimeDiscountRate
+  );
 
   const o4Caps = ERA_O4_LANE_CAPS[era];
 
@@ -330,7 +340,7 @@ export function getCivilizationEffectSummary(state: {
   const recruitCostBuildingCap = o4Caps?.recruitCostBuildingCap ?? BUILDING_RECRUIT_COST_DISCOUNT_CAP;
   const recruitCostCombinedCap = o4Caps?.recruitCostCombinedCap ?? COMBINED_RECRUIT_COST_DISCOUNT_CAP;
   const recruitCostBuildingEff = Math.min(recruitCostBuildingCap, rawByLane.RECRUIT_COST_DISCOUNT);
-  const recruitCostCombined = roundRate(recruitCostBuildingEff + vSummary.recruitDiscountRate);
+  const recruitCostCombined = roundRate(recruitCostBuildingEff + vRecruitTotal);
   const recruitCostEffective = Math.min(recruitCostCombinedCap, recruitCostCombined);
 
   // 6. Time reduction lanes + ALL_JOB_TIME_REDUCTION (Aqueduct / Council Lv.3 / Legion Engineer)
@@ -477,7 +487,7 @@ export function getCivilizationEffectSummary(state: {
       buildingRaw: rawByLane.RECRUIT_COST_DISCOUNT,
       buildingCap: recruitCostBuildingCap,
       buildingEffective: recruitCostBuildingEff,
-      villagerRaw: vSummary.recruitDiscountRate,
+      villagerRaw: vRecruitTotal,
       combinedCap: recruitCostCombinedCap,
       effectiveRate: recruitCostEffective,
     }),

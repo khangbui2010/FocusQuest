@@ -276,6 +276,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                   ? t('civ.era.successClassical')
                   : successEra === 'MEDIEVAL'
                   ? t('civ.era.successMedieval')
+                  : successEra === 'RENAISSANCE'
+                  ? t('civ.era.successRenaissance')
                   : t('civ.era.successGeneric', {
                       era: getLocalizedEraName(locale, successEra),
                     })}
@@ -306,7 +308,9 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                 ? t('civ.era.classicalNowAvailable')
                 : successEra === 'CLASSICAL'
                 ? t('civ.era.medievalNowAvailable')
-                : t('civ.era.renaissanceComingLater')}
+                : successEra === 'MEDIEVAL'
+                ? t('civ.era.renaissanceNowAvailable')
+                : t('civ.era.industrialComingLater')}
             </div>
 
             <button
@@ -340,7 +344,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
               className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200"
             >
               <Clock className="w-4 h-4 text-slate-500 shrink-0" />
-              <span>{t('civ.era.renaissanceComingLater')}</span>
+              <span>{t('civ.era.industrialComingLater')}</span>
             </div>
           </div>
         ) : (

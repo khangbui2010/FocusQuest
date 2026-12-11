@@ -30,6 +30,7 @@ import {
   Minus,
   Plus,
   ShoppingBag,
+  Printer,
 } from 'lucide-react';
 import {
   BuildingCategory,
@@ -117,7 +118,13 @@ export interface BuildingCatalogPanelProps {
 }
 
 type CategoryFilter = 'ALL' | BuildingCategory;
-export type CatalogEraTab = 'STONE_AGE' | 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL' | 'MEDIEVAL';
+export type CatalogEraTab =
+  | 'STONE_AGE'
+  | 'BRONZE_AGE'
+  | 'IRON_AGE'
+  | 'CLASSICAL'
+  | 'MEDIEVAL'
+  | 'RENAISSANCE';
 
 const FILTER_TABS: readonly { id: CategoryFilter; labelKey: TranslationKey }[] = [
   { id: 'ALL', labelKey: 'civ.catalog.filter.all' },
@@ -176,6 +183,8 @@ export function renderBuildingIcon(iconIdentifier: string, className = 'w-4 h-4'
       return <Wind className={className} />;
     case 'castle':
       return <Castle className={className} />;
+    case 'printer':
+      return <Printer className={className} />;
     case 'hammer':
     default:
       return <Hammer className={className} />;
@@ -282,6 +291,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const isIronUnlocked = isEraUnlocked(currentEra, 'IRON_AGE');
   const isClassicalUnlocked = isEraUnlocked(currentEra, 'CLASSICAL');
   const isMedievalUnlocked = isEraUnlocked(currentEra, 'MEDIEVAL');
+  const isRenaissanceUnlocked = isEraUnlocked(currentEra, 'RENAISSANCE');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
   const [quantitiesByDef, setQuantitiesByDef] = useState<Record<string, number>>({});
   const [purchaseBanner, setPurchaseBanner] = useState<
@@ -291,7 +301,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   >(null);
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
     initialEraTab ??
-    (isMedievalUnlocked
+    (isRenaissanceUnlocked
+      ? 'RENAISSANCE'
+      : isMedievalUnlocked
       ? 'MEDIEVAL'
       : isClassicalUnlocked
       ? 'CLASSICAL'
@@ -305,6 +317,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const prevIronUnlockedRef = useRef<boolean>(isIronUnlocked);
   const prevClassicalUnlockedRef = useRef<boolean>(isClassicalUnlocked);
   const prevMedievalUnlockedRef = useRef<boolean>(isMedievalUnlocked);
+  const prevRenaissanceUnlockedRef = useRef<boolean>(isRenaissanceUnlocked);
 
   useEffect(() => {
     if (!isOpen) {
@@ -316,6 +329,18 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   useEffect(() => {
     if (!isBronzeUnlocked) {
       setSelectedEra('STONE_AGE');
+    } else if (!prevRenaissanceUnlockedRef.current && isRenaissanceUnlocked) {
+      setSelectedEra('RENAISSANCE');
+    } else if (!isRenaissanceUnlocked && selectedEra === 'RENAISSANCE') {
+      setSelectedEra(
+        isMedievalUnlocked
+          ? 'MEDIEVAL'
+          : isClassicalUnlocked
+          ? 'CLASSICAL'
+          : isIronUnlocked
+          ? 'IRON_AGE'
+          : 'BRONZE_AGE'
+      );
     } else if (!prevMedievalUnlockedRef.current && isMedievalUnlocked) {
       setSelectedEra('MEDIEVAL');
     } else if (!isMedievalUnlocked && selectedEra === 'MEDIEVAL') {
@@ -337,7 +362,15 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
     prevIronUnlockedRef.current = isIronUnlocked;
     prevClassicalUnlockedRef.current = isClassicalUnlocked;
     prevMedievalUnlockedRef.current = isMedievalUnlocked;
-  }, [isBronzeUnlocked, isIronUnlocked, isClassicalUnlocked, isMedievalUnlocked, selectedEra]);
+    prevRenaissanceUnlockedRef.current = isRenaissanceUnlocked;
+  }, [
+    isBronzeUnlocked,
+    isIronUnlocked,
+    isClassicalUnlocked,
+    isMedievalUnlocked,
+    isRenaissanceUnlocked,
+    selectedEra,
+  ]);
 
   if (!isOpen) return null;
 
@@ -352,14 +385,24 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const effectiveEraTab: CatalogEraTab = !isBronzeUnlocked
     ? 'STONE_AGE'
     : !isIronUnlocked &&
-      (selectedEra === 'IRON_AGE' || selectedEra === 'CLASSICAL' || selectedEra === 'MEDIEVAL')
+      (selectedEra === 'IRON_AGE' ||
+        selectedEra === 'CLASSICAL' ||
+        selectedEra === 'MEDIEVAL' ||
+        selectedEra === 'RENAISSANCE')
     ? 'BRONZE_AGE'
-    : !isClassicalUnlocked && (selectedEra === 'CLASSICAL' || selectedEra === 'MEDIEVAL')
+    : !isClassicalUnlocked &&
+      (selectedEra === 'CLASSICAL' ||
+        selectedEra === 'MEDIEVAL' ||
+        selectedEra === 'RENAISSANCE')
     ? 'IRON_AGE'
-    : !isMedievalUnlocked && selectedEra === 'MEDIEVAL'
+    : !isMedievalUnlocked && (selectedEra === 'MEDIEVAL' || selectedEra === 'RENAISSANCE')
     ? 'CLASSICAL'
+    : !isRenaissanceUnlocked && selectedEra === 'RENAISSANCE'
+    ? 'MEDIEVAL'
     : selectedEra;
-  const visibleEraTabs: readonly CatalogEraTab[] = isMedievalUnlocked
+  const visibleEraTabs: readonly CatalogEraTab[] = isRenaissanceUnlocked
+    ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL', 'MEDIEVAL', 'RENAISSANCE'] as const)
+    : isMedievalUnlocked
     ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL', 'MEDIEVAL'] as const)
     : isClassicalUnlocked
     ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL'] as const)
@@ -438,7 +481,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             <div
               data-testid="catalog-era-tabs"
               className={`grid ${
-                isMedievalUnlocked
+                isRenaissanceUnlocked
+                  ? 'grid-cols-6'
+                  : isMedievalUnlocked
                   ? 'grid-cols-5'
                   : isClassicalUnlocked
                   ? 'grid-cols-4'
@@ -467,7 +512,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                     ? t('civ.catalog.era.IRON_AGE')
                     : eraTab === 'CLASSICAL'
                     ? t('civ.catalog.era.CLASSICAL')
-                    : t('civ.catalog.era.MEDIEVAL')}
+                    : eraTab === 'MEDIEVAL'
+                    ? t('civ.catalog.era.MEDIEVAL')
+                    : t('civ.catalog.era.RENAISSANCE')}
                 </button>
               ))}
             </div>

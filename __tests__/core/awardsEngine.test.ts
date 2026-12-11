@@ -72,7 +72,7 @@ test('Awards Catalog: defines all 13 Stone Age awards with strict ordering, vali
 
   assert.deepStrictEqual(
     getAwardDefinition('focus_hours')?.tiers.map((t) => t.threshold),
-    [60, 600, 3000, 6000, 30000, 60000]
+    [60, 600, 3000, 6000, 30000, 60000, 120000]
   );
   assert.deepStrictEqual(
     getAwardDefinition('focus_sessions')?.tiers.map((t) => t.threshold),

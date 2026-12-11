@@ -79,6 +79,8 @@ export const CONSTRUCTION_PLACE_SPEC: Readonly<Record<string, JobSpec>> = Object
   line_academy: Object.freeze({ crew: 2, durationSeconds: 10800 }),
   line_windmill: Object.freeze({ crew: 2, durationSeconds: 14400 }),
   line_keep: Object.freeze({ crew: 3, durationSeconds: 14400 }),
+  line_printing_press: Object.freeze({ crew: 2, durationSeconds: 16800 }),
+  line_observatory: Object.freeze({ crew: 3, durationSeconds: 18000 }),
 });
 
 /**

@@ -11,6 +11,7 @@ import {
   isClassicalVillagerRole,
   isIronVillagerRole,
   isMedievalVillagerRole,
+  isRenaissanceVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import {
@@ -43,6 +44,13 @@ import {
   MEDIEVAL_VILLAGER_MASTER_CARPENTER_UPGRADE_TIME_DISCOUNT_RATE,
   MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
   MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
+  RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP,
+  RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_RATE,
+  RENAISSANCE_VILLAGER_GUILD_COIN_BONUS,
+  RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_CAP,
+  RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_RATE,
+  RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP,
+  RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_RATE,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -112,6 +120,26 @@ export interface MedievalVillagerBuffSummary {
   readonly scribeAtCap: boolean;
   readonly masterCarpenterUpgradeTimeDiscountRate: number;
   readonly masterCarpenterAtCap: boolean;
+}
+
+export interface RenaissanceVillagerRoleCounts {
+  readonly banker: number;
+  readonly humanist: number;
+  readonly inventor: number;
+  readonly total: number;
+}
+
+export interface RenaissanceVillagerBuffSummary {
+  readonly renaissanceCounts: RenaissanceVillagerRoleCounts;
+  readonly bankerCoinBonus: number;
+  readonly bankerAtCap: boolean;
+  readonly hasRenaissanceGuild: boolean;
+  readonly renaissanceGuildCoinBonus: number;
+  readonly totalCoinBonus: number;
+  readonly humanistRecruitDiscountRate: number;
+  readonly humanistAtCap: boolean;
+  readonly inventorAllJobTimeDiscountRate: number;
+  readonly inventorAtCap: boolean;
 }
 
 export interface VillagerBuffSummary {
@@ -324,6 +352,38 @@ export function getMedievalVillagerRoleCounts(
 }
 
 /**
+ * Counts valid Renaissance Era villagers by role from unified `villagers[]`.
+ */
+export function getRenaissanceVillagerRoleCounts(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): RenaissanceVillagerRoleCounts {
+  let banker = 0;
+  let humanist = 0;
+  let inventor = 0;
+
+  if (Array.isArray(villagers)) {
+    for (const v of villagers) {
+      if (!v || typeof v !== 'object') continue;
+      if (resolveVillagerEra(v) !== 'RENAISSANCE' || !isRenaissanceVillagerRole(v.role)) continue;
+      if (v.role === 'banker') {
+        banker += 1;
+      } else if (v.role === 'humanist') {
+        humanist += 1;
+      } else if (v.role === 'inventor') {
+        inventor += 1;
+      }
+    }
+  }
+
+  return {
+    banker,
+    humanist,
+    inventor,
+    total: banker + humanist + inventor,
+  };
+}
+
+/**
  * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker.
  */
 export function hasCompleteTribeSynergy(
@@ -380,6 +440,20 @@ export function hasMedievalGuildSynergy(
     medievalCounts.knight >= 1 &&
     medievalCounts.scribe >= 1 &&
     medievalCounts.master_carpenter >= 1
+  );
+}
+
+/**
+ * Checks whether the settlement has at least 1 banker, 1 humanist, and 1 inventor.
+ */
+export function hasRenaissanceGuildSynergy(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): boolean {
+  const renaissanceCounts = getRenaissanceVillagerRoleCounts(villagers);
+  return (
+    renaissanceCounts.banker >= 1 &&
+    renaissanceCounts.humanist >= 1 &&
+    renaissanceCounts.inventor >= 1
   );
 }
 
@@ -572,6 +646,49 @@ export function getMedievalVillagerBuffSummary(
 }
 
 /**
+ * Computes Renaissance Era villager buffs & Guild (+20%) cleanly without altering VillagerBuffSummary keys.
+ * NOTE: inventor reduces all job durations (ALL_JOB_TIME_REDUCTION).
+ */
+export function getRenaissanceVillagerBuffSummary(
+  villagers: readonly VillagerCountInput[] | null | undefined
+): RenaissanceVillagerBuffSummary {
+  const renaissanceCounts = getRenaissanceVillagerRoleCounts(villagers);
+  const bankerCoinBonus = Math.min(
+    RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP,
+    roundRate(renaissanceCounts.banker * RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_RATE)
+  );
+  const hasRenaissanceGuild =
+    renaissanceCounts.banker >= 1 &&
+    renaissanceCounts.humanist >= 1 &&
+    renaissanceCounts.inventor >= 1;
+  const renaissanceGuildCoinBonus = hasRenaissanceGuild
+    ? RENAISSANCE_VILLAGER_GUILD_COIN_BONUS
+    : 0;
+  const humanistRecruitDiscountRate = Math.min(
+    RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_CAP,
+    roundRate(renaissanceCounts.humanist * RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_RATE)
+  );
+  const inventorAllJobTimeDiscountRate = Math.min(
+    RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP,
+    roundRate(renaissanceCounts.inventor * RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_RATE)
+  );
+
+  return {
+    renaissanceCounts,
+    bankerCoinBonus,
+    bankerAtCap: bankerCoinBonus >= RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP,
+    hasRenaissanceGuild,
+    renaissanceGuildCoinBonus,
+    totalCoinBonus: roundRate(bankerCoinBonus + renaissanceGuildCoinBonus),
+    humanistRecruitDiscountRate,
+    humanistAtCap: humanistRecruitDiscountRate >= RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_CAP,
+    inventorAllJobTimeDiscountRate,
+    inventorAtCap:
+      inventorAllJobTimeDiscountRate >= RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP,
+  };
+}
+
+/**
  * Extracts additive CoinBonus descriptors from unified `villagers[]` (+ optional Founder).
  */
 export function extractVillagerCoinBonuses(
@@ -582,6 +699,7 @@ export function extractVillagerCoinBonuses(
   const summary = getVillagerBuffSummary(villagers, founderRole, founderRetired);
   const classicalSummary = getClassicalVillagerBuffSummary(villagers);
   const medievalSummary = getMedievalVillagerBuffSummary(villagers);
+  const renaissanceSummary = getRenaissanceVillagerBuffSummary(villagers);
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {
@@ -661,6 +779,22 @@ export function extractVillagerCoinBonuses(
       id: 'villager:medievalGuild',
       source: 'OTHER',
       rate: medievalSummary.medievalGuildCoinBonus,
+    });
+  }
+
+  if (renaissanceSummary.bankerCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:banker',
+      source: 'OTHER',
+      rate: renaissanceSummary.bankerCoinBonus,
+    });
+  }
+
+  if (renaissanceSummary.renaissanceGuildCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:renaissanceGuild',
+      source: 'OTHER',
+      rate: renaissanceSummary.renaissanceGuildCoinBonus,
     });
   }
 

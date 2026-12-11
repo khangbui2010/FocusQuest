@@ -142,8 +142,8 @@ test('ART-3 Registry Integration: all 12 Batch 1 slots (including Bronze/Iron li
     });
   }
 
-  // Every placeholder (26 across Classical & Medieval) now gets 4 stages derived from its fallback sprite
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 26);
+  // Every placeholder (42 across Classical, Medieval & Renaissance) now gets 4 stages derived from its fallback sprite
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 42);
   for (const ph of PLACEHOLDER_BUILDING_SKINS) {
     const line = UNIFIED_BUILDING_LINES.find((l) => l.id === ph.lineId);
     assert.ok(line);
@@ -181,7 +181,7 @@ test('ART-3 Registry Integration: all 12 Batch 1 slots (including Bronze/Iron li
   assert.ok(BRONZE_AGE_SPRITE_DATA.bronze_scribe_hall);
 });
 
-test('ART-3 Band Coverage & UI Callers: 49 SkinBands audit (41 generated / 7 hand_drawn / 1 instant) and MapGridView + Day/Night + Modal + FocusScene + Gallery SSR', async () => {
+test('ART-3 Band Coverage & UI Callers: 65 SkinBands audit (57 generated / 7 hand_drawn / 1 instant) and MapGridView + Day/Night + Modal + FocusScene + Gallery SSR', async () => {
   const React = await import('react');
   const { renderToString } = await import('react-dom/server');
   const { I18nProvider } = await import('../../src/i18n/I18nContext.tsx');
@@ -203,8 +203,8 @@ test('ART-3 Band Coverage & UI Callers: 49 SkinBands audit (41 generated / 7 han
   const { SpriteGallery } = await import('../../src/ui/components/civilization/SpriteGallery.tsx');
 
   const descriptors = listBandConstructionDescriptors();
-  assert.equal(descriptors.length, 49);
-  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 41);
+  assert.equal(descriptors.length, 65);
+  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 57);
   assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 7);
   assert.equal(descriptors.filter((d) => d.mode === 'instant').length, 1);
   for (const d of descriptors) {

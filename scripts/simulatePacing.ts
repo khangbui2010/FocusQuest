@@ -322,7 +322,7 @@ export function buildAll26Lines(): readonly SimLineSpec[] {
     return m;
   };
 
-  // Deduplicated 14 implemented lines directly from src/core/
+  // Deduplicated 16 implemented lines directly from src/core/
   const existing: SimLineSpec[] = UNIFIED_BUILDING_LINES.map((def) => {
     const unlockEra = (def.unlockEra ?? def.era) as PaceEra;
     const isCouncil = def.id === 'line_council';
@@ -343,7 +343,11 @@ export function buildAll26Lines(): readonly SimLineSpec[] {
         })),
       }
     );
-    const limTop = getBuildingPlacementLimit(def, 'MEDIEVAL') ?? getBuildingPlacementLimit(def, 'IRON_AGE') ?? 1;
+    const limTop =
+      getBuildingPlacementLimit(def, 'RENAISSANCE') ??
+      getBuildingPlacementLimit(def, 'MEDIEVAL') ??
+      getBuildingPlacementLimit(def, 'IRON_AGE') ??
+      1;
 
     return {
       lineId: def.id,
@@ -352,7 +356,14 @@ export function buildAll26Lines(): readonly SimLineSpec[] {
       baseCost: def.baseCost,
       bands,
       buildLimitByEra: makeLimitMap(unlockEra, (e) => {
-        if (e === 'STONE_AGE' || e === 'BRONZE_AGE' || e === 'IRON_AGE' || e === 'CLASSICAL' || e === 'MEDIEVAL') {
+        if (
+          e === 'STONE_AGE' ||
+          e === 'BRONZE_AGE' ||
+          e === 'IRON_AGE' ||
+          e === 'CLASSICAL' ||
+          e === 'MEDIEVAL' ||
+          e === 'RENAISSANCE'
+        ) {
           return getBuildingPlacementLimit(def, e) ?? 0;
         }
         return limTop;
@@ -433,10 +444,8 @@ export function buildAll26Lines(): readonly SimLineSpec[] {
     };
   };
 
-  // 2 Renaissance lines (design_era_4_6.md) + 10 extrapolated Era 7-11 lines
+  // 10 extrapolated Era 7-11 lines (Era 1-6 16 lines come directly from src/core/)
   const extra: SimLineSpec[] = [
-    makeExtraLine({ lineId: 'line_printing_press', unlockEra: 'RENAISSANCE', w: 2, h: 2, lim: 2, baseCost: 280, placeMin: 280, crew: 2, mults: { RENAISSANCE: 1.05, INDUSTRIAL: 1.04, ELECTRIC: 1.03, MODERN: 1.025, FUTURISTIC: 1.02, INTERPLANETARY: 1.015 }, coinRateBase: 0.10, secLane: { lane: 'RECRUIT_COST_DISCOUNT', rate: 0.01 } }),
-    makeExtraLine({ lineId: 'line_observatory', unlockEra: 'RENAISSANCE', w: 3, h: 3, lim: 1, baseCost: 340, placeMin: 300, crew: 3, mults: { RENAISSANCE: 1.05, INDUSTRIAL: 1.04, ELECTRIC: 1.03, MODERN: 1.025, FUTURISTIC: 1.02, INTERPLANETARY: 1.015 }, coinRateBase: 0.105, secLane: { lane: 'UPGRADE_COST_DISCOUNT', rate: 0.01 } }),
     makeExtraLine({ lineId: 'line_steam_foundry', unlockEra: 'INDUSTRIAL', w: 2, h: 2, lim: 2, baseCost: 420, placeMin: 320, crew: 2, mults: { INDUSTRIAL: 1.04, ELECTRIC: 1.03, MODERN: 1.025, FUTURISTIC: 1.02, INTERPLANETARY: 1.015 }, coinRateBase: 0.12 }),
     makeExtraLine({ lineId: 'line_rail_depot', unlockEra: 'INDUSTRIAL', w: 3, h: 2, lim: 1, baseCost: 520, placeMin: 340, crew: 3, mults: { INDUSTRIAL: 1.04, ELECTRIC: 1.03, MODERN: 1.025, FUTURISTIC: 1.02, INTERPLANETARY: 1.015 }, coinRateBase: 0.13 }),
     makeExtraLine({ lineId: 'line_power_plant', unlockEra: 'ELECTRIC', w: 2, h: 2, lim: 2, baseCost: 640, placeMin: 340, crew: 2, mults: { ELECTRIC: 1.03, MODERN: 1.025, FUTURISTIC: 1.02, INTERPLANETARY: 1.015 }, coinRateBase: 0.145 }),
@@ -1055,7 +1064,7 @@ function runAllChecks() {
     if (cumCost > maxCumCost) maxCumCost = cumCost;
   }
   const stoneMaxLv = lines.find((l) => l.lineId === 'line_provisions')!.maxLevelByEra.INTERPLANETARY;
-  console.log(`  Total lines modeled: ${lines.length} (14 real src/core + 2 Renaissance + 10 Era 7-11 extrapolated)`);
+  console.log(`  Total lines modeled: ${lines.length} (16 real src/core + 10 Era 7-11 extrapolated)`);
   console.log(`  Stone-origin maxLv at Era 11: ${stoneMaxLv} (> 100: ${stoneMaxLv > 100 ? 'YES' : 'NO'})`);
   console.log(`  Max single upgrade cost at Lv.109->110: ${maxSingleLv110Cost.toLocaleString()}C (${maxLineName}, margin ${(Number.MAX_SAFE_INTEGER / maxSingleLv110Cost).toExponential(2)}x)`);
   console.log(`  Max cumulative line cost (Lv.1..maxLv): ${maxCumCost.toLocaleString()}C (All Monotonic: ${allMonotonic ? 'YES' : 'NO'})`);

@@ -5,7 +5,7 @@
     "eraAdvanceEnabled": false
   },
   "unifiedModel": {
-    "buildingLinesCount": 14,
+    "buildingLinesCount": 16,
     "totalMaxBuildings": 21,
     "totalMaxBuildingCells": 96,
     "placeGrossCoins": 926,
@@ -218,6 +218,38 @@
       "medievalGuildCoinBonus": 0.15
     }
   },
+  "renaissance": {
+    "buildingTypesCount": 2,
+    "maxCumulativeBuildings": 30,
+    "maxCumulativeBuildingCells": 148,
+    "coinBonusCapRate": 8.0,
+    "entryFloor": 1,
+    "upgradeCap": 39,
+    "dwellingSlotsRange": "31..39",
+    "dwellingRenaissanceSlotsSchedule": [2, 1, 1, 1, 1, 1, 1, 1, 1],
+    "dwellingRenaissanceMaxSlots": 10,
+    "advanceRequirementsFromMedieval": {
+      "feeCoins": 30500,
+      "minTotalFocusMinutes": 6780
+    },
+    "villagerRecruitment": {
+      "baseCost": 230,
+      "costRatio": 1.1,
+      "maxPaidVillagers": 10,
+      "maxPerRole": 4,
+      "costs_n0to9": [230, 253, 278, 306, 337, 370, 407, 448, 493, 542],
+      "total_n0to9": 3664
+    },
+    "villagerBuffs": {
+      "bankerCoinBonusRate": 0.05,
+      "bankerCoinBonusCap": 0.2,
+      "humanistRecruitDiscountRate": 0.05,
+      "humanistRecruitDiscountCap": 0.2,
+      "inventorAllJobTimeDiscountRate": 0.05,
+      "inventorAllJobTimeDiscountCap": 0.2,
+      "renaissanceGuildCoinBonus": 0.2
+    }
+  },
   "era4aProposed": {
     "status": "IMPLEMENTED_IN_ERA4B",
     "gracePolicy": {
@@ -268,7 +300,7 @@
     }
   },
   "era5aProposed": {
-    "status": "MEDIEVAL_IMPLEMENTED_IN_ERA5C2",
+    "status": "RENAISSANCE_IMPLEMENTED_IN_ERA5C3",
     "canonical11ErasOrder": [
       "STONE_AGE",
       "BRONZE_AGE",

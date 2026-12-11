@@ -20,6 +20,7 @@ export const STONE_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freez
       { tier: 4, threshold: 6000, availableFrom: 'STONE_AGE' },
       { tier: 5, threshold: 30000, availableFrom: 'STONE_AGE' },
       { tier: 6, threshold: 60000, availableFrom: 'CLASSICAL' },
+      { tier: 7, threshold: 120000, availableFrom: 'RENAISSANCE' },
     ],
   },
   {
@@ -335,11 +336,41 @@ export const MEDIEVAL_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.fr
   },
 ]);
 
+export const RENAISSANCE_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
+  {
+    id: 'renaissance_polymath',
+    category: 'civilization',
+    order: 23,
+    titleKey: 'awards.items.renaissance_polymath.title',
+    descriptionKey: 'awards.items.renaissance_polymath.desc',
+    icon: { kind: 'tile', pack: 'tiny-dungeon', tileIndex: 98 },
+    unit: 'boolean',
+    availableFrom: 'RENAISSANCE',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'RENAISSANCE' }],
+  },
+  {
+    id: 'renaissance_enlightenment',
+    category: 'focus',
+    order: 24,
+    titleKey: 'awards.items.renaissance_enlightenment.title',
+    descriptionKey: 'awards.items.renaissance_enlightenment.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 119 },
+    unit: 'minutes',
+    availableFrom: 'RENAISSANCE',
+    tiers: [
+      { tier: 1, threshold: 15000, availableFrom: 'RENAISSANCE' },
+      { tier: 2, threshold: 20000, availableFrom: 'RENAISSANCE' },
+      { tier: 3, threshold: 30000, availableFrom: 'RENAISSANCE' },
+    ],
+  },
+]);
+
 export const ALL_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
   ...STONE_AGE_AWARDS_CATALOG,
   ...IRON_AGE_AWARDS_CATALOG,
   ...CLASSICAL_AGE_AWARDS_CATALOG,
   ...MEDIEVAL_AGE_AWARDS_CATALOG,
+  ...RENAISSANCE_AGE_AWARDS_CATALOG,
 ]);
 
 export function getAwardDefinition(

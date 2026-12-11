@@ -92,8 +92,9 @@ test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplem
   assert.equal(isEraImplemented('IRON_AGE'), true);
   assert.equal(isEraImplemented('CLASSICAL'), true);
   assert.equal(isEraImplemented('MEDIEVAL'), true);
+  assert.equal(isEraImplemented('RENAISSANCE'), true);
 
-  for (const futureEra of CIVILIZATION_ERAS.slice(5)) {
+  for (const futureEra of CIVILIZATION_ERAS.slice(6)) {
     assert.equal(isEraImplemented(futureEra), false, `${futureEra} must stay unimplemented`);
   }
 
@@ -108,7 +109,8 @@ test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplem
   assert.equal(ironReq.minTotalFocusMinutes, 2340);
 
   assert.equal(getEraAdvanceRequirements('CLASSICAL')?.nextEra, 'MEDIEVAL');
-  assert.equal(getEraAdvanceRequirements('MEDIEVAL'), null);
+  assert.equal(getEraAdvanceRequirements('MEDIEVAL')?.nextEra, 'RENAISSANCE');
+  assert.equal(getEraAdvanceRequirements('RENAISSANCE'), null);
 
   const base = createInitialCivilizationState();
   const ironCiv = {
@@ -163,14 +165,14 @@ test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplem
   assert.ok(classicalCiv.founderLifecycle!.retiresAtFocusMinutes! >= iv2.retiresAtFocusMinutes!);
 
   assert.throws(
-    () => applyEraAdvance({ ...classicalCiv, era: 'MEDIEVAL' }, 'MEDIEVAL', 'RENAISSANCE', 9000),
+    () => applyEraAdvance({ ...classicalCiv, era: 'RENAISSANCE' }, 'RENAISSANCE', 'INDUSTRIAL', 12000),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 });
 
 test('ERA-5c-1 Chặng 1: Classical 12 unlocked lines, 24 max buildings / 114 cells in Classical, tapered curves & zero dead levels', () => {
-  assert.equal(UNIFIED_BUILDING_LINES.length, 14);
-  assert.equal(ALL_BUILDING_DEFINITIONS.length, 14);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 16);
+  assert.equal(ALL_BUILDING_DEFINITIONS.length, 16);
   assert.deepStrictEqual(
     CLASSICAL_AGE_BUILDING_DEFINITIONS.map((d) => d.id),
     ['line_amphitheater', 'line_academy']
@@ -189,7 +191,7 @@ test('ERA-5c-1 Chặng 1: Classical 12 unlocked lines, 24 max buildings / 114 ce
 
     const maxLv = getEffectiveMaxLevel(def, 'CLASSICAL');
     if (lim > 0) {
-      assert.equal(getEffectiveMaxLevel(def, 'MEDIEVAL'), def.maxLevel, `${def.id} Medieval effective max should equal def.maxLevel`);
+      assert.equal(getEffectiveMaxLevel(def, 'RENAISSANCE'), def.maxLevel, `${def.id} Renaissance effective max should equal def.maxLevel`);
     }
 
     // Verify zero dead levels and strictly monotonic effects & step costs
@@ -229,7 +231,7 @@ test('ERA-5c-1 Chặng 1: Classical 12 unlocked lines, 24 max buildings / 114 ce
 
 test('ERA-5c-1 Chặng 1: line_dwelling Classical [2,2,2,1,1,1,1] slots (crew 0) & line_council Lv.3 (+1 slot + 6% ALL_JOB_TIME)', () => {
   const dwelling = getBuildingDefinition('line_dwelling')!;
-  assert.equal(dwelling.maxLevel, 30);
+  assert.equal(dwelling.maxLevel, 39);
   assert.equal(getEffectiveMaxLevel(dwelling, 'CLASSICAL'), 22);
 
   const expectedCap = [2, 4, 6, 7, 8, 9, 10];
@@ -249,7 +251,7 @@ test('ERA-5c-1 Chặng 1: line_dwelling Classical [2,2,2,1,1,1,1] slots (crew 0)
   assert.equal(getEraMatchedPlaceJobSpec(dwelling, 'CLASSICAL').crewRequired, 0);
 
   const council = getBuildingDefinition('line_council')!;
-  assert.equal(council.maxLevel, 4);
+  assert.equal(council.maxLevel, 5);
   assert.equal(getEffectiveMaxLevel(council, 'IRON_AGE'), 2);
   assert.equal(getEffectiveMaxLevel(council, 'CLASSICAL'), 3);
   assert.equal(getEffectiveMaxActiveJobs([makeBuilding('c1', 'line_council', 3)]), 7);

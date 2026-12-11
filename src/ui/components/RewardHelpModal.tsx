@@ -48,6 +48,13 @@ import {
   MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_CAP,
   MEDIEVAL_VILLAGER_SCRIBE_BUILD_DISCOUNT_RATE,
   MIN_CONSTRUCTION_DURATION_SECONDS,
+  RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP,
+  RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_RATE,
+  RENAISSANCE_VILLAGER_GUILD_COIN_BONUS,
+  RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_CAP,
+  RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_RATE,
+  RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP,
+  RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_RATE,
   STONE_AGE_COIN_BONUS_CAP,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
@@ -388,12 +395,41 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
               </p>
               <p>
                 •{' '}
+                {t('help.villagerBankerRule', {
+                  rate: Math.round(RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_RATE * 100),
+                  cap: Math.round(RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerHumanistRule', {
+                  rate: Math.round(RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_RATE * 100),
+                  cap: Math.round(RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerInventorRule', {
+                  rate: Math.round(RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_RATE * 100),
+                  cap: Math.round(RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP * 100),
+                  minSec: MIN_CONSTRUCTION_DURATION_SECONDS,
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerRenaissanceGuildRule', {
+                  rate: Math.round(RENAISSANCE_VILLAGER_GUILD_COIN_BONUS * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
                 {t('help.coinBonusCapsRule', {
                   stone: Math.round(STONE_AGE_COIN_BONUS_CAP * 100),
                   bronze: Math.round(BRONZE_AGE_COIN_BONUS_CAP * 100),
                   iron: Math.round(IRON_AGE_COIN_BONUS_CAP * 100),
                   classical: Math.round(ERA_COIN_BONUS_CAPS.CLASSICAL * 100),
                   medieval: Math.round(ERA_COIN_BONUS_CAPS.MEDIEVAL * 100),
+                  renaissance: Math.round(ERA_COIN_BONUS_CAPS.RENAISSANCE * 100),
                 })}
               </p>
               <p data-testid="help-era-matched-placement-rule">

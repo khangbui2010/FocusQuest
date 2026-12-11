@@ -36,7 +36,7 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
   assert.ok(focusSupport.length >= 2, 'Should have at least 2 focus support buildings');
   assert.ok(economyEffect.length >= 2, 'Should have at least 2 economy effect buildings');
 
-  // Verify era filtering (ERA-5c-2: 5 Stone + 3 Bronze + 2 Iron + 2 Classical + 2 Medieval = 14 unified lines)
+  // Verify era filtering (ERA-5c-3: 5 Stone + 3 Bronze + 2 Iron + 2 Classical + 2 Medieval + 2 Renaissance = 16 unified lines)
   const stoneAge = getBuildingDefinitionsByEra('STONE_AGE');
   assert.strictEqual(stoneAge.length, 5);
 
@@ -52,11 +52,19 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
   const medievalAge = getBuildingDefinitionsByEra('MEDIEVAL');
   assert.strictEqual(medievalAge.length, 2);
 
+  const renaissanceAge = getBuildingDefinitionsByEra('RENAISSANCE');
+  assert.strictEqual(renaissanceAge.length, 2);
+
   assert.strictEqual(
-    stoneAge.length + bronzeAge.length + ironAge.length + classicalAge.length + medievalAge.length,
+    stoneAge.length +
+      bronzeAge.length +
+      ironAge.length +
+      classicalAge.length +
+      medievalAge.length +
+      renaissanceAge.length,
     getAllBuildingDefinitions().length
   );
-  assert.strictEqual(getAllBuildingDefinitions().length, 14);
+  assert.strictEqual(getAllBuildingDefinitions().length, 16);
 });
 
 test('BuildingCatalog: lookups return definitions correctly and handle unknown IDs safely', () => {
@@ -85,7 +93,8 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
         def.era === 'BRONZE_AGE' ||
         def.era === 'IRON_AGE' ||
         def.era === 'CLASSICAL' ||
-        def.era === 'MEDIEVAL'
+        def.era === 'MEDIEVAL' ||
+        def.era === 'RENAISSANCE'
     );
 
     // Footprint
@@ -129,7 +138,7 @@ test('BuildingCatalog: category & unified lineEffect rules strictly isolate Coin
     for (const le of def.lineEffects ?? []) {
       assert.ok(le.ratesByLevel.length >= def.maxLevel);
       for (const r of le.ratesByLevel) {
-        assert.ok(Number.isFinite(r) && r > 0 && r <= 0.1, `Invalid rate ${r} on ${def.id}`);
+        assert.ok(Number.isFinite(r) && r > 0 && r <= 0.11, `Invalid rate ${r} on ${def.id}`);
       }
     }
   }
@@ -146,7 +155,7 @@ test('calculateUpgradeCost: computes progressive integer costs for line_provisio
   assert.ok(provisions);
   assert.strictEqual(provisions.baseCost, 8);
   assert.strictEqual(provisions.upgradeCostMultiplier, 1.24);
-  assert.strictEqual(provisions.maxLevel, 30);
+  assert.strictEqual(provisions.maxLevel, 39);
 
   // Level 1 -> 2: Math.round(8 * 1.24^1) = 10
   const costL1 = calculateUpgradeCost(provisions, 1);
@@ -161,9 +170,9 @@ test('calculateUpgradeCost: computes progressive integer costs for line_provisio
   const costL14 = calculateUpgradeCost(provisions, 14);
   assert.strictEqual(costL14, Math.round(8 * Math.pow(1.24, 14)));
 
-  // At or above maxLevel (30 in Medieval): returns 0 (cannot upgrade)
-  assert.strictEqual(calculateUpgradeCost(provisions, 30), 0);
-  assert.strictEqual(calculateUpgradeCost(provisions, 31), 0);
+  // At or above maxLevel (39 in Renaissance): returns 0 (cannot upgrade)
+  assert.strictEqual(calculateUpgradeCost(provisions, 39), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, 40), 0);
 
   // Invalid levels
   assert.strictEqual(calculateUpgradeCost(provisions, 0), 0);
