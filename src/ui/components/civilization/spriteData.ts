@@ -147,8 +147,8 @@ export const BRONZE_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.
 });
 
 /**
- * 6 additional opaque hex colors introduced by the Iron Age Stardew sprites (P8.7 / ART-6).
- * Covers glazed blue tiles, terracotta details, and dressed limestone tones without collisions.
+ * 6 additional opaque hex colors introduced by the Neo-Assyrian Iron Age Stardew sprites (P8.7-FIX / ART-6).
+ * Covers glazed blue tiles, ochre brick, and dressed limestone tones without collisions (#55302a reuses Bronze '#').
  */
 export const IRON_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.freeze({
   '&': '#1c6084',

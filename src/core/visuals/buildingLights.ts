@@ -109,6 +109,13 @@ export function resolveActiveBuildingLights(
     if (spec.maxLevel !== undefined && buildingLevel > spec.maxLevel) {
       continue;
     }
+    if (
+      spec.excludedLevelRanges?.some(
+        (range) => buildingLevel >= range.minLevel && buildingLevel <= range.maxLevel
+      )
+    ) {
+      continue;
+    }
 
     if (!isPhaseActiveForLight(skyPhase, spec.activeFromPhase)) {
       continue;
@@ -123,20 +130,21 @@ export function resolveActiveBuildingLights(
       continue;
     }
 
+    const matchedBand = spec.bandAnchors?.find(
+      (b) => buildingLevel >= b.minLevel && buildingLevel <= b.maxLevel
+    );
+
     const levelDelta = spec.scaleWithLevel
       ? Math.max(0, Math.min(MAX_LEVEL_SCALE_STEPS, buildingLevel - 1))
       : 0;
 
+    const baseRadiusTiles = matchedBand?.radiusTiles ?? spec.radiusTiles;
     const radiusTiles = Math.min(
       MAX_LIGHT_RADIUS_TILES,
-      spec.radiusTiles * (1 + levelDelta * LEVEL_RADIUS_STEP)
+      baseRadiusTiles * (1 + levelDelta * LEVEL_RADIUS_STEP)
     );
     const rawIntensity = spec.intensity * (1 + levelDelta * LEVEL_INTENSITY_STEP) * lightFactor;
     const intensity = Math.max(0.05, Math.min(1, rawIntensity));
-
-    const matchedBand = spec.bandAnchors?.find(
-      (b) => buildingLevel >= b.minLevel && buildingLevel <= b.maxLevel
-    );
 
     if (matchedBand && matchedBand.anchors.length > 0) {
       for (const anchor of matchedBand.anchors) {

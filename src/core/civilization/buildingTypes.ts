@@ -199,11 +199,16 @@ export interface BuildingLightSourceSpec {
   readonly kind?: 'hearth' | 'torch' | 'window' | 'forge' | 'lamp';
   readonly minLevel?: number;
   readonly maxLevel?: number;
+  readonly excludedLevelRanges?: readonly {
+    readonly minLevel: number;
+    readonly maxLevel: number;
+  }[];
   readonly maxAnchorLevel?: number;
   readonly anchorPx?: BuildingLightAnchorPx;
   readonly bandAnchors?: readonly {
     readonly minLevel: number;
     readonly maxLevel: number;
+    readonly radiusTiles?: number;
     readonly anchors: readonly BuildingLightAnchorPx[];
   }[];
 }

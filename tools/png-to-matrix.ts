@@ -17,7 +17,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { decodePng, parseHexRgba, parsePaletteColorRgba } from './lib/pngCodec.ts';
+import {
+  blitImage,
+  createImage,
+  decodePng,
+  drawBorder,
+  drawCheckerboard,
+  drawText,
+  encodePng,
+  parseHexRgba,
+  parsePaletteColorRgba,
+  scaleNearest,
+  setPixelRaw,
+} from './lib/pngCodec.ts';
 import {
   BUILDING_PALETTE_V2,
   MAX_SPRITE_OVERFLOW_TOP,
@@ -544,7 +556,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L11-15',
     footprint: { width: 2, height: 2 },
     overflowTop: 8,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_provisions_l11_15.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_provisions_l11_15.png',
   },
   {
     spriteId: 'iron_line_dwelling_l11_15',
@@ -553,7 +565,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L11-15',
     footprint: { width: 3, height: 3 },
     overflowTop: 8,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_dwelling_l11_15.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_dwelling_l11_15.png',
   },
   {
     spriteId: 'iron_line_wisdom_l11_15',
@@ -562,7 +574,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L11-15',
     footprint: { width: 2, height: 2 },
     overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_wisdom_l11_15.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_wisdom_l11_15.png',
   },
   {
     spriteId: 'iron_line_hearth_l11_15',
@@ -571,7 +583,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L11-15',
     footprint: { width: 1, height: 1 },
     overflowTop: 8,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_hearth_l11_15.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_hearth_l11_15.png',
   },
   {
     spriteId: 'iron_line_monument_l11_15',
@@ -580,7 +592,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L11-15',
     footprint: { width: 1, height: 1 },
     overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_monument_l11_15.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_monument_l11_15.png',
   },
   {
     spriteId: 'iron_line_survey_l6_10',
@@ -589,7 +601,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L6-10',
     footprint: { width: 2, height: 3 },
     overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_survey_l6_10.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_survey_l6_10.png',
   },
   {
     spriteId: 'iron_line_workshop_l6_10',
@@ -598,7 +610,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L6-10',
     footprint: { width: 3, height: 2 },
     overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_workshop_l6_10.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_workshop_l6_10.png',
   },
   {
     spriteId: 'iron_line_council_l2',
@@ -607,7 +619,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L2',
     footprint: { width: 4, height: 3 },
     overflowTop: 24,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_council_l2.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_council_l2.png',
   },
   {
     spriteId: 'iron_aqueduct',
@@ -616,7 +628,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L1-5',
     footprint: { width: 3, height: 2 },
     overflowTop: 8,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_aqueduct_l1_5.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_aqueduct_l1_5.png',
   },
   {
     spriteId: 'iron_guildhouse',
@@ -625,7 +637,7 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
     levelRange: 'L1-5',
     footprint: { width: 3, height: 3 },
     overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/line_guildhouse_l1_5.png',
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_guildhouse_l1_5.png',
   },
 ]);
 
@@ -920,6 +932,154 @@ export function runBronzeStardewConversion(options: { writeFile?: boolean } = {}
   };
 }
 
+const IRON_MD_SECTION_BY_SPRITE_ID: Readonly<Record<string, string>> = Object.freeze({
+  iron_line_provisions_l11_15: 'provisions_l11_15',
+  iron_line_dwelling_l11_15: 'dwelling_l11_15',
+  iron_line_wisdom_l11_15: 'wisdom_l11_15',
+  iron_line_hearth_l11_15: 'hearth_l11_15',
+  iron_line_monument_l11_15: 'monument_l11_15',
+  iron_line_survey_l6_10: 'survey_l6_10',
+  iron_line_workshop_l6_10: 'workshop_l6_10',
+  iron_line_council_l2: 'council_l2',
+  iron_aqueduct: 'aqueduct_l1_5',
+  iron_guildhouse: 'guildhouse_l1_5',
+});
+
+function verifyIronMatricesMatch(audits: readonly SpriteConversionAudit[]): void {
+  const mdPath = path.join(ROOT_DIR, 'art_src/iron_stardew/iron_matrices.md');
+  if (!fs.existsSync(mdPath)) {
+    throw new Error('Missing authoritative art_src/iron_stardew/iron_matrices.md');
+  }
+  const mdText = fs.readFileSync(mdPath, 'utf8');
+  const legend = new Map<string, string>();
+  const legendRe = /^- `([^`])` = (#[0-9a-fA-F]{6})/gm;
+  let m: RegExpExecArray | null;
+  while ((m = legendRe.exec(mdText)) !== null) {
+    legend.set(m[1], m[2].toLowerCase());
+  }
+
+  const sections = new Map<string, { width: number; height: number; rows: string[] }>();
+  const sectionRe = /## (\S+)\s+\((\d+)x(\d+)\)\n```\n([\s\S]*?)```/g;
+  while ((m = sectionRe.exec(mdText)) !== null) {
+    sections.set(m[1], {
+      width: Number(m[2]),
+      height: Number(m[3]),
+      rows: m[4].trimEnd().split('\n'),
+    });
+  }
+
+  for (const audit of audits) {
+    const mdKey = IRON_MD_SECTION_BY_SPRITE_ID[audit.spriteId];
+    const sec = mdKey ? sections.get(mdKey) : undefined;
+    if (!sec) {
+      throw new Error(`Missing section ${mdKey ?? audit.spriteId} in iron_matrices.md`);
+    }
+    if (sec.width !== audit.width || sec.height !== audit.height || sec.rows.length !== audit.height) {
+      throw new Error(
+        `Matrix dimension mismatch in iron_matrices.md for ${mdKey}: expected ${audit.width}x${audit.height}, got ${sec.width}x${sec.height}`
+      );
+    }
+    for (let y = 0; y < audit.height; y++) {
+      for (let x = 0; x < audit.width; x++) {
+        const mdCh = sec.rows[y][x];
+        const v2Ch = audit.matrix.rows[y][x];
+        if (mdCh === '.') {
+          if (v2Ch !== '.') {
+            throw new Error(`iron_matrices.md diff for ${mdKey} at (${x},${y}): expected '.', got '${v2Ch}'`);
+          }
+        } else if (mdCh === 'S') {
+          if (v2Ch !== 'S') {
+            throw new Error(`iron_matrices.md diff for ${mdKey} at (${x},${y}): expected 'S', got '${v2Ch}'`);
+          }
+        } else {
+          const mdHex = legend.get(mdCh);
+          const v2Hex = BUILDING_PALETTE_V2[v2Ch]?.toLowerCase();
+          if (!mdHex || mdHex !== v2Hex) {
+            throw new Error(
+              `iron_matrices.md color diff for ${mdKey} at (${x},${y}): md=${mdHex ?? mdCh}, png=${v2Hex ?? v2Ch}`
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
+function rasterizeV2Sprite(matrix: PixelSpriteMatrix) {
+  const img = createImage(matrix.width, matrix.height);
+  for (let y = 0; y < matrix.rows.length; y++) {
+    const row = matrix.rows[y];
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      const color = BUILDING_PALETTE_V2[ch];
+      if (!color) continue;
+      const [r, g, b, a] = parsePaletteColorRgba(color, 255);
+      setPixelRaw(img, x, y, r, g, b, a);
+    }
+  }
+  return img;
+}
+
+function writeIronComparisonSheet(audits: readonly SpriteConversionAudit[]): void {
+  const x4Dir = path.join(ROOT_DIR, 'art_src/iron_stardew/sprites/x4');
+  fs.mkdirSync(x4Dir, { recursive: true });
+
+  const scale = 2;
+  const colW = 148;
+  const rowH = 176;
+  const cols = 5;
+  const rows = Math.ceil(audits.length / cols);
+  const pad = 12;
+  const headerH = 34;
+  const canvasW = pad * 2 + cols * colW + (cols - 1) * 10;
+  const canvasH = pad * 2 + headerH + rows * rowH + (rows - 1) * 10;
+  const sheet = createImage(canvasW, canvasH, [248, 250, 252, 255]);
+
+  drawText(sheet, 'IRON STARDEW P8.7-FIX: ATTACHED PNG (L) VS GAME MATRIX (R)', pad, pad + 6, [15, 23, 42, 255], 1);
+  drawText(sheet, '10/10 Neo-Assyrian sprites | 0 quantized | 0 diff vs iron_matrices.md', pad, pad + 18, [71, 85, 105, 255], 1);
+
+  audits.forEach((audit, idx) => {
+    const spec = IRON_STARDEW_SLOT_SPECS[idx];
+    const srcPng = decodePng(fs.readFileSync(path.join(ROOT_DIR, spec.pngRelativePath)));
+    fs.writeFileSync(
+      path.join(x4Dir, path.basename(spec.pngRelativePath)),
+      encodePng(scaleNearest(srcPng, 4))
+    );
+
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const cardX = pad + col * (colW + 10);
+    const cardY = pad + headerH + row * (rowH + 10);
+    drawBorder(sheet, cardX, cardY, colW, rowH, 1, [203, 213, 225, 255]);
+
+    const label = audit.spriteId.replace(/^iron_line_/, '').replace(/^iron_/, '');
+    drawText(sheet, `${label} ${audit.width}x${audit.height}`, cardX + 6, cardY + 6, [15, 23, 42, 255], 1);
+
+    const previewY = cardY + 20;
+    const halfW = Math.floor((colW - 14) / 2);
+    const boxH = rowH - 28;
+    const leftX = cardX + 5;
+    const rightX = cardX + 9 + halfW;
+    drawCheckerboard(sheet, leftX, previewY, halfW, boxH, 6);
+    drawCheckerboard(sheet, rightX, previewY, halfW, boxH, 6);
+
+    const pngScaled = audit.width * scale > halfW ? srcPng : scaleNearest(srcPng, scale);
+    const gameScaled =
+      audit.width * scale > halfW
+        ? rasterizeV2Sprite(audit.matrix)
+        : scaleNearest(rasterizeV2Sprite(audit.matrix), scale);
+
+    const offsetY = Math.max(0, boxH - pngScaled.height - 4);
+    const leftOx = Math.max(0, Math.floor((halfW - pngScaled.width) / 2));
+    const rightOx = Math.max(0, Math.floor((halfW - gameScaled.width) / 2));
+    blitImage(sheet, pngScaled, leftX + leftOx, previewY + offsetY);
+    blitImage(sheet, gameScaled, rightX + rightOx, previewY + offsetY);
+  });
+
+  fs.writeFileSync(path.join(ROOT_DIR, 'art_src/iron_stardew/comparison.png'), encodePng(sheet));
+}
+
 export function runIronStardewConversion(options: { writeFile?: boolean } = {}): {
   readonly audits: readonly SpriteConversionAudit[];
   readonly outputPath: string;
@@ -929,20 +1089,23 @@ export function runIronStardewConversion(options: { writeFile?: boolean } = {}):
   const audits = IRON_STARDEW_SLOT_SPECS.map((spec) =>
     convertV2OverflowPngToPixelSprite(spec, ROOT_DIR)
   );
+  verifyIronMatricesMatch(audits);
+
   const code = renderV2StardewSpriteDataTs(audits, {
     exportName: 'IRON_STARDEW_SPRITE_DATA',
     headerLines: [
       '/**',
       ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --iron-stardew`).',
-      ' * Phase 8.7 (ART-6): 10 historically accurate Neo-Assyrian Iron Age Stardew-style sprites with bottom-anchored OVERFLOW.',
-      ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), +6 Iron V2 colors, 73 entries total).',
-      ' * Authoritative sources: art_src/iron_stardew/iron_matrices.md & art_src/iron_stardew/sprites/*.png',
+      ' * Phase 8.7-FIX (ART-6): 10 historically accurate Neo-Assyrian Iron Age Stardew-style sprites with bottom-anchored OVERFLOW.',
+      ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), 73 entries total).',
+      ' * Authoritative sources: art_src/iron_stardew/iron_matrices.md & art_src/iron_stardew/sprites/iron_*.png',
       ' */',
     ],
   });
 
   if (writeFile) {
     fs.writeFileSync(IRON_STARDEW_OUTPUT_TS_PATH, code, 'utf8');
+    writeIronComparisonSheet(audits);
   }
 
   return {

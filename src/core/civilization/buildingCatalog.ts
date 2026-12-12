@@ -309,6 +309,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           maxLevel: 10,
           anchors: Object.freeze([Object.freeze({ x: 15, y: 54, overflowTopPx: 16 })]),
         }),
+        Object.freeze({
+          minLevel: 11,
+          maxLevel: 15,
+          radiusTiles: 6 / 16,
+          anchors: Object.freeze([Object.freeze({ x: 14, y: 48, overflowTopPx: 8 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -436,6 +442,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         Object.freeze({
           minLevel: 6,
           maxLevel: 10,
+          anchors: Object.freeze([Object.freeze({ x: 15, y: 40, overflowTopPx: 16 })]),
+        }),
+        Object.freeze({
+          minLevel: 11,
+          maxLevel: 15,
+          radiusTiles: 6 / 16,
           anchors: Object.freeze([Object.freeze({ x: 15, y: 40, overflowTopPx: 16 })]),
         }),
       ]),
@@ -585,6 +597,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           maxLevel: 10,
           anchors: Object.freeze([Object.freeze({ x: 8, y: 20, overflowTopPx: 8 })]),
         }),
+        Object.freeze({
+          minLevel: 11,
+          maxLevel: 15,
+          radiusTiles: 12 / 16,
+          anchors: Object.freeze([Object.freeze({ x: 8, y: 19, overflowTopPx: 8 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -714,6 +732,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: true,
       kind: 'torch',
       minLevel: 11,
+      excludedLevelRanges: Object.freeze([
+        Object.freeze({ minLevel: 11, maxLevel: 15 }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -821,7 +842,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
   {
     id: 'line_survey',
     lineId: 'line_survey',
-    name: 'Mesopotamian Archive',
+    name: 'Land Archive',
     description: 'Clay-tablet contract archive discounting villager recruitment, land expansion costs, and clearing duration.',
     era: 'BRONZE_AGE',
     unlockEra: 'BRONZE_AGE',
@@ -967,6 +988,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           maxLevel: 5,
           anchors: Object.freeze([Object.freeze({ x: 35, y: 42, overflowTopPx: 16 })]),
         }),
+        Object.freeze({
+          minLevel: 6,
+          maxLevel: 10,
+          radiusTiles: 14 / 16,
+          anchors: Object.freeze([Object.freeze({ x: 36, y: 40, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -1098,7 +1125,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: false,
       kind: 'torch',
       minLevel: 1,
-      maxLevel: 1,
+      maxLevel: 2,
       bandAnchors: Object.freeze([
         Object.freeze({
           minLevel: 1,
@@ -1106,6 +1133,14 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           anchors: Object.freeze([
             Object.freeze({ x: 22, y: 29, overflowTopPx: 24 }),
             Object.freeze({ x: 41, y: 29, overflowTopPx: 24 }),
+          ]),
+        }),
+        Object.freeze({
+          minLevel: 2,
+          maxLevel: 2,
+          radiusTiles: 12 / 16,
+          anchors: Object.freeze([
+            Object.freeze({ x: 32, y: 52, overflowTopPx: 24 }),
           ]),
         }),
       ]),
@@ -1314,8 +1349,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
   {
     id: 'line_guildhouse',
     lineId: 'line_guildhouse',
-    name: 'Iron Guildhouse',
-    description: 'Trade & metallurgy guild discounting heavy Lv.11+ upgrades and lowering villager recruitment costs.',
+    name: "Merchants' Hall",
+    description: 'Iron Age mercantile & metallurgy hall discounting heavy Lv.11+ upgrades and lowering villager recruitment costs.',
     era: 'IRON_AGE',
     unlockEra: 'IRON_AGE',
     category: 'ECONOMY_EFFECT',
@@ -1334,6 +1369,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'forge',
+      excludedLevelRanges: Object.freeze([
+        Object.freeze({ minLevel: 1, maxLevel: 5 }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 14,
