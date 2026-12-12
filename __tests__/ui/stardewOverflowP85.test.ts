@@ -388,7 +388,7 @@ test('P8.5 Construction Generator & Light Anchors: V2 sprites generate 4 distinc
     lightFactor: 1,
   });
   assert.deepEqual(lights.map((l) => l.buildingId).sort(), ['dw', 'he', 'wi']);
-  assert.equal(monumentDef.lightSource?.minLevel ?? 6, 6);
+  assert.equal(monumentDef.lightSource?.minLevel, 11);
 
   // PixelSprite SVG includes V2 shadow rgba rect
   const hearthSvg = renderToString(

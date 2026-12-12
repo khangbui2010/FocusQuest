@@ -106,6 +106,9 @@ export function resolveActiveBuildingLights(
     if (spec.minLevel !== undefined && buildingLevel < spec.minLevel) {
       continue;
     }
+    if (spec.maxLevel !== undefined && buildingLevel > spec.maxLevel) {
+      continue;
+    }
 
     if (!isPhaseActiveForLight(skyPhase, spec.activeFromPhase)) {
       continue;
@@ -131,20 +134,34 @@ export function resolveActiveBuildingLights(
     const rawIntensity = spec.intensity * (1 + levelDelta * LEVEL_INTENSITY_STEP) * lightFactor;
     const intensity = Math.max(0.05, Math.min(1, rawIntensity));
 
-    const bandAnchor = spec.anchorsByLevel?.find(
-      (entry) => buildingLevel >= entry.minLevel && buildingLevel <= entry.maxLevel
-    )?.anchorPx;
-    const legacyAnchor =
+    const matchedBand = spec.bandAnchors?.find(
+      (b) => buildingLevel >= b.minLevel && buildingLevel <= b.maxLevel
+    );
+
+    if (matchedBand && matchedBand.anchors.length > 0) {
+      for (const anchor of matchedBand.anchors) {
+        lights.push({
+          buildingId: building.id,
+          xTiles: building.position.x + anchor.x / 16,
+          yTiles: building.position.y + (anchor.y - (anchor.overflowTopPx ?? 0)) / 16,
+          radiusTiles,
+          color: spec.color,
+          intensity,
+          flicker: spec.flicker,
+          kind: spec.kind ?? 'torch',
+        });
+      }
+      continue;
+    }
+
+    const useAnchor =
       Boolean(spec.anchorPx) &&
-      (spec.maxAnchorLevel === undefined || buildingLevel <= spec.maxAnchorLevel)
-        ? spec.anchorPx
-        : undefined;
-    const resolvedAnchor = bandAnchor ?? legacyAnchor;
-    const xTiles = resolvedAnchor
-      ? building.position.x + resolvedAnchor.x / 16
+      (spec.maxAnchorLevel === undefined || buildingLevel <= spec.maxAnchorLevel);
+    const xTiles = useAnchor
+      ? building.position.x + spec.anchorPx!.x / 16
       : building.position.x + def.footprint.width / 2;
-    const yTiles = resolvedAnchor
-      ? building.position.y + (resolvedAnchor.y - (resolvedAnchor.overflowTopPx ?? 0)) / 16
+    const yTiles = useAnchor
+      ? building.position.y + (spec.anchorPx!.y - (spec.anchorPx!.overflowTopPx ?? 0)) / 16
       : building.position.y + def.footprint.height / 2;
 
     lights.push({

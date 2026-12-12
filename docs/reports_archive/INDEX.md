@@ -5,7 +5,7 @@
 
 ---
 
-## 1. BẢNG ÁNH XẠ 85 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 83 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -93,17 +93,17 @@
 | 82 | *(xoay vòng từ `docs/reports/`)* | `report_p611_p78a_p81b_focus_preset.md` | Milestone P6.11 + P7.8a + P8.1b + FOCUS-PRESET-1 (`2026-12-09`) | Cài nhịp 11 Era, Shop/Inventory v11, Đồng hồ `HH:MM`, bỏ Focus Preset (`955` tests) |
 | 83 | *(xoay vòng từ `docs/reports/`)* | `report_p7_8b_build_bar.md` | Milestone P7.8b / BUILD-BAR (`2026-12-09`) | Nút `Xây dựng (N)`, `HorizontalBuildBar`, `fq_build_draft`, khóa Pan (`961` tests) |
 | 84 | *(xoay vòng từ `docs/reports/`)* | `report_p7_8b_fix.md` | Milestone P7.8b-FIX (`2026-12-09`) | Sửa bug mọi ghost đều đỏ, tách `crewInsufficient`, `CONFIRM_PLACEMENTS` FIFO (`966` tests) |
-| 85 | *(xoay vòng từ `docs/reports/`)* | `report_p7_8b_fix2.md` | Milestone P7.8b-FIX2 (`2026-12-09`) | Cổng dân khi đặt ghost — trừ dân ngay & chặn thiếu dân tại UI + `CONFIRM_PLACEMENTS` (`969` tests) |
+| 85 | *(xoay vòng từ `docs/reports/`)* | `report_p7_8b_fix2.md` | Milestone P7.8b-FIX2 (`2026-12-09`) | Cổng dân cộng dồn theo nháp đặt thử (`1A–5A`), `CIV_NOT_ENOUGH_VILLAGERS`, `969` tests |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.7`):**
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.6`):**
   1. [`docs/reports/report_p7_9_path1.md`](../reports/report_p7_9_path1.md) (`P7.9 / PATH-1`, `984` tests)
   2. [`docs/reports/report_p7_9b_path_corner.md`](../reports/report_p7_9b_path_corner.md) (`P7.9b / PATH-CORNER`, `989` tests — đã hủy ở `P7.9c-DESIGN`, đã gỡ ở `P7.9d` Chặng 0)
   3. [`docs/reports/report_p7_9c_design.md`](../reports/report_p7_9c_design.md) (`P7.9c-DESIGN` — Thiết kế Đường kiểu ray, 6 điểm quyết đã chốt Phương án A)
   4. [`docs/reports/report_p8_5_overflow.md`](../reports/report_p8_5_overflow.md) (`P8.5 / ART-4` — Sprite nhô lên `OVERFLOW` + Stone Age Stardew, `996/997`)
   5. [`docs/reports/report_p7_9d_rail.md`](../reports/report_p7_9d_rail.md) (`P7.9d / RAIL-CODE` — Đường kiểu ray `64×64` `8px`, `Cắt/Nối`, `v13 / civ v8`, `1,001` tests)
-  6. [`docs/reports/report_p7_6_renaissance.md`](../reports/report_p7_6_renaissance.md) (`P7.6 / ERA-5c-3` — Nội dung Era 6 `RENAISSANCE`, `1,011` tests)
+  6. [`docs/reports/report_p7_6_era6.md`](../reports/report_p7_6_era6.md) (`P7.6 / ERA-5c-3` — Era 6 Renaissance `RENAISSANCE`, `16` dòng / `30` công trình, `1,011` tests)

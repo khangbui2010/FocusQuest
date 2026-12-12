@@ -245,11 +245,14 @@ test('Milestone 5G-2 UI & Preview: #sprites, MapGridView, FocusSceneArea, and Ir
     { id: 'u_prov', definitionId: 'line_provisions', level: 6, position: { x: 0, y: 0 }, placedAt: 100 }, // bronze_line_provisions_l6_10
     { id: 'u_dwel', definitionId: 'line_dwelling', level: 6, position: { x: 3, y: 0 }, placedAt: 101 }, // bronze_line_dwelling_l6_10
     { id: 'u_wis', definitionId: 'line_wisdom', level: 6, position: { x: 7, y: 0 }, placedAt: 102 }, // bronze_line_wisdom_l6_10
-    { id: 'u_surv', definitionId: 'line_survey', level: 1, position: { x: 10, y: 0 }, placedAt: 103 }, // bronze_scribe_hall
-    { id: 'u_work', definitionId: 'line_workshop', level: 1, position: { x: 0, y: 4 }, placedAt: 104 }, // bronze_craft_workshop
-    { id: 'u_coun', definitionId: 'line_council', level: 1, position: { x: 4, y: 4 }, placedAt: 105 }, // bronze_town_hall
+    { id: 'u_surv', definitionId: 'line_survey', level: 1, position: { x: 10, y: 0 }, placedAt: 103 }, // bronze_line_survey_l1_5
+    { id: 'u_work', definitionId: 'line_workshop', level: 1, position: { x: 0, y: 4 }, placedAt: 104 }, // bronze_line_workshop_l1_5
+    { id: 'u_coun', definitionId: 'line_council', level: 1, position: { x: 4, y: 4 }, placedAt: 105 }, // bronze_line_council_l1
   ];
   const remainingSpriteIds = [
+    'bronze_scribe_hall',
+    'bronze_craft_workshop',
+    'bronze_town_hall',
     'bronze_forge',
     'bronze_grain_silo',
     'bronze_watchtower',

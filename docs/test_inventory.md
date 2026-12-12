@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.7 / ART-6)
+# TEST INVENTORY — FOCUS QUEST (P8.6 / ART-5)
 
 > **Nguồn đo thực tế:** Thu thập từ toàn bộ **`177`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`177`** tệp | **`1,013`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,017`** ca kiểm thử thực thi (`1,017 / 1,017 PASS`, `0` FAIL).
+> **Tổng hợp hiện tại:** **`177`** tệp | **`1,014`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,018`** ca kiểm thử thực thi (`1,018 / 1,018 PASS`, `0` FAIL).
 
 ---
 
@@ -10,11 +10,11 @@
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
 | `__tests__/background/` | `39` | `258` | `262` | `+4` | `262 / 262 PASS` |
-| `__tests__/core/` | `54` | `365` | `365` | `0` | `365 / 365 PASS` |
+| `__tests__/core/` | `54` | `364` | `364` | `0` | `364 / 364 PASS` |
 | `__tests__/storage/` | `18` | `53` | `53` | `0` | `53 / 53 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `63` | `330` | `330` | `0` | `330 / 330 PASS` |
-| **Tổng toàn repo** | **`177`** | **`1,013`** | **`1,017`** | **`+4`** | **`1,017 / 1,017 PASS`** |
+| `__tests__/ui/` | `63` | `332` | `332` | `0` | `332 / 332 PASS` |
+| **Tổng toàn repo** | **`177`** | **`1,014`** | **`1,018`** | **`+4`** | **`1,018 / 1,018 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -54,7 +54,7 @@
 | **P8.5 / ART-4** | `173` | `993` | `997` | `996 PASS` | Thêm `__tests__/ui/stardewOverflowP85.test.ts` (`+8` ca: `overflowTop`, `BUILDING_PALETTE_V2`, bottom-anchored rect & zoom rounding, Y-sort công trình + dân, pixel hit-testing + pass-through, `GridMap` sát biên `y=0`, 5 PNG Stone Stardew `0` quantized, construction full-height & `anchorPx` light anchors) + đồng bộ `10` tệp test liên quan (`0` fail thuộc P8.5; `1` fail pre-existing ở `i18nStaticGuard` trên `DurationPresetChips.tsx`) → `993` tĩnh / `997` runtime |
 | **P7.9d / RAIL-CODE** | `174` | `997` | `1,001` | `1,001 PASS` | Xóa `pathCornerAutoTile.test.ts` (`-5` `P7.9b`), thêm `pathRailRules.test.ts` (`+5`, đủ 9 ca biên `a–i` + `64×64` `8px`), `v13Migration.test.ts` (`+2`), mở rộng `pathTransactions.test.ts` (`+1` `UPDATE_PATH_CONNECTIONS` & commit/erase symmetry) & `pathUiAndPerf.test.ts` (`+1` `2×7` khe cỏ `8px` Draft/Confirmed, `Cắt/Nối`, Undo/erase), xóa `DurationPresetChips.tsx` đưa `i18nStaticGuard` & toàn suite về `1,001 / 1,001 PASS` |
 | **P7.6 / ERA-5c-3** | `176` | `1,007` | `1,011` | `1,011 PASS` | Thêm `renaissanceEra5c3.test.ts` (`+5`), `renaissanceEra5c3Ui.test.ts` (`+5`), đồng bộ `16` dòng / `65` Band Slots / `42` placeholder / `24` thành tựu / chặn `INDUSTRIAL` trên `spriteExport`, `eraAssets5g2`, `spriteBatch1Art2`, `constructionGenerator`, `classicalEra5c1Ui`, `medievalEra5c2Ui`, `eraAdvanceUi5c2a` (và các test core Era 6) → `1,011 / 1,011 PASS` |
-| **P8.7 / ART-6 (Hiện tại)** | **`177`** | **`1,013`** | **`1,017`** | **`1,017 PASS`** | Thêm `__tests__/ui/ironStardewP87.test.ts` (`+5`: converter PNG `0` quantized / `#000000`, `10` slot `IRON` Band 3 & giữ `42` placeholder + `ERA_ADVANCE_ENABLED=false`, `4` stage `_c0.._c3`, `6` pixel `anchorsByLevel` đèn đêm, Y-sort/hit-test/`MapGridView`/`FocusSceneArea`/`HorizontalBuildBar`/`BuildingDetailsModal`/`SpriteGallery`), mở rộng `buildingLights.test.ts` (`+1` `anchorsByLevel`), đồng bộ `constructionGenerator.test.ts` (`61 generated / 3 hand_drawn / 1 instant`) & `spriteExport.test.ts` (`686` entries, `61` generated bands) → **`1,017 / 1,017 PASS`** |
+| **P8.6 / ART-5 (Hiện tại)** | **`177`** | **`1,014`** | **`1,018`** | **`1,018 PASS`** | Thêm `__tests__/ui/bronzeStardewP86.test.ts` (`+7` ca: `67` Palette V2, đối chiếu `0` diff `bronze_matrices.md` & PNG roundtrip, `8` Bronze bands & bảo toàn legacy hash, `60/4/1` construction descriptors, đèn đêm đa điểm `line_council` Lv.1 + `line_monument` `minLevel: 11`, overflow `ov=24`/`ov=16` hit-test, tên lịch sử EN/VI & gallery/modal/focus scale) + đồng bộ `9` tệp test liên quan (`buildingLights`, `stardewOverflowP85`, `constructionGenerator`, `spriteExport`, `eraAssets5g2`, `era3bUnifiedUi`, `eraAdvanceUi5c2c3`, `bronzeBuildingsUi5c2c1`, `bronzeVillagersUi5c2c2`) → **`1,018 / 1,018 PASS`** |
 
 ---
 
@@ -1283,3 +1283,11 @@
   6. P8.5 GridMap Placement Validation: overflow height does not block top-row edge placement (3x3 at (0,0) valid)
   7. P8.5 Converter & Integration: all 5 pilot PNGs convert with 0 quantized pixels and wire into UNIFIED_LINE_SPRITE_BANDS without mutating legacy/Bronze/Iron hashes
   8. P8.5 Construction Generator & Light Anchors: V2 sprites generate 4 distinct full-height stages and lights align to pixel anchors
+- **`__tests__/ui/bronzeStardewP86.test.ts`** (7 ca):
+  1. P8.6 Palette V2: expands cleanly to 67 entries (+3 Bronze hexes) with zero duplicate hex values
+  2. P8.6 Authoritative Matrices & PNG Roundtrip: all 8 Bronze PNGs convert with 0 quantized pixels and match bronze_matrices.md pixel-for-pixel
+  3. P8.6 Registry Wiring & Legacy Preservation: all 8 Bronze bands resolve Stardew V2 while Stone/Legacy/Iron hashes stay untouched
+  4. P8.6 Construction Stages: all 8 Bronze V2 sprites generate 4 v2 stages and descriptor totals equal 60 generated / 4 hand_drawn / 1 instant
+  5. P8.6 Pixel-Accurate Bronze Night Lighting & Multi-Anchor Council Braziers
+  6. P8.6 Overflow Geometry & Hit-Testing: line_council (ov=24) and line_survey (ov=16) align flush to footprint bottom and ignore S/. pixels
+  7. P8.6 Historical Bronze Names, EN/VI Parity, UI Scale & Gallery Showcase, and Economy/ERA Lock Invariants

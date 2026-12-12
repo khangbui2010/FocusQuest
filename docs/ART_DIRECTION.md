@@ -1,6 +1,6 @@
 # FOCUS QUEST — HƯỚNG DẪN NGHỆ THUẬT & KỸ THUẬT SPRITE (ART DIRECTION V2)
 
-> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**. Áp dụng cho toàn bộ đợt vẽ công trình tiếp theo (Bronze, Iron, Classical, Medieval, Renaissance+).
+> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**, và mở rộng tại **Milestone P8.6 (`ART-5`)** cho bộ **Bronze Age Stardew** (Lưỡng Hà + Ai Cập). Áp dụng cho toàn bộ đợt vẽ công trình tiếp theo (Iron, Classical, Medieval, Renaissance+).
 
 ---
 
@@ -31,29 +31,29 @@
   - `line_wisdom:STONE` (*Lều Trưởng Lão*): `2×2` (`32×32` footprint) + `overflowTop = 24` → **`32×56 px`**.
   - `line_hearth:STONE` (*Bếp Lửa Trại*): `1×1` (`16×16` footprint) + `overflowTop = 0` → **`16×16 px`** (`0s`).
   - `line_monument:STONE` (*Đá Dựng*): `1×1` (`16×16` footprint) + `overflowTop = 16` → **`16×32 px`**.
-- **Ví dụ Iron Age V2 (`ironStardewSpriteData.ts`, `P8.7 / ART-6`):**
-  - `line_provisions:IRON` (`Lv.11–15`): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`**.
-  - `line_dwelling:IRON` (`Lv.11–15`): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
-  - `line_wisdom:IRON` (`Lv.11–15`): `2×2` (`32×32`) + `overflowTop = 24` → **`32×56 px`**.
-  - `line_hearth:IRON` (`Lv.11–15`): `1×1` (`16×16`) + `overflowTop = 8` → **`16×24 px`**.
-  - `line_monument:IRON` (`Lv.11–15`): `1×1` (`16×16`) + `overflowTop = 16` → **`16×32 px`**.
-  - `line_survey:IRON` (`Lv.6–10`): `2×3` (`32×48`) + `overflowTop = 16` → **`32×64 px`**.
-  - `line_workshop:IRON` (`Lv.6–10`): `3×2` (`48×32`) + `overflowTop = 16` → **`48×48 px`**.
-  - `line_council:IRON` (`Lv.2`): `4×3` (`64×48`) + `overflowTop = 16` → **`64×64 px`**.
-  - `line_aqueduct:IRON` (`Lv.1–5`): `3×2` (`48×32`) + `overflowTop = 16` → **`48×48 px`**.
-  - `line_guildhouse:IRON` (`Lv.1–5`): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
+
+- **Ví dụ Bronze Age V2 (`bronzeStardewSpriteData.ts`, `P8.6 / ART-5`):**
+  - `line_provisions:BRONZE` (*Kho Thóc Gạch Bùn* / *Stepped Mudbrick Granary*): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`**.
+  - `line_dwelling:BRONZE` (*Nhà Sân Trong Gạch Bùn* / *Courtyard Mudbrick House*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
+  - `line_wisdom:BRONZE` (*Nhà Bảng Đất Sét (Edubba)* / *Edubba Tablet House*): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`**.
+  - `line_hearth:BRONZE` (*Lò Gốm Gạch Bùn* / *Domed Mudbrick Kiln*): `1×1` (`16×16`) + `overflowTop = 8` → **`16×24 px`**.
+  - `line_monument:BRONZE` (*Bia Đá Chữ Hình Nêm* / *Cuneiform Limestone Stele*): `1×1` (`16×16`) + `overflowTop = 16` → **`16×32 px`** (tối ban đêm, không gắn đuốc).
+  - `line_survey:BRONZE` (*Viện Khế Ước Đất Sét* / *Mesopotamian Archive*): `2×3` (`32×48`) + `overflowTop = 16` → **`32×64 px`**.
+  - `line_workshop:BRONZE` (*Xưởng Đúc & Gốm Đồng* / *Bronze Foundry Yard*): `3×2` (`48×32`) + `overflowTop = 16` → **`48×48 px`**.
+  - `line_council:BRONZE` (*Điện Hội Đồng Thành Quách* / *Citadel Council Hall*): `4×3` (`64×48`) + `overflowTop = 24` → **`64×72 px`**.
 
 ---
 
 ## 3. Bảng màu V2 (`BUILDING_PALETTE_V2`)
 
-- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) được mở rộng an toàn từ bộ Tiny Town gốc:
+- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) được mở rộng an toàn từ bộ Tiny Town gốc (**`67` ký tự**):
   1. **Giữ toàn bộ `26` hex của `TINY_TOWN_PALETTE`** để tương thích ngược tuyệt đối (`S` ở Tiny Town = `#5a6988` được ánh xạ sang ký tự **`Z`** trong V2).
   2. **Ký tự `'S'` riêng cho bóng đổ bán trong suốt (`V2_SHADOW_RGBA`):** `rgba(34, 60, 26, 0.352941)` = **`RGBA(34, 60, 26, 90)`**. Không dùng bóng đen đục cho bóng đổ trên cỏ.
-  3. **Bổ sung `37` hex của Stone Age Stardew Pilot (`PILOT_V2_EXTRA_PALETTE`):** từ `#2e1c1e` tới `#ff8a2a` (tổng `63` màu opaque + `S` bóng + `.` trong suốt).
+  3. **Bổ sung `37` hex của Stone Age Stardew Pilot (`PILOT_V2_EXTRA_PALETTE`):** từ `#2e1c1e` tới `#ff8a2a`.
+  4. **Bổ sung `3` hex đất sét/gỗ/đá vôi Bronze (`BRONZE_V2_EXTRA_PALETTE`, `P8.6`):** `'#': '#55302a'`, `'$': '#966e46'`, `'%': '#beb8ae'` (tổng **`67` entries** không trùng lặp màu + `'.'` trong suốt).
 - **Quy trình chuyển PNG → Ma trận (`tools/png-to-matrix.ts`):**
-  - Nguồn PNG nằm tại `art_src/<batch>/sprites/*.png`.
-  - Mọi pixel RGBA trong PNG Pilot phải khớp **0 pixel lượng tử hóa (`quantized = 0`)** vào `BUILDING_PALETTE_V2`; mọi alpha bán trong suốt chuẩn bóng đổ gom về `'S'`.
+  - Nguồn PNG nằm tại `art_src/<batch>/sprites/*.png` (kèm ma trận chuẩn nếu có, ví dụ `art_src/bronze_stardew/bronze_matrices.md`).
+  - Mọi pixel RGBA trong PNG phải khớp **0 pixel lượng tử hóa (`quantized = 0`)** vào `BUILDING_PALETTE_V2`; mọi alpha bán trong suốt chuẩn bóng đổ gom về `'S'`.
 
 ---
 
@@ -68,9 +68,9 @@
    - Ở chế độ xem/inspect bình thường, click lên phần mái nhô lên (vượt ra ngoài footprint) vẫn chọn đúng công trình phía sau nếu pixel tại điểm bấm là **pixel cấu trúc đục** (`isOpaqueStructurePixel`).
    - Pixel trong suốt `'.'` và pixel bóng đổ đất `'S'` của Palette V2 được **bỏ qua** (xuyên thấu tới công trình/địa hình phía dưới).
    - Khi đang mở chế độ Build / Path / Expansion, toàn bộ công trình bật `pointer-events-none` để thao tác đặt/vẽ/chọn chunk xuyên thẳng xuống lưới bản đồ.
-3. **Neo Ánh sáng Theo Tọa độ Pixel (`anchorPx` & `anchorsByLevel`):**
-   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.anchorsByLevel` (ưu tiên khớp `[minLevel..maxLevel]` của cấp nhà hiện tại, thêm ở `P8.7` để mỗi Era skin có tâm đèn riêng) trước khi rơi về `lightSource.anchorPx` (`{ x, y, overflowTopPx }`) rồi tâm footprint — đặt chính xác tâm nguồn sáng vào ngọn đuốc, cửa sổ, lò rèn, hoặc đèn lồng trên mặt tiền nhô lên (ví dụ Stone `line_dwelling` tại `{25, 53, ov=16}`; Iron `line_dwelling` `{24, 52, ov=16}`, `line_wisdom` `{11, 43, ov=24}`, `line_hearth` `{8, 17, ov=8}`, `line_monument` `{12, 14, ov=16}`, `line_workshop` `{19, 35, ov=16}`, `line_guildhouse` `{16, 48, ov=16}`).
-   - Công trình có `minLevel` (ví dụ `line_monument` đặt `minLevel: 6`) chỉ phát sáng từ Band nâng cấp có ngọn đuốc/lò thật.
+3. **Neo Ánh sáng Theo Tọa độ Pixel & Dải Cấp (`anchorPx` + `bandAnchors`):**
+   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.bandAnchors` (ưu tiên theo khoảng cấp `[minLevel..maxLevel]` như Bronze `line_dwelling` `{15,54,ov:16}`, `line_wisdom` `{15,40,ov:16}`, `line_hearth` `{8,20,ov:8}`, `line_workshop` `{35,42,ov:16}`, hoặc đa điểm như `line_council` Lv.1 `{22,29}` & `{41,29}` cho 2 chậu lửa) rồi mới fallback sang `anchorPx` mặc định (`{ x, y, overflowTopPx }`).
+   - Công trình có `minLevel` / `maxLevel` (ví dụ `line_monument` đặt `minLevel: 11` để cả Đá Dựng Stone lẫn Bia Đá Chữ Hình Nêm Bronze đều tối, chỉ sáng từ Trụ Mốc Iron trở lên; `line_council` Bronze khóa `minLevel: 1, maxLevel: 1`) chỉ phát sáng đúng ở các Band có ngọn đuốc/lò thật.
 4. **Hiển thị Đồng bộ Tỉ lệ & Khung Thi công (`_c0.._c3`):**
    - Khung thi công tự động (`constructionGenerator.ts`) giữ nguyên chiều cao đầy đủ `footprint.height * 16 + overflowTop`, dùng nền đất + cọc/giàn giáo đặt trên nền footprint và mở dần lớp cấu trúc thật từ đáy lên đỉnh mái.
    - `FocusSceneArea`, `HorizontalBuildBar`, và `BuildingDetailsModal` luôn scale theo **đúng tỉ lệ khung hình thực (`sprite.width : sprite.height`)** neo đáy, tuyệt đối không bóp méo công trình cao về hình vuông `1:1`.

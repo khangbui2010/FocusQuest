@@ -117,7 +117,7 @@ test('5C-2c-2 UI BuildingDetailsModal: Dwelling Bronze tier tab, Bronze buff sum
   );
   assert.ok(dwBronzeVi.includes('Đồng Lv.6–10 (2/2)'));
   assert.ok(dwBronzeVi.includes('-5% Thợ đá'));
-  assert.ok(dwBronzeVi.includes('Nhà Dài Gạch'));
+  assert.ok(dwBronzeVi.includes('Nhà Sân Trong Gạch Bùn'));
 
   // Under-construction Dwelling hides tier tabs & recruitment section
   const dwWipHtml = renderLocale(

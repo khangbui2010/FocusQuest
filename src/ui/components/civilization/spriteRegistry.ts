@@ -22,8 +22,8 @@ import {
   STONE_STARDEW_SPRITE_DATA,
 } from './stoneStardewSpriteData.ts';
 import {
-  IRON_STARDEW_SPRITE_DATA,
-} from './ironStardewSpriteData.ts';
+  BRONZE_STARDEW_SPRITE_DATA,
+} from './bronzeStardewSpriteData.ts';
 import {
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
@@ -100,7 +100,7 @@ export {
   IRON_CONSTRUCTION_SPRITE_STAGES,
   BATCH1_SPRITE_DATA,
   STONE_STARDEW_SPRITE_DATA,
-  IRON_STARDEW_SPRITE_DATA,
+  BRONZE_STARDEW_SPRITE_DATA,
   getCellDecor,
   TERRAIN_DECOR_SEED,
   VillagerSprite,
@@ -544,8 +544,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'bronze_line_provisions_l6_10',
       isPlaceholder: false,
       footprint: { width: 2, height: 2 },
-      expectedNameVi: 'Kho Ngũ Cốc Đồng',
-      expectedNameEn: 'Bronze Granary',
+      expectedNameVi: 'Kho Thóc Gạch Bùn',
+      expectedNameEn: 'Stepped Mudbrick Granary',
       constructionMode: 'generated',
     },
     {
@@ -618,8 +618,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'bronze_line_dwelling_l6_10',
       isPlaceholder: false,
       footprint: { width: 3, height: 3 },
-      expectedNameVi: 'Nhà Dài Gạch',
-      expectedNameEn: 'Mudbrick Longhouse',
+      expectedNameVi: 'Nhà Sân Trong Gạch Bùn',
+      expectedNameEn: 'Courtyard Mudbrick House',
       constructionMode: 'generated',
     },
     {
@@ -692,8 +692,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'bronze_line_wisdom_l6_10',
       isPlaceholder: false,
       footprint: { width: 2, height: 2 },
-      expectedNameVi: 'Phòng Hiền Giả',
-      expectedNameEn: "Bronze Scholar's Chamber",
+      expectedNameVi: 'Nhà Bảng Đất Sét (Edubba)',
+      expectedNameEn: 'Edubba Tablet House',
       constructionMode: 'generated',
     },
     {
@@ -765,8 +765,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'bronze_line_hearth_l6_10',
       isPlaceholder: false,
       footprint: { width: 1, height: 1 },
-      expectedNameVi: 'Lò Rèn Đồng',
-      expectedNameEn: 'Bronze Kiln',
+      expectedNameVi: 'Lò Gốm Gạch Bùn',
+      expectedNameEn: 'Domed Mudbrick Kiln',
       constructionMode: 'generated',
     },
     {
@@ -839,8 +839,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'bronze_line_monument_l6_10',
       isPlaceholder: false,
       footprint: { width: 1, height: 1 },
-      expectedNameVi: 'Bia Đồng',
-      expectedNameEn: 'Bronze Stele',
+      expectedNameVi: 'Bia Đá Chữ Hình Nêm',
+      expectedNameEn: 'Cuneiform Limestone Stele',
       constructionMode: 'generated',
     },
     {
@@ -898,12 +898,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_survey:BRONZE',
-      spriteId: 'bronze_scribe_hall',
+      spriteId: 'bronze_line_survey_l1_5',
       isPlaceholder: false,
       footprint: { width: 2, height: 3 },
-      expectedNameVi: 'Nhà Thư Lại Đồng',
-      expectedNameEn: 'Bronze Scribe Hall',
-      constructionSourceId: 'bronze_scribe_hall',
+      expectedNameVi: 'Viện Khế Ước Đất Sét',
+      expectedNameEn: 'Mesopotamian Archive',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
@@ -960,24 +960,24 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_workshop:BRONZE',
-      spriteId: 'bronze_craft_workshop',
+      spriteId: 'bronze_line_workshop_l1_5',
       isPlaceholder: false,
       footprint: { width: 3, height: 2 },
-      expectedNameVi: 'Xưởng Thủ Công Đồng',
-      expectedNameEn: 'Bronze Craft Workshop',
-      constructionSourceId: 'bronze_craft_workshop',
+      expectedNameVi: 'Xưởng Đúc & Gốm Đồng',
+      expectedNameEn: 'Bronze Foundry Yard',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_workshop:IRON',
-      spriteId: 'iron_line_workshop_l6_10',
+      spriteId: 'iron_foundry',
       isPlaceholder: false,
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Công Xưởng Đúc Sắt',
       expectedNameEn: 'Iron Foundry',
-      constructionMode: 'generated',
+      constructionSourceId: 'bronze_craft_workshop',
     },
     {
       bandId: 'CLASSICAL',
@@ -1022,24 +1022,24 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 1,
       slotKey: 'line_council:BRONZE',
-      spriteId: 'bronze_town_hall',
+      spriteId: 'bronze_line_council_l1',
       isPlaceholder: false,
       footprint: { width: 4, height: 3 },
-      expectedNameVi: 'Nhà Hội Đồng',
-      expectedNameEn: 'Bronze Council Hall',
-      constructionSourceId: 'bronze_town_hall',
+      expectedNameVi: 'Điện Hội Đồng Thành Quách',
+      expectedNameEn: 'Citadel Council Hall',
+      constructionMode: 'generated',
     },
     {
       bandId: 'IRON',
       minLevel: 2,
       maxLevel: 2,
       slotKey: 'line_council:IRON',
-      spriteId: 'iron_line_council_l2',
+      spriteId: 'iron_senate',
       isPlaceholder: false,
       footprint: { width: 4, height: 3 },
       expectedNameVi: 'Nghị Viện Sắt',
       expectedNameEn: 'Iron Senate',
-      constructionMode: 'generated',
+      constructionSourceId: 'bronze_town_hall',
     },
     {
       bandId: 'CLASSICAL',
@@ -1084,12 +1084,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_aqueduct:IRON',
-      spriteId: 'iron_line_aqueduct_l1_5',
+      spriteId: 'iron_aqueduct',
       isPlaceholder: false,
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Cầu Dẫn Nước',
       expectedNameEn: 'Iron Aqueduct',
-      constructionMode: 'generated',
+      constructionSourceId: 'iron_aqueduct',
     },
     {
       bandId: 'CLASSICAL',
@@ -1134,12 +1134,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 5,
       slotKey: 'line_guildhouse:IRON',
-      spriteId: 'iron_line_guildhouse_l1_5',
+      spriteId: 'iron_guildhouse',
       isPlaceholder: false,
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Thương Hội Sắt',
       expectedNameEn: 'Iron Guildhouse',
-      constructionMode: 'generated',
+      constructionSourceId: 'iron_guildhouse',
     },
     {
       bandId: 'CLASSICAL',
@@ -1362,7 +1362,7 @@ export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] 
 function lookupRawSpriteMatrix(spriteId: string): PixelSpriteMatrix | null {
   return (
     STONE_STARDEW_SPRITE_DATA[spriteId] ??
-    IRON_STARDEW_SPRITE_DATA[spriteId] ??
+    BRONZE_STARDEW_SPRITE_DATA[spriteId] ??
     BATCH1_SPRITE_DATA[spriteId] ??
     STONE_AGE_SPRITE_DATA[spriteId] ??
     BRONZE_AGE_SPRITE_DATA[spriteId] ??

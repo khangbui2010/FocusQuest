@@ -297,11 +297,18 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: true,
       requiresResidents: true,
       kind: 'window',
-      maxAnchorLevel: 5,
-      anchorPx: Object.freeze({ x: 25, y: 53, overflowTopPx: 16 }),
-      anchorsByLevel: Object.freeze([
-        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 25, y: 53, overflowTopPx: 16 }) }),
-        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 24, y: 52, overflowTopPx: 16 }) }),
+      anchorPx: Object.freeze({ x: 25, y: 53 }),
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 1,
+          maxLevel: 5,
+          anchors: Object.freeze([Object.freeze({ x: 25, y: 53, overflowTopPx: 16 })]),
+        }),
+        Object.freeze({
+          minLevel: 6,
+          maxLevel: 10,
+          anchors: Object.freeze([Object.freeze({ x: 15, y: 54, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -419,11 +426,18 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'lamp',
-      maxAnchorLevel: 5,
-      anchorPx: Object.freeze({ x: 17, y: 41, overflowTopPx: 24 }),
-      anchorsByLevel: Object.freeze([
-        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 17, y: 41, overflowTopPx: 24 }) }),
-        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 11, y: 43, overflowTopPx: 24 }) }),
+      anchorPx: Object.freeze({ x: 17, y: 41 }),
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 1,
+          maxLevel: 5,
+          anchors: Object.freeze([Object.freeze({ x: 17, y: 41, overflowTopPx: 24 })]),
+        }),
+        Object.freeze({
+          minLevel: 6,
+          maxLevel: 10,
+          anchors: Object.freeze([Object.freeze({ x: 15, y: 40, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -559,11 +573,18 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'dusk',
       scaleWithLevel: true,
       kind: 'hearth',
-      maxAnchorLevel: 5,
-      anchorPx: Object.freeze({ x: 8, y: 8, overflowTopPx: 0 }),
-      anchorsByLevel: Object.freeze([
-        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 8, y: 8, overflowTopPx: 0 }) }),
-        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 8, y: 17, overflowTopPx: 8 }) }),
+      anchorPx: Object.freeze({ x: 8, y: 8 }),
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 1,
+          maxLevel: 5,
+          anchors: Object.freeze([Object.freeze({ x: 8, y: 8, overflowTopPx: 0 })]),
+        }),
+        Object.freeze({
+          minLevel: 6,
+          maxLevel: 10,
+          anchors: Object.freeze([Object.freeze({ x: 8, y: 20, overflowTopPx: 8 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -692,10 +713,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'torch',
-      minLevel: 6,
-      anchorsByLevel: Object.freeze([
-        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 12, y: 14, overflowTopPx: 16 }) }),
-      ]),
+      minLevel: 11,
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -803,8 +821,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
   {
     id: 'line_survey',
     lineId: 'line_survey',
-    name: 'Bronze Scribe Hall',
-    description: 'Registry and land survey bureau discounting villager recruitment, land expansion costs, and clearing duration.',
+    name: 'Mesopotamian Archive',
+    description: 'Clay-tablet contract archive discounting villager recruitment, land expansion costs, and clearing duration.',
     era: 'BRONZE_AGE',
     unlockEra: 'BRONZE_AGE',
     category: 'FOCUS_SUPPORT',
@@ -923,8 +941,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
   {
     id: 'line_workshop',
     lineId: 'line_workshop',
-    name: 'Bronze Craft Workshop',
-    description: 'Artisan foundry accelerating upgrade times while assisting upgrade costs and new build durations.',
+    name: 'Bronze Foundry Yard',
+    description: 'Bronze-casting and pottery workshop accelerating upgrade times while assisting upgrade costs and new build durations.',
     era: 'BRONZE_AGE',
     unlockEra: 'BRONZE_AGE',
     category: 'ECONOMY_EFFECT',
@@ -943,8 +961,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'dusk',
       scaleWithLevel: true,
       kind: 'forge',
-      anchorsByLevel: Object.freeze([
-        Object.freeze({ minLevel: 6, maxLevel: 10, anchorPx: Object.freeze({ x: 19, y: 35, overflowTopPx: 16 }) }),
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 1,
+          maxLevel: 5,
+          anchors: Object.freeze([Object.freeze({ x: 35, y: 42, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -1055,7 +1077,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
   {
     id: 'line_council',
     lineId: 'line_council',
-    name: 'Council Hall',
+    name: 'Citadel Council Hall',
     description: 'Civic assembly unlocking concurrent active construction slots (+1 per level) and job acceleration from Classical Lv.3 onward.',
     era: 'BRONZE_AGE',
     unlockEra: 'BRONZE_AGE',
@@ -1067,6 +1089,27 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1 }),
     maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 2, CLASSICAL: 3, MEDIEVAL: 4, RENAISSANCE: 5 }),
     placeJob: Object.freeze({ crew: 4, durationSeconds: 14400 }),
+    lightSource: Object.freeze({
+      radiusTiles: 2.2,
+      color: '#ff9238',
+      intensity: 0.72,
+      flicker: true,
+      activeFromPhase: 'dusk',
+      scaleWithLevel: false,
+      kind: 'torch',
+      minLevel: 1,
+      maxLevel: 1,
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 1,
+          maxLevel: 1,
+          anchors: Object.freeze([
+            Object.freeze({ x: 22, y: 29, overflowTopPx: 24 }),
+            Object.freeze({ x: 41, y: 29, overflowTopPx: 24 }),
+          ]),
+        }),
+      ]),
+    }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 9,
       minTotalFocusMinutes: 600,
@@ -1291,9 +1334,6 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'forge',
-      anchorsByLevel: Object.freeze([
-        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 16, y: 48, overflowTopPx: 16 }) }),
-      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 14,

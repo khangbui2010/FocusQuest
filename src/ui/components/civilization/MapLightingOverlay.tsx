@@ -181,13 +181,13 @@ export const MapLightingOverlay: React.FC<MapLightingOverlayProps> = ({
       {showCssFlicker &&
         lights
           .filter((l) => l.flicker)
-          .map((light) => {
+          .map((light, idx) => {
             const left = (light.xTiles - renderMinX) * cellSize;
             const top = (light.yTiles - renderMinY) * cellSize;
             const size = Math.round(light.radiusTiles * cellSize * 0.95);
             return (
               <div
-                key={`flicker-${light.buildingId}`}
+                key={`flicker-${light.buildingId}-${idx}`}
                 aria-hidden="true"
                 className="fq-light-flicker absolute rounded-full pointer-events-none"
                 style={{

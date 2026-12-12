@@ -137,10 +137,33 @@ export const PILOT_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.f
 });
 
 /**
- * Expanded Palette V2 for Stardew-style oblique buildings:
+ * 3 additional opaque hex colors introduced by the Bronze Age Stardew sprites (P8.6 / ART-5).
+ * Mapped to safe printable single ASCII keys without collisions in BUILDING_PALETTE_V2.
+ */
+export const BRONZE_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.freeze({
+  '#': '#55302a',
+  $: '#966e46',
+  '%': '#beb8ae',
+});
+
+/**
+ * 6 additional opaque hex colors introduced by the Iron Age Stardew sprites (P8.7 / ART-6).
+ * Covers glazed blue tiles, terracotta details, and dressed limestone tones without collisions.
+ */
+export const IRON_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.freeze({
+  '&': '#1c6084',
+  '*': '#2f9cbc',
+  '=': '#86dce0',
+  '^': '#a8946a',
+  '~': '#aaa69e',
+  ';': '#bebab2',
+});
+
+/**
+ * Expanded Palette V2 for Stardew-style oblique buildings (73 entries total):
  * - Reserves 'S' strictly for semi-transparent ground shadow RGBA(34, 60, 26, 90)
  * - Preserves all 26 TINY_TOWN_PALETTE colors (with Tiny Town's 'S' '#5a6988' remapped to 'Z')
- * - Includes all 37 opaque pilot hexes from palette_v2_stone_pilot.json
+ * - Includes 37 opaque Stone pilot hexes + 3 opaque Bronze V2 hexes + 6 opaque Iron V2 hexes
  */
 export const BUILDING_PALETTE_V2: Readonly<Record<string, string>> = Object.freeze({
   ...(() => {
@@ -156,6 +179,8 @@ export const BUILDING_PALETTE_V2: Readonly<Record<string, string>> = Object.free
   })(),
   S: V2_SHADOW_RGBA,
   ...PILOT_V2_EXTRA_PALETTE,
+  ...BRONZE_V2_EXTRA_PALETTE,
+  ...IRON_V2_EXTRA_PALETTE,
 });
 
 export interface ReusedTileReference {

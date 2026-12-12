@@ -198,12 +198,13 @@ export interface BuildingLightSourceSpec {
   readonly requiresResidents?: boolean;
   readonly kind?: 'hearth' | 'torch' | 'window' | 'forge' | 'lamp';
   readonly minLevel?: number;
+  readonly maxLevel?: number;
   readonly maxAnchorLevel?: number;
   readonly anchorPx?: BuildingLightAnchorPx;
-  readonly anchorsByLevel?: readonly {
+  readonly bandAnchors?: readonly {
     readonly minLevel: number;
     readonly maxLevel: number;
-    readonly anchorPx: BuildingLightAnchorPx;
+    readonly anchors: readonly BuildingLightAnchorPx[];
   }[];
 }
 

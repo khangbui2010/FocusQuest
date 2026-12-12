@@ -101,9 +101,9 @@ test('5C-2c-1 UI BuildingCatalogPanel: hides Bronze buildings in STONE_AGE and s
     })
   );
   assert.ok(bronzeCatalogVi.includes('Đồ Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Nhà Thư Lại Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Xưởng Thủ Công Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Nhà Hội Đồng'));
+  assert.ok(bronzeCatalogVi.includes('Viện Khế Ước Đất Sét'));
+  assert.ok(bronzeCatalogVi.includes('Xưởng Đúc &amp; Gốm Đồng'));
+  assert.ok(bronzeCatalogVi.includes('Điện Hội Đồng Thành Quách'));
   assert.ok(bronzeCatalogVi.includes('data-testid="catalog-effects-line_council"'));
   assert.ok(bronzeCatalogVi.includes('Giảm phí Tuyển dân -0.8%'));
   assert.ok(bronzeCatalogVi.includes('Giảm thời gian Nâng cấp -1%'));
@@ -214,7 +214,7 @@ test('5C-2c-1 UI StatsView: Scribe Hall FOCUS_STAT_UNLOCK gates Era Focus Produc
     })
   );
   assert.ok(lockedVi.includes('data-testid="stats-era-productivity-card" data-unlocked="false"'));
-  assert.ok(lockedVi.includes('Phòng Hiền Giả'));
+  assert.ok(lockedVi.includes('Nhà Bảng Đất Sét (Edubba)'));
 
   const unlockedEmptyEn = renderWithLocale(
     'en',

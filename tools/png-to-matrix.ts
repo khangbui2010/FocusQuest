@@ -398,10 +398,10 @@ export function runBatch1Conversion(options: { writeFile?: boolean } = {}): {
 }
 
 // ===========================================================================
-// PHASE 8.5 (ART-4) & 8.7 (ART-6): Stardew-Style V2 Overflows (BUILDING_PALETTE_V2)
+// PHASE 8.5 & 8.6 (ART-4 / ART-5): Stardew-Style V2 + OVERFLOW Converter
 // ===========================================================================
 
-export interface StardewSlotSpec {
+export interface V2OverflowSlotSpec {
   readonly spriteId: string;
   readonly lineId: string;
   readonly bandId: 'STONE' | 'BRONZE' | 'IRON';
@@ -411,9 +411,9 @@ export interface StardewSlotSpec {
   readonly pngRelativePath: string;
 }
 
-export type StoneStardewSlotSpec = StardewSlotSpec;
+export type StoneStardewSlotSpec = V2OverflowSlotSpec;
 
-export const STONE_STARDEW_SLOT_SPECS: readonly StoneStardewSlotSpec[] = Object.freeze([
+export const STONE_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.freeze([
   {
     spriteId: 'stone_line_dwelling_l1_5',
     lineId: 'line_dwelling',
@@ -461,9 +461,187 @@ export const STONE_STARDEW_SLOT_SPECS: readonly StoneStardewSlotSpec[] = Object.
   },
 ]);
 
+export const BRONZE_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.freeze([
+  {
+    spriteId: 'bronze_line_provisions_l6_10',
+    lineId: 'line_provisions',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_provisions_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_dwelling_l6_10',
+    lineId: 'line_dwelling',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_dwelling_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_wisdom_l6_10',
+    lineId: 'line_wisdom',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_wisdom_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_hearth_l6_10',
+    lineId: 'line_hearth',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_hearth_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_monument_l6_10',
+    lineId: 'line_monument',
+    bandId: 'BRONZE',
+    levelRange: 'L6-10',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_monument_l6_10.png',
+  },
+  {
+    spriteId: 'bronze_line_survey_l1_5',
+    lineId: 'line_survey',
+    bandId: 'BRONZE',
+    levelRange: 'L1-5',
+    footprint: { width: 2, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_survey_l1_5.png',
+  },
+  {
+    spriteId: 'bronze_line_workshop_l1_5',
+    lineId: 'line_workshop',
+    bandId: 'BRONZE',
+    levelRange: 'L1-5',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_workshop_l1_5.png',
+  },
+  {
+    spriteId: 'bronze_line_council_l1',
+    lineId: 'line_council',
+    bandId: 'BRONZE',
+    levelRange: 'L1',
+    footprint: { width: 4, height: 3 },
+    overflowTop: 24,
+    pngRelativePath: 'art_src/bronze_stardew/sprites/line_council_l1.png',
+  },
+]);
+
+export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.freeze([
+  {
+    spriteId: 'iron_line_provisions_l11_15',
+    lineId: 'line_provisions',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_provisions_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_dwelling_l11_15',
+    lineId: 'line_dwelling',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_dwelling_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_wisdom_l11_15',
+    lineId: 'line_wisdom',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_wisdom_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_hearth_l11_15',
+    lineId: 'line_hearth',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_hearth_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_monument_l11_15',
+    lineId: 'line_monument',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_monument_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_survey_l6_10',
+    lineId: 'line_survey',
+    bandId: 'IRON',
+    levelRange: 'L6-10',
+    footprint: { width: 2, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_survey_l6_10.png',
+  },
+  {
+    spriteId: 'iron_line_workshop_l6_10',
+    lineId: 'line_workshop',
+    bandId: 'IRON',
+    levelRange: 'L6-10',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_workshop_l6_10.png',
+  },
+  {
+    spriteId: 'iron_line_council_l2',
+    lineId: 'line_council',
+    bandId: 'IRON',
+    levelRange: 'L2',
+    footprint: { width: 4, height: 3 },
+    overflowTop: 24,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_council_l2.png',
+  },
+  {
+    spriteId: 'iron_aqueduct',
+    lineId: 'line_aqueduct',
+    bandId: 'IRON',
+    levelRange: 'L1-5',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_aqueduct_l1_5.png',
+  },
+  {
+    spriteId: 'iron_guildhouse',
+    lineId: 'line_guildhouse',
+    bandId: 'IRON',
+    levelRange: 'L1-5',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/line_guildhouse_l1_5.png',
+  },
+]);
+
 const STONE_STARDEW_OUTPUT_TS_PATH = path.join(
   ROOT_DIR,
   'src/ui/components/civilization/stoneStardewSpriteData.ts'
+);
+
+const BRONZE_STARDEW_OUTPUT_TS_PATH = path.join(
+  ROOT_DIR,
+  'src/ui/components/civilization/bronzeStardewSpriteData.ts'
+);
+
+const IRON_STARDEW_OUTPUT_TS_PATH = path.join(
+  ROOT_DIR,
+  'src/ui/components/civilization/ironStardewSpriteData.ts'
 );
 
 const V2_OPAQUE_ENTRIES: readonly PaletteEntry[] = Object.entries(BUILDING_PALETTE_V2)
@@ -497,8 +675,8 @@ function findNearestV2OpaqueEntry(r: number, g: number, b: number): {
   return { entry: best, distance: Math.round(Math.sqrt(bestDistSq) * 100) / 100 };
 }
 
-export function convertStardewPngToPixelSprite(
-  spec: StardewSlotSpec,
+export function convertV2OverflowPngToPixelSprite(
+  spec: V2OverflowSlotSpec,
   rootDir = ROOT_DIR
 ): SpriteConversionAudit {
   if (!Number.isInteger(spec.overflowTop) || spec.overflowTop < 0 || spec.overflowTop > MAX_SPRITE_OVERFLOW_TOP) {
@@ -506,7 +684,7 @@ export function convertStardewPngToPixelSprite(
   }
   const absPngPath = path.join(rootDir, spec.pngRelativePath);
   if (!fs.existsSync(absPngPath)) {
-    throw new Error(`Missing Stardew V2 PNG: ${spec.pngRelativePath}`);
+    throw new Error(`Missing V2 Stardew PNG: ${spec.pngRelativePath}`);
   }
 
   const img = decodePng(fs.readFileSync(absPngPath));
@@ -639,18 +817,21 @@ export function convertStardewPngToPixelSprite(
   };
 }
 
-function renderStoneStardewSpriteDataTs(audits: readonly SpriteConversionAudit[]): string {
+export const convertPilotPngToPixelSprite = convertV2OverflowPngToPixelSprite;
+
+function renderV2StardewSpriteDataTs(
+  audits: readonly SpriteConversionAudit[],
+  options: {
+    readonly exportName: string;
+    readonly headerLines: readonly string[];
+  }
+): string {
   const lines: string[] = [
-    '/**',
-    ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --stone-stardew`).',
-    ' * Phase 8.5 (ART-4): 5 Stardew-style Stone Age building sprites with bottom-anchored OVERFLOW.',
-    ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), 37 pilot colors).',
-    ' * Source PNGs: art_src/stone_stardew/sprites/*.png',
-    ' */',
+    ...options.headerLines,
     '',
     "import { PixelSpriteMatrix } from './spriteData.ts';",
     '',
-    'export const STONE_STARDEW_SPRITE_DATA: Readonly<Record<string, PixelSpriteMatrix>> = Object.freeze({',
+    `export const ${options.exportName}: Readonly<Record<string, PixelSpriteMatrix>> = Object.freeze({`,
   ];
 
   for (const audit of audits) {
@@ -675,16 +856,26 @@ function renderStoneStardewSpriteDataTs(audits: readonly SpriteConversionAudit[]
   return lines.join('\n');
 }
 
-export const convertPilotPngToPixelSprite = convertStardewPngToPixelSprite;
-
 export function runStoneStardewConversion(options: { writeFile?: boolean } = {}): {
   readonly audits: readonly SpriteConversionAudit[];
   readonly outputPath: string;
   readonly code: string;
 } {
   const writeFile = options.writeFile ?? true;
-  const audits = STONE_STARDEW_SLOT_SPECS.map((spec) => convertStardewPngToPixelSprite(spec, ROOT_DIR));
-  const code = renderStoneStardewSpriteDataTs(audits);
+  const audits = STONE_STARDEW_SLOT_SPECS.map((spec) =>
+    convertV2OverflowPngToPixelSprite(spec, ROOT_DIR)
+  );
+  const code = renderV2StardewSpriteDataTs(audits, {
+    exportName: 'STONE_STARDEW_SPRITE_DATA',
+    headerLines: [
+      '/**',
+      ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --stone-stardew`).',
+      ' * Phase 8.5 (ART-4): 5 Stardew-style Stone Age building sprites with bottom-anchored OVERFLOW.',
+      ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), 37 pilot colors).',
+      ' * Source PNGs: art_src/stone_stardew/sprites/*.png',
+      ' */',
+    ],
+  });
 
   if (writeFile) {
     fs.writeFileSync(STONE_STARDEW_OUTPUT_TS_PATH, code, 'utf8');
@@ -697,138 +888,36 @@ export function runStoneStardewConversion(options: { writeFile?: boolean } = {})
   };
 }
 
-export const IRON_STARDEW_SLOT_SPECS: readonly StardewSlotSpec[] = Object.freeze([
-  {
-    spriteId: 'iron_line_provisions_l11_15',
-    lineId: 'line_provisions',
-    bandId: 'IRON',
-    levelRange: 'L11-15',
-    footprint: { width: 2, height: 2 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_provisions_l11_15.png',
-  },
-  {
-    spriteId: 'iron_line_dwelling_l11_15',
-    lineId: 'line_dwelling',
-    bandId: 'IRON',
-    levelRange: 'L11-15',
-    footprint: { width: 3, height: 3 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_dwelling_l11_15.png',
-  },
-  {
-    spriteId: 'iron_line_wisdom_l11_15',
-    lineId: 'line_wisdom',
-    bandId: 'IRON',
-    levelRange: 'L11-15',
-    footprint: { width: 2, height: 2 },
-    overflowTop: 24,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_wisdom_l11_15.png',
-  },
-  {
-    spriteId: 'iron_line_hearth_l11_15',
-    lineId: 'line_hearth',
-    bandId: 'IRON',
-    levelRange: 'L11-15',
-    footprint: { width: 1, height: 1 },
-    overflowTop: 8,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_hearth_l11_15.png',
-  },
-  {
-    spriteId: 'iron_line_monument_l11_15',
-    lineId: 'line_monument',
-    bandId: 'IRON',
-    levelRange: 'L11-15',
-    footprint: { width: 1, height: 1 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_monument_l11_15.png',
-  },
-  {
-    spriteId: 'iron_line_survey_l6_10',
-    lineId: 'line_survey',
-    bandId: 'IRON',
-    levelRange: 'L6-10',
-    footprint: { width: 2, height: 3 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_survey_l6_10.png',
-  },
-  {
-    spriteId: 'iron_line_workshop_l6_10',
-    lineId: 'line_workshop',
-    bandId: 'IRON',
-    levelRange: 'L6-10',
-    footprint: { width: 3, height: 2 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_workshop_l6_10.png',
-  },
-  {
-    spriteId: 'iron_line_council_l2',
-    lineId: 'line_council',
-    bandId: 'IRON',
-    levelRange: 'L2',
-    footprint: { width: 4, height: 3 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_council_l2.png',
-  },
-  {
-    spriteId: 'iron_line_aqueduct_l1_5',
-    lineId: 'line_aqueduct',
-    bandId: 'IRON',
-    levelRange: 'L1-5',
-    footprint: { width: 3, height: 2 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_aqueduct_l1_5.png',
-  },
-  {
-    spriteId: 'iron_line_guildhouse_l1_5',
-    lineId: 'line_guildhouse',
-    bandId: 'IRON',
-    levelRange: 'L1-5',
-    footprint: { width: 3, height: 3 },
-    overflowTop: 16,
-    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_guildhouse_l1_5.png',
-  },
-]);
+export function runBronzeStardewConversion(options: { writeFile?: boolean } = {}): {
+  readonly audits: readonly SpriteConversionAudit[];
+  readonly outputPath: string;
+  readonly code: string;
+} {
+  const writeFile = options.writeFile ?? true;
+  const audits = BRONZE_STARDEW_SLOT_SPECS.map((spec) =>
+    convertV2OverflowPngToPixelSprite(spec, ROOT_DIR)
+  );
+  const code = renderV2StardewSpriteDataTs(audits, {
+    exportName: 'BRONZE_STARDEW_SPRITE_DATA',
+    headerLines: [
+      '/**',
+      ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --bronze-stardew`).',
+      ' * Phase 8.6 (ART-5): 8 historically accurate Bronze Age Stardew-style sprites with bottom-anchored OVERFLOW.',
+      ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), +3 Bronze V2 colors).',
+      ' * Authoritative sources: art_src/bronze_stardew/bronze_matrices.md & art_src/bronze_stardew/sprites/*.png',
+      ' */',
+    ],
+  });
 
-const IRON_STARDEW_OUTPUT_TS_PATH = path.join(
-  ROOT_DIR,
-  'src/ui/components/civilization/ironStardewSpriteData.ts'
-);
-
-function renderIronStardewSpriteDataTs(audits: readonly SpriteConversionAudit[]): string {
-  const lines: string[] = [
-    '/**',
-    ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --iron-stardew`).',
-    ' * Phase 8.7 (ART-6): 10 Stardew-style Iron Age building sprites with bottom-anchored OVERFLOW.',
-    ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), slate/stone/oak/iron hues).',
-    ' * Source PNGs: art_src/iron_stardew/sprites/*.png',
-    ' */',
-    '',
-    "import { PixelSpriteMatrix } from './spriteData.ts';",
-    '',
-    'export const IRON_STARDEW_SPRITE_DATA: Readonly<Record<string, PixelSpriteMatrix>> = Object.freeze({',
-  ];
-
-  for (const audit of audits) {
-    const m = audit.matrix;
-    lines.push(`  ${m.id}: Object.freeze({`);
-    lines.push(`    id: '${m.id}',`);
-    lines.push(`    width: ${m.width},`);
-    lines.push(`    height: ${m.height},`);
-    lines.push(`    overflowTop: ${m.overflowTop ?? 0},`);
-    lines.push("    palette: 'v2',");
-    lines.push('    rows: Object.freeze([');
-    for (const row of m.rows) {
-      lines.push(`      '${row}',`);
-    }
-    lines.push('    ]),');
-    lines.push('    reusedTiles: Object.freeze([]),');
-    lines.push('  }),');
+  if (writeFile) {
+    fs.writeFileSync(BRONZE_STARDEW_OUTPUT_TS_PATH, code, 'utf8');
   }
 
-  lines.push('});');
-  lines.push('');
-  return lines.join('\n');
+  return {
+    audits,
+    outputPath: BRONZE_STARDEW_OUTPUT_TS_PATH,
+    code,
+  };
 }
 
 export function runIronStardewConversion(options: { writeFile?: boolean } = {}): {
@@ -837,8 +926,20 @@ export function runIronStardewConversion(options: { writeFile?: boolean } = {}):
   readonly code: string;
 } {
   const writeFile = options.writeFile ?? true;
-  const audits = IRON_STARDEW_SLOT_SPECS.map((spec) => convertStardewPngToPixelSprite(spec, ROOT_DIR));
-  const code = renderIronStardewSpriteDataTs(audits);
+  const audits = IRON_STARDEW_SLOT_SPECS.map((spec) =>
+    convertV2OverflowPngToPixelSprite(spec, ROOT_DIR)
+  );
+  const code = renderV2StardewSpriteDataTs(audits, {
+    exportName: 'IRON_STARDEW_SPRITE_DATA',
+    headerLines: [
+      '/**',
+      ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --iron-stardew`).',
+      ' * Phase 8.7 (ART-6): 10 historically accurate Neo-Assyrian Iron Age Stardew-style sprites with bottom-anchored OVERFLOW.',
+      ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), +6 Iron V2 colors, 73 entries total).',
+      ' * Authoritative sources: art_src/iron_stardew/iron_matrices.md & art_src/iron_stardew/sprites/*.png',
+      ' */',
+    ],
+  });
 
   if (writeFile) {
     fs.writeFileSync(IRON_STARDEW_OUTPUT_TS_PATH, code, 'utf8');
@@ -853,9 +954,12 @@ export function runIronStardewConversion(options: { writeFile?: boolean } = {}):
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const isStoneStardew = process.argv.includes('--stone-stardew');
+  const isBronzeStardew = process.argv.includes('--bronze-stardew');
   const isIronStardew = process.argv.includes('--iron-stardew');
   const result = isIronStardew
     ? runIronStardewConversion({ writeFile: true })
+    : isBronzeStardew
+    ? runBronzeStardewConversion({ writeFile: true })
     : isStoneStardew
     ? runStoneStardewConversion({ writeFile: true })
     : runBatch1Conversion({ writeFile: true });

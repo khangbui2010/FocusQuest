@@ -143,8 +143,8 @@ test('ERA-3b UI: BuildingDetailsModal SkinBand 3-tier preview tabs and formatCom
   assert.ok(detailsHtml.includes('data-testid="skin-band-tab-BRONZE"'));
   assert.ok(detailsHtml.includes('data-testid="skin-band-tab-IRON"'));
   assert.ok(detailsHtml.includes('data-testid="skin-band-preview-card"'));
-  // Active band at Lv.6 is Bronze (Mudbrick Longhouse)
-  assert.ok(detailsHtml.includes('Mudbrick Longhouse'));
+  // Active band at Lv.6 is Bronze (Courtyard Mudbrick House)
+  assert.ok(detailsHtml.includes('Courtyard Mudbrick House'));
 
   assert.equal(formatCompactCoins(9999), '9999');
   assert.equal(formatCompactCoins(10000), '10K');
