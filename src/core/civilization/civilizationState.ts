@@ -31,6 +31,7 @@ import {
   Villager,
   VillagerLifecycleTimestamps,
   findDwellingForEra,
+  getEffectiveVillagerCapacityForEra,
   getVillagerCapacityForEra,
 } from './villager.ts';
 import {
@@ -62,10 +63,10 @@ import {
   toPathCoordKey,
 } from './pathRules.ts';
 
-export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 8;
+export const CURRENT_CIVILIZATION_SCHEMA_VERSION = 9;
 
 /**
- * Top-level state of the player's civilization stored in persistent storage (schema v8).
+ * Top-level state of the player's civilization stored in persistent storage (schema v9).
  */
 export interface CivilizationState {
   readonly schemaVersion: number;
@@ -79,6 +80,7 @@ export interface CivilizationState {
   readonly founderLifecycle?: VillagerLifecycleTimestamps | null;
   readonly recruitedHistory?: RecruitedHistory;
   readonly eraAdvancedAtMinutes?: Partial<Record<CivilizationEra, number>>;
+  readonly elderTriggeredEras?: Partial<Record<CivilizationEra, boolean>>;
   readonly recentRetirements?: readonly RetiredVillagerRecord[];
   readonly inventory?: readonly InventoryItemStack[];
   readonly paths?: readonly PathTileRecord[];
@@ -143,6 +145,7 @@ export function createInitialCivilizationState(): CivilizationState {
     founderLifecycle: null,
     recruitedHistory: { STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0 },
     eraAdvancedAtMinutes: {},
+    elderTriggeredEras: {},
     recentRetirements: [],
     inventory: [],
     paths: [],
@@ -232,6 +235,15 @@ function validateLifecycleTimestamps(
       ts.recruitedAtFocusMinutes < 0)
   ) {
     errors.push(`${label} has invalid recruitedAtFocusMinutes`);
+  }
+  if (
+    ts.buffExpiresAtFocusMinutes !== undefined &&
+    ts.buffExpiresAtFocusMinutes !== null &&
+    (typeof ts.buffExpiresAtFocusMinutes !== 'number' ||
+      !Number.isFinite(ts.buffExpiresAtFocusMinutes) ||
+      ts.buffExpiresAtFocusMinutes < 0)
+  ) {
+    errors.push(`${label} has invalid buffExpiresAtFocusMinutes`);
   }
   if (
     ts.graceStartedAtFocusMinutes !== undefined &&
@@ -629,12 +641,12 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
         }
       }
 
-      // Elder Quarters invariant: only active Era villagers occupy Dwelling slots.
+      // Elder Quarters + Base Capacity (P6.12): active Era villagers fit within max(1, dwellingTierCap).
       const activeEraCount = countByEra[eraSafe] ?? 0;
       if (activeEraCount > 0) {
         const dwelling = findDwellingForEra(s.buildings, eraSafe, base.safeJobs);
-        const capacity = getVillagerCapacityForEra(dwelling, eraSafe);
-        if (!dwelling || capacity <= 0) {
+        const capacity = getEffectiveVillagerCapacityForEra(dwelling, eraSafe, eraSafe);
+        if (capacity <= 0) {
           errors.push(`${eraSafe} villagers cannot exist without an active Dwelling on the map`);
         } else if (activeEraCount > capacity) {
           errors.push(
@@ -646,6 +658,23 @@ export function validateCivilizationState(state: unknown): CivilizationStateVali
   }
 
   const civExtras = state as Partial<CivilizationState>;
+  if (civExtras.elderTriggeredEras !== undefined) {
+    if (
+      !civExtras.elderTriggeredEras ||
+      typeof civExtras.elderTriggeredEras !== 'object' ||
+      Array.isArray(civExtras.elderTriggeredEras)
+    ) {
+      errors.push('elderTriggeredEras must be an object when defined');
+    } else {
+      for (const [key, val] of Object.entries(civExtras.elderTriggeredEras)) {
+        if (!isValidEra(key)) {
+          errors.push(`elderTriggeredEras contains invalid era key "${key}"`);
+        } else if (val !== undefined && typeof val !== 'boolean') {
+          errors.push(`elderTriggeredEras.${key} must be a boolean`);
+        }
+      }
+    }
+  }
   if (civExtras.inventory !== undefined) {
     if (!Array.isArray(civExtras.inventory)) {
       errors.push('inventory must be an array when defined');

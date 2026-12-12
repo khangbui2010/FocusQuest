@@ -114,7 +114,7 @@ test('P8.6 Palette V2: expands cleanly to 67 entries (+3 Bronze hexes) with zero
   assert.equal(Object.isFrozen(BUILDING_PALETTE_V2), true);
 
   const keys = Object.keys(BUILDING_PALETTE_V2);
-  assert.equal(keys.length, 67, '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze = 67');
+  assert.equal(keys.length, 73, '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze + 6 Iron = 73');
 
   const lowerValues = Object.values(BUILDING_PALETTE_V2).map((v) => v.toLowerCase());
   assert.equal(new Set(lowerValues).size, lowerValues.length, 'Palette V2 must have zero duplicate color values');
@@ -230,11 +230,11 @@ test('P8.6 Registry Wiring & Legacy Preservation: all 8 Bronze bands resolve Sta
   assert.equal(hashStageDict(IRON_CONSTRUCTION_SPRITE_STAGES).length, 64);
 });
 
-test('P8.6 Construction Stages: all 8 Bronze V2 sprites generate 4 v2 stages and descriptor totals equal 60 generated / 4 hand_drawn / 1 instant', () => {
+test('P8.6 Construction Stages: all 8 Bronze V2 sprites generate 4 v2 stages and descriptor totals equal 64 generated / 0 hand_drawn / 1 instant', () => {
   const descriptors = listBandConstructionDescriptors();
   assert.equal(descriptors.length, 65);
-  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 60);
-  assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 4);
+  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 64);
+  assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 0);
   assert.equal(descriptors.filter((d) => d.mode === 'instant').length, 1);
 
   const bronzeTargets = [
@@ -296,8 +296,8 @@ test('P8.6 Pixel-Accurate Bronze Night Lighting & Multi-Anchor Council Braziers'
   assert.equal(lights.some((l) => l.buildingId === 'b_surv'), false);
   assert.equal(lights.some((l) => l.buildingId === 'b_mon_br'), false);
 
-  // Iron Monument lights up
-  assert.equal(lights.some((l) => l.buildingId === 'b_mon_ir'), true);
+  // Iron Black Obelisk stays dark (5 lit Iron slots exclude monument)
+  assert.equal(lights.some((l) => l.buildingId === 'b_mon_ir'), false);
 
   // Council Bronze Lv.1 emits 2 separate brazier lights with distinct coordinates
   const councilLights = lights.filter((l) => l.buildingId === 'b_coun');
@@ -306,7 +306,7 @@ test('P8.6 Pixel-Accurate Bronze Night Lighting & Multi-Anchor Council Braziers'
   assert.equal(councilLights[0].yTiles, 4 + (29 - 24) / 16);
   assert.equal(councilLights[1].yTiles, 4 + (29 - 24) / 16);
 
-  // Iron Senate (line_council Lv.2) must NOT emit Bronze braziers
+  // Palace Gate (line_council Lv.2) emits 1 central doorway light (NOT 2 Bronze braziers)
   const ironCouncilLights = resolveActiveBuildingLights({
     buildings: [{ id: 'b_coun_iron', definitionId: 'line_council', position: { x: 4, y: 4 }, level: 2, placedAt: 1 }],
     jobs: [],
@@ -315,7 +315,9 @@ test('P8.6 Pixel-Accurate Bronze Night Lighting & Multi-Anchor Council Braziers'
     skyPhase: 'night',
     lightFactor: 1,
   });
-  assert.equal(ironCouncilLights.length, 0);
+  assert.equal(ironCouncilLights.length, 1);
+  assert.equal(ironCouncilLights[0].xTiles, 4 + 32 / 16);
+  assert.equal(ironCouncilLights[0].yTiles, 4 + (52 - 24) / 16);
 
   // Workshop Bronze Lv.1..5 anchor at furnace mouth (35, 42, ov=16)
   const workLight = lights.find((l) => l.buildingId === 'b_work');
@@ -431,8 +433,8 @@ test('P8.6 Historical Bronze Names, EN/VI Parity, UI Scale & Gallery Showcase, a
     { id: 'line_dwelling', lv: 6, en: 'Courtyard Mudbrick House', vi: 'Nhà Sân Trong Gạch Bùn' },
     { id: 'line_wisdom', lv: 6, en: 'Edubba Tablet House', vi: 'Nhà Bảng Đất Sét (Edubba)' },
     { id: 'line_hearth', lv: 6, en: 'Domed Mudbrick Kiln', vi: 'Lò Gốm Gạch Bùn' },
-    { id: 'line_monument', lv: 6, en: 'Cuneiform Limestone Stele', vi: 'Bia Đá Chữ Hình Nêm' },
-    { id: 'line_survey', lv: 1, en: 'Mesopotamian Archive', vi: 'Viện Khế Ước Đất Sét' },
+    { id: 'line_monument', lv: 6, en: 'Law Stele', vi: 'Bia luật' },
+    { id: 'line_survey', lv: 1, en: 'Land Archive', vi: 'Kho đo đạc đất' },
     { id: 'line_workshop', lv: 1, en: 'Bronze Foundry Yard', vi: 'Xưởng Đúc & Gốm Đồng' },
     { id: 'line_council', lv: 1, en: 'Citadel Council Hall', vi: 'Điện Hội Đồng Thành Quách' },
   ];

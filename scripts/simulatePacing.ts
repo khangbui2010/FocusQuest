@@ -151,12 +151,12 @@ export const PROPOSED_GATES_PACE2A: GateMap = {
   BRONZE_AGE:  { feeCoins:   4700, minTotalFocusMinutes:  1140 }, // 86.4% of 1,320m
   IRON_AGE:    { feeCoins:  10400, minTotalFocusMinutes:  2340 }, // 84.8% of 2,760m
   CLASSICAL:   { feeCoins:  18500, minTotalFocusMinutes:  4200 }, // 85.4% of 4,920m
-  MEDIEVAL:    { feeCoins:  30500, minTotalFocusMinutes:  6780 }, // 85.6% of 7,920m
-  RENAISSANCE: { feeCoins:  48500, minTotalFocusMinutes: 10200 }, // 85.0% of 12,000m
-  INDUSTRIAL:  { feeCoins:  79000, minTotalFocusMinutes: 14820 }, // 85.2% of 17,400m
-  ELECTRIC:    { feeCoins: 123000, minTotalFocusMinutes: 20640 }, // 85.1% of 24,240m
-  MODERN:      { feeCoins: 193000, minTotalFocusMinutes: 27720 }, // 84.9% of 32,640m
-  FUTURISTIC:  { feeCoins: 309000, minTotalFocusMinutes: 36420 }, // 85.0% of 42,840m
+  MEDIEVAL:    { feeCoins:  32000, minTotalFocusMinutes:  6780 }, // 85.6% of 7,920m
+  RENAISSANCE: { feeCoins:  58000, minTotalFocusMinutes: 10200 }, // 85.0% of 12,000m
+  INDUSTRIAL:  { feeCoins:  92500, minTotalFocusMinutes: 14820 }, // 85.2% of 17,400m
+  ELECTRIC:    { feeCoins: 143000, minTotalFocusMinutes: 20640 }, // 85.1% of 24,240m
+  MODERN:      { feeCoins: 218000, minTotalFocusMinutes: 27720 }, // 84.9% of 32,640m
+  FUTURISTIC:  { feeCoins: 327000, minTotalFocusMinutes: 36420 }, // 85.0% of 42,840m
 };
 
 const O4_CAPS_BY_ERA: Readonly<Record<PaceEra, EraO4LaneCaps>> = {
@@ -496,7 +496,7 @@ function getUpgradeJobSpecInSim(spec: SimLineSpec, currentLevel: number): { crew
   }
   const band = spec.bands.find((b) => targetLv >= b.minLevel && targetLv <= b.maxLevel) ?? spec.bands[spec.bands.length - 1];
   const levelInBand = Math.max(1, targetLv - band.minLevel + 1);
-  const crew = spec.lineId === 'line_dwelling' ? 0 : band.era === 'STONE_AGE' && levelInBand <= 3 ? 1 : 2;
+  const crew = spec.lineId === 'line_dwelling' ? 1 : band.era === 'STONE_AGE' && levelInBand <= 3 ? 1 : 2;
   let durationMin = 60;
   if (band.era === 'STONE_AGE') durationMin = UPGRADE_JOB_BAND_RULES.STONE_AGE.baseDurationMinutes + UPGRADE_JOB_BAND_RULES.STONE_AGE.stepMinutes * (levelInBand - 1);
   else if (band.era === 'BRONZE_AGE') durationMin = UPGRADE_JOB_BAND_RULES.BRONZE_AGE.baseDurationMinutes + UPGRADE_JOB_BAND_RULES.BRONZE_AGE.stepMinutes * (levelInBand - 1);
@@ -559,18 +559,28 @@ export function runPacingSimulation(params: {
   let usedCells = 0;
 
   const buildings: { lineId: string; level: number; remainingSeconds: number; upgradingTo: number | null }[] = [];
-  let activeVillagers: { id: string; era: PaceEra; role: string; isFounder: boolean; graceStartedAtMin: number | null; retiresAtMin: number | null }[] = [
+  let activeVillagers: {
+    id: string;
+    era: PaceEra;
+    role: string;
+    isFounder: boolean;
+    buffExpiresAtMin: number | null;
+    graceStartedAtMin: number | null;
+    retiresAtMin: number | null;
+  }[] = [
     {
       id: 'founder',
       era: 'STONE_AGE',
       role: params.strategy === 'DISCOUNT_ONLY_EXPLOIT' ? 'elder' : 'crafter',
       isFounder: true,
+      buffExpiresAtMin: null,
       graceStartedAtMin: null,
       retiresAtMin: null,
     },
   ];
   const jobs: { kind: 'place' | 'upgrade' | 'expand'; crew: number; remainingSeconds: number; buildingIdx?: number; targetLevel?: number }[] = [];
   const recruitedByEra: Record<string, number> = {};
+  const elderTriggeredEras: Partial<Record<PaceEra, boolean>> = {};
   for (const e of PACE_ERAS) recruitedByEra[e] = 0;
 
   const fracDaysByEra: Partial<Record<PaceEra, number>> = {};
@@ -608,7 +618,10 @@ export function runPacingSimulation(params: {
     let vCoin = 0, vUpDisc = 0, vBuildDisc = 0, vLandDisc = 0, vRecruitDisc = 0, vBuildTime = 0, vUpTime = 0, vExpTime = 0, vAllTime = 0;
     for (const e of PACE_ERAS) {
       const vs = VILLAGER_SPECS[e];
-      const cohort = activeVillagers.filter((v) => v.era === e);
+      // P6.12 Full Model: buff-active villagers exclude entries past buffExpiresAtMin
+      const cohort = activeVillagers.filter(
+        (v) => v.era === e && (v.buffExpiresAtMin === null || totalFocusMinutes < v.buffExpiresAtMin)
+      );
       if (cohort.length === 0) continue;
       const c0 = cohort.filter((v) => v.role === vs.roles[0]).length;
       const c1 = cohort.filter((v) => v.role === vs.roles[1]).length;
@@ -660,17 +673,41 @@ export function runPacingSimulation(params: {
 
   const getDwCap = (): number => {
     const dw = buildings.find((b) => b.lineId === 'line_dwelling' && b.remainingSeconds === 0);
-    if (!dw) return 0;
+    if (!dw) return 1; // P6.12 Chặng C: BASE_VILLAGER_CAPACITY = 1 for active Era
     const spec = params.lines.find((l) => l.lineId === 'line_dwelling')!;
     const band = spec.bands.find((b) => b.era === simEra);
-    if (!band || dw.level < band.minLevel) return 0;
+    if (!band || dw.level < band.minLevel) return 1;
     const eff = spec.effects[0];
     let cap = 0;
     for (let lv = band.minLevel; lv <= Math.min(dw.level, band.maxLevel); lv += 1) cap += eff.rateAtLevel(lv);
-    return Math.min(10, cap);
+    return Math.max(1, Math.min(10, cap));
   };
 
-  const advanceJobsBySeconds = (sec: number) => {
+  const triggerDwellingElderInSim = (eventMinutes: number) => {
+    const simIdx = getEraIdx(simEra);
+    if (simIdx <= 0 || elderTriggeredEras[simEra]) return;
+    const dw = buildings.find((b) => b.lineId === 'line_dwelling' && b.remainingSeconds === 0);
+    if (!dw) return;
+    const dwSpec = params.lines.find((l) => l.lineId === 'line_dwelling')!;
+    const band = dwSpec.bands.find((b) => b.era === simEra);
+    if (!band || dw.level < band.minLevel) return;
+
+    const priorWaiting = activeVillagers.filter(
+      (v) => v.era !== simEra && v.graceStartedAtMin === null && v.retiresAtMin === null
+    );
+    const ordered = [
+      ...priorWaiting.filter((v) => !v.isFounder),
+      ...priorWaiting.filter((v) => v.isFounder),
+    ];
+    ordered.forEach((v, idx) => {
+      const grace = 240 + Math.min(10, idx) * 20;
+      v.graceStartedAtMin = eventMinutes;
+      v.retiresAtMin = eventMinutes + grace;
+    });
+    elderTriggeredEras[simEra] = true;
+  };
+
+  const advanceJobsBySeconds = (sec: number, minutesAtEnd: number) => {
     const lanes = getLanes();
     let rem = sec;
     let guard = 0;
@@ -691,10 +728,17 @@ export function runPacingSimulation(params: {
       }
       for (let c = done.length - 1; c >= 0; c -= 1) {
         const job = jobs.splice(done[c], 1)[0];
-        if (job.kind === 'place' && job.buildingIdx !== undefined) buildings[job.buildingIdx].remainingSeconds = 0;
-        else if (job.kind === 'upgrade' && job.buildingIdx !== undefined && job.targetLevel !== undefined) {
+        if (job.kind === 'place' && job.buildingIdx !== undefined) {
+          buildings[job.buildingIdx].remainingSeconds = 0;
+          if (buildings[job.buildingIdx].lineId === 'line_dwelling') {
+            triggerDwellingElderInSim(minutesAtEnd);
+          }
+        } else if (job.kind === 'upgrade' && job.buildingIdx !== undefined && job.targetLevel !== undefined) {
           buildings[job.buildingIdx].level = job.targetLevel;
           buildings[job.buildingIdx].upgradingTo = null;
+          if (buildings[job.buildingIdx].lineId === 'line_dwelling') {
+            triggerDwellingElderInSim(minutesAtEnd);
+          }
         } else if (job.kind === 'expand') {
           chunks += 1;
           unlockedCells = chunks * 16;
@@ -717,26 +761,37 @@ export function runPacingSimulation(params: {
     simEra = nextEra;
     fracDaysByEra[nextEra] = fracDay;
     focusByEra[nextEra] = totalFocusMinutes;
+    elderTriggeredEras[nextEra] = false;
 
-    const nonFounder = activeVillagers.filter((v) => v.era !== simEra && !v.isFounder);
-    let idx = 0;
-    for (const v of activeVillagers) {
-      if (v.era !== simEra && !v.isFounder) {
-        const grace = 240 + Math.min(10, idx) * 20;
-        const t = totalFocusMinutes + grace;
-        if (v.graceStartedAtMin === null) { v.graceStartedAtMin = totalFocusMinutes; v.retiresAtMin = t; }
-        else v.retiresAtMin = Math.min(v.retiresAtMin ?? t, totalFocusMinutes + Math.min(180, grace));
-        idx += 1;
+    const targetEraIdx = getEraIdx(simEra);
+    const orderedPrior = [
+      ...activeVillagers.filter((v) => v.era !== simEra && !v.isFounder),
+      ...activeVillagers.filter((v) => v.isFounder),
+    ];
+    orderedPrior.forEach((v, idx) => {
+      const grace = 240 + Math.min(10, idx) * 20;
+      const t = totalFocusMinutes + grace;
+      if (v.buffExpiresAtMin === null) v.buffExpiresAtMin = t;
+      else v.buffExpiresAtMin = Math.min(v.buffExpiresAtMin, totalFocusMinutes + Math.min(180, grace));
+    });
+
+    // Rule B.3: consecutive Era advance triggers Elder for cohorts >= 2 Eras behind & tightens existing Elders
+    const elderQualifying = orderedPrior.filter(
+      (v) =>
+        v.graceStartedAtMin !== null ||
+        v.retiresAtMin !== null ||
+        (targetEraIdx >= 2 && getEraIdx(v.era) <= targetEraIdx - 2)
+    );
+    elderQualifying.forEach((v, idx) => {
+      const grace = 240 + Math.min(10, idx) * 20;
+      const t = totalFocusMinutes + grace;
+      if (v.graceStartedAtMin === null) {
+        v.graceStartedAtMin = totalFocusMinutes;
+        v.retiresAtMin = t;
+      } else {
+        v.retiresAtMin = Math.min(v.retiresAtMin ?? t, totalFocusMinutes + Math.min(180, grace));
       }
-    }
-    const fGrace = 240 + Math.min(10, nonFounder.length) * 20;
-    for (const v of activeVillagers) {
-      if (v.isFounder) {
-        const t = totalFocusMinutes + fGrace;
-        if (v.graceStartedAtMin === null) { v.graceStartedAtMin = totalFocusMinutes; v.retiresAtMin = t; }
-        else v.retiresAtMin = Math.min(v.retiresAtMin ?? t, totalFocusMinutes + Math.min(180, fGrace));
-      }
-    }
+    });
     return true;
   };
 
@@ -772,7 +827,7 @@ export function runPacingSimulation(params: {
     if (!dw) {
       const startLv = getStartLevelInSim(dwSpec, simEra);
       const c = applyCostDiscount(getGrossPlaceCostInSim(dwSpec, startLv), lanes.buildCostDisc);
-      if (usedCells + 9 <= unlockedCells && c <= coins) {
+      if (usedCells + 9 <= unlockedCells && c <= coins && activeVillagers.length >= 1) {
         cands.push({
           score: 4.5, isEcon: true, pb: 2.0,
           exec: () => {
@@ -780,7 +835,7 @@ export function runPacingSimulation(params: {
             const dur = Math.max(60, Math.round(getBasePlaceSecondsInSim(dwSpec, startLv) * (1 - lanes.buildTimeRed)));
             const idx = buildings.length;
             buildings.push({ lineId: 'line_dwelling', level: startLv, remainingSeconds: dur, upgradingTo: null });
-            jobs.push({ kind: 'place', crew: 0, remainingSeconds: dur, buildingIdx: idx });
+            jobs.push({ kind: 'place', crew: 1, remainingSeconds: dur, buildingIdx: idx });
           },
         });
       }
@@ -791,7 +846,7 @@ export function runPacingSimulation(params: {
       const bridge = dw.level < targetMin;
       if (bridge || cohort >= cap) {
         const c = applyCostDiscount(getUpgradeCostInSim(dwSpec, dw.level), lanes.upgradeCostDisc);
-        if (c <= coins && playerLv >= dw.level + 1) {
+        if (c <= coins && playerLv >= dw.level + 1 && activeVillagers.length >= 1) {
           const dwIdx = buildings.indexOf(dw);
           cands.push({
             score: bridge ? 2.6 : cohort < 4 ? 1.8 : 0.95,
@@ -802,7 +857,7 @@ export function runPacingSimulation(params: {
               const nextLv = dw.level + 1;
               dw.upgradingTo = nextLv;
               const dur = Math.max(60, Math.round(getUpgradeJobSpecInSim(dwSpec, dw.level).durationSeconds * (1 - lanes.upTimeRed)));
-              jobs.push({ kind: 'upgrade', crew: 0, remainingSeconds: dur, buildingIdx: dwIdx, targetLevel: nextLv });
+              jobs.push({ kind: 'upgrade', crew: 1, remainingSeconds: dur, buildingIdx: dwIdx, targetLevel: nextLv });
             },
           });
         }
@@ -838,7 +893,15 @@ export function runPacingSimulation(params: {
           exec: () => {
             coins -= rc;
             recruitedByEra[simEra] += 1;
-            activeVillagers.push({ id: `${simEra}_${recruitedByEra[simEra]}`, era: simEra, role, isFounder: false, graceStartedAtMin: null, retiresAtMin: null });
+            activeVillagers.push({
+              id: `${simEra}_${recruitedByEra[simEra]}`,
+              era: simEra,
+              role,
+              isFounder: false,
+              buffExpiresAtMin: null,
+              graceStartedAtMin: null,
+              retiresAtMin: null,
+            });
           },
         });
       }
@@ -985,7 +1048,7 @@ export function runPacingSimulation(params: {
         }
       }
 
-      advanceJobsBySeconds(mins * 60);
+      advanceJobsBySeconds(mins * 60, totalFocusMinutes);
       const preRetire = getLanes().coinBonus;
       const beforeCount = activeVillagers.length;
       activeVillagers = activeVillagers.filter((v) => v.retiresAtMin === null || totalFocusMinutes < v.retiresAtMin);

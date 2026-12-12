@@ -138,7 +138,7 @@ test('5C-2c-3 UI: BuildingCatalogPanel Stone vs Bronze tabs, Bronze building car
   assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-line_survey"'));
   assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-line_workshop"'));
   assert.ok(bronzeCatalogEn.includes('data-testid="catalog-card-line_council"'));
-  assert.ok(bronzeCatalogEn.includes('Mesopotamian Archive'));
+  assert.ok(bronzeCatalogEn.includes('Land Archive'));
   assert.ok(bronzeCatalogEn.includes('Bronze Foundry Yard'));
   assert.ok(bronzeCatalogEn.includes('Citadel Council Hall'));
   assert.ok(bronzeCatalogEn.includes('Concurrent Job Slots +1'));
@@ -159,7 +159,7 @@ test('5C-2c-3 UI: BuildingCatalogPanel Stone vs Bronze tabs, Bronze building car
   assert.ok(bronzeCatalogVi.includes('data-testid="catalog-era-tab-BRONZE_AGE"'));
   assert.ok(bronzeCatalogVi.includes('Đồ Đá'));
   assert.ok(bronzeCatalogVi.includes('Đồ Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Viện Khế Ước Đất Sét'));
+  assert.ok(bronzeCatalogVi.includes('Kho đo đạc đất'));
   assert.ok(bronzeCatalogVi.includes('Xưởng Đúc &amp; Gốm Đồng'));
   assert.ok(bronzeCatalogVi.includes('Điện Hội Đồng Thành Quách'));
   assert.ok(bronzeCatalogVi.includes('Khe việc làm Song song +1'));

@@ -127,6 +127,7 @@ export interface EvaluateMultiLevelUpgradeInput {
   readonly effectSummary?: CivilizationEffectSummary;
   readonly jobs?: readonly ConstructionJob[];
   readonly totalVillagers?: number;
+  readonly completedFocusMinutes?: number;
 }
 
 function emptyPlan(params: {
@@ -196,6 +197,7 @@ export function evaluateMultiLevelUpgradePlan(
     effectSummary,
     jobs,
     totalVillagers,
+    completedFocusMinutes,
   } = input;
 
   if (!instance || !definition) {
@@ -264,7 +266,12 @@ export function evaluateMultiLevelUpgradePlan(
 
   const resolvedSummary =
     effectSummary ??
-    (civilization ? getCivilizationEffectSummary(civilization) : undefined);
+    (civilization
+      ? getCivilizationEffectSummary({
+          ...civilization,
+          ...(completedFocusMinutes !== undefined ? { completedFocusMinutes } : {}),
+        })
+      : undefined);
 
   const fallbackDiscountRate =
     typeof upgradeDiscountRate === 'number' && Number.isFinite(upgradeDiscountRate)
@@ -383,14 +390,16 @@ export function evaluateMultiLevelUpgradePlan(
 
   // Compute before -> after effect deltas & O4 cap clamping across all line effects
   const summaryFrom = civilization
-    ? getCivilizationEffectSummary(
-        buildClonedStateAtBuildingLevel(civilization, instance.id, fromLevel)
-      )
+    ? getCivilizationEffectSummary({
+        ...buildClonedStateAtBuildingLevel(civilization, instance.id, fromLevel),
+        ...(completedFocusMinutes !== undefined ? { completedFocusMinutes } : {}),
+      })
     : resolvedSummary;
   const summaryTarget = civilization
-    ? getCivilizationEffectSummary(
-        buildClonedStateAtBuildingLevel(civilization, instance.id, clampedTarget)
-      )
+    ? getCivilizationEffectSummary({
+        ...buildClonedStateAtBuildingLevel(civilization, instance.id, clampedTarget),
+        ...(completedFocusMinutes !== undefined ? { completedFocusMinutes } : {}),
+      })
     : undefined;
 
   const effectDeltas: MultiLevelEffectDelta[] = [];

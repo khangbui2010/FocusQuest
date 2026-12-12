@@ -101,7 +101,7 @@ test('5C-2c-1 UI BuildingCatalogPanel: hides Bronze buildings in STONE_AGE and s
     })
   );
   assert.ok(bronzeCatalogVi.includes('Đồ Đồng'));
-  assert.ok(bronzeCatalogVi.includes('Viện Khế Ước Đất Sét'));
+  assert.ok(bronzeCatalogVi.includes('Kho đo đạc đất'));
   assert.ok(bronzeCatalogVi.includes('Xưởng Đúc &amp; Gốm Đồng'));
   assert.ok(bronzeCatalogVi.includes('Điện Hội Đồng Thành Quách'));
   assert.ok(bronzeCatalogVi.includes('data-testid="catalog-effects-line_council"'));

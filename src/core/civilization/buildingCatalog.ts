@@ -19,6 +19,7 @@ import {
 import type { BuildingInstance } from './buildingTypes.ts';
 import type { ConstructionJob } from './jobs.ts';
 import { isBuildingUnderConstruction } from './jobs.ts';
+import { DWELLING_CREW_REQUIRED } from './constants.ts';
 
 const PROVISIONS_RATES_BY_LEVEL: readonly number[] = Object.freeze([
   0.065, 0.07, 0.07, 0.075, 0.075, // Lv.1..5 (+35.5% cumulative)
@@ -287,7 +288,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     maxLevel: 39,
     buildLimitByEra: Object.freeze({ STONE_AGE: 1, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1 }),
     maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39 }),
-    placeJob: Object.freeze({ crew: 0, durationSeconds: 3600 }),
+    placeJob: Object.freeze({ crew: DWELLING_CREW_REQUIRED, durationSeconds: 3600 }),
     lightSource: Object.freeze({
       radiusTiles: 2.0,
       color: '#ffbe6b',

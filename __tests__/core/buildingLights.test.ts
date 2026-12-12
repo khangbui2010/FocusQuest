@@ -71,6 +71,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
     makeBuilding('b-hearth', 'line_hearth', 1, 1, 5),
     makeBuilding('b-monument-stone', 'line_monument', 5, 1, 1),
     makeBuilding('b-monument-iron', 'line_monument', 6, 1, 11),
+    makeBuilding('b-monument-classical', 'line_monument', 7, 1, 16),
     makeBuilding('b-dwelling', 'line_dwelling', 0, 4, 3),
     makeBuilding('b-workshop', 'line_workshop', 4, 4, 15),
     makeBuilding('b-unbuilt-hearth', 'line_hearth', 2, 2, 1),
@@ -117,7 +118,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
   const duskIds = duskLights.map((l) => l.buildingId).sort();
   assert.deepEqual(duskIds, ['b-dwelling', 'b-hearth', 'b-workshop']);
 
-  // Night -> Iron Monument (Lv.11+) turns on while Stone Standing Stone (Lv.1..5) & Bronze Stele (Lv.6..10) stay dark
+  // Night -> Classical Monument (Lv.16+) turns on while Stone Standing Stone (Lv.1..5), Bronze Stele (Lv.6..10), and Iron Black Obelisk (Lv.11..15) stay dark
   const nightLights = resolveActiveBuildingLights({
     buildings,
     jobs,
@@ -127,7 +128,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
     lightFactor: 1,
   });
   const nightIds = nightLights.map((l) => l.buildingId).sort();
-  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument-iron', 'b-workshop']);
+  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument-classical', 'b-workshop']);
 
   for (const light of nightLights) {
     assert.ok(light.radiusTiles <= MAX_LIGHT_RADIUS_TILES);
@@ -154,19 +155,23 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
   assert.equal(isCellIlluminated({ x: 7, y: 7 }, nightLights), false);
 });
 
-test('P8.7 Building Lights AnchorsByLevel: Iron Age bands resolve overflow-adjusted anchors while unlisted bands fall back to footprint center', () => {
+test('P8.7-FIX Building Lights AnchorsByLevel: 5 lit Iron Neo-Assyrian bands resolve overflow-adjusted anchors, Monument/Guildhouse stay dark, unlisted bands center', () => {
   const buildings: BuildingInstance[] = [
     makeBuilding('ir-dwelling', 'line_dwelling', 0, 0, 11),
     makeBuilding('ir-wisdom', 'line_wisdom', 4, 0, 11),
     makeBuilding('ir-hearth', 'line_hearth', 6, 0, 11),
     makeBuilding('ir-monument', 'line_monument', 7, 0, 11),
     makeBuilding('ir-workshop', 'line_workshop', 0, 4, 6),
+    makeBuilding('ir-council', 'line_council', 0, 8, 2),
     makeBuilding('ir-guildhouse', 'line_guildhouse', 4, 4, 1),
-    makeBuilding('br-dwelling-center', 'line_dwelling', 4, 8, 6),
+    makeBuilding('br-dwelling', 'line_dwelling', 4, 8, 6),
+    makeBuilding('cl-workshop-center', 'line_workshop', 8, 8, 11),
   ];
   const chunks = [
     ...DEFAULT_CHUNKS,
-    { id: 'c4', origin: { x: 4, y: 8 }, dimensions: { width: 4, height: 4 } },
+    { id: 'c4', origin: { x: 0, y: 8 }, dimensions: { width: 4, height: 4 } },
+    { id: 'c5', origin: { x: 4, y: 8 }, dimensions: { width: 4, height: 4 } },
+    { id: 'c6', origin: { x: 8, y: 8 }, dimensions: { width: 4, height: 4 } },
   ];
 
   const lights = resolveActiveBuildingLights({
@@ -179,21 +184,27 @@ test('P8.7 Building Lights AnchorsByLevel: Iron Age bands resolve overflow-adjus
   });
 
   const byId = new Map(lights.map((l) => [l.buildingId, l]));
-  assert.equal(byId.get('ir-dwelling')?.xTiles, 0 + 24 / 16);
-  assert.equal(byId.get('ir-dwelling')?.yTiles, 0 + (52 - 16) / 16);
-  assert.equal(byId.get('ir-wisdom')?.xTiles, 4 + 11 / 16);
-  assert.equal(byId.get('ir-wisdom')?.yTiles, 0 + (43 - 24) / 16);
+  assert.equal(byId.get('ir-dwelling')?.xTiles, 0 + 14 / 16);
+  assert.equal(byId.get('ir-dwelling')?.yTiles, 0 + (48 - 8) / 16);
+  assert.equal(byId.get('ir-wisdom')?.xTiles, 4 + 15 / 16);
+  assert.equal(byId.get('ir-wisdom')?.yTiles, 0 + (40 - 16) / 16);
   assert.equal(byId.get('ir-hearth')?.xTiles, 6 + 8 / 16);
-  assert.equal(byId.get('ir-hearth')?.yTiles, 0 + (17 - 8) / 16);
-  assert.equal(byId.get('ir-monument')?.xTiles, 7 + 12 / 16);
-  assert.equal(byId.get('ir-monument')?.yTiles, 0 + (14 - 16) / 16);
-  assert.equal(byId.get('ir-workshop')?.xTiles, 0 + 19 / 16);
-  assert.equal(byId.get('ir-workshop')?.yTiles, 4 + (35 - 16) / 16);
-  assert.equal(byId.get('ir-guildhouse')?.xTiles, 4 + 16 / 16);
-  assert.equal(byId.get('ir-guildhouse')?.yTiles, 4 + (48 - 16) / 16);
+  assert.equal(byId.get('ir-hearth')?.yTiles, 0 + (19 - 8) / 16);
+  assert.equal(byId.get('ir-workshop')?.xTiles, 0 + 36 / 16);
+  assert.equal(byId.get('ir-workshop')?.yTiles, 4 + (40 - 16) / 16);
+  assert.equal(byId.get('ir-council')?.xTiles, 0 + 32 / 16);
+  assert.equal(byId.get('ir-council')?.yTiles, 8 + (52 - 24) / 16);
 
-  // Bronze dwelling (Lv.6) has no anchor override -> centers inside 3x3 footprint
-  assert.equal(byId.get('br-dwelling-center')?.xTiles, 4 + 1.5);
-  assert.equal(byId.get('br-dwelling-center')?.yTiles, 8 + 1.5);
+  // Monument (Black Obelisk) & Guildhouse (Merchants' Hall) remain dark in Iron Age
+  assert.equal(byId.has('ir-monument'), false);
+  assert.equal(byId.has('ir-guildhouse'), false);
+
+  // Bronze dwelling (Lv.6) uses Bronze bandAnchor (15, 54, ov=16)
+  assert.equal(byId.get('br-dwelling')?.xTiles, 4 + 15 / 16);
+  assert.equal(byId.get('br-dwelling')?.yTiles, 8 + (54 - 16) / 16);
+
+  // Classical workshop (Lv.11) has no bandAnchor/anchorPx -> centers inside 3x2 footprint
+  assert.equal(byId.get('cl-workshop-center')?.xTiles, 8 + 1.5);
+  assert.equal(byId.get('cl-workshop-center')?.yTiles, 8 + 1);
 });
 

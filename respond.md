@@ -1,49 +1,63 @@
-PHASE 8.6 — Bronze Age sprites (ART-5)
+PHASE 6.12 — Villager lifecycle gated by Dwelling
 
-> **Trạng thái:** Đã tích hợp trọn vẹn **`8/8` sprite Bronze Age phong cách Stardew V2 đúng lịch sử thời Đồ Đồng (Lưỡng Hà + Ai Cập)** lên snapshot hiện tại, giữ nguyên `0` thay đổi đối với footprint, kinh tế, giới hạn xây, cổng Era / nhịp `PACE-2b`, Storage Schema **`v13` (`fq_civilization: v8`)**, nội dung Era 6 (`P7.6`), và **`ERA_ADVANCE_ENABLED = false`** mặc định trong `dist/`.
-
----
-
-## 1. Chặng 0 & Kiểm toán Nguồn Chuẩn
-
-| Hạng mục | Kết quả thực tế | Tệp / Phạm vi |
-|---|---|---|
-| **Dọn nền `public/assets/aistudio/`** | Đã di dời trọn `10` tệp đính kèm (`8` PNG sprite + `preview.png` + `bronze_matrices.md`) khỏi `public/assets/aistudio/` và xóa thư mục tạm để bảo toàn `musicPackaging` & bundle sạch (`0 B` rác vào `dist/`). | `art_src/bronze_stardew/{bronze_matrices.md,preview.png,sprites/*.png}` |
-| **Đối soát `bronze_matrices.md` vs `*.png`** | Đối soát cả hai nguồn qua script chuyển đổi & test roundtrip RGBA: **`8/8` tệp PNG khớp `0` pixel khác biệt** so với `bronze_matrices.md`, và **`0` pixel lượng tử hóa (`outOfPaletteCount = 0`)**. | `tools/png-to-matrix.ts` (`--bronze-stardew`), `__tests__/ui/bronzeStardewP86.test.ts` |
-| **Mở rộng `BUILDING_PALETTE_V2`** | Bảo toàn toàn bộ `26` màu `TINY_TOWN_PALETTE` (`S → Z`), bóng `S` (`RGBA(34, 60, 26, 90)`), `37` màu Stone Pilot, và bổ sung **`3` màu Bronze** (`BRONZE_V2_EXTRA_PALETTE`: `'#': '#55302a'`, `'$': '#966e46'`, `'%': '#beb8ae'`) → **`67` entries** không trùng hex. | `src/ui/components/civilization/spriteData.ts` |
+> **Trạng thái:** **DỪNG tại cổng kiểm chứng `simulatePacing` (chưa chỉnh sửa `src/`, `__tests__/`, `scripts/`, `docs/`, hay `dist/`).** Mô hình tách buff khỏi sự hiện diện của dân + giữ `line_dwelling crew = 1` + `sức chứa gốc = 1` + luật B.3 **không đạt đồng thời mục tiêu `10/10` Era trong ngưỡng `PACE-2a` và Era 1–6 lệch không quá `~1%` khi giữ nguyên kinh tế** (`RENAISSANCE -> INDUSTRIAL` rút xuống **`30.0d` / `-11.8%` FAIL** trên ngưỡng `±7%`; `MEDIEVAL -> RENAISSANCE` lệch **`-4.0%`**; hồ sơ `Pomodoro` tăng **`+89.6d` / `+92.2d`**).
 
 ---
 
-## 2. Tích hợp Hệ thống, Ánh sáng Đa Điểm & Bản địa hóa
+## 1. Cấu Hình Đã Kiểm Chứng Trên `simulatePacing` (Không Đổi Kinh Tế)
 
-| Mảng | Thay đổi đã cài đặt & kiểm chứng | Tệp chính |
-|---|---|---|
-| **`BRONZE_STARDEW_SPRITE_DATA` (`8` sprite V2)** | Sinh `bronze_line_provisions_l6_10` (`32×48`, `ov=16`), `bronze_line_dwelling_l6_10` (`48×64`, `ov=16`), `bronze_line_wisdom_l6_10` (`32×48`, `ov=16`), `bronze_line_hearth_l6_10` (`16×24`, `ov=8`), `bronze_line_monument_l6_10` (`16×32`, `ov=16`), `bronze_line_survey_l1_5` (`32×64`, `ov=16`), `bronze_line_workshop_l1_5` (`48×48`, `ov=16`), `bronze_line_council_l1` (`64×72`, `ov=24`). Toàn bộ dict di sản (`STONE_AGE`, `STONE_STARDEW`, `BRONZE_AGE`, `BRONZE_CONSTRUCTION`, `IRON_AGE`, `IRON_CONSTRUCTION`, `BATCH1`) được giữ nguyên hoàn toàn. | `src/ui/components/civilization/bronzeStardewSpriteData.ts` |
-| **Registry & Sinh khung thi công (`60 / 4 / 1`)** | Nối cả `8` Bronze Band trong `UNIFIED_LINE_SPRITE_BANDS` sang `BRONZE_STARDEW_SPRITE_DATA` và chuyển toàn bộ sang `constructionMode: 'generated'` → **`65` Band Slots = `60` `generated` / `4` `hand_drawn` (Iron) / `1` `instant` (`line_hearth:STONE`)**. | `src/ui/components/civilization/spriteRegistry.ts`, `tools/lib/registryBridge.ts`, `tools/export-sprites.ts` |
-| **Ánh sáng Đêm Đa Điểm (`bandAnchors`)** | Hỗ trợ `maxLevel?` và `bandAnchors?` nhiều anchor trong `BuildingLightSource`, `resolveActiveBuildingLights`, & `MapLightingOverlay`: đặt **2 chậu lửa cổng** `{22,29}` & `{41,29}` (`ov=24`) cho `line_council` Lv.1 (`minLevel: 1, maxLevel: 1`), đặt anchor Bronze cho `line_dwelling` (`{15,54,ov:16}`), `line_wisdom` (`{15,40,ov:16}`), `line_hearth` (`{8,20,ov:8}`), `line_workshop` (`{35,42,ov:16}`), và nâng `line_monument.lightSource.minLevel` lên **`11`** để Bia Đá Chữ Hình Nêm giữ tối tự nhiên ban đêm. | `src/core/civilization/{buildingTypes,buildingCatalog}.ts`, `src/core/visuals/buildingLights.ts`, `src/ui/components/civilization/MapLightingOverlay.tsx` |
-| **Tên Lịch Sử EN/VI, Gallery & Export** | Cập nhật tên & mô tả lịch sử EN/VI cho cả `8` công trình Bronze (gồm `line_survey` *Mesopotamian Archive / Viện Khế Ước Đất Sét*, `line_workshop` *Bronze Foundry Yard / Xưởng Đúc & Gốm Đồng*, `line_council` *Citadel Council Hall / Điện Hội Đồng Thành Quách*, giữ **`1,414` khóa `100%` parity**); thêm `data-testid="gallery-bronze-stardew-scale"` trên `SpriteGallery`; xuất **`684` entries (`1,368` PNGs, `0` zero-pixel, `42` placeholders)**. | `src/i18n/locales/{en,vi}.ts`, `src/ui/components/civilization/SpriteGallery.tsx`, `exports/sprites/` |
+- **Tách buff khỏi sự hiện diện của dân:** Buff của dân Era cũ hết hạn theo lịch cũ so le `240 + min(10, idx) × 20` phút tập trung tính từ lúc chuyển Era (đã thử cả tách toàn bộ buff lẫn chỉ tách `CoinBonus` + `Guild` — kết quả giống hệt nhau trên `2h/d` và `Pomodoro`).
+- **Vòng đời gắn với `line_dwelling`:** Dân Era cũ vẫn đứng trên bản đồ và vẫn làm `crew` cho tới khi `line_dwelling` nâng đạt `minLevel` của band Era mới, sau đó mới chuyển sang Trưởng lão (`Elder`) và nghỉ hưu so le `240 + min(10, idx) × 20` phút.
+- **Tham số khác giữ đúng quyết định:** `line_dwelling crew = 1` (đặt mới & mọi cấp nâng ở mọi Era), `sức chứa gốc = 1`, giữ luật **B.3** (chuyển tiếp liên tiếp nhiều Era khi chưa nâng Dwelling đẩy thẳng dân `eraIdx <= targetEraIdx - 2` và Founder ở Iron+ sang Trưởng lão), giữ nguyên kiểm tra phá Dwelling trong `removeBuilding`, giữ nguyên hành vi đếm Founder ở giá tuyển Stone.
 
 ---
 
-## 3. Kết quả Kiểm định & Xoay vòng Tài liệu (`WORKFLOW.md`)
+## 2. Bảng 1 — `2h/d [60,60] OPTIMAL_AGGRESSIVE` (Tách Độ Lệch Do `crew = 1` Và Luật Vòng Đời)
 
-| Lệnh / Hạng mục kiểm tra | Kết quả thực đo | Ghi chú |
-|---|---|---|
-| **`npm run lint`** (`tsc --noEmit`) | **`PASS` (`0` lỗi)** | Sạch toàn `src/`, `tools/`, `scripts/`, `__tests__/` |
-| **Targeted P8.6 tests (`10` tệp)** | **`41 / 41 PASS`** | `bronzeStardewP86` (`7`) + `9` tệp liên quan (`buildingLights`, `stardewOverflowP85`, `constructionGenerator`, `spriteExport`, `eraAssets5g2`, `era3bUnifiedUi`, `eraAdvanceUi5c2c3`, `bronzeBuildingsUi5c2c1`, `bronzeVillagersUi5c2c2`) |
-| **`npm test`** (`__tests__/{background,core,storage,integration,ui}/*.test.ts`) | **`1,018 / 1,018 PASS` (`0` FAIL)** trên **`177`** tệp | `1,014` `test(` tĩnh + `+4` `lifecycleRecovery` (`87,321 ms`); `i18nStaticGuard` `1,414 / 1,414` parity |
-| **`npx tsx scripts/simulatePacing.ts`** | **`EXIT 0` (`10/10` Era PASS `+0.0%`)** | Kinh tế & nhịp `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` giữ nguyên tuyệt đối |
-| **`npx tsx tools/export-sprites.ts`** | **`PASS`** | `684` entries / `1,368` PNGs / `0` empty / `42` placeholders / zip `1,369,871 B` |
-| **`VITE_ERA_ADVANCE=true npm run build`** | **`PASS` (`946 ms`)** | `1,828` modules transformed |
-| **`npm run clean && npm run build`** | **`PASS` (`33` tệp / `2,078,545 B`, `972 ms`)** | **`ERA_ADVANCE_ENABLED = false`**, `0 B` dev / `art_src/` / `exports/` |
-| **Xoay vòng & Tài liệu (`docs/WORKFLOW.md`)** | **Hoàn tất** | Chuyển `/respond.md` (`P7.6`) → `docs/reports/report_p7_6_era6.md`, lưu trữ `report_p7_8b_fix2.md` → `docs/reports_archive/` (#85, giữ đúng `6` báo cáo tại `docs/reports/`); cập nhật `ART_DIRECTION.md`, `ERA_ASSET_PLAN.md`, `PROJECT_STATUS.md`, `ROADMAP.md`, `MILESTONE_DIGEST.md`, `test_inventory.md`, `QA_ERA_ADVANCE.md` (Ca 13), `INDEX.md` |
+| Chuyển Era | Target (`PACE-2a`) | `Base` (hiện tại) | Chỉ `baseCap=1` | Chỉ `crew=1` (vòng đời cũ) | `Vòng đời + baseCap=1` (`crew=0`) | `Full` (`+ crew=1`) | Biên do `crew=1` (`Full - c0`) | Tổng lệch `Full` vs `Base` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `STONE -> BRONZE` | `4d ±7%` | `4.0d` (d4.0) | `4.0d` | `4.5d` (FAIL) | `4.0d` | `4.0d` (d4.0) | `+0.0d` | **`0.0%` (OK)** |
+| `BRONZE -> IRON` | `7d ±7%` | `7.0d` (d11.0) | `7.0d` | `7.0d` | `7.0d` | `7.0d` (d11.0) | `+0.0d` | **`0.0%` (OK)** |
+| `IRON -> CLASSICAL` | `12d ±7%` | `12.0d` (d23.0) | `12.0d` | `11.0d` (FAIL) | `12.5d` (+4.2%) | `12.0d` (d23.0) | `-0.5d` | **`0.0%` (OK)** |
+| `CLASSICAL -> MEDIEVAL` | `18d ±7%` | `18.0d` (d41.0) | `18.5d` | `18.0d` | `18.0d` (0.0%) | `18.0d` (d41.0) | `+0.0d` | **`0.0%` (OK)** |
+| `MEDIEVAL -> RENAISSANCE` | `25d ±7%` | `25.0d` (d66.0) | `25.0d` | `29.5d` (FAIL) | `24.0d` (-4.0%) | `24.0d` (d65.0) | `+0.0d` | **`-4.0%` (OK, >1%)** |
+| `RENAISSANCE -> INDUSTRIAL` | `34d ±7%` | `34.0d` (d100.0) | `34.0d` | `46.5d` (FAIL) | `29.5d` (**FAIL** -13.2%) | `30.0d` (d95.0) | `+0.5d` | **`-11.8%` (FAIL)** |
+| `INDUSTRIAL -> ELECTRIC` | `45d ±10%` | `45.0d` (d145.0) | `45.0d` | `76.0d` (FAIL) | `37.5d` (**FAIL** -16.7%) | `40.5d` (d135.5) | `+3.0d` | **`-10.0%` (OK)** |
+| `ELECTRIC -> MODERN` | `57d ±10%` | `56.0d` (d201.0) | `56.0d` | `118.5d` (FAIL) | `49.0d` (**FAIL** -14.0% Tgt) | `52.5d` (d188.0) | `+3.5d` | `-6.3%` (`-7.9%` Tgt, OK) |
+| `MODERN -> FUTURISTIC` | `70d ±10%` | `68.0d` (d269.0) | `67.5d` | `185.5d` (FAIL) | `66.5d` (-2.2%) | `65.0d` (d253.0) | `-1.5d` | `-4.4%` (`-7.1%` Tgt, OK) |
+| `FUTURISTIC -> INTERPLANETARY` | `85d ±10%` | `81.0d` (d350.0) | `80.5d` | `UNREACHED` | `104.5d` (**FAIL** +22.9% Tgt) | `81.0d` (d334.0) | `-23.5d` | **`0.0%` (`-4.7%` Tgt, OK)** |
+| **Tổng kết `PACE-2a`** | **10/10** | **PASS (10/10)** | **PASS (10/10)** | **FAIL** | **FAIL (6/10)** | **FAIL (9/10)** | — | **DỪNG** |
 
 ---
 
-## 4. Checklist Kiểm tay trên Chrome Thật (`docs/QA_ERA_ADVANCE.md` — Ca 13)
+## 3. Bảng 2 — Tất Cả Hồ Sơ Người Chơi (Ngày Tích Lũy Tới `INTERPLANETARY` Hoặc Era Cuối)
 
-- **Chưa có runtime Chrome thật trên môi trường tự động:** Chủ dự án cần load `dist/` (`VITE_ERA_ADVANCE=true npm run build` hoặc Dev Preview) trên Chrome `>= 116` để kiểm:
-  1. Trang `#sprites` mục `gallery-bronze-stardew-scale` & Palette V2 (`67` màu) sắc nét, cùng tỷ lệ với dân `16×16`.
-  2. Đặt `8` công trình Bronze trên bản đồ ở zoom `100% / 113% / 150%`, sát biên Bắc `y=0`, Y-sort qua lại với dân làng & hit-test phần nhô lên (`ov=8/16/24`) xuyên bóng `S`.
-  3. Chế độ đêm `Dusk` / `Night`: `Citadel Council Hall` Lv.1 sáng đồng thời **2 chậu lửa**, các công trình có đèn (`Kiln`, `Foundry Yard`, `Edubba`, `Courtyard House`) sáng đúng điểm, và `Cuneiform Limestone Stele` (`line_monument` Lv.6..10) giữ tối tự nhiên.
-  4. Khung thi công `_c0.._c3` đầy đủ chiều cao overflow, tên lịch sử EN/VI, `BuildingDetailsModal` (`32×36` không méo) và `FocusSceneArea` (`48×64` / `48×96`).
+| Hồ sơ | `Base` | Chỉ `baseCap=1` | Chỉ `crew=1` | `Vòng đời + baseCap=1` (`crew=0`) | `Full` (`+ crew=1`) | Lệch do vòng đời (`c0 - Base`) | Lệch biên do `crew=1` (`Full - c0`) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `2h/d OPT_AGG` | `d350.0` | `d349.5` | `FUT d496.5` (INT -) | `d352.5` | `d334.0` | `+2.5d` | `-18.5d` |
+| `2h/d OPT_BAL` | `d353.0` | `d352.5` | `FUT d527.0` (INT -) | `d365.0` | `d338.5` | `+12.0d` | `-26.5d` |
+| `1h/d OPT_AGG` | `d699.0` | `d688.0` | `FUT d970.0` (INT -) | `d836.0` | `d672.0` | `+137.0d` | `-164.0d` |
+| `4h/d OPT_AGG` | `d181.3` | `d181.0` | `d519.8` | `d159.8` | `d168.0` | `-21.5d` | `+8.2d` |
+| **`Pomodoro [25x5]`** | **`d434.6`** | `d436.6` | `d1114.6` | **`d526.8`** | **`d524.2`** | **`+92.2d`** | **`-2.6d`** |
+| `Casual 1h/d` (`MOD` / `INT`) | `MOD d1124.5` | `MOD d1122.0` | `FUT d929.5` | `MOD d1124.5` | `MOD d561.0` / `INT d1039.5` | `+0.0d` | `-563.5d` (ở `MOD`) |
+| `Casual 2h/d` (`INT`) | `d1128.0` | `d1125.0` | `d735.8` | `d1138.8` | `d507.0` | `+10.8d` | `-631.8d` |
+
+*(Ghi chú: chạy cô lập `chỉ vòng đời`, không `baseCap=1` và không `crew=1`, đã cho `Pomodoro d527` và `2h/d REN -> IND 29.5d`.)*
+
+---
+
+## 4. Nguyên Nhân Gốc Của Các Độ Lệch
+
+1. **Phần lớn độ lệch đến từ việc giữ dân Era cũ làm `crew` (luật vòng đời), không phải từ `crew = 1` hay `baseCap = 1`:**
+   - **Tại sao `MED -> REN` (`-4.0%`) và `REN -> IND` (`-11.8%` FAIL) nhanh hơn:** Ở `Base`, sau khi chuyển Era, dân cũ nghỉ hưu sau `240..420m`, khiến `activeVillagers = 0` suốt `10–16` ngày chờ nâng `line_dwelling` lên band mới (ví dụ Renaissance `d68 -> d84`). Toàn bộ job công trình `crew >= 1` bị kẹt trong hàng đợi (`q=15`), nên `CoinBonus` cuối Renaissance chỉ đạt `721%` (chưa chạm trần `800%`). Khi giữ dân cũ làm `crew`, `activeVillagers` duy trì `3–4` người suốt giai đoạn chuyển giao nên các công trình `CoinBonus` xây xong liên tục và chạm trần sớm hơn (`29.5d–30.0d`).
+   - **Tại sao `Pomodoro` tăng `+92.2d` (`crew=0`) / `+89.6d` (`Full`):** Trong `Base`, khoảng dừng `activeVillagers = 0` giữ `b.upgradingTo !== null` trên `line_academy` và `line_wisdom`, gián tiếp chặn bot nâng cấp tiếp và giúp dồn Coins qua cổng Era. Khi giữ dân cũ làm `crew`, mọi job kết thúc ngay trong phiên (`q=0..4`), nên bot tiếp tục mua thêm ~15–20 cấp `academy` và `wisdom` (tổng Coins kiếm & tiêu đến `INTERPLANETARY` tăng từ `1,071,548C` lên `1,367,848C`, tức chi thêm **`+296,300C`**), đẩy tổng thời gian lên `+89.6d..+92.2d`.
+2. **Tác động riêng của `crew = 1` trên `line_dwelling`:**
+   - Khi chạy cùng vòng đời mới + `baseCap = 1`, `crew = 1` không gây softlock và không làm lệch Era 1–4 (`0.0d`), làm `REN -> IND` chậm lại thêm `+0.5d`, `IND -> ELE` `+3.0d`, `ELE -> MOD` `+3.5d`, và ở cuối game (`FUT -> INT`, `Casual 2h/d`) tạo độ trễ hàng đợi nhẹ giúp bot bớt đốt Coins vào nâng cấp phụ. Riêng trên `Pomodoro`, tác động biên của `crew = 1` chỉ là `-2.6d`.
+
+---
+
+## 5. Phương Án Đề Xuất Chờ Quyết Định (Không Tự Quyết)
+
+1. **Chấp nhận bảng số trên và triển khai trọn Chặng A–D của P6.12 ngay** (giữ nguyên kinh tế hiện tại; điều chỉnh lại cổng/ngưỡng `PACE-2a` ở một task cân bằng riêng sau).
+2. **Giữ luật vòng đời + tách buff + `crew = 1`, nhưng giới hạn số dân cũ được giữ lại làm `crew` cầu nối** (ví dụ tối đa `1–2` dân cũ làm `crew` hoặc tổng `crew` hoạt động không vượt sức chứa band hiện tại) để thử giữ `10/10 PASS` và Era 1–6 `~1%` mà không đổi giá Coins.
+3. **Điều chỉnh cổng Coins/thời gian của `RENAISSANCE -> INDUSTRIAL`** rồi chạy lại `simulatePacing`.

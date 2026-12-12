@@ -42,7 +42,7 @@ import {
 } from './buildingTypes.ts';
 import { getBuildingDefinition, getLineTotalEffectAtLevel } from './buildingCatalog.ts';
 import { getEraCoinBonusCap } from './eraRules.ts';
-import { VillagerLike } from './villager.ts';
+import { VillagerLifecycleTimestamps, VillagerLike } from './villager.ts';
 import {
   extractVillagerCoinBonuses,
   getClassicalVillagerBuffSummary,
@@ -172,11 +172,19 @@ export function extractCivilizationCoinBonuses(
   villagers: readonly VillagerLike[] | null | undefined,
   jobs?: readonly ConstructionJob[] | null,
   founderRole?: VillagerRole | null,
-  founderRetired?: boolean | null
+  founderRetired?: boolean | null,
+  completedFocusMinutes?: number,
+  founderLifecycle?: VillagerLifecycleTimestamps | null
 ): readonly CoinBonus[] {
   return [
     ...extractBuildingCoinBonuses(buildings, jobs),
-    ...extractVillagerCoinBonuses(villagers, founderRole, founderRetired),
+    ...extractVillagerCoinBonuses(
+      villagers,
+      founderRole,
+      founderRetired,
+      completedFocusMinutes,
+      founderLifecycle
+    ),
   ];
 }
 
@@ -190,10 +198,20 @@ export function extractCappedCivilizationCoinBonuses(
   jobs?: readonly ConstructionJob[] | null,
   founderRole?: VillagerRole | null,
   era?: CivilizationEra | unknown,
-  founderRetired?: boolean | null
+  founderRetired?: boolean | null,
+  completedFocusMinutes?: number,
+  founderLifecycle?: VillagerLifecycleTimestamps | null
 ): readonly CoinBonus[] {
   return capCoinBonuses(
-    extractCivilizationCoinBonuses(buildings, villagers, jobs, founderRole, founderRetired),
+    extractCivilizationCoinBonuses(
+      buildings,
+      villagers,
+      jobs,
+      founderRole,
+      founderRetired,
+      completedFocusMinutes,
+      founderLifecycle
+    ),
     getEraCoinBonusCap(era)
   );
 }
@@ -208,6 +226,8 @@ export function getCappedCivilizationCoinBonusRate(state: {
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly founderRetired?: boolean | null;
+  readonly founderLifecycle?: VillagerLifecycleTimestamps | null;
+  readonly completedFocusMinutes?: number;
 }): number {
   return aggregateCoinBonus(
     extractCivilizationCoinBonuses(
@@ -215,7 +235,9 @@ export function getCappedCivilizationCoinBonusRate(state: {
       state.villagers,
       state.jobs,
       state.founderRole,
-      state.founderRetired
+      state.founderRetired,
+      state.completedFocusMinutes,
+      state.founderLifecycle
     ),
     getEraCoinBonusCap(state.era)
   );
@@ -232,6 +254,8 @@ export function getCivilizationEffectSummary(state: {
   readonly jobs?: readonly ConstructionJob[] | null;
   readonly founderRole?: VillagerRole | null;
   readonly founderRetired?: boolean | null;
+  readonly founderLifecycle?: VillagerLifecycleTimestamps | null;
+  readonly completedFocusMinutes?: number;
 }): CivilizationEffectSummary {
   const era = getSafeEra(state.era);
   const buildings = Array.isArray(state.buildings) ? state.buildings : [];
@@ -277,11 +301,13 @@ export function getCivilizationEffectSummary(state: {
   const vSummary = getVillagerBuffSummary(
     state.villagers,
     state.founderRole,
-    state.founderRetired
+    state.founderRetired,
+    state.completedFocusMinutes,
+    state.founderLifecycle
   );
-  const cVSummary = getClassicalVillagerBuffSummary(state.villagers);
-  const mVSummary = getMedievalVillagerBuffSummary(state.villagers);
-  const rVSummary = getRenaissanceVillagerBuffSummary(state.villagers);
+  const cVSummary = getClassicalVillagerBuffSummary(state.villagers, state.completedFocusMinutes);
+  const mVSummary = getMedievalVillagerBuffSummary(state.villagers, state.completedFocusMinutes);
+  const rVSummary = getRenaissanceVillagerBuffSummary(state.villagers, state.completedFocusMinutes);
   const vCoinTotal = roundRate(
     vSummary.totalCoinBonus +
       cVSummary.totalCoinBonus +

@@ -1,6 +1,6 @@
 # FOCUS QUEST — HƯỚNG DẪN NGHỆ THUẬT & KỸ THUẬT SPRITE (ART DIRECTION V2)
 
-> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**, và mở rộng tại **Milestone P8.6 (`ART-5`)** cho bộ **Bronze Age Stardew** (Lưỡng Hà + Ai Cập). Áp dụng cho toàn bộ đợt vẽ công trình tiếp theo (Iron, Classical, Medieval, Renaissance+).
+> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**, mở rộng tại **Milestone P8.6 (`ART-5`)** cho bộ **Bronze Age Stardew** (Lưỡng Hà + Ai Cập), và hoàn thiện toàn bộ Era 1–3 tại **Milestone P8.7-FIX** bằng bộ **10 sprite Iron Age Stardew V2 phong cách Tân Assyria (Neo-Assyrian)** từ nguồn đính kèm của chủ dự án (`art_src/iron_stardew/{iron_matrices.md,sprites/*.png}`). Áp dụng cho toàn bộ đợt vẽ công trình tiếp theo (Classical, Medieval, Renaissance+).
 
 ---
 
@@ -42,17 +42,31 @@
   - `line_workshop:BRONZE` (*Xưởng Đúc & Gốm Đồng* / *Bronze Foundry Yard*): `3×2` (`48×32`) + `overflowTop = 16` → **`48×48 px`**.
   - `line_council:BRONZE` (*Điện Hội Đồng Thành Quách* / *Citadel Council Hall*): `4×3` (`64×48`) + `overflowTop = 24` → **`64×72 px`**.
 
+- **Ví dụ Iron Age V2 — Neo-Assyrian (`ironStardewSpriteData.ts`, `P8.7-FIX`):**
+  - Kiến trúc Tân Assyria (Neo-Assyrian): tường gạch bùn/đá ấm có lỗ châu mai bậc thang (stepped crenellations), dải gạch men xanh lam/ngọc lam (`#1c6084`, `#2f9cbc`, `#86dce0`), chân tường đá vôi xám (`#a8946a`, `#aaa69e`, `#bebab2`), bò thần có cánh Lamassu canh cổng cung điện, tháp bia đen (Black Obelisk), lò luyện sắt cao cổ (Bloomery Furnace), không dùng mái ngói xám/slate hay khung gỗ kiểu Trung Âu.
+  - `line_provisions:IRON` (*Kho cột đá* / *Pillared Storehouse*): `2×2` (`32×32`) + `overflowTop = 8` → **`32×40 px`**.
+  - `line_dwelling:IRON` (*Nhà Assyria* / *Assyrian House*): `3×3` (`48×48`) + `overflowTop = 8` → **`48×56 px`**.
+  - `line_wisdom:IRON` (*Thư viện bảng đất sét* / *Tablet Library*): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`**.
+  - `line_hearth:IRON` (*Lò luyện sắt* / *Bloomery Furnace*): `1×1` (`16×16`) + `overflowTop = 8` → **`16×24 px`**.
+  - `line_monument:IRON` (*Tháp bia đen* / *Black Obelisk*): `1×1` (`16×16`) + `overflowTop = 16` → **`16×32 px`** (tối ban đêm).
+  - `line_survey:IRON` (*Tháp canh biên giới* / *Frontier Watchtower*): `2×3` (`32×48`) + `overflowTop = 16` → **`32×64 px`** (tối ban đêm).
+  - `line_workshop:IRON` (*Lò rèn sắt* / *Ironsmith's Forge*): `3×2` (`48×32`) + `overflowTop = 16` → **`48×48 px`**.
+  - `line_council:IRON` (*Cổng cung điện* / *Palace Gate*): `4×3` (`64×48`) + `overflowTop = 24` → **`64×72 px`**.
+  - `line_aqueduct:IRON` (*Cầu máng đá* / *Limestone Aqueduct*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`** (tối ban đêm).
+  - `line_guildhouse:IRON` (*Sảnh thương nhân* / *Merchants' Hall*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`** (tối ban đêm).
+
 ---
 
 ## 3. Bảng màu V2 (`BUILDING_PALETTE_V2`)
 
-- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) được mở rộng an toàn từ bộ Tiny Town gốc (**`67` ký tự**):
+- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) được mở rộng an toàn từ bộ Tiny Town gốc (**`73` ký tự**):
   1. **Giữ toàn bộ `26` hex của `TINY_TOWN_PALETTE`** để tương thích ngược tuyệt đối (`S` ở Tiny Town = `#5a6988` được ánh xạ sang ký tự **`Z`** trong V2).
   2. **Ký tự `'S'` riêng cho bóng đổ bán trong suốt (`V2_SHADOW_RGBA`):** `rgba(34, 60, 26, 0.352941)` = **`RGBA(34, 60, 26, 90)`**. Không dùng bóng đen đục cho bóng đổ trên cỏ.
   3. **Bổ sung `37` hex của Stone Age Stardew Pilot (`PILOT_V2_EXTRA_PALETTE`):** từ `#2e1c1e` tới `#ff8a2a`.
-  4. **Bổ sung `3` hex đất sét/gỗ/đá vôi Bronze (`BRONZE_V2_EXTRA_PALETTE`, `P8.6`):** `'#': '#55302a'`, `'$': '#966e46'`, `'%': '#beb8ae'` (tổng **`67` entries** không trùng lặp màu + `'.'` trong suốt).
+  4. **Bổ sung `3` hex đất sét/gỗ/đá vôi Bronze (`BRONZE_V2_EXTRA_PALETTE`, `P8.6`):** `'#': '#55302a'`, `'$': '#966e46'`, `'%': '#beb8ae'`.
+  5. **Bổ sung `6` hex men lam & đá vôi Neo-Assyrian Iron (`IRON_V2_EXTRA_PALETTE`, `P8.7-FIX`):** `'&': '#1c6084'`, `'*': '#2f9cbc'`, `'+': '#86dce0'`, `'-': '#a8946a'`, `'/': '#aaa69e'`, `':': '#bebab2'` (tổng **`73` entries** không trùng lặp màu + `'.'` trong suốt).
 - **Quy trình chuyển PNG → Ma trận (`tools/png-to-matrix.ts`):**
-  - Nguồn PNG nằm tại `art_src/<batch>/sprites/*.png` (kèm ma trận chuẩn nếu có, ví dụ `art_src/bronze_stardew/bronze_matrices.md`).
+  - Nguồn PNG nằm tại `art_src/<batch>/sprites/*.png` (kèm ma trận chuẩn nếu có, ví dụ `art_src/bronze_stardew/bronze_matrices.md`, `art_src/iron_stardew/iron_matrices.md`).
   - Mọi pixel RGBA trong PNG phải khớp **0 pixel lượng tử hóa (`quantized = 0`)** vào `BUILDING_PALETTE_V2`; mọi alpha bán trong suốt chuẩn bóng đổ gom về `'S'`.
 
 ---
@@ -69,8 +83,8 @@
    - Pixel trong suốt `'.'` và pixel bóng đổ đất `'S'` của Palette V2 được **bỏ qua** (xuyên thấu tới công trình/địa hình phía dưới).
    - Khi đang mở chế độ Build / Path / Expansion, toàn bộ công trình bật `pointer-events-none` để thao tác đặt/vẽ/chọn chunk xuyên thẳng xuống lưới bản đồ.
 3. **Neo Ánh sáng Theo Tọa độ Pixel & Dải Cấp (`anchorPx` + `bandAnchors`):**
-   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.bandAnchors` (ưu tiên theo khoảng cấp `[minLevel..maxLevel]` như Bronze `line_dwelling` `{15,54,ov:16}`, `line_wisdom` `{15,40,ov:16}`, `line_hearth` `{8,20,ov:8}`, `line_workshop` `{35,42,ov:16}`, hoặc đa điểm như `line_council` Lv.1 `{22,29}` & `{41,29}` cho 2 chậu lửa) rồi mới fallback sang `anchorPx` mặc định (`{ x, y, overflowTopPx }`).
-   - Công trình có `minLevel` / `maxLevel` (ví dụ `line_monument` đặt `minLevel: 11` để cả Đá Dựng Stone lẫn Bia Đá Chữ Hình Nêm Bronze đều tối, chỉ sáng từ Trụ Mốc Iron trở lên; `line_council` Bronze khóa `minLevel: 1, maxLevel: 1`) chỉ phát sáng đúng ở các Band có ngọn đuốc/lò thật.
+   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.bandAnchors` (ưu tiên theo khoảng cấp `[minLevel..maxLevel]` như Bronze `line_dwelling` `{15,54,ov:16}`, `line_wisdom` `{15,40,ov:16}`, `line_hearth` `{8,20,ov:8}`, `line_workshop` `{35,42,ov:16}`, `line_council` Lv.1 `{22,29}` & `{41,29}`; và Iron `line_hearth` `{8,19,ov:8}`, `line_workshop` `{36,40,ov:16}`, `line_dwelling` `{14,48,ov:8}`, `line_wisdom` `{15,40,ov:16}`, `line_council` `{32,52,ov:24}`) rồi mới fallback sang `anchorPx` mặc định (`{ x, y, overflowTopPx }`).
+   - Công trình có `minLevel` / `maxLevel` (ví dụ `line_monument` đặt `minLevel: 16` để Đá Dựng Stone, Bia Luật Bronze và Tháp Bia Đen Iron giữ tối tự nhiên; `line_guildhouse` đặt `minLevel: 6` để Sảnh Thương Nhân Iron giữ tối tự nhiên ban đêm) chỉ phát sáng đúng ở các Band có ngọn đuốc/lò thật.
 4. **Hiển thị Đồng bộ Tỉ lệ & Khung Thi công (`_c0.._c3`):**
    - Khung thi công tự động (`constructionGenerator.ts`) giữ nguyên chiều cao đầy đủ `footprint.height * 16 + overflowTop`, dùng nền đất + cọc/giàn giáo đặt trên nền footprint và mở dần lớp cấu trúc thật từ đáy lên đỉnh mái.
    - `FocusSceneArea`, `HorizontalBuildBar`, và `BuildingDetailsModal` luôn scale theo **đúng tỉ lệ khung hình thực (`sprite.width : sprite.height`)** neo đáy, tuyệt đối không bóp méo công trình cao về hình vuông `1:1`.

@@ -169,6 +169,8 @@ export class CivilizationCoordinator {
   private isInitialized = false;
   private initPromise: Promise<void> | null = null;
   private cachedBonuses: readonly CoinBonus[] = [];
+  private latestCivilizationState: CivilizationState | null = null;
+  private latestCompletedFocusMinutes = 0;
 
   constructor(
     private storage: StorageManager,
@@ -179,23 +181,40 @@ export class CivilizationCoordinator {
     return ERA_ADVANCE_ENABLED || this.options?.allowEraAdvance === true;
   }
 
-  private extractBonusesFromState(state: CivilizationState): readonly CoinBonus[] {
+  private extractBonusesFromState(
+    state: CivilizationState,
+    completedFocusMinutes: number = this.latestCompletedFocusMinutes
+  ): readonly CoinBonus[] {
     return extractCappedCivilizationCoinBonuses(
       state.buildings,
       state.villagers,
       state.jobs,
       state.founderRole,
       state.era,
-      state.founderRetired
+      state.founderRetired,
+      completedFocusMinutes,
+      state.founderLifecycle
     );
   }
 
   /**
    * Synchronously updates the cached CoinBonus list after external mutations
-   * (e.g., SessionCoordinator completing construction jobs on session finish).
+   * (e.g., SessionCoordinator completing construction jobs or advancing lifetime focus minutes).
    */
-  refreshCachedBonuses(civState: CivilizationState): void {
-    this.cachedBonuses = this.extractBonusesFromState(civState);
+  refreshCachedBonuses(civState?: CivilizationState, completedFocusMinutes?: number): void {
+    if (typeof completedFocusMinutes === 'number' && Number.isFinite(completedFocusMinutes)) {
+      this.latestCompletedFocusMinutes = Math.max(0, Math.floor(completedFocusMinutes));
+    }
+    if (civState) {
+      this.latestCivilizationState = civState;
+    }
+    const targetState = civState ?? this.latestCivilizationState;
+    if (targetState) {
+      this.cachedBonuses = this.extractBonusesFromState(
+        targetState,
+        this.latestCompletedFocusMinutes
+      );
+    }
   }
 
   /**
@@ -209,8 +228,16 @@ export class CivilizationCoordinator {
     }
     if (!this.initPromise) {
       this.initPromise = (async () => {
-        const state = await this.getCivilizationState();
-        this.cachedBonuses = this.extractBonusesFromState(state);
+        const [state, dailyStats] = await Promise.all([
+          this.getCivilizationState(),
+          this.storage.getDailyStats(),
+        ]);
+        this.latestCivilizationState = state;
+        this.latestCompletedFocusMinutes = calculateCompletedLifetimeFocusMinutes(dailyStats);
+        this.cachedBonuses = this.extractBonusesFromState(
+          state,
+          this.latestCompletedFocusMinutes
+        );
         this.isInitialized = true;
       })().finally(() => {
         this.initPromise = null;
@@ -237,14 +264,23 @@ export class CivilizationCoordinator {
     const sanitized = sanitizeCivilizationState(raw);
     if (!sanitized) {
       // Re-read and heal strictly inside executeCivilizationTransaction critical section
-      const tx = await this.storage.executeCivilizationTransaction(({ civilization }) => {
+      const tx = await this.storage.executeCivilizationTransaction(({ civilization, dailyStats }) => {
         return {
-          result: civilization,
+          result: {
+            civilization,
+            focusMinutes: calculateCompletedLifetimeFocusMinutes(dailyStats),
+          },
         };
       });
-      this.cachedBonuses = this.extractBonusesFromState(tx.civilization);
-      return tx.civilization;
+      this.latestCivilizationState = tx.result.civilization;
+      this.latestCompletedFocusMinutes = tx.result.focusMinutes;
+      this.cachedBonuses = this.extractBonusesFromState(
+        tx.result.civilization,
+        tx.result.focusMinutes
+      );
+      return tx.result.civilization;
     }
+    this.latestCivilizationState = sanitized;
     return sanitized;
   }
 
@@ -412,7 +448,7 @@ export class CivilizationCoordinator {
         );
       }
 
-      const placeEffectSummary = getCivilizationEffectSummary(civilization);
+      const placeEffectSummary = getCivilizationEffectSummary(civilization, lifetimeMinutes);
       const grossPlaceCost = calculateGrossPlacementCost(definition, placeSpec.startLevel);
       const placeCost = applyCostDiscount(grossPlaceCost, placeEffectSummary.buildCostDiscount);
       const placeDurationSeconds = applyDurationDiscount(
@@ -516,7 +552,7 @@ export class CivilizationCoordinator {
         lastUpdated: now,
       };
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, lifetimeMinutes);
 
       return {
         result: {
@@ -529,6 +565,8 @@ export class CivilizationCoordinator {
           ? { awardCountersDelta: { buildingsBuilt: 1 } }
           : {}),
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = lifetimeMinutes;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -836,7 +874,7 @@ export class CivilizationCoordinator {
         );
       }
 
-      const effectSummary = getCivilizationEffectSummary(civilization);
+      const effectSummary = getCivilizationEffectSummary(civilization, lifetimeMinutes);
       const grossUnitCost = calculateGrossPlacementCost(definition, placeSpec.startLevel);
       const unitCost = applyCostDiscount(grossUnitCost, effectSummary.buildCostDiscount);
       const totalCost = unitCost * payload.quantity;
@@ -879,6 +917,10 @@ export class CivilizationCoordinator {
         nextCivilization,
         deductCoins: totalCost,
         skipAwardsEvaluation: true,
+        onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = lifetimeMinutes;
+        },
       };
     });
 
@@ -974,7 +1016,8 @@ export class CivilizationCoordinator {
       placedPathsCount: number;
       overwrittenPathCount: number;
       returnedPathCount: number;
-    }>(({ civilization }) => {
+    }>(({ civilization, dailyStats }) => {
+      const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
       if (hasProcessedClientTxId(civilization.processedClientTxIds, payload.clientTxId)) {
         return {
           result: {
@@ -1062,7 +1105,7 @@ export class CivilizationCoordinator {
       let totalOverwrittenPaths = 0;
       let totalReturnedPaths = 0;
 
-      const effectSummary = getCivilizationEffectSummary(civilization);
+      const effectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
       const totalCrew = getTotalVillagerCount(
         civilization.villagers,
         civilization.founderRole,
@@ -1262,7 +1305,7 @@ export class CivilizationCoordinator {
         lastUpdated: now,
       };
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, focusMinutesNow);
 
       return {
         result: {
@@ -1278,6 +1321,8 @@ export class CivilizationCoordinator {
           ? { awardCountersDelta: { buildingsBuilt: instantBuildCount } }
           : { skipAwardsEvaluation: true }),
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = focusMinutesNow;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -1539,7 +1584,8 @@ export class CivilizationCoordinator {
     const tx = await this.storage.executeCivilizationTransaction<{
       removedBuildingId: string;
       refundedCoins: number;
-    }>(({ civilization, gridMap }) => {
+    }>(({ civilization, dailyStats, gridMap }) => {
+      const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
       const instance = civilization.buildings.find((b) => b.id === payload.buildingInstanceId);
       if (!instance) {
         throw new AppError(
@@ -1614,7 +1660,7 @@ export class CivilizationCoordinator {
         lastUpdated: Date.now(),
       };
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, focusMinutesNow);
 
       return {
         result: {
@@ -1624,6 +1670,8 @@ export class CivilizationCoordinator {
         nextCivilization,
         refundCoins,
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = focusMinutesNow;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -1662,7 +1710,8 @@ export class CivilizationCoordinator {
       nextLevel: number;
       cost: number;
       job: ConstructionJob;
-    }>(({ economy, civilization }) => {
+    }>(({ economy, civilization, dailyStats }) => {
+      const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
       const instance = civilization.buildings.find((b) => b.id === payload.buildingId);
       if (!instance) {
         throw new AppError(
@@ -1692,7 +1741,7 @@ export class CivilizationCoordinator {
         civilization.founderRole,
         civilization.founderRetired
       );
-      const effectSummary = getCivilizationEffectSummary(civilization);
+      const effectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
       const effectiveMaxLevel = getEffectiveMaxLevel(definition, civilization.era);
 
       const evalResult = evaluateBuildingUpgrade({
@@ -1818,7 +1867,7 @@ export class CivilizationCoordinator {
         lastUpdated: now,
       };
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, focusMinutesNow);
 
       return {
         result: {
@@ -1830,6 +1879,8 @@ export class CivilizationCoordinator {
         nextCivilization,
         deductCoins: evalResult.cost,
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = focusMinutesNow;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -1876,7 +1927,8 @@ export class CivilizationCoordinator {
       targetLevel: number;
       totalCost: number;
       createdJobs: readonly ConstructionJob[];
-    }>(({ economy, civilization }) => {
+    }>(({ economy, civilization, dailyStats }) => {
+      const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
       const instance = civilization.buildings.find((b) => b.id === payload.buildingId);
       if (!instance) {
         throw new AppError(
@@ -1906,7 +1958,7 @@ export class CivilizationCoordinator {
         civilization.founderRole,
         civilization.founderRetired
       );
-      const effectSummary = getCivilizationEffectSummary(civilization);
+      const effectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
 
       const plan = evaluateMultiLevelUpgradePlan({
         instance,
@@ -1920,6 +1972,7 @@ export class CivilizationCoordinator {
         effectSummary,
         jobs: existingJobs,
         totalVillagers: totalCrew,
+        completedFocusMinutes: focusMinutesNow,
       });
 
       if (!plan.validContext) {
@@ -2053,7 +2106,7 @@ export class CivilizationCoordinator {
         lastUpdated: now,
       };
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, focusMinutesNow);
 
       return {
         result: {
@@ -2066,6 +2119,8 @@ export class CivilizationCoordinator {
         nextCivilization,
         deductCoins: plan.totalCost,
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = focusMinutesNow;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -2118,8 +2173,9 @@ export class CivilizationCoordinator {
       origin: GridCoordinate;
       cost: number;
       job: ConstructionJob;
-    }>(({ economy, civilization, gridMap }) => {
+    }>(({ economy, civilization, dailyStats, gridMap }) => {
       const existingJobs = civilization.jobs ?? [];
+      const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
 
       // 1. Reject duplicate clearing job at the same origin
       if (getExpandJobAtOrigin(payload.origin, existingJobs)) {
@@ -2134,7 +2190,7 @@ export class CivilizationCoordinator {
         economy.level ?? calculatePlayerLevel(economy.totalXP),
         calculatePlayerLevel(economy.totalXP)
       );
-      const expandEffectSummary = getCivilizationEffectSummary(civilization);
+      const expandEffectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
       const clearingCount = getClearingOrigins(existingJobs).length;
       const evalResult = evaluateExpansion({
         chunkCount: civilization.grid.chunks.length + clearingCount,
@@ -2275,7 +2331,8 @@ export class CivilizationCoordinator {
     const tx = await this.storage.executeCivilizationTransaction<{
       cancelledJobIds: readonly string[];
       refundedCoins: number;
-    }>(({ civilization, gridMap }) => {
+    }>(({ civilization, dailyStats, gridMap }) => {
+      const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
       const existingJobs = civilization.jobs ?? [];
       const targetJob = existingJobs.find((j) => j.id === payload.jobId);
       if (!targetJob) {
@@ -2340,7 +2397,7 @@ export class CivilizationCoordinator {
         lastUpdated: Date.now(),
       };
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, focusMinutesNow);
 
       return {
         result: {
@@ -2350,6 +2407,8 @@ export class CivilizationCoordinator {
         nextCivilization,
         refundCoins,
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = focusMinutesNow;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -2393,8 +2452,8 @@ export class CivilizationCoordinator {
     }>(({ economy, civilization, dailyStats }) => {
       const currentVillagers = civilization.villagers ?? [];
       const existingJobs = civilization.jobs ?? [];
-      const recruitEffectSummary = getCivilizationEffectSummary(civilization);
       const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
+      const recruitEffectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
 
       const normalizedHistory = normalizeRecruitedHistory(civilization.recruitedHistory);
       const eraHistory: Record<string, number> = { ...normalizedHistory };
@@ -2515,13 +2574,15 @@ export class CivilizationCoordinator {
         const roleCounts = getVillagerRoleCounts(
           nextVillagers,
           civilization.founderRole,
-          civilization.founderRetired
+          civilization.founderRetired,
+          civilization.founderLifecycle,
+          focusMinutesNow
         );
         everCompletedCohort =
           roleCounts.elder >= 1 && roleCounts.crafter >= 1 && roleCounts.woodworker >= 1;
       }
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, focusMinutesNow);
 
       return {
         result: {
@@ -2535,6 +2596,8 @@ export class CivilizationCoordinator {
           ...(everCompletedCohort ? { everCompletedCohort: true } : {}),
         },
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = focusMinutesNow;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -2607,11 +2670,17 @@ export class CivilizationCoordinator {
         lastUpdated: now,
       };
 
-      const roleCounts = getVillagerRoleCounts(currentVillagers, role, false);
+      const roleCounts = getVillagerRoleCounts(
+        currentVillagers,
+        role,
+        false,
+        nextCivilization.founderLifecycle,
+        focusMinutesNow
+      );
       const everCompletedCohort =
         roleCounts.elder >= 1 && roleCounts.crafter >= 1 && roleCounts.woodworker >= 1;
 
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, focusMinutesNow);
 
       return {
         result: { founderRole: role },
@@ -2621,6 +2690,8 @@ export class CivilizationCoordinator {
           ...(everCompletedCohort ? { everCompletedCohort: true } : {}),
         },
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = focusMinutesNow;
           this.cachedBonuses = nextBonuses;
         },
       };
@@ -2812,7 +2883,7 @@ export class CivilizationCoordinator {
         schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
         inventory: [],
       };
-      const nextBonuses = this.extractBonusesFromState(nextCivilization);
+      const nextBonuses = this.extractBonusesFromState(nextCivilization, totalFocusMinutes);
 
       return {
         result: {
@@ -2828,6 +2899,8 @@ export class CivilizationCoordinator {
         keysToRemove: [STORAGE_KEYS.BUILD_DRAFT],
         skipAwardsEvaluation: true,
         onCommitted: () => {
+          this.latestCivilizationState = nextCivilization;
+          this.latestCompletedFocusMinutes = totalFocusMinutes;
           this.cachedBonuses = nextBonuses;
         },
       };

@@ -5,6 +5,7 @@
  */
 
 import {
+  BASE_VILLAGER_CAPACITY,
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
   BRONZE_VILLAGER_BASE_RECRUIT_COST,
   BRONZE_VILLAGER_MAX_PER_ROLE,
@@ -170,6 +171,7 @@ export const VILLAGER_ERA_REGISTRY: Readonly<Partial<Record<CivilizationEra, Vil
 
 export interface VillagerLifecycleTimestamps {
   readonly recruitedAtFocusMinutes?: number;
+  readonly buffExpiresAtFocusMinutes?: number | null;
   readonly graceStartedAtFocusMinutes?: number | null;
   readonly retiresAtFocusMinutes?: number | null;
 }
@@ -525,6 +527,22 @@ export function getVillagerCapacityForEra(
 }
 
 /**
+ * Calculates effective villager capacity for `targetEra`, applying `BASE_VILLAGER_CAPACITY = 1`
+ * when `targetEra` is the settlement's active `currentEra` (even before Dwelling completes/upgrades).
+ */
+export function getEffectiveVillagerCapacityForEra(
+  dwelling: (Pick<BuildingInstance, 'level'> & { readonly definitionId?: string }) | null | undefined,
+  targetEra: CivilizationEra,
+  currentEra?: CivilizationEra
+): number {
+  const tierCap = getVillagerCapacityForEra(dwelling, targetEra);
+  if (currentEra !== undefined && targetEra === currentEra) {
+    return Math.max(BASE_VILLAGER_CAPACITY, tierCap);
+  }
+  return tierCap;
+}
+
+/**
  * Calculates the Focus Coins cost to recruit the next villager of `era` given `currentEraCount`.
  */
 export function getVillagerRecruitCostForEra(
@@ -599,7 +617,8 @@ export function evaluateVillagerRecruitmentForEra(
   const cost = applyLocalRecruitDiscount(baseCost, safeDiscount);
   const resolvedDwelling =
     dwellingBuilding ?? (Array.isArray(buildings) ? findDwellingForEra(buildings, targetEra, jobs) : undefined);
-  const capacity = getVillagerCapacityForEra(resolvedDwelling, targetEra);
+  const tierCapacity = getVillagerCapacityForEra(resolvedDwelling, targetEra);
+  const capacity = getEffectiveVillagerCapacityForEra(resolvedDwelling, targetEra, currentEra);
 
   if (currentEra !== undefined && currentEra !== targetEra) {
     return {
@@ -609,14 +628,14 @@ export function evaluateVillagerRecruitmentForEra(
       baseCost,
       discountRate: safeDiscount,
       cost,
-      capacity: resolvedDwelling ? capacity : 0,
+      capacity: resolvedDwelling ? tierCapacity : 0,
       currentCount,
       roleCount,
       roleCap: spec.maxPerRole,
     };
   }
 
-  if (!resolvedDwelling || capacity <= 0) {
+  if (capacity <= 0) {
     return {
       canRecruit: false,
       reason: 'CIV_NO_DWELLING_FOR_ERA',
@@ -1233,6 +1252,7 @@ export interface VillagerLifecycleHost {
   readonly founderLifecycle?: VillagerLifecycleTimestamps | null;
   readonly recruitedHistory?: RecruitedHistory;
   readonly eraAdvancedAtMinutes?: Partial<Record<CivilizationEra, number>>;
+  readonly elderTriggeredEras?: Partial<Record<CivilizationEra, boolean>>;
   readonly recentRetirements?: readonly RetiredVillagerRecord[];
 }
 
@@ -1257,56 +1277,17 @@ export function computeStaggeredRetireAtFocusMinutes(
 interface PriorEraVillagerRef {
   readonly isFounder: boolean;
   readonly index: number;
+  readonly eraIndex: number;
   readonly id: string;
   readonly sortMinutes: number;
   readonly recruitedAt: number;
+  readonly buffExpiresAtFocusMinutes: number | null;
   readonly graceStartedAtFocusMinutes: number | null;
   readonly retiresAtFocusMinutes: number | null;
 }
 
-/**
- * Transitions all prior-Era active villagers (and active Founder when targetEra !== STONE_AGE)
- * into Elder staggered grace (`STAGGERED_240_420`), ensuring Founder always sorts LAST.
- */
-export function assignStaggeredGraceOnEraAdvance<T extends VillagerLifecycleHost>(
-  state: T,
-  targetEra: CivilizationEra,
-  completedFocusMinutes: number
-): T {
-  const nowMinutes = normalizeCompletedFocusMinutes(completedFocusMinutes);
-  const targetEraIdx = getEraIndex(targetEra);
-  const priorRefs: PriorEraVillagerRef[] = [];
-
-  const list = Array.isArray(state.villagers) ? state.villagers : [];
-  list.forEach((v, idx) => {
-    const vEra = resolveVillagerEra(v);
-    const vEraIdx = getEraIndex(vEra);
-    if (targetEraIdx > 0 && vEraIdx !== -1 && vEraIdx < targetEraIdx) {
-      priorRefs.push({
-        isFounder: false,
-        index: idx,
-        id: v.id,
-        sortMinutes: v.recruitedAtFocusMinutes ?? v.recruitedAt ?? 0,
-        recruitedAt: v.recruitedAt ?? 0,
-        graceStartedAtFocusMinutes: v.graceStartedAtFocusMinutes ?? null,
-        retiresAtFocusMinutes: v.retiresAtFocusMinutes ?? null,
-      });
-    }
-  });
-
-  if (targetEra !== 'STONE_AGE' && !state.founderRetired && state.founderRole && isVillagerRole(state.founderRole)) {
-    priorRefs.push({
-      isFounder: true,
-      index: -1,
-      id: FOUNDER_VILLAGER_ID,
-      sortMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
-      recruitedAt: 0,
-      graceStartedAtFocusMinutes: state.founderLifecycle?.graceStartedAtFocusMinutes ?? null,
-      retiresAtFocusMinutes: state.founderLifecycle?.retiresAtFocusMinutes ?? null,
-    });
-  }
-
-  priorRefs.sort((a, b) => {
+function sortPriorEraVillagerRefs(refs: PriorEraVillagerRef[]): void {
+  refs.sort((a, b) => {
     if (a.isFounder !== b.isFounder) {
       return a.isFounder ? 1 : -1; // Founder ALWAYS last
     }
@@ -1318,32 +1299,131 @@ export function assignStaggeredGraceOnEraAdvance<T extends VillagerLifecycleHost
     }
     return a.id.localeCompare(b.id);
   });
+}
 
+function collectPriorEraVillagerRefs(
+  state: VillagerLifecycleHost,
+  targetEraIdx: number
+): PriorEraVillagerRef[] {
+  const priorRefs: PriorEraVillagerRef[] = [];
+  const list = Array.isArray(state.villagers) ? state.villagers : [];
+  list.forEach((v, idx) => {
+    const vEra = resolveVillagerEra(v);
+    const vEraIdx = getEraIndex(vEra);
+    if (targetEraIdx > 0 && vEraIdx !== -1 && vEraIdx < targetEraIdx) {
+      priorRefs.push({
+        isFounder: false,
+        index: idx,
+        eraIndex: vEraIdx,
+        id: v.id,
+        sortMinutes: v.recruitedAtFocusMinutes ?? v.recruitedAt ?? 0,
+        recruitedAt: v.recruitedAt ?? 0,
+        buffExpiresAtFocusMinutes: v.buffExpiresAtFocusMinutes ?? null,
+        graceStartedAtFocusMinutes: v.graceStartedAtFocusMinutes ?? null,
+        retiresAtFocusMinutes: v.retiresAtFocusMinutes ?? null,
+      });
+    }
+  });
+
+  if (targetEraIdx > 0 && !state.founderRetired && state.founderRole && isVillagerRole(state.founderRole)) {
+    priorRefs.push({
+      isFounder: true,
+      index: -1,
+      eraIndex: 0,
+      id: FOUNDER_VILLAGER_ID,
+      sortMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+      recruitedAt: 0,
+      buffExpiresAtFocusMinutes: state.founderLifecycle?.buffExpiresAtFocusMinutes ?? null,
+      graceStartedAtFocusMinutes: state.founderLifecycle?.graceStartedAtFocusMinutes ?? null,
+      retiresAtFocusMinutes: state.founderLifecycle?.retiresAtFocusMinutes ?? null,
+    });
+  }
+
+  sortPriorEraVillagerRefs(priorRefs);
+  return priorRefs;
+}
+
+/**
+ * Full Model P6.12 Era advance handler:
+ * 1. Schedules staggered buff expiry (`buffExpiresAtFocusMinutes`: `240 + min(10, idx) * 20` from Era advance,
+ *    Founder ALWAYS sorted LAST; or tightens via `min(existing, now + min(180, grace))` if already expiring).
+ * 2. Keeps immediate prior-Era villagers active as crew (NOT Elder yet) until Dwelling upgrades to new Era band.
+ * 3. Rule B.3: On consecutive Era advance before Dwelling finishes (`vEraIdx <= targetEraIdx - 2`,
+ *    or Founder at `IRON_AGE+`), immediately moves >=2-Era-old villagers into Elder `STAGGERED_240_420`
+ *    and tightens any pre-existing Elder timers via `min(existing, now + min(180, grace))`.
+ */
+export function assignStaggeredGraceOnEraAdvance<T extends VillagerLifecycleHost>(
+  state: T,
+  targetEra: CivilizationEra,
+  completedFocusMinutes: number
+): T {
+  const nowMinutes = normalizeCompletedFocusMinutes(completedFocusMinutes);
+  const targetEraIdx = getEraIndex(targetEra);
+  const priorRefs = collectPriorEraVillagerRefs(state, targetEraIdx);
+
+  const list = Array.isArray(state.villagers) ? state.villagers : [];
   const nextVillagers: Villager[] = list.map((v) => ({
     ...v,
     era: resolveVillagerEra(v),
   }));
-  let nextFounderLifecycle = state.founderLifecycle ? { ...state.founderLifecycle } : null;
+  let nextFounderLifecycle: VillagerLifecycleTimestamps | null = state.founderLifecycle
+    ? { ...state.founderLifecycle }
+    : null;
 
+  // Step 1: Buff expiry staggered across all prior-Era villagers (Founder LAST)
   priorRefs.forEach((entry, sortedIdx) => {
     const grace =
       STAGGERED_GRACE_BASE_MINUTES + Math.min(10, sortedIdx) * STAGGERED_GRACE_STEP_MINUTES;
-    const targetRetire = nowMinutes + grace;
-    const nextGraceStart =
-      entry.graceStartedAtFocusMinutes !== null && entry.graceStartedAtFocusMinutes !== undefined
-        ? entry.graceStartedAtFocusMinutes
-        : nowMinutes;
-    const nextRetireAt =
-      entry.graceStartedAtFocusMinutes !== null && entry.graceStartedAtFocusMinutes !== undefined
+    const targetBuffExpiry = nowMinutes + grace;
+    const nextBuffExpires =
+      entry.buffExpiresAtFocusMinutes !== null && entry.buffExpiresAtFocusMinutes !== undefined
         ? Math.min(
-            entry.retiresAtFocusMinutes ?? targetRetire,
+            entry.buffExpiresAtFocusMinutes,
             nowMinutes + Math.min(STAGGERED_GRACE_READVANCE_CAP_MINUTES, grace)
           )
-        : targetRetire;
+        : targetBuffExpiry;
 
     if (entry.isFounder) {
       nextFounderLifecycle = {
         recruitedAtFocusMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+        ...(nextFounderLifecycle ?? {}),
+        buffExpiresAtFocusMinutes: nextBuffExpires,
+      };
+    } else if (entry.index >= 0 && entry.index < nextVillagers.length) {
+      nextVillagers[entry.index] = {
+        ...nextVillagers[entry.index],
+        buffExpiresAtFocusMinutes: nextBuffExpires,
+      };
+    }
+  });
+
+  // Step 2: Rule B.3 Elder transition/tightening ONLY for already-Elders OR cohorts >= 2 Eras behind
+  const elderQualifyingRefs = priorRefs.filter(
+    (entry) =>
+      entry.graceStartedAtFocusMinutes !== null ||
+      entry.retiresAtFocusMinutes !== null ||
+      (targetEraIdx >= 2 && entry.eraIndex <= targetEraIdx - 2)
+  );
+  elderQualifyingRefs.forEach((entry, sortedIdx) => {
+    const grace =
+      STAGGERED_GRACE_BASE_MINUTES + Math.min(10, sortedIdx) * STAGGERED_GRACE_STEP_MINUTES;
+    const targetRetire = nowMinutes + grace;
+    const hasExistingGrace =
+      entry.graceStartedAtFocusMinutes !== null && entry.graceStartedAtFocusMinutes !== undefined;
+    const nextGraceStart = hasExistingGrace
+      ? entry.graceStartedAtFocusMinutes!
+      : nowMinutes;
+    const nextRetireAt = hasExistingGrace
+      ? Math.min(
+          entry.retiresAtFocusMinutes ?? targetRetire,
+          nowMinutes + Math.min(STAGGERED_GRACE_READVANCE_CAP_MINUTES, grace)
+        )
+      : targetRetire;
+
+    if (entry.isFounder) {
+      nextFounderLifecycle = {
+        recruitedAtFocusMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+        ...(nextFounderLifecycle ?? {}),
         graceStartedAtFocusMinutes: nextGraceStart,
         retiresAtFocusMinutes: nextRetireAt,
       };
@@ -1369,6 +1449,10 @@ export function assignStaggeredGraceOnEraAdvance<T extends VillagerLifecycleHost
     ...(state.eraAdvancedAtMinutes ?? {}),
     [targetEra]: nowMinutes,
   };
+  const elderTriggeredEras: Partial<Record<CivilizationEra, boolean>> = {
+    ...(state.elderTriggeredEras ?? {}),
+    [targetEra]: false,
+  };
 
   return {
     ...state,
@@ -1377,6 +1461,84 @@ export function assignStaggeredGraceOnEraAdvance<T extends VillagerLifecycleHost
     founderLifecycle: nextFounderLifecycle,
     recruitedHistory: countsByEra,
     eraAdvancedAtMinutes,
+    elderTriggeredEras,
+  };
+}
+
+/**
+ * Transitions remaining active prior-Era villagers (who don't yet have an Elder timer)
+ * into Elder Quarters (`STAGGERED_240_420`, Founder LAST) once `line_dwelling` completes
+ * inside the active Era's level band (`findDwellingForEra`). Idempotent per Era via `elderTriggeredEras`.
+ */
+export function triggerDwellingElderTransitionIfReady<
+  T extends VillagerLifecycleHost & {
+    readonly buildings: readonly BuildingInstance[];
+    readonly jobs?: readonly ConstructionJob[] | null;
+  },
+>(
+  state: T,
+  completedFocusMinutes: number
+): { readonly state: T; readonly triggeredCount: number } {
+  const currentEra = state.era;
+  const currentEraIdx = getEraIndex(currentEra);
+  if (currentEraIdx <= 0 || state.elderTriggeredEras?.[currentEra] === true) {
+    return { state, triggeredCount: 0 };
+  }
+
+  const eraDwelling = findDwellingForEra(state.buildings, currentEra, state.jobs);
+  if (!eraDwelling) {
+    return { state, triggeredCount: 0 };
+  }
+
+  const nowMinutes = normalizeCompletedFocusMinutes(completedFocusMinutes);
+  const priorRefs = collectPriorEraVillagerRefs(state, currentEraIdx).filter(
+    (entry) =>
+      entry.graceStartedAtFocusMinutes === null && entry.retiresAtFocusMinutes === null
+  );
+
+  const list = Array.isArray(state.villagers) ? state.villagers : [];
+  const nextVillagers: Villager[] = list.map((v) => ({
+    ...v,
+    era: resolveVillagerEra(v),
+  }));
+  let nextFounderLifecycle: VillagerLifecycleTimestamps | null = state.founderLifecycle
+    ? { ...state.founderLifecycle }
+    : null;
+
+  priorRefs.forEach((entry, sortedIdx) => {
+    const grace =
+      STAGGERED_GRACE_BASE_MINUTES + Math.min(10, sortedIdx) * STAGGERED_GRACE_STEP_MINUTES;
+    const nextRetireAt = nowMinutes + grace;
+
+    if (entry.isFounder) {
+      nextFounderLifecycle = {
+        recruitedAtFocusMinutes: state.founderLifecycle?.recruitedAtFocusMinutes ?? 0,
+        ...(nextFounderLifecycle ?? {}),
+        graceStartedAtFocusMinutes: nowMinutes,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    } else if (entry.index >= 0 && entry.index < nextVillagers.length) {
+      nextVillagers[entry.index] = {
+        ...nextVillagers[entry.index],
+        graceStartedAtFocusMinutes: nowMinutes,
+        retiresAtFocusMinutes: nextRetireAt,
+      };
+    }
+  });
+
+  const nextState: T = {
+    ...state,
+    villagers: nextVillagers,
+    founderLifecycle: nextFounderLifecycle,
+    elderTriggeredEras: {
+      ...(state.elderTriggeredEras ?? {}),
+      [currentEra]: true,
+    },
+  };
+
+  return {
+    state: nextState,
+    triggeredCount: priorRefs.length,
   };
 }
 

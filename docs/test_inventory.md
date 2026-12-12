@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.6 / ART-5)
+# TEST INVENTORY — FOCUS QUEST (P8.7-FIX)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`177`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`177`** tệp | **`1,014`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,018`** ca kiểm thử thực thi (`1,018 / 1,018 PASS`, `0` FAIL).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`178`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`178`** tệp | **`1,022`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,026`** ca kiểm thử thực thi (`1,026 / 1,026 PASS`, `0` FAIL).
 
 ---
 
@@ -10,11 +10,11 @@
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
 | `__tests__/background/` | `39` | `258` | `262` | `+4` | `262 / 262 PASS` |
-| `__tests__/core/` | `54` | `364` | `364` | `0` | `364 / 364 PASS` |
+| `__tests__/core/` | `54` | `365` | `365` | `0` | `365 / 365 PASS` |
 | `__tests__/storage/` | `18` | `53` | `53` | `0` | `53 / 53 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `63` | `332` | `332` | `0` | `332 / 332 PASS` |
-| **Tổng toàn repo** | **`177`** | **`1,014`** | **`1,018`** | **`+4`** | **`1,018 / 1,018 PASS`** |
+| `__tests__/ui/` | `64` | `339` | `339` | `0` | `339 / 339 PASS` |
+| **Tổng toàn repo** | **`178`** | **`1,022`** | **`1,026`** | **`+4`** | **`1,026 / 1,026 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -54,7 +54,8 @@
 | **P8.5 / ART-4** | `173` | `993` | `997` | `996 PASS` | Thêm `__tests__/ui/stardewOverflowP85.test.ts` (`+8` ca: `overflowTop`, `BUILDING_PALETTE_V2`, bottom-anchored rect & zoom rounding, Y-sort công trình + dân, pixel hit-testing + pass-through, `GridMap` sát biên `y=0`, 5 PNG Stone Stardew `0` quantized, construction full-height & `anchorPx` light anchors) + đồng bộ `10` tệp test liên quan (`0` fail thuộc P8.5; `1` fail pre-existing ở `i18nStaticGuard` trên `DurationPresetChips.tsx`) → `993` tĩnh / `997` runtime |
 | **P7.9d / RAIL-CODE** | `174` | `997` | `1,001` | `1,001 PASS` | Xóa `pathCornerAutoTile.test.ts` (`-5` `P7.9b`), thêm `pathRailRules.test.ts` (`+5`, đủ 9 ca biên `a–i` + `64×64` `8px`), `v13Migration.test.ts` (`+2`), mở rộng `pathTransactions.test.ts` (`+1` `UPDATE_PATH_CONNECTIONS` & commit/erase symmetry) & `pathUiAndPerf.test.ts` (`+1` `2×7` khe cỏ `8px` Draft/Confirmed, `Cắt/Nối`, Undo/erase), xóa `DurationPresetChips.tsx` đưa `i18nStaticGuard` & toàn suite về `1,001 / 1,001 PASS` |
 | **P7.6 / ERA-5c-3** | `176` | `1,007` | `1,011` | `1,011 PASS` | Thêm `renaissanceEra5c3.test.ts` (`+5`), `renaissanceEra5c3Ui.test.ts` (`+5`), đồng bộ `16` dòng / `65` Band Slots / `42` placeholder / `24` thành tựu / chặn `INDUSTRIAL` trên `spriteExport`, `eraAssets5g2`, `spriteBatch1Art2`, `constructionGenerator`, `classicalEra5c1Ui`, `medievalEra5c2Ui`, `eraAdvanceUi5c2a` (và các test core Era 6) → `1,011 / 1,011 PASS` |
-| **P8.6 / ART-5 (Hiện tại)** | **`177`** | **`1,014`** | **`1,018`** | **`1,018 PASS`** | Thêm `__tests__/ui/bronzeStardewP86.test.ts` (`+7` ca: `67` Palette V2, đối chiếu `0` diff `bronze_matrices.md` & PNG roundtrip, `8` Bronze bands & bảo toàn legacy hash, `60/4/1` construction descriptors, đèn đêm đa điểm `line_council` Lv.1 + `line_monument` `minLevel: 11`, overflow `ov=24`/`ov=16` hit-test, tên lịch sử EN/VI & gallery/modal/focus scale) + đồng bộ `9` tệp test liên quan (`buildingLights`, `stardewOverflowP85`, `constructionGenerator`, `spriteExport`, `eraAssets5g2`, `era3bUnifiedUi`, `eraAdvanceUi5c2c3`, `bronzeBuildingsUi5c2c1`, `bronzeVillagersUi5c2c2`) → **`1,018 / 1,018 PASS`** |
+| **P8.6 / ART-5** | `177` | `1,014` | `1,018` | `1,018 PASS` | Thêm `__tests__/ui/bronzeStardewP86.test.ts` (`+7`) + đồng bộ `9` tệp test liên quan → `1,018 / 1,018 PASS` |
+| **P8.7-FIX (Hiện tại)** | **`178`** | **`1,022`** | **`1,026`** | **`1,026 PASS`** | Thêm `__tests__/ui/ironStardewP87.test.ts` (`+7`: `73` Palette V2, đối chiếu SHA-256 RGBA `0` diff `iron_matrices.md` vs PNG roundtrip, `10` Iron bands Neo-Assyrian + bảo toàn legacy hash, `64/0/1` construction descriptors, đèn đêm đúng 5 slot Iron + tắt 5 slot, overflow `ov=8/16/24`, tên EN/VI, xóa `generate-iron-stardew.ts` & `public/assets/aistudio/`), mở rộng `buildingLights.test.ts` (`+1` fallback footprint center), đồng bộ `spriteExport`, `bronzeStardewP86`, `bronzeBuildingsUi5c2c1`, `eraAdvanceUi5c2c3`, `constructionGenerator` → **`1,026 / 1,026 PASS`** |
 
 ---
 
@@ -1291,3 +1292,11 @@
   5. P8.6 Pixel-Accurate Bronze Night Lighting & Multi-Anchor Council Braziers
   6. P8.6 Overflow Geometry & Hit-Testing: line_council (ov=24) and line_survey (ov=16) align flush to footprint bottom and ignore S/. pixels
   7. P8.6 Historical Bronze Names, EN/VI Parity, UI Scale & Gallery Showcase, and Economy/ERA Lock Invariants
+- **`__tests__/ui/ironStardewP87.test.ts`** (7 ca) + **`__tests__/core/buildingLights.test.ts`** (+1 ca → 3 ca):
+  1. P8.7-FIX Cleanup & Source Integrity: tools/generate-iron-stardew.ts and public/assets/aistudio/ removed; raw RGBA SHA-256 matches iron_matrices.md & attached PNGs 0-diff
+  2. P8.7-FIX Palette V2: expands cleanly to 73 entries (+6 Neo-Assyrian hexes) with zero duplicate hex values
+  3. P8.7-FIX Registry Wiring & Legacy Preservation: all 10 Iron bands resolve IRON_STARDEW_SPRITE_DATA with exact sizes & overflowTop
+  4. P8.7-FIX Construction Stages: all 10 Iron V2 sprites generate 4 v2 stages and descriptor totals equal 64 generated / 0 hand_drawn / 1 instant
+  5. P8.7-FIX Night Lighting (strictly 5 lit Iron slots) & 5 dark Iron slots
+  6. P8.7-FIX Overflow Geometry & Hit-Testing: Palace Gate (ov=24), Frontier Watchtower (ov=16), Limestone Aqueduct (ov=8), Bloomery Furnace (ov=8)
+  7. P8.7-FIX Neo-Assyrian EN/VI Names, Bronze Renames, Gallery Showcase (73 entries), FocusSceneArea (72x60), and Economy/Schema Invariants

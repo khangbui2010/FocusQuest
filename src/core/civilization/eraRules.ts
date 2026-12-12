@@ -95,37 +95,37 @@ export const ERA_ADVANCE_FEE_DATA: Readonly<Partial<Record<CivilizationEra, EraA
     MEDIEVAL: Object.freeze({
       fromEra: 'MEDIEVAL',
       nextEra: 'RENAISSANCE',
-      feeCoins: 30500,
+      feeCoins: 32000,
       minTotalFocusMinutes: 6780,
     }),
     RENAISSANCE: Object.freeze({
       fromEra: 'RENAISSANCE',
       nextEra: 'INDUSTRIAL',
-      feeCoins: 48500,
+      feeCoins: 58000,
       minTotalFocusMinutes: 10200,
     }),
     INDUSTRIAL: Object.freeze({
       fromEra: 'INDUSTRIAL',
       nextEra: 'ELECTRIC',
-      feeCoins: 79000,
+      feeCoins: 92500,
       minTotalFocusMinutes: 14820,
     }),
     ELECTRIC: Object.freeze({
       fromEra: 'ELECTRIC',
       nextEra: 'MODERN',
-      feeCoins: 123000,
+      feeCoins: 143000,
       minTotalFocusMinutes: 20640,
     }),
     MODERN: Object.freeze({
       fromEra: 'MODERN',
       nextEra: 'FUTURISTIC',
-      feeCoins: 193000,
+      feeCoins: 218000,
       minTotalFocusMinutes: 27720,
     }),
     FUTURISTIC: Object.freeze({
       fromEra: 'FUTURISTIC',
       nextEra: 'INTERPLANETARY',
-      feeCoins: 309000,
+      feeCoins: 327000,
       minTotalFocusMinutes: 36420,
     }),
   });

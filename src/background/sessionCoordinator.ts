@@ -134,7 +134,10 @@ export class SessionCoordinator {
       session: SessionSnapshot | null,
       reason?: string
     ) => Promise<void> | void,
-    private onCivilizationAdvancedHook?: (civState: CivilizationState) => Promise<void> | void
+    private onCivilizationAdvancedHook?: (
+      civState: CivilizationState | undefined,
+      completedFocusMinutes?: number
+    ) => Promise<void> | void
   ) {}
 
   /** Additive coin bonus factor applied exactly once per reward calculation. */
@@ -291,13 +294,14 @@ export class SessionCoordinator {
   }
 
   private async triggerCivilizationAdvancedHookInternal(
-    civState?: CivilizationState
+    civState?: CivilizationState,
+    completedFocusMinutes?: number
   ): Promise<void> {
-    if (!civState || !this.onCivilizationAdvancedHook) {
+    if (!this.onCivilizationAdvancedHook || (!civState && completedFocusMinutes === undefined)) {
       return;
     }
     try {
-      await this.onCivilizationAdvancedHook(civState);
+      await this.onCivilizationAdvancedHook(civState, completedFocusMinutes);
     } catch (err) {
       console.warn('[SessionCoordinator] Isolated onCivilizationAdvancedHook error:', err);
     }
@@ -1118,7 +1122,10 @@ export class SessionCoordinator {
           longestSessionCandidateMinutes:
             completedIntervals > 0 ? rewardFocusMinutes : undefined,
         });
-        await this.triggerCivilizationAdvancedHookInternal(commitResult.civilizationState);
+        await this.triggerCivilizationAdvancedHookInternal(
+          commitResult.civilizationState,
+          commitResult.completedLifetimeFocusMinutes
+        );
 
         await this.alarms.clearAll();
         await this.blockingCoordinator.syncBlocking(false, null);
@@ -1220,7 +1227,10 @@ export class SessionCoordinator {
           ? actualFocusMinutes
           : undefined,
       });
-      await this.triggerCivilizationAdvancedHookInternal(commitResult.civilizationState);
+      await this.triggerCivilizationAdvancedHookInternal(
+        commitResult.civilizationState,
+        commitResult.completedLifetimeFocusMinutes
+      );
 
       await this.alarms.clearAll();
       await this.blockingCoordinator.syncBlocking(false, null);
@@ -1333,7 +1343,10 @@ export class SessionCoordinator {
           : 0,
         longestSessionCandidateMinutes: session.targetMinutes,
       });
-      await this.triggerCivilizationAdvancedHookInternal(commitResult.civilizationState);
+      await this.triggerCivilizationAdvancedHookInternal(
+        commitResult.civilizationState,
+        commitResult.completedLifetimeFocusMinutes
+      );
 
       // Send Chrome Notification strictly once per session (error-isolated)
       await this.notifySessionCompletedInternal({
@@ -1593,7 +1606,10 @@ export class SessionCoordinator {
                 : 0,
               longestSessionCandidateMinutes: plannedFocusMinutes,
             });
-            await this.triggerCivilizationAdvancedHookInternal(commitResult.civilizationState);
+            await this.triggerCivilizationAdvancedHookInternal(
+              commitResult.civilizationState,
+              commitResult.completedLifetimeFocusMinutes
+            );
             console.log(`[POMODORO] Focus completion persisted: completedCount=${newCompletedCount}, totalFocusMins=${plannedFocusMinutes}`);
 
             await this.alarms.clearAll();
@@ -2747,7 +2763,10 @@ export class SessionCoordinator {
                 }
               : undefined,
         });
-        await this.triggerCivilizationAdvancedHookInternal(commitResult.civilizationState);
+        await this.triggerCivilizationAdvancedHookInternal(
+          commitResult.civilizationState,
+          commitResult.completedLifetimeFocusMinutes
+        );
 
         await this.alarms.clearAll();
         await this.blockingCoordinator.syncBlocking(false, null);

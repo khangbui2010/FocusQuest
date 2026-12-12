@@ -59,7 +59,11 @@ import {
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_CAP,
   VILLAGER_WOODWORKER_EXPANSION_DISCOUNT_RATE,
 } from './constants.ts';
-import { VillagerLike, resolveVillagerEra } from './villager.ts';
+import {
+  VillagerLifecycleTimestamps,
+  VillagerLike,
+  resolveVillagerEra,
+} from './villager.ts';
 
 export interface VillagerRoleCounts {
   readonly elder: number;
@@ -177,21 +181,60 @@ function roundRate(value: number): number {
   return Math.round(value * 10000) / 10000;
 }
 
-type VillagerCountInput = Pick<VillagerLike, 'role' | 'era'>;
+type VillagerCountInput = Pick<
+  VillagerLike,
+  'role' | 'era' | 'buffExpiresAtFocusMinutes' | 'retiresAtFocusMinutes'
+>;
+
+export function isVillagerBuffActive(
+  ts: VillagerLifecycleTimestamps | null | undefined,
+  completedFocusMinutes?: number
+): boolean {
+  if (
+    typeof completedFocusMinutes !== 'number' ||
+    !Number.isFinite(completedFocusMinutes) ||
+    completedFocusMinutes < 0
+  ) {
+    return true;
+  }
+  const nowMinutes = Math.floor(completedFocusMinutes);
+  if (
+    ts &&
+    typeof ts.buffExpiresAtFocusMinutes === 'number' &&
+    Number.isFinite(ts.buffExpiresAtFocusMinutes)
+  ) {
+    return nowMinutes < ts.buffExpiresAtFocusMinutes;
+  }
+  if (
+    ts &&
+    typeof ts.retiresAtFocusMinutes === 'number' &&
+    Number.isFinite(ts.retiresAtFocusMinutes)
+  ) {
+    return nowMinutes < ts.retiresAtFocusMinutes;
+  }
+  return true;
+}
 
 /**
- * Counts valid Stone Age villagers by role from unified `villagers[]` (plus optional Founder).
+ * Counts valid Stone Age villagers with active buffs by role from unified `villagers[]` (plus optional Founder).
  */
 export function getVillagerRoleCounts(
   villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
-  founderRetired?: boolean | null
+  founderRetired?: boolean | null,
+  completedFocusMinutes?: number,
+  founderLifecycle?: VillagerLifecycleTimestamps | null
 ): VillagerRoleCounts {
   let elder = 0;
   let crafter = 0;
   let woodworker = 0;
 
-  if (!founderRetired && founderRole && isVillagerRole(founderRole)) {
+  if (
+    !founderRetired &&
+    founderRole &&
+    isVillagerRole(founderRole) &&
+    isVillagerBuffActive(founderLifecycle, completedFocusMinutes)
+  ) {
     if (founderRole === 'elder') {
       elder += 1;
     } else if (founderRole === 'crafter') {
@@ -205,6 +248,7 @@ export function getVillagerRoleCounts(
     for (const v of villagers) {
       if (!v || typeof v !== 'object') continue;
       if (resolveVillagerEra(v) !== 'STONE_AGE' || !isVillagerRole(v.role)) continue;
+      if (!isVillagerBuffActive(v, completedFocusMinutes)) continue;
       if (v.role === 'elder') {
         elder += 1;
       } else if (v.role === 'crafter') {
@@ -224,10 +268,11 @@ export function getVillagerRoleCounts(
 }
 
 /**
- * Counts valid Bronze Age villagers by role from unified `villagers[]`.
+ * Counts valid Bronze Age villagers with active buffs by role from unified `villagers[]`.
  */
 export function getBronzeVillagerRoleCounts(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): BronzeVillagerRoleCounts {
   let smith = 0;
   let merchant = 0;
@@ -237,6 +282,7 @@ export function getBronzeVillagerRoleCounts(
     for (const v of villagers) {
       if (!v || typeof v !== 'object') continue;
       if (resolveVillagerEra(v) !== 'BRONZE_AGE' || !isBronzeVillagerRole(v.role)) continue;
+      if (!isVillagerBuffActive(v, completedFocusMinutes)) continue;
       if (v.role === 'smith') {
         smith += 1;
       } else if (v.role === 'merchant') {
@@ -256,10 +302,11 @@ export function getBronzeVillagerRoleCounts(
 }
 
 /**
- * Counts valid Iron Age villagers by role from unified `villagers[]`.
+ * Counts valid Iron Age villagers with active buffs by role from unified `villagers[]`.
  */
 export function getIronVillagerRoleCounts(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): IronVillagerRoleCounts {
   let metallurgist = 0;
   let broker = 0;
@@ -269,6 +316,7 @@ export function getIronVillagerRoleCounts(
     for (const v of villagers) {
       if (!v || typeof v !== 'object') continue;
       if (resolveVillagerEra(v) !== 'IRON_AGE' || !isIronVillagerRole(v.role)) continue;
+      if (!isVillagerBuffActive(v, completedFocusMinutes)) continue;
       if (v.role === 'metallurgist') {
         metallurgist += 1;
       } else if (v.role === 'broker') {
@@ -288,10 +336,11 @@ export function getIronVillagerRoleCounts(
 }
 
 /**
- * Counts valid Classical Era villagers by role from unified `villagers[]`.
+ * Counts valid Classical Era villagers with active buffs by role from unified `villagers[]`.
  */
 export function getClassicalVillagerRoleCounts(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): ClassicalVillagerRoleCounts {
   let philosopher = 0;
   let orator = 0;
@@ -301,6 +350,7 @@ export function getClassicalVillagerRoleCounts(
     for (const v of villagers) {
       if (!v || typeof v !== 'object') continue;
       if (resolveVillagerEra(v) !== 'CLASSICAL' || !isClassicalVillagerRole(v.role)) continue;
+      if (!isVillagerBuffActive(v, completedFocusMinutes)) continue;
       if (v.role === 'philosopher') {
         philosopher += 1;
       } else if (v.role === 'orator') {
@@ -320,10 +370,11 @@ export function getClassicalVillagerRoleCounts(
 }
 
 /**
- * Counts valid Medieval Era villagers by role from unified `villagers[]`.
+ * Counts valid Medieval Era villagers with active buffs by role from unified `villagers[]`.
  */
 export function getMedievalVillagerRoleCounts(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): MedievalVillagerRoleCounts {
   let knight = 0;
   let scribe = 0;
@@ -333,6 +384,7 @@ export function getMedievalVillagerRoleCounts(
     for (const v of villagers) {
       if (!v || typeof v !== 'object') continue;
       if (resolveVillagerEra(v) !== 'MEDIEVAL' || !isMedievalVillagerRole(v.role)) continue;
+      if (!isVillagerBuffActive(v, completedFocusMinutes)) continue;
       if (v.role === 'knight') {
         knight += 1;
       } else if (v.role === 'scribe') {
@@ -352,10 +404,11 @@ export function getMedievalVillagerRoleCounts(
 }
 
 /**
- * Counts valid Renaissance Era villagers by role from unified `villagers[]`.
+ * Counts valid Renaissance Era villagers with active buffs by role from unified `villagers[]`.
  */
 export function getRenaissanceVillagerRoleCounts(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): RenaissanceVillagerRoleCounts {
   let banker = 0;
   let humanist = 0;
@@ -365,6 +418,7 @@ export function getRenaissanceVillagerRoleCounts(
     for (const v of villagers) {
       if (!v || typeof v !== 'object') continue;
       if (resolveVillagerEra(v) !== 'RENAISSANCE' || !isRenaissanceVillagerRole(v.role)) continue;
+      if (!isVillagerBuffActive(v, completedFocusMinutes)) continue;
       if (v.role === 'banker') {
         banker += 1;
       } else if (v.role === 'humanist') {
@@ -384,44 +438,55 @@ export function getRenaissanceVillagerRoleCounts(
 }
 
 /**
- * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker.
+ * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker with active buffs.
  */
 export function hasCompleteTribeSynergy(
   villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
-  founderRetired?: boolean | null
+  founderRetired?: boolean | null,
+  completedFocusMinutes?: number,
+  founderLifecycle?: VillagerLifecycleTimestamps | null
 ): boolean {
-  const counts = getVillagerRoleCounts(villagers, founderRole, founderRetired);
+  const counts = getVillagerRoleCounts(
+    villagers,
+    founderRole,
+    founderRetired,
+    completedFocusMinutes,
+    founderLifecycle
+  );
   return counts.elder >= 1 && counts.crafter >= 1 && counts.woodworker >= 1;
 }
 
 /**
- * Checks whether the village has at least 1 smith, 1 merchant, and 1 mason.
+ * Checks whether the village has at least 1 smith, 1 merchant, and 1 mason with active buffs.
  */
 export function hasBronzeGuildSynergy(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): boolean {
-  const bronzeCounts = getBronzeVillagerRoleCounts(villagers);
+  const bronzeCounts = getBronzeVillagerRoleCounts(villagers, completedFocusMinutes);
   return bronzeCounts.smith >= 1 && bronzeCounts.merchant >= 1 && bronzeCounts.mason >= 1;
 }
 
 /**
- * Checks whether the village has at least 1 metallurgist, 1 broker, and 1 architect.
+ * Checks whether the village has at least 1 metallurgist, 1 broker, and 1 architect with active buffs.
  */
 export function hasIronGuildSynergy(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): boolean {
-  const ironCounts = getIronVillagerRoleCounts(villagers);
+  const ironCounts = getIronVillagerRoleCounts(villagers, completedFocusMinutes);
   return ironCounts.metallurgist >= 1 && ironCounts.broker >= 1 && ironCounts.architect >= 1;
 }
 
 /**
- * Checks whether the settlement has at least 1 philosopher, 1 orator, and 1 legion_engineer.
+ * Checks whether the settlement has at least 1 philosopher, 1 orator, and 1 legion_engineer with active buffs.
  */
 export function hasClassicalGuildSynergy(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): boolean {
-  const classicalCounts = getClassicalVillagerRoleCounts(villagers);
+  const classicalCounts = getClassicalVillagerRoleCounts(villagers, completedFocusMinutes);
   return (
     classicalCounts.philosopher >= 1 &&
     classicalCounts.orator >= 1 &&
@@ -430,12 +495,13 @@ export function hasClassicalGuildSynergy(
 }
 
 /**
- * Checks whether the settlement has at least 1 knight, 1 scribe, and 1 master_carpenter.
+ * Checks whether the settlement has at least 1 knight, 1 scribe, and 1 master_carpenter with active buffs.
  */
 export function hasMedievalGuildSynergy(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): boolean {
-  const medievalCounts = getMedievalVillagerRoleCounts(villagers);
+  const medievalCounts = getMedievalVillagerRoleCounts(villagers, completedFocusMinutes);
   return (
     medievalCounts.knight >= 1 &&
     medievalCounts.scribe >= 1 &&
@@ -444,12 +510,13 @@ export function hasMedievalGuildSynergy(
 }
 
 /**
- * Checks whether the settlement has at least 1 banker, 1 humanist, and 1 inventor.
+ * Checks whether the settlement has at least 1 banker, 1 humanist, and 1 inventor with active buffs.
  */
 export function hasRenaissanceGuildSynergy(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): boolean {
-  const renaissanceCounts = getRenaissanceVillagerRoleCounts(villagers);
+  const renaissanceCounts = getRenaissanceVillagerRoleCounts(villagers, completedFocusMinutes);
   return (
     renaissanceCounts.banker >= 1 &&
     renaissanceCounts.humanist >= 1 &&
@@ -463,11 +530,19 @@ export function hasRenaissanceGuildSynergy(
 export function getVillagerBuffSummary(
   villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
-  founderRetired?: boolean | null
+  founderRetired?: boolean | null,
+  completedFocusMinutes?: number,
+  founderLifecycle?: VillagerLifecycleTimestamps | null
 ): VillagerBuffSummary {
-  const counts = getVillagerRoleCounts(villagers, founderRole, founderRetired);
-  const bronzeCounts = getBronzeVillagerRoleCounts(villagers);
-  const ironCounts = getIronVillagerRoleCounts(villagers);
+  const counts = getVillagerRoleCounts(
+    villagers,
+    founderRole,
+    founderRetired,
+    completedFocusMinutes,
+    founderLifecycle
+  );
+  const bronzeCounts = getBronzeVillagerRoleCounts(villagers, completedFocusMinutes);
+  const ironCounts = getIronVillagerRoleCounts(villagers, completedFocusMinutes);
 
   const crafterCoinBonus = Math.min(
     VILLAGER_CRAFTER_COIN_BONUS_CAP,
@@ -563,9 +638,10 @@ export function getVillagerBuffSummary(
  * Computes Classical Era villager buffs & Guild (+15%) cleanly without altering VillagerBuffSummary keys.
  */
 export function getClassicalVillagerBuffSummary(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): ClassicalVillagerBuffSummary {
-  const classicalCounts = getClassicalVillagerRoleCounts(villagers);
+  const classicalCounts = getClassicalVillagerRoleCounts(villagers, completedFocusMinutes);
   const philosopherCoinBonus = Math.min(
     CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_CAP,
     roundRate(classicalCounts.philosopher * CLASSICAL_VILLAGER_PHILOSOPHER_COIN_BONUS_RATE)
@@ -605,9 +681,10 @@ export function getClassicalVillagerBuffSummary(
  * NOTE: master_carpenter reduces ONLY upgrade job duration (UPGRADE_TIME_REDUCTION), NEVER build or expand time.
  */
 export function getMedievalVillagerBuffSummary(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): MedievalVillagerBuffSummary {
-  const medievalCounts = getMedievalVillagerRoleCounts(villagers);
+  const medievalCounts = getMedievalVillagerRoleCounts(villagers, completedFocusMinutes);
   const knightCoinBonus = Math.min(
     MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_CAP,
     roundRate(medievalCounts.knight * MEDIEVAL_VILLAGER_KNIGHT_COIN_BONUS_RATE)
@@ -650,9 +727,10 @@ export function getMedievalVillagerBuffSummary(
  * NOTE: inventor reduces all job durations (ALL_JOB_TIME_REDUCTION).
  */
 export function getRenaissanceVillagerBuffSummary(
-  villagers: readonly VillagerCountInput[] | null | undefined
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
 ): RenaissanceVillagerBuffSummary {
-  const renaissanceCounts = getRenaissanceVillagerRoleCounts(villagers);
+  const renaissanceCounts = getRenaissanceVillagerRoleCounts(villagers, completedFocusMinutes);
   const bankerCoinBonus = Math.min(
     RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_CAP,
     roundRate(renaissanceCounts.banker * RENAISSANCE_VILLAGER_BANKER_COIN_BONUS_RATE)
@@ -694,12 +772,20 @@ export function getRenaissanceVillagerBuffSummary(
 export function extractVillagerCoinBonuses(
   villagers: readonly VillagerCountInput[] | null | undefined,
   founderRole?: VillagerRole | null,
-  founderRetired?: boolean | null
+  founderRetired?: boolean | null,
+  completedFocusMinutes?: number,
+  founderLifecycle?: VillagerLifecycleTimestamps | null
 ): readonly CoinBonus[] {
-  const summary = getVillagerBuffSummary(villagers, founderRole, founderRetired);
-  const classicalSummary = getClassicalVillagerBuffSummary(villagers);
-  const medievalSummary = getMedievalVillagerBuffSummary(villagers);
-  const renaissanceSummary = getRenaissanceVillagerBuffSummary(villagers);
+  const summary = getVillagerBuffSummary(
+    villagers,
+    founderRole,
+    founderRetired,
+    completedFocusMinutes,
+    founderLifecycle
+  );
+  const classicalSummary = getClassicalVillagerBuffSummary(villagers, completedFocusMinutes);
+  const medievalSummary = getMedievalVillagerBuffSummary(villagers, completedFocusMinutes);
+  const renaissanceSummary = getRenaissanceVillagerBuffSummary(villagers, completedFocusMinutes);
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {

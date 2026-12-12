@@ -13,7 +13,11 @@ import {
   sanitizeCivilizationState,
 } from '../core/civilization/civilizationState.ts';
 import { advanceJobs } from '../core/civilization/jobs.ts';
-import { RetiredVillagerRecord, settleVillagerRetirements } from '../core/civilization/villager.ts';
+import {
+  RetiredVillagerRecord,
+  settleVillagerRetirements,
+  triggerDwellingElderTransitionIfReady,
+} from '../core/civilization/villager.ts';
 import { GridMap } from '../core/civilization/gridMap.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
 import { CachedMusicCatalog, MusicPlayerState } from '../types/music.ts';
@@ -361,6 +365,8 @@ export class StorageManager {
           : 0
       : 0;
 
+    const completedLifetimeFocusMinutes = calculateCompletedLifetimeFocusMinutes(finalDailyStats);
+
     if (validJobSeconds > 0 || completedMinutesDelta > 0) {
       const rawCiv = await this.getCivilizationStateInternal();
       const sanitizedCiv = sanitizeCivilizationState(rawCiv);
@@ -396,8 +402,19 @@ export class StorageManager {
           }
         }
 
-        const completedLifetimeMinutes = calculateCompletedLifetimeFocusMinutes(finalDailyStats);
-        const retireRes = settleVillagerRetirements(workingCiv, completedLifetimeMinutes);
+        const elderRes = triggerDwellingElderTransitionIfReady(
+          workingCiv,
+          completedLifetimeFocusMinutes
+        );
+        if (elderRes.state !== workingCiv) {
+          const elderValidation = validateCivilizationState(elderRes.state);
+          if (elderValidation.isValid) {
+            workingCiv = elderRes.state;
+            civMutated = true;
+          }
+        }
+
+        const retireRes = settleVillagerRetirements(workingCiv, completedLifetimeFocusMinutes);
         if (retireRes.retired.length > 0) {
           const retireValidation = validateCivilizationState(retireRes.state);
           if (retireValidation.isValid) {
@@ -532,6 +549,7 @@ export class StorageManager {
       dailyStats: finalDailyStats,
       questState: finalQuestState,
       civilizationState: finalCivilizationState,
+      completedLifetimeFocusMinutes,
       ...(retiredVillagers.length > 0 ? { retiredVillagers } : {}),
       awardState: finalAwardState,
       newlyUnlockedAwards,
@@ -550,6 +568,7 @@ export class StorageManager {
     dailyStats: Record<string, DailyStatRecord>;
     questState?: QuestState;
     civilizationState?: CivilizationState;
+    completedLifetimeFocusMinutes: number;
     retiredVillagers?: readonly RetiredVillagerRecord[];
     awardState?: AwardState;
     newlyUnlockedAwards?: readonly AwardUnlockEvent[];

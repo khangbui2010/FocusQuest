@@ -25,6 +25,9 @@ import {
   BRONZE_STARDEW_SPRITE_DATA,
 } from './bronzeStardewSpriteData.ts';
 import {
+  IRON_STARDEW_SPRITE_DATA,
+} from './ironStardewSpriteData.ts';
+import {
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
   getConstructionSprite as getStoneConstructionSprite,
@@ -101,6 +104,7 @@ export {
   BATCH1_SPRITE_DATA,
   STONE_STARDEW_SPRITE_DATA,
   BRONZE_STARDEW_SPRITE_DATA,
+  IRON_STARDEW_SPRITE_DATA,
   getCellDecor,
   TERRAIN_DECOR_SEED,
   VillagerSprite,
@@ -556,8 +560,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_line_provisions_l11_15',
       isPlaceholder: false,
       footprint: { width: 2, height: 2 },
-      expectedNameVi: 'Xưởng Tiếp Tế Sắt',
-      expectedNameEn: 'Iron Supply Depot',
+      expectedNameVi: 'Kho cột đá',
+      expectedNameEn: 'Pillared Storehouse',
       constructionMode: 'generated',
     },
     {
@@ -630,8 +634,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_line_dwelling_l11_15',
       isPlaceholder: false,
       footprint: { width: 3, height: 3 },
-      expectedNameVi: 'Đại Sảnh Sắt',
-      expectedNameEn: 'Iron Great Hall',
+      expectedNameVi: 'Nhà Assyria',
+      expectedNameEn: 'Assyrian House',
       constructionMode: 'generated',
     },
     {
@@ -704,8 +708,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_line_wisdom_l11_15',
       isPlaceholder: false,
       footprint: { width: 2, height: 2 },
-      expectedNameVi: 'Kho Biên Niên Sử',
-      expectedNameEn: 'Iron Chronicle Archive',
+      expectedNameVi: 'Thư viện bảng đất sét',
+      expectedNameEn: 'Tablet Library',
       constructionMode: 'generated',
     },
     {
@@ -777,8 +781,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_line_hearth_l11_15',
       isPlaceholder: false,
       footprint: { width: 1, height: 1 },
-      expectedNameVi: 'Lò Luyện Kim Sắt',
-      expectedNameEn: 'Iron Smelter',
+      expectedNameVi: 'Lò luyện sắt',
+      expectedNameEn: 'Bloomery Furnace',
       constructionMode: 'generated',
     },
     {
@@ -839,8 +843,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'bronze_line_monument_l6_10',
       isPlaceholder: false,
       footprint: { width: 1, height: 1 },
-      expectedNameVi: 'Bia Đá Chữ Hình Nêm',
-      expectedNameEn: 'Cuneiform Limestone Stele',
+      expectedNameVi: 'Bia luật',
+      expectedNameEn: 'Law Stele',
       constructionMode: 'generated',
     },
     {
@@ -851,8 +855,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_line_monument_l11_15',
       isPlaceholder: false,
       footprint: { width: 1, height: 1 },
-      expectedNameVi: 'Trụ Mốc Sắt',
-      expectedNameEn: 'Iron Milestone Pillar',
+      expectedNameVi: 'Tháp bia đen',
+      expectedNameEn: 'Black Obelisk',
       constructionMode: 'generated',
     },
     {
@@ -901,8 +905,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'bronze_line_survey_l1_5',
       isPlaceholder: false,
       footprint: { width: 2, height: 3 },
-      expectedNameVi: 'Viện Khế Ước Đất Sét',
-      expectedNameEn: 'Mesopotamian Archive',
+      expectedNameVi: 'Kho đo đạc đất',
+      expectedNameEn: 'Land Archive',
       constructionMode: 'generated',
     },
     {
@@ -913,8 +917,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_line_survey_l6_10',
       isPlaceholder: false,
       footprint: { width: 2, height: 3 },
-      expectedNameVi: 'Sở Địa Bạ Sắt',
-      expectedNameEn: 'Iron Registry Hall',
+      expectedNameVi: 'Tháp canh biên giới',
+      expectedNameEn: 'Frontier Watchtower',
       constructionMode: 'generated',
     },
     {
@@ -972,12 +976,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 10,
       slotKey: 'line_workshop:IRON',
-      spriteId: 'iron_foundry',
+      spriteId: 'iron_line_workshop_l6_10',
       isPlaceholder: false,
       footprint: { width: 3, height: 2 },
-      expectedNameVi: 'Công Xưởng Đúc Sắt',
-      expectedNameEn: 'Iron Foundry',
-      constructionSourceId: 'bronze_craft_workshop',
+      expectedNameVi: 'Lò rèn sắt',
+      expectedNameEn: "Ironsmith's Forge",
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -1034,12 +1038,12 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 2,
       maxLevel: 2,
       slotKey: 'line_council:IRON',
-      spriteId: 'iron_senate',
+      spriteId: 'iron_line_council_l2',
       isPlaceholder: false,
       footprint: { width: 4, height: 3 },
-      expectedNameVi: 'Nghị Viện Sắt',
-      expectedNameEn: 'Iron Senate',
-      constructionSourceId: 'bronze_town_hall',
+      expectedNameVi: 'Cổng cung điện',
+      expectedNameEn: 'Palace Gate',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -1087,9 +1091,9 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_aqueduct',
       isPlaceholder: false,
       footprint: { width: 3, height: 2 },
-      expectedNameVi: 'Cầu Dẫn Nước',
-      expectedNameEn: 'Iron Aqueduct',
-      constructionSourceId: 'iron_aqueduct',
+      expectedNameVi: 'Cầu máng đá',
+      expectedNameEn: 'Limestone Aqueduct',
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -1137,9 +1141,9 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       spriteId: 'iron_guildhouse',
       isPlaceholder: false,
       footprint: { width: 3, height: 3 },
-      expectedNameVi: 'Thương Hội Sắt',
-      expectedNameEn: 'Iron Guildhouse',
-      constructionSourceId: 'iron_guildhouse',
+      expectedNameVi: 'Sảnh thương nhân',
+      expectedNameEn: "Merchants' Hall",
+      constructionMode: 'generated',
     },
     {
       bandId: 'CLASSICAL',
@@ -1363,6 +1367,7 @@ function lookupRawSpriteMatrix(spriteId: string): PixelSpriteMatrix | null {
   return (
     STONE_STARDEW_SPRITE_DATA[spriteId] ??
     BRONZE_STARDEW_SPRITE_DATA[spriteId] ??
+    IRON_STARDEW_SPRITE_DATA[spriteId] ??
     BATCH1_SPRITE_DATA[spriteId] ??
     STONE_AGE_SPRITE_DATA[spriteId] ??
     BRONZE_AGE_SPRITE_DATA[spriteId] ??

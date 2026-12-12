@@ -11,6 +11,7 @@
 
 import {
   BASE_ACTIVE_CONSTRUCTION_JOBS,
+  DWELLING_CREW_REQUIRED,
   MAX_ACTIVE_CONSTRUCTION_JOBS_CAP,
   MAX_ERA_MATCHED_PLACE_JOB_MINUTES,
   MAX_SINGLE_UPGRADE_JOB_MINUTES,
@@ -67,7 +68,7 @@ export const COUNCIL_BUILDING_DEFINITION_ID = 'line_council';
 export const CONSTRUCTION_PLACE_SPEC: Readonly<Record<string, JobSpec>> = Object.freeze({
   line_hearth: Object.freeze({ crew: 0, durationSeconds: 0 }),
   line_monument: Object.freeze({ crew: 1, durationSeconds: 900 }),
-  line_dwelling: Object.freeze({ crew: 0, durationSeconds: 3600 }),
+  line_dwelling: Object.freeze({ crew: DWELLING_CREW_REQUIRED, durationSeconds: 3600 }),
   line_provisions: Object.freeze({ crew: 1, durationSeconds: 600 }),
   line_wisdom: Object.freeze({ crew: 2, durationSeconds: 7200 }),
   line_survey: Object.freeze({ crew: 2, durationSeconds: 5400 }),
@@ -259,7 +260,7 @@ export function getUpgradeJobSpecForBand(
       : rawMinutes;
   const isEarlyStoneCrew = bandEra === 'STONE_AGE' && safeLvInBand <= 3;
   return {
-    crew: definitionId === 'line_dwelling' ? 0 : isEarlyStoneCrew ? 1 : 2,
+    crew: definitionId === 'line_dwelling' ? DWELLING_CREW_REQUIRED : isEarlyStoneCrew ? 1 : 2,
     durationSeconds: Math.max(60, durationMinutes * 60),
   };
 }
@@ -286,7 +287,7 @@ export interface EraMatchedPlaceJobSpec {
  * in `currentEra` (ERA-4b + ERA-5b era-matched placement).
  * - Era 1–3 preserve exact 0.75 * totalSeconds behavior.
  * - Era 4+ (`CLASSICAL`+) cap discounted minutes at `MAX_ERA_MATCHED_PLACE_JOB_MINUTES = 480` (8h).
- * - `line_dwelling` always requires 0 crew (anti-softlock).
+ * - `line_dwelling` always requires `DWELLING_CREW_REQUIRED` (1) crew across all Eras.
  */
 export function getEraMatchedPlaceJobSpec(
   definition: Pick<BuildingDefinition, 'id' | 'unlockEra' | 'era' | 'maxLevel' | 'skinBands'>,
@@ -311,7 +312,7 @@ export function getEraMatchedPlaceJobSpec(
 
   if (startLevel <= 1) {
     return {
-      crewRequired: definition.id === 'line_dwelling' ? 0 : baseSpec.crew,
+      crewRequired: definition.id === 'line_dwelling' ? DWELLING_CREW_REQUIRED : baseSpec.crew,
       durationSeconds: baseSpec.durationSeconds,
       startLevel: 1,
     };
@@ -333,7 +334,7 @@ export function getEraMatchedPlaceJobSpec(
         ? 2
         : 0;
   const crewRequired =
-    definition.id === 'line_dwelling' ? 0 : Math.max(baseSpec.crew, tierCrew);
+    definition.id === 'line_dwelling' ? DWELLING_CREW_REQUIRED : Math.max(baseSpec.crew, tierCrew);
 
   return {
     crewRequired,

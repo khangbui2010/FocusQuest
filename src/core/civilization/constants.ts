@@ -73,6 +73,8 @@ export const MAX_IRON_SENATE_BUILDINGS = 1;
 export const MAX_IRON_ECONOMY_EFFECT_BUILDINGS = 2;
 
 // Milestone Villager V5.2 + 5D-2 follow-up: Villager recruitment & Dwelling capacity constants
+export const DWELLING_CREW_REQUIRED = 1;
+export const BASE_VILLAGER_CAPACITY = 1;
 export const VILLAGER_BASE_RECRUIT_COST = 25;
 export const VILLAGER_RECRUIT_COST_RATIO = 1.35;
 export const VILLAGER_CAPACITY_PER_CAVE_LEVEL = 2;

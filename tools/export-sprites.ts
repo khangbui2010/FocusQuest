@@ -29,6 +29,7 @@ import {
   FOREST_UNIT_TEMPLATES,
   IRON_AGE_SPRITE_DATA,
   IRON_CONSTRUCTION_SPRITE_STAGES,
+  IRON_STARDEW_SPRITE_DATA,
   LOCKED_FOREST_DARKEN_OPACITY,
   MOSSY_STONE_TILE,
   PLACEHOLDER_BUILDING_SKINS,
@@ -405,11 +406,14 @@ export function runSpriteExport(): ExportSummary {
 
       const isStoneStardew = Boolean(STONE_STARDEW_SPRITE_DATA[res.spriteId]);
       const isBronzeStardew = Boolean(BRONZE_STARDEW_SPRITE_DATA[res.spriteId]);
+      const isIronStardew = Boolean(IRON_STARDEW_SPRITE_DATA[res.spriteId]);
       const isBatch1 = Boolean(BATCH1_SPRITE_DATA[res.spriteId]);
       const sourceFile = isStoneStardew
         ? 'src/ui/components/civilization/stoneStardewSpriteData.ts'
         : isBronzeStardew
         ? 'src/ui/components/civilization/bronzeStardewSpriteData.ts'
+        : isIronStardew
+        ? 'src/ui/components/civilization/ironStardewSpriteData.ts'
         : isBatch1
         ? 'src/ui/components/civilization/spriteDataBatch1.ts'
         : res.spriteId.startsWith('bronze_')
@@ -439,6 +443,8 @@ export function runSpriteExport(): ExportSummary {
           ? 'Project original pixel art — Stone Age Stardew pilot (BUILDING_PALETTE_V2 + OVERFLOW)'
           : isBronzeStardew
           ? 'Project original pixel art — Bronze Age Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
+          : isIronStardew
+          ? 'Project original pixel art — Iron Age Neo-Assyrian Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
           : isBatch1
           ? 'Project original pixel art — Batch 1 (Tiny Town CC0 palette)'
           : 'Project original pixel art (Tiny Town CC0 palette)',

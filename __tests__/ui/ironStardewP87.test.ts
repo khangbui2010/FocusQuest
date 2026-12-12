@@ -172,6 +172,30 @@ test('P8.7 Authoritative Matrices & PNG Roundtrip: all 10 Iron PNGs convert with
     const raster = rasterizePixelMatrix(stored, getSpritePalette(stored));
     assert.deepEqual(raster.data, png.data, `Rasterized matrix must match ${spec.pngRelativePath} byte-for-byte`);
 
+    const mdMatrix: PixelSpriteMatrix = {
+      id: exp.spriteId,
+      width: md.width,
+      height: md.height,
+      overflowTop: exp.ov,
+      palette: 'v2',
+      rows: md.rows.map((row) =>
+        [...row]
+          .map((ch) => {
+            if (ch === '.' || ch === 'S') return ch;
+            const hex = legend.get(ch)!;
+            const entry = Object.entries(BUILDING_PALETTE_V2).find(([, v]) => v.toLowerCase() === hex);
+            assert.ok(entry, `Palette V2 missing hex ${hex}`);
+            return entry[0];
+          })
+          .join('')
+      ),
+      reusedTiles: [],
+    };
+    const mdRaster = rasterizePixelMatrix(mdMatrix, BUILDING_PALETTE_V2);
+    const mdSha = crypto.createHash('sha256').update(mdRaster.data).digest('hex');
+    const gameSha = crypto.createHash('sha256').update(raster.data).digest('hex');
+    assert.equal(gameSha, mdSha, `${exp.spriteId} RGBA SHA-256 must match iron_matrices.md`);
+
     for (let y = 0; y < exp.h; y++) {
       for (let x = 0; x < exp.w; x++) {
         const mdCh = md.rows[y][x];
@@ -189,6 +213,9 @@ test('P8.7 Authoritative Matrices & PNG Roundtrip: all 10 Iron PNGs convert with
       }
     }
   }
+
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'tools/generate-iron-stardew.ts')), false);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'public/assets/aistudio')), false);
 });
 
 test('P8.7 Registry Wiring & Legacy Preservation: all 10 Iron bands resolve Stardew V2 while Stone/Bronze/Legacy hashes stay untouched', () => {
@@ -438,6 +465,8 @@ test('P8.7 Historical Iron + Bronze Names, Zero Guild Leakage in Iron Buildings,
   assert.equal(getLocalizedBuildingName('vi', 'line_monument', undefined, 6), 'Bia luật');
 
   // Ensure Iron band names/descriptions & line_guildhouse Iron strings do not use "guild" / "Thương Hội" / "Hội Quán"
+  const enMap = EN_MESSAGES as Record<string, string>;
+  const viMap = VI_MESSAGES as Record<string, string>;
   for (const lineId of [
     'line_provisions',
     'line_dwelling',
@@ -451,8 +480,8 @@ test('P8.7 Historical Iron + Bronze Names, Zero Guild Leakage in Iron Buildings,
     'line_guildhouse',
   ]) {
     for (const field of ['name', 'desc'] as const) {
-      const enVal = EN_MESSAGES[`buildings.${lineId}.bands.iron.${field}`] ?? '';
-      const viVal = VI_MESSAGES[`buildings.${lineId}.bands.iron.${field}`] ?? '';
+      const enVal = enMap[`buildings.${lineId}.bands.iron.${field}`] ?? '';
+      const viVal = viMap[`buildings.${lineId}.bands.iron.${field}`] ?? '';
       assert.equal(/guild/i.test(enVal), false, `EN iron ${lineId}.${field} must not say guild: ${enVal}`);
       assert.equal(/thương hội|hội quán/i.test(viVal), false, `VI iron ${lineId}.${field} must not say thương hội/hội quán: ${viVal}`);
     }
@@ -469,7 +498,7 @@ test('P8.7 Historical Iron + Bronze Names, Zero Guild Leakage in Iron Buildings,
     React.createElement(I18nProvider, { locale: 'en' }, React.createElement(SpriteGallery))
   );
   assert.ok(galleryHtml.includes('data-testid="gallery-iron-stardew-scale"'));
-  assert.ok(galleryHtml.includes('73 entries'));
+  assert.match(galleryHtml, /73(?:<!-- -->)? entries/);
 
   // BuildingDetailsModal renders Palace Gate proportionally (64x72 -> scaled 32x36 in header)
   const councilModalHtml = renderToString(
@@ -544,5 +573,5 @@ test('P8.7 Historical Iron + Bronze Names, Zero Guild Leakage in Iron Buildings,
       })
     )
   );
-  assert.ok(workSceneHtml.includes('width="48"') && workSceneHtml.includes('height="40"'));
+  assert.ok(workSceneHtml.includes('width="72"') && workSceneHtml.includes('height="60"'));
 });
