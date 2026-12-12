@@ -398,18 +398,20 @@ export function runBatch1Conversion(options: { writeFile?: boolean } = {}): {
 }
 
 // ===========================================================================
-// PHASE 8.5 (ART-4): Stone Age Stardew-Style Pilot (BUILDING_PALETTE_V2 + OVERFLOW)
+// PHASE 8.5 (ART-4) & 8.7 (ART-6): Stardew-Style V2 Overflows (BUILDING_PALETTE_V2)
 // ===========================================================================
 
-export interface StoneStardewSlotSpec {
+export interface StardewSlotSpec {
   readonly spriteId: string;
   readonly lineId: string;
-  readonly bandId: 'STONE';
+  readonly bandId: 'STONE' | 'BRONZE' | 'IRON';
   readonly levelRange: string;
   readonly footprint: { readonly width: number; readonly height: number };
   readonly overflowTop: number;
   readonly pngRelativePath: string;
 }
+
+export type StoneStardewSlotSpec = StardewSlotSpec;
 
 export const STONE_STARDEW_SLOT_SPECS: readonly StoneStardewSlotSpec[] = Object.freeze([
   {
@@ -495,8 +497,8 @@ function findNearestV2OpaqueEntry(r: number, g: number, b: number): {
   return { entry: best, distance: Math.round(Math.sqrt(bestDistSq) * 100) / 100 };
 }
 
-export function convertPilotPngToPixelSprite(
-  spec: StoneStardewSlotSpec,
+export function convertStardewPngToPixelSprite(
+  spec: StardewSlotSpec,
   rootDir = ROOT_DIR
 ): SpriteConversionAudit {
   if (!Number.isInteger(spec.overflowTop) || spec.overflowTop < 0 || spec.overflowTop > MAX_SPRITE_OVERFLOW_TOP) {
@@ -504,7 +506,7 @@ export function convertPilotPngToPixelSprite(
   }
   const absPngPath = path.join(rootDir, spec.pngRelativePath);
   if (!fs.existsSync(absPngPath)) {
-    throw new Error(`Missing Stone Stardew pilot PNG: ${spec.pngRelativePath}`);
+    throw new Error(`Missing Stardew V2 PNG: ${spec.pngRelativePath}`);
   }
 
   const img = decodePng(fs.readFileSync(absPngPath));
@@ -673,13 +675,15 @@ function renderStoneStardewSpriteDataTs(audits: readonly SpriteConversionAudit[]
   return lines.join('\n');
 }
 
+export const convertPilotPngToPixelSprite = convertStardewPngToPixelSprite;
+
 export function runStoneStardewConversion(options: { writeFile?: boolean } = {}): {
   readonly audits: readonly SpriteConversionAudit[];
   readonly outputPath: string;
   readonly code: string;
 } {
   const writeFile = options.writeFile ?? true;
-  const audits = STONE_STARDEW_SLOT_SPECS.map((spec) => convertPilotPngToPixelSprite(spec, ROOT_DIR));
+  const audits = STONE_STARDEW_SLOT_SPECS.map((spec) => convertStardewPngToPixelSprite(spec, ROOT_DIR));
   const code = renderStoneStardewSpriteDataTs(audits);
 
   if (writeFile) {
@@ -693,9 +697,166 @@ export function runStoneStardewConversion(options: { writeFile?: boolean } = {})
   };
 }
 
+export const IRON_STARDEW_SLOT_SPECS: readonly StardewSlotSpec[] = Object.freeze([
+  {
+    spriteId: 'iron_line_provisions_l11_15',
+    lineId: 'line_provisions',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_provisions_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_dwelling_l11_15',
+    lineId: 'line_dwelling',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_dwelling_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_wisdom_l11_15',
+    lineId: 'line_wisdom',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 24,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_wisdom_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_hearth_l11_15',
+    lineId: 'line_hearth',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_hearth_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_monument_l11_15',
+    lineId: 'line_monument',
+    bandId: 'IRON',
+    levelRange: 'L11-15',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_monument_l11_15.png',
+  },
+  {
+    spriteId: 'iron_line_survey_l6_10',
+    lineId: 'line_survey',
+    bandId: 'IRON',
+    levelRange: 'L6-10',
+    footprint: { width: 2, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_survey_l6_10.png',
+  },
+  {
+    spriteId: 'iron_line_workshop_l6_10',
+    lineId: 'line_workshop',
+    bandId: 'IRON',
+    levelRange: 'L6-10',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_workshop_l6_10.png',
+  },
+  {
+    spriteId: 'iron_line_council_l2',
+    lineId: 'line_council',
+    bandId: 'IRON',
+    levelRange: 'L2',
+    footprint: { width: 4, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_council_l2.png',
+  },
+  {
+    spriteId: 'iron_line_aqueduct_l1_5',
+    lineId: 'line_aqueduct',
+    bandId: 'IRON',
+    levelRange: 'L1-5',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_aqueduct_l1_5.png',
+  },
+  {
+    spriteId: 'iron_line_guildhouse_l1_5',
+    lineId: 'line_guildhouse',
+    bandId: 'IRON',
+    levelRange: 'L1-5',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/iron_stardew/sprites/iron_line_guildhouse_l1_5.png',
+  },
+]);
+
+const IRON_STARDEW_OUTPUT_TS_PATH = path.join(
+  ROOT_DIR,
+  'src/ui/components/civilization/ironStardewSpriteData.ts'
+);
+
+function renderIronStardewSpriteDataTs(audits: readonly SpriteConversionAudit[]): string {
+  const lines: string[] = [
+    '/**',
+    ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --iron-stardew`).',
+    ' * Phase 8.7 (ART-6): 10 Stardew-style Iron Age building sprites with bottom-anchored OVERFLOW.',
+    ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), slate/stone/oak/iron hues).',
+    ' * Source PNGs: art_src/iron_stardew/sprites/*.png',
+    ' */',
+    '',
+    "import { PixelSpriteMatrix } from './spriteData.ts';",
+    '',
+    'export const IRON_STARDEW_SPRITE_DATA: Readonly<Record<string, PixelSpriteMatrix>> = Object.freeze({',
+  ];
+
+  for (const audit of audits) {
+    const m = audit.matrix;
+    lines.push(`  ${m.id}: Object.freeze({`);
+    lines.push(`    id: '${m.id}',`);
+    lines.push(`    width: ${m.width},`);
+    lines.push(`    height: ${m.height},`);
+    lines.push(`    overflowTop: ${m.overflowTop ?? 0},`);
+    lines.push("    palette: 'v2',");
+    lines.push('    rows: Object.freeze([');
+    for (const row of m.rows) {
+      lines.push(`      '${row}',`);
+    }
+    lines.push('    ]),');
+    lines.push('    reusedTiles: Object.freeze([]),');
+    lines.push('  }),');
+  }
+
+  lines.push('});');
+  lines.push('');
+  return lines.join('\n');
+}
+
+export function runIronStardewConversion(options: { writeFile?: boolean } = {}): {
+  readonly audits: readonly SpriteConversionAudit[];
+  readonly outputPath: string;
+  readonly code: string;
+} {
+  const writeFile = options.writeFile ?? true;
+  const audits = IRON_STARDEW_SLOT_SPECS.map((spec) => convertStardewPngToPixelSprite(spec, ROOT_DIR));
+  const code = renderIronStardewSpriteDataTs(audits);
+
+  if (writeFile) {
+    fs.writeFileSync(IRON_STARDEW_OUTPUT_TS_PATH, code, 'utf8');
+  }
+
+  return {
+    audits,
+    outputPath: IRON_STARDEW_OUTPUT_TS_PATH,
+    code,
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const isStoneStardew = process.argv.includes('--stone-stardew');
-  const result = isStoneStardew
+  const isIronStardew = process.argv.includes('--iron-stardew');
+  const result = isIronStardew
+    ? runIronStardewConversion({ writeFile: true })
+    : isStoneStardew
     ? runStoneStardewConversion({ writeFile: true })
     : runBatch1Conversion({ writeFile: true });
   const summary = result.audits.map((a) => ({

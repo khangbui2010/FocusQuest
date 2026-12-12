@@ -18,6 +18,7 @@ import {
   CLOCK_TILE_INDEX,
   CONSTRUCTION_SPRITE_STAGES,
   STONE_STARDEW_SPRITE_DATA,
+  IRON_STARDEW_SPRITE_DATA,
   ClockTileIcon,
   EraToolTileIcon,
   PLACEHOLDER_BUILDING_SKINS,
@@ -372,7 +373,7 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                             </span>
                           ) : (
                             <span className="px-1 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-[9px]">
-                              {STONE_STARDEW_SPRITE_DATA[res.spriteId]
+                              {STONE_STARDEW_SPRITE_DATA[res.spriteId] || IRON_STARDEW_SPRITE_DATA[res.spriteId]
                                 ? 'Stardew V2'
                                 : BATCH1_SPRITE_DATA[res.spriteId]
                                 ? 'Final Art'
@@ -419,10 +420,10 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold">
-                Palette V2 &amp; Stone Age Stardew Overflow Scale (P8.5 / ART-4)
+                Palette V2 &amp; Stone + Iron Age Stardew Overflow Scale (P8.5 / ART-4 · P8.7 / ART-6)
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Preserves all {Object.keys(TINY_TOWN_PALETTE).length} Tiny Town colors + 37 warm Stardew pilot colors + semi-transparent ground shadow (&apos;S&apos; = rgba(34,60,26,0.35)).
+                Preserves all {Object.keys(TINY_TOWN_PALETTE).length} Tiny Town colors + Stardew V2 slate/masonry/oak/iron colors + semi-transparent ground shadow (&apos;S&apos; = rgba(34,60,26,0.35)).
               </p>
             </div>
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
@@ -473,6 +474,60 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                 ] as const
               ).map((item) => {
                 const sp = getBuildingSprite(item.id, 1);
+                if (!sp) return null;
+                const w = sp.width * 2;
+                const h = sp.height * 2;
+                const ov = (sp.overflowTop ?? 0) * 2;
+                return (
+                  <div key={item.id} className="flex flex-col items-center gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-mono">
+                      {item.label}
+                    </span>
+                    <div className="relative" style={{ width: w, height: h }}>
+                      <PixelSprite sprite={sp} width={w} height={h} ariaLabel={item.label} />
+                      <div
+                        aria-hidden="true"
+                        style={{ top: ov, height: h - ov }}
+                        className="absolute inset-x-0 bottom-0 border border-dashed border-amber-200/90 pointer-events-none"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            data-testid="gallery-iron-stardew-scale"
+            className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"
+          >
+            <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              Iron Age Stardew Scale vs 16×16 Villager (2× Map Scale · Dashed = Footprint North Edge)
+            </h3>
+            <div className="flex flex-wrap items-end gap-5 p-3 rounded-xl bg-[#84c669] border border-emerald-700/30">
+              <div className="flex flex-col items-center gap-1">
+                <span className="px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[9px] font-mono">
+                  Iron Villager (16×16)
+                </span>
+                <div className="relative w-8 h-8 flex items-end justify-center border border-dashed border-white/80">
+                  <VillagerSprite role="metallurgist" animation="idle" scale={2} reducedMotion={true} />
+                </div>
+              </div>
+              {(
+                [
+                  { id: 'line_provisions', level: 11, label: 'Provisions 32×48 (ov +16)' },
+                  { id: 'line_dwelling', level: 11, label: 'Dwelling 48×64 (ov +16)' },
+                  { id: 'line_wisdom', level: 11, label: 'Wisdom 32×56 (ov +24)' },
+                  { id: 'line_hearth', level: 11, label: 'Hearth 16×24 (ov +8)' },
+                  { id: 'line_monument', level: 11, label: 'Monument 16×32 (ov +16)' },
+                  { id: 'line_survey', level: 6, label: 'Survey 32×64 (ov +16)' },
+                  { id: 'line_workshop', level: 6, label: 'Workshop 48×48 (ov +16)' },
+                  { id: 'line_council', level: 2, label: 'Council 64×64 (ov +16)' },
+                  { id: 'line_aqueduct', level: 1, label: 'Aqueduct 48×48 (ov +16)' },
+                  { id: 'line_guildhouse', level: 1, label: 'Guildhouse 48×64 (ov +16)' },
+                ] as const
+              ).map((item) => {
+                const sp = getBuildingSprite(item.id, item.level);
                 if (!sp) return null;
                 const w = sp.width * 2;
                 const h = sp.height * 2;

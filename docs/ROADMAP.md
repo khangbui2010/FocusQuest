@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,011/1,011 PASS (`176` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,055,161 B`, schema **v13**, civ **v8**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,017/1,017 PASS (`177` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,081,979 B`, schema **v13**, civ **v8**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -90,6 +90,7 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 
 | P8.3 | Sprite Era 4–6 thay `42` placeholder (`Classical 12`, `Medieval 14`, `Renaissance 16`) & dân làng riêng nếu cần | Sau P7.3–P7.6 & P8.5 (`ART-4` phong cách Stardew V2) | ⏳ |
 | P8.4 | **Nền bản đồ theo Era (Hướng B)** | Từ P7.7 (`ERA_GROUND_REGISTRY`, Era 1–6 + khung 7–11, hài hòa rừng tối `0.44` & ngày đêm `P8.1/P8.1b`; **P8.4 vẽ tile đường kiểu ray theo layout `64×64`** — `4×4` biến thể `conn 0..15` đường mảnh `8px`) | ⏳ |
 | P8.5 | **Sprite nhô lên (`OVERFLOW`) + Stone Age Stardew (`ART-4`)** | Neo đáy (`0 <= overflowTop <= 32`), `BUILDING_PALETTE_V2` (`64` entries + bóng `S`), tích hợp `5` sprite Stone Stardew (`0` quantized), Y-sort thống nhất, pixel hit-test, neo ánh sáng `anchorPx`, `docs/ART_DIRECTION.md` (`996/997 PASS`) | ✅🧪 |
+| P8.7 | **Bộ 10 sprite Iron Age phong cách Stardew V2 (`ART-6`)** | Nâng cấp trọn `10/10` slot `IRON` Band 3 (`ironStardewSpriteData.ts`, `0` quantized, đá xám + gỗ sồi sẫm + mái slate + rèn sắt, `0` cẩm thạch trắng), bổ sung `anchorsByLevel` cho `6` đèn đêm, `61 generated / 3 hand_drawn / 1 instant`, giữ nguyên `42` placeholder & `IRON_AGE_SPRITE_DATA` (`1,017/1,017 PASS`) | ✅🧪 |
 
 ## PHASE 9 — CỔNG BETA ⏳
 | Mã chuẩn | Nội dung |

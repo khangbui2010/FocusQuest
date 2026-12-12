@@ -31,6 +31,17 @@
   - `line_wisdom:STONE` (*Lều Trưởng Lão*): `2×2` (`32×32` footprint) + `overflowTop = 24` → **`32×56 px`**.
   - `line_hearth:STONE` (*Bếp Lửa Trại*): `1×1` (`16×16` footprint) + `overflowTop = 0` → **`16×16 px`** (`0s`).
   - `line_monument:STONE` (*Đá Dựng*): `1×1` (`16×16` footprint) + `overflowTop = 16` → **`16×32 px`**.
+- **Ví dụ Iron Age V2 (`ironStardewSpriteData.ts`, `P8.7 / ART-6`):**
+  - `line_provisions:IRON` (`Lv.11–15`): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`**.
+  - `line_dwelling:IRON` (`Lv.11–15`): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
+  - `line_wisdom:IRON` (`Lv.11–15`): `2×2` (`32×32`) + `overflowTop = 24` → **`32×56 px`**.
+  - `line_hearth:IRON` (`Lv.11–15`): `1×1` (`16×16`) + `overflowTop = 8` → **`16×24 px`**.
+  - `line_monument:IRON` (`Lv.11–15`): `1×1` (`16×16`) + `overflowTop = 16` → **`16×32 px`**.
+  - `line_survey:IRON` (`Lv.6–10`): `2×3` (`32×48`) + `overflowTop = 16` → **`32×64 px`**.
+  - `line_workshop:IRON` (`Lv.6–10`): `3×2` (`48×32`) + `overflowTop = 16` → **`48×48 px`**.
+  - `line_council:IRON` (`Lv.2`): `4×3` (`64×48`) + `overflowTop = 16` → **`64×64 px`**.
+  - `line_aqueduct:IRON` (`Lv.1–5`): `3×2` (`48×32`) + `overflowTop = 16` → **`48×48 px`**.
+  - `line_guildhouse:IRON` (`Lv.1–5`): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
 
 ---
 
@@ -57,8 +68,8 @@
    - Ở chế độ xem/inspect bình thường, click lên phần mái nhô lên (vượt ra ngoài footprint) vẫn chọn đúng công trình phía sau nếu pixel tại điểm bấm là **pixel cấu trúc đục** (`isOpaqueStructurePixel`).
    - Pixel trong suốt `'.'` và pixel bóng đổ đất `'S'` của Palette V2 được **bỏ qua** (xuyên thấu tới công trình/địa hình phía dưới).
    - Khi đang mở chế độ Build / Path / Expansion, toàn bộ công trình bật `pointer-events-none` để thao tác đặt/vẽ/chọn chunk xuyên thẳng xuống lưới bản đồ.
-3. **Neo Ánh sáng Theo Tọa độ Pixel (`anchorPx`):**
-   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.anchorPx` (`{ x, y, overflowTopPx }`) để đặt đúng tâm nguồn sáng vào ngọn đuốc, cửa sổ, hoặc đèn lồng trên mặt tiền nhô lên (ví dụ `line_dwelling` tại cửa hang `{25, 53}`, `line_wisdom` tại đèn lồng `{17, 41}`).
+3. **Neo Ánh sáng Theo Tọa độ Pixel (`anchorPx` & `anchorsByLevel`):**
+   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.anchorsByLevel` (ưu tiên khớp `[minLevel..maxLevel]` của cấp nhà hiện tại, thêm ở `P8.7` để mỗi Era skin có tâm đèn riêng) trước khi rơi về `lightSource.anchorPx` (`{ x, y, overflowTopPx }`) rồi tâm footprint — đặt chính xác tâm nguồn sáng vào ngọn đuốc, cửa sổ, lò rèn, hoặc đèn lồng trên mặt tiền nhô lên (ví dụ Stone `line_dwelling` tại `{25, 53, ov=16}`; Iron `line_dwelling` `{24, 52, ov=16}`, `line_wisdom` `{11, 43, ov=24}`, `line_hearth` `{8, 17, ov=8}`, `line_monument` `{12, 14, ov=16}`, `line_workshop` `{19, 35, ov=16}`, `line_guildhouse` `{16, 48, ov=16}`).
    - Công trình có `minLevel` (ví dụ `line_monument` đặt `minLevel: 6`) chỉ phát sáng từ Band nâng cấp có ngọn đuốc/lò thật.
 4. **Hiển thị Đồng bộ Tỉ lệ & Khung Thi công (`_c0.._c3`):**
    - Khung thi công tự động (`constructionGenerator.ts`) giữ nguyên chiều cao đầy đủ `footprint.height * 16 + overflowTop`, dùng nền đất + cọc/giàn giáo đặt trên nền footprint và mở dần lớp cấu trúc thật từ đáy lên đỉnh mái.

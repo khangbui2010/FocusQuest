@@ -174,14 +174,14 @@ test('ART-3 Registry Integration: all 12 Batch 1 slots (including Bronze/Iron li
   );
   assert.equal(
     getConstructionSprite('line_aqueduct', 50, 100, 1)?.id,
-    'iron_aqueduct_construction_2'
+    'iron_line_aqueduct_l1_5_construction_2'
   );
   assert.equal(getConstructionSprite('nonexistent_building', 50, 100, 1), null);
   assert.ok(STONE_AGE_SPRITE_DATA.stone_age_study_cave);
   assert.ok(BRONZE_AGE_SPRITE_DATA.bronze_scribe_hall);
 });
 
-test('ART-3 Band Coverage & UI Callers: 65 SkinBands audit (57 generated / 7 hand_drawn / 1 instant) and MapGridView + Day/Night + Modal + FocusScene + Gallery SSR', async () => {
+test('ART-3/ART-6 Band Coverage & UI Callers: 65 SkinBands audit (61 generated / 3 hand_drawn / 1 instant) and MapGridView + Day/Night + Modal + FocusScene + Gallery SSR', async () => {
   const React = await import('react');
   const { renderToString } = await import('react-dom/server');
   const { I18nProvider } = await import('../../src/i18n/I18nContext.tsx');
@@ -204,8 +204,8 @@ test('ART-3 Band Coverage & UI Callers: 65 SkinBands audit (57 generated / 7 han
 
   const descriptors = listBandConstructionDescriptors();
   assert.equal(descriptors.length, 65);
-  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 57);
-  assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 7);
+  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 61);
+  assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 3);
   assert.equal(descriptors.filter((d) => d.mode === 'instant').length, 1);
   for (const d of descriptors) {
     if (d.mode === 'instant') {

@@ -299,6 +299,10 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       kind: 'window',
       maxAnchorLevel: 5,
       anchorPx: Object.freeze({ x: 25, y: 53, overflowTopPx: 16 }),
+      anchorsByLevel: Object.freeze([
+        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 25, y: 53, overflowTopPx: 16 }) }),
+        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 24, y: 52, overflowTopPx: 16 }) }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -417,6 +421,10 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       kind: 'lamp',
       maxAnchorLevel: 5,
       anchorPx: Object.freeze({ x: 17, y: 41, overflowTopPx: 24 }),
+      anchorsByLevel: Object.freeze([
+        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 17, y: 41, overflowTopPx: 24 }) }),
+        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 11, y: 43, overflowTopPx: 24 }) }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 2,
@@ -553,6 +561,10 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       kind: 'hearth',
       maxAnchorLevel: 5,
       anchorPx: Object.freeze({ x: 8, y: 8, overflowTopPx: 0 }),
+      anchorsByLevel: Object.freeze([
+        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 8, y: 8, overflowTopPx: 0 }) }),
+        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 8, y: 17, overflowTopPx: 8 }) }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -681,6 +693,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: true,
       kind: 'torch',
       minLevel: 6,
+      anchorsByLevel: Object.freeze([
+        Object.freeze({ minLevel: 11, maxLevel: 15, anchorPx: Object.freeze({ x: 12, y: 14, overflowTopPx: 16 }) }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -928,6 +943,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'dusk',
       scaleWithLevel: true,
       kind: 'forge',
+      anchorsByLevel: Object.freeze([
+        Object.freeze({ minLevel: 6, maxLevel: 10, anchorPx: Object.freeze({ x: 19, y: 35, overflowTopPx: 16 }) }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 8,
@@ -1273,6 +1291,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'forge',
+      anchorsByLevel: Object.freeze([
+        Object.freeze({ minLevel: 1, maxLevel: 5, anchorPx: Object.freeze({ x: 16, y: 48, overflowTopPx: 16 }) }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 14,

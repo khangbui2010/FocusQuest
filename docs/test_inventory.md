@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P7.6 / ERA-5c-3)
+# TEST INVENTORY — FOCUS QUEST (P8.7 / ART-6)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`176`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`176`** tệp | **`1,007`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,011`** ca kiểm thử thực thi (`1,011 / 1,011 PASS`, `0` FAIL).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`177`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`177`** tệp | **`1,013`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,017`** ca kiểm thử thực thi (`1,017 / 1,017 PASS`, `0` FAIL).
 
 ---
 
@@ -10,11 +10,11 @@
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
 | `__tests__/background/` | `39` | `258` | `262` | `+4` | `262 / 262 PASS` |
-| `__tests__/core/` | `54` | `364` | `364` | `0` | `364 / 364 PASS` |
+| `__tests__/core/` | `54` | `365` | `365` | `0` | `365 / 365 PASS` |
 | `__tests__/storage/` | `18` | `53` | `53` | `0` | `53 / 53 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `62` | `325` | `325` | `0` | `325 / 325 PASS` |
-| **Tổng toàn repo** | **`176`** | **`1,007`** | **`1,011`** | **`+4`** | **`1,011 / 1,011 PASS`** |
+| `__tests__/ui/` | `63` | `330` | `330` | `0` | `330 / 330 PASS` |
+| **Tổng toàn repo** | **`177`** | **`1,013`** | **`1,017`** | **`+4`** | **`1,017 / 1,017 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -53,7 +53,8 @@
 | **P7.9b / PATH-CORNER** | `172` | `985` | `989` | `989` | Thêm `__tests__/ui/pathCornerAutoTile.test.ts` (`+5` ca) & cập nhật `hook.rows=5` tại `pathUiAndPerf.test.ts` → `985` tĩnh / `989` runtime |
 | **P8.5 / ART-4** | `173` | `993` | `997` | `996 PASS` | Thêm `__tests__/ui/stardewOverflowP85.test.ts` (`+8` ca: `overflowTop`, `BUILDING_PALETTE_V2`, bottom-anchored rect & zoom rounding, Y-sort công trình + dân, pixel hit-testing + pass-through, `GridMap` sát biên `y=0`, 5 PNG Stone Stardew `0` quantized, construction full-height & `anchorPx` light anchors) + đồng bộ `10` tệp test liên quan (`0` fail thuộc P8.5; `1` fail pre-existing ở `i18nStaticGuard` trên `DurationPresetChips.tsx`) → `993` tĩnh / `997` runtime |
 | **P7.9d / RAIL-CODE** | `174` | `997` | `1,001` | `1,001 PASS` | Xóa `pathCornerAutoTile.test.ts` (`-5` `P7.9b`), thêm `pathRailRules.test.ts` (`+5`, đủ 9 ca biên `a–i` + `64×64` `8px`), `v13Migration.test.ts` (`+2`), mở rộng `pathTransactions.test.ts` (`+1` `UPDATE_PATH_CONNECTIONS` & commit/erase symmetry) & `pathUiAndPerf.test.ts` (`+1` `2×7` khe cỏ `8px` Draft/Confirmed, `Cắt/Nối`, Undo/erase), xóa `DurationPresetChips.tsx` đưa `i18nStaticGuard` & toàn suite về `1,001 / 1,001 PASS` |
-| **P7.6 / ERA-5c-3 (Hiện tại)** | **`176`** | **`1,007`** | **`1,011`** | **`1,011 PASS`** | Thêm `renaissanceEra5c3.test.ts` (`+5`), `renaissanceEra5c3Ui.test.ts` (`+5`), đồng bộ `16` dòng / `65` Band Slots / `42` placeholder / `24` thành tựu / chặn `INDUSTRIAL` trên `spriteExport`, `eraAssets5g2`, `spriteBatch1Art2`, `constructionGenerator`, `classicalEra5c1Ui`, `medievalEra5c2Ui`, `eraAdvanceUi5c2a` (và các test core Era 6) → **`1,011 / 1,011 PASS`** |
+| **P7.6 / ERA-5c-3** | `176` | `1,007` | `1,011` | `1,011 PASS` | Thêm `renaissanceEra5c3.test.ts` (`+5`), `renaissanceEra5c3Ui.test.ts` (`+5`), đồng bộ `16` dòng / `65` Band Slots / `42` placeholder / `24` thành tựu / chặn `INDUSTRIAL` trên `spriteExport`, `eraAssets5g2`, `spriteBatch1Art2`, `constructionGenerator`, `classicalEra5c1Ui`, `medievalEra5c2Ui`, `eraAdvanceUi5c2a` (và các test core Era 6) → `1,011 / 1,011 PASS` |
+| **P8.7 / ART-6 (Hiện tại)** | **`177`** | **`1,013`** | **`1,017`** | **`1,017 PASS`** | Thêm `__tests__/ui/ironStardewP87.test.ts` (`+5`: converter PNG `0` quantized / `#000000`, `10` slot `IRON` Band 3 & giữ `42` placeholder + `ERA_ADVANCE_ENABLED=false`, `4` stage `_c0.._c3`, `6` pixel `anchorsByLevel` đèn đêm, Y-sort/hit-test/`MapGridView`/`FocusSceneArea`/`HorizontalBuildBar`/`BuildingDetailsModal`/`SpriteGallery`), mở rộng `buildingLights.test.ts` (`+1` `anchorsByLevel`), đồng bộ `constructionGenerator.test.ts` (`61 generated / 3 hand_drawn / 1 instant`) & `spriteExport.test.ts` (`686` entries, `61` generated bands) → **`1,017 / 1,017 PASS`** |
 
 ---
 

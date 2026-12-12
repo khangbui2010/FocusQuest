@@ -200,6 +200,11 @@ export interface BuildingLightSourceSpec {
   readonly minLevel?: number;
   readonly maxAnchorLevel?: number;
   readonly anchorPx?: BuildingLightAnchorPx;
+  readonly anchorsByLevel?: readonly {
+    readonly minLevel: number;
+    readonly maxLevel: number;
+    readonly anchorPx: BuildingLightAnchorPx;
+  }[];
 }
 
 /**

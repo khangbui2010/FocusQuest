@@ -131,14 +131,20 @@ export function resolveActiveBuildingLights(
     const rawIntensity = spec.intensity * (1 + levelDelta * LEVEL_INTENSITY_STEP) * lightFactor;
     const intensity = Math.max(0.05, Math.min(1, rawIntensity));
 
-    const useAnchor =
+    const bandAnchor = spec.anchorsByLevel?.find(
+      (entry) => buildingLevel >= entry.minLevel && buildingLevel <= entry.maxLevel
+    )?.anchorPx;
+    const legacyAnchor =
       Boolean(spec.anchorPx) &&
-      (spec.maxAnchorLevel === undefined || buildingLevel <= spec.maxAnchorLevel);
-    const xTiles = useAnchor
-      ? building.position.x + spec.anchorPx!.x / 16
+      (spec.maxAnchorLevel === undefined || buildingLevel <= spec.maxAnchorLevel)
+        ? spec.anchorPx
+        : undefined;
+    const resolvedAnchor = bandAnchor ?? legacyAnchor;
+    const xTiles = resolvedAnchor
+      ? building.position.x + resolvedAnchor.x / 16
       : building.position.x + def.footprint.width / 2;
-    const yTiles = useAnchor
-      ? building.position.y + (spec.anchorPx!.y - (spec.anchorPx!.overflowTopPx ?? 0)) / 16
+    const yTiles = resolvedAnchor
+      ? building.position.y + (resolvedAnchor.y - (resolvedAnchor.overflowTopPx ?? 0)) / 16
       : building.position.y + def.footprint.height / 2;
 
     lights.push({

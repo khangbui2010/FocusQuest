@@ -152,3 +152,47 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
   assert.equal(isCellIlluminated({ x: 1, y: 1 }, nightLights), true);
   assert.equal(isCellIlluminated({ x: 7, y: 7 }, nightLights), false);
 });
+
+test('P8.7 Building Lights AnchorsByLevel: Iron Age bands resolve overflow-adjusted anchors while unlisted bands fall back to footprint center', () => {
+  const buildings: BuildingInstance[] = [
+    makeBuilding('ir-dwelling', 'line_dwelling', 0, 0, 11),
+    makeBuilding('ir-wisdom', 'line_wisdom', 4, 0, 11),
+    makeBuilding('ir-hearth', 'line_hearth', 6, 0, 11),
+    makeBuilding('ir-monument', 'line_monument', 7, 0, 11),
+    makeBuilding('ir-workshop', 'line_workshop', 0, 4, 6),
+    makeBuilding('ir-guildhouse', 'line_guildhouse', 4, 4, 1),
+    makeBuilding('br-dwelling-center', 'line_dwelling', 4, 8, 6),
+  ];
+  const chunks = [
+    ...DEFAULT_CHUNKS,
+    { id: 'c4', origin: { x: 4, y: 8 }, dimensions: { width: 4, height: 4 } },
+  ];
+
+  const lights = resolveActiveBuildingLights({
+    buildings,
+    jobs: [],
+    chunks,
+    activeResidentsCount: 2,
+    skyPhase: 'night',
+    lightFactor: 1,
+  });
+
+  const byId = new Map(lights.map((l) => [l.buildingId, l]));
+  assert.equal(byId.get('ir-dwelling')?.xTiles, 0 + 24 / 16);
+  assert.equal(byId.get('ir-dwelling')?.yTiles, 0 + (52 - 16) / 16);
+  assert.equal(byId.get('ir-wisdom')?.xTiles, 4 + 11 / 16);
+  assert.equal(byId.get('ir-wisdom')?.yTiles, 0 + (43 - 24) / 16);
+  assert.equal(byId.get('ir-hearth')?.xTiles, 6 + 8 / 16);
+  assert.equal(byId.get('ir-hearth')?.yTiles, 0 + (17 - 8) / 16);
+  assert.equal(byId.get('ir-monument')?.xTiles, 7 + 12 / 16);
+  assert.equal(byId.get('ir-monument')?.yTiles, 0 + (14 - 16) / 16);
+  assert.equal(byId.get('ir-workshop')?.xTiles, 0 + 19 / 16);
+  assert.equal(byId.get('ir-workshop')?.yTiles, 4 + (35 - 16) / 16);
+  assert.equal(byId.get('ir-guildhouse')?.xTiles, 4 + 16 / 16);
+  assert.equal(byId.get('ir-guildhouse')?.yTiles, 4 + (48 - 16) / 16);
+
+  // Bronze dwelling (Lv.6) has no anchor override -> centers inside 3x3 footprint
+  assert.equal(byId.get('br-dwelling-center')?.xTiles, 4 + 1.5);
+  assert.equal(byId.get('br-dwelling-center')?.yTiles, 8 + 1.5);
+});
+
