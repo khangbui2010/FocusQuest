@@ -65,7 +65,7 @@ import {
   Villager,
 } from '../../src/core/civilization/villager.ts';
 import { getVillagerBuffSummary } from '../../src/core/civilization/villagerBuffs.ts';
-import { formatCompactNumber } from '../../src/ui/utils/formatters.ts';
+import { formatCoins } from '../../src/ui/utils/formatters.ts';
 import { AppError } from '../../src/types/errors.ts';
 
 interface GoldenBaseline {
@@ -390,11 +390,11 @@ test('ERA-5b Chặng 1: Job duration caps (360m upgrade / 480m place) from Era 4
   );
 });
 
-test('ERA-5b Chặng 1: formatCompactNumber supports T (trillion) tier', () => {
-  assert.equal(formatCompactNumber(1_000_000_000_000), '1T');
-  assert.equal(formatCompactNumber(1_550_000_000_000), '1.55T');
-  assert.equal(formatCompactNumber(999_999_999_999, { maxDecimals: 1 }), '1T');
-  assert.equal(formatCompactNumber(-2_500_000_000_000), '-2.5T');
+test('ERA-5b Chặng 1: formatCoins supports 12-digit and trillion figures cleanly without K/M/B/T suffix', () => {
+  assert.equal(formatCoins(999_999_999_999, 'en'), '999,999,999,999');
+  assert.equal(formatCoins(999_999_999_999, 'vi'), '999.999.999.999');
+  assert.equal(formatCoins(1_550_000_000_000, 'en'), '1,550,000,000,000');
+  assert.equal(formatCoins(-2_500_000_000_000, 'en'), '-2,500,000,000,000');
 });
 
 test('ERA-5b Chặng 2: Golden Baseline 100% parity for unified villager recruitment, sampleVillagerSummary & sampleMaxIronSummary', () => {

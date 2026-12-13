@@ -8,7 +8,7 @@ import { SupportedLocale } from '../../src/i18n/types.ts';
 import { BuildingCatalogPanel } from '../../src/ui/components/civilization/BuildingCatalogPanel.tsx';
 import { BuildingDetailsModal } from '../../src/ui/components/civilization/BuildingDetailsModal.tsx';
 import { FocusSceneArea } from '../../src/ui/components/FocusSceneArea.tsx';
-import { formatCompactCoins } from '../../src/ui/utils/formatters.ts';
+import { formatCoins } from '../../src/ui/utils/formatters.ts';
 import {
   getBuildingSprite,
   getBuildingSpriteForLine,
@@ -125,7 +125,7 @@ test('ERA-3b UI: O4 cap clamping warnings appear in BuildingCatalogPanel and Bui
   assert.ok(modalClamped.includes('data-testid="upgrade-clamp-warning"'));
 });
 
-test('ERA-3b UI: BuildingDetailsModal SkinBand 3-tier preview tabs and formatCompactCoins K/M/B thresholds', () => {
+test('ERA-3b UI: BuildingDetailsModal SkinBand 3-tier preview tabs and formatCoins full digit grouping', () => {
   const detailsHtml = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
@@ -146,11 +146,12 @@ test('ERA-3b UI: BuildingDetailsModal SkinBand 3-tier preview tabs and formatCom
   // Active band at Lv.6 is Bronze (Courtyard Mudbrick House)
   assert.ok(detailsHtml.includes('Courtyard Mudbrick House'));
 
-  assert.equal(formatCompactCoins(9999), '9999');
-  assert.equal(formatCompactCoins(10000), '10K');
-  assert.equal(formatCompactCoins(12500), '12.5K');
-  assert.equal(formatCompactCoins(1500000), '1.5M');
-  assert.equal(formatCompactCoins(2000000000), '2B');
+  assert.equal(formatCoins(9999, 'en'), '9,999');
+  assert.equal(formatCoins(10000, 'en'), '10,000');
+  assert.equal(formatCoins(12500, 'en'), '12,500');
+  assert.equal(formatCoins(1500000, 'en'), '1,500,000');
+  assert.equal(formatCoins(2000000000, 'en'), '2,000,000,000');
+  assert.equal(formatCoins(12500, 'vi'), '12.500');
 });
 
 test('ERA-3b UI: SkinBand sprites & FocusSceneArea shift across Stone Lv.1, Bronze Lv.6, Iron Lv.11', () => {

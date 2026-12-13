@@ -23,7 +23,7 @@ import { applyDurationDiscount } from '../../../core/civilization/villagerBuffs.
 import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon, VillagerRole } from './spriteRegistry.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
-import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
 
 export interface LandExpansionModalProps {
@@ -61,7 +61,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   onClose,
   isSubmitting = false,
 }) => {
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
 
   if (!isOpen || !selectedOrigin) return null;
 
@@ -111,8 +111,8 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
           current: playerLevel,
         })
       : t('civ.expand.reasonInsufficientCoins', {
-          cost: formatCompactCoins(evaluation.cost),
-          balance: formatCompactCoins(playerCoins),
+          cost: formatCoins(evaluation.cost, locale),
+          balance: formatCoins(playerCoins, locale),
         })
     : !hasEnoughCrew
     ? t('civ.expand.reasonNotEnoughVillagers', {
@@ -195,7 +195,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                         className="line-through text-slate-400 dark:text-slate-500 font-normal"
                       >
                         {t('civ.expand.costValue', {
-                          cost: formatCompactCoins(evaluation.baseCost),
+                          cost: formatCoins(evaluation.baseCost, locale),
                         })}
                       </span>
                       <span
@@ -209,7 +209,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                     </>
                   )}
                   <span>
-                    {t('civ.expand.costValue', { cost: formatCompactCoins(evaluation.cost) })}
+                    {t('civ.expand.costValue', { cost: formatCoins(evaluation.cost, locale) })}
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
@@ -300,7 +300,7 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
-                {t('civ.expand.costValue', { cost: formatCompactCoins(playerCoins) })}
+                {t('civ.expand.costValue', { cost: formatCoins(playerCoins, locale) })}
               </span>
             </div>
           </div>

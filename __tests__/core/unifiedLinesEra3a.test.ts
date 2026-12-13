@@ -68,7 +68,7 @@ import {
   getBuildingPlacementLimit,
 } from '../../src/core/civilization/buildingUpgrade.ts';
 import { applyDurationDiscount } from '../../src/core/civilization/villagerBuffs.ts';
-import { formatCompactCoins, formatCompactNumber } from '../../src/ui/utils/formatters.ts';
+import { formatCoins } from '../../src/ui/utils/formatters.ts';
 
 function makeBld(id: string, definitionId: UnifiedLineId, level: number): BuildingInstance {
   return {
@@ -423,16 +423,16 @@ test('ERA-3a Era-Band (bandEra, levelInBand) Helpers & K/M/B Compact Number Form
   // Future Era extensibility check (e.g. MEDIEVAL band levelInBand=1..5)
   assert.ok(getUpgradeJobSpecForBand('MEDIEVAL', 1).durationSeconds > 180 * 60);
 
-  // K/M/B compact formatter preserves < threshold and compacts >= threshold cleanly
-  assert.equal(formatCompactCoins(0), '0');
-  assert.equal(formatCompactCoins(2200), '2200');
-  assert.equal(formatCompactCoins(9999.5), '9999.5');
-  assert.equal(formatCompactCoins(10000), '10K');
-  assert.equal(formatCompactCoins(12500), '12.5K');
-  assert.equal(formatCompactCoins(1_500_000), '1.5M');
-  assert.equal(formatCompactCoins(2_350_000_000), '2.35B');
-  assert.equal(formatCompactNumber(999_999, { maxDecimals: 1 }), '1M');
-  assert.equal(formatCompactNumber(1500, { threshold: 1000 }), '1.5K');
-  assert.equal(formatCompactNumber(-25000), '-25K');
-  assert.equal(formatCompactNumber(Number.NaN), '0');
+  // Full locale-aware Coin formatter preserves full digits without K/M/B compaction
+  assert.equal(formatCoins(0, 'en'), '0');
+  assert.equal(formatCoins(2200, 'en'), '2,200');
+  assert.equal(formatCoins(9999.5, 'en'), '9,999.5');
+  assert.equal(formatCoins(10000, 'en'), '10,000');
+  assert.equal(formatCoins(12500, 'en'), '12,500');
+  assert.equal(formatCoins(1_500_000, 'en'), '1,500,000');
+  assert.equal(formatCoins(2_350_000_000, 'en'), '2,350,000,000');
+  assert.equal(formatCoins(999_999.375, 'en'), '999,999.38');
+  assert.equal(formatCoins(999_999.375, 'vi'), '999.999,38');
+  assert.equal(formatCoins(-25000, 'en'), '-25,000');
+  assert.equal(formatCoins(Number.NaN, 'en'), '0');
 });

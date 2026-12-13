@@ -47,7 +47,7 @@ test('Navigation Redesign (Stage D): App defaults to Your Civilization Map with 
   assert.ok(!html.includes('Allowlist'), 'Legacy top-nav label Allowlist must not appear on Map');
 });
 
-test('Navigation Redesign (Stage D): Compact Header shows EN/VI toggle, help-btn, Era badge, and omits idle profile chip and <- Map', () => {
+test('Navigation Redesign (Stage D): Compact Header shows Settings button, help-btn, Era badge, Level/XP row, and omits EN/VI toggle, idle profile chip, and <- Map', () => {
   const html = renderToString(
     React.createElement(Header, {
       economy: { focusCoins: 120, totalXP: 450, level: 3 },
@@ -58,15 +58,20 @@ test('Navigation Redesign (Stage D): Compact Header shows EN/VI toggle, help-btn
       activeView: 'map',
       onNavigateHome: () => {},
       onOpenHelp: () => {},
-      onToggleLanguage: () => {},
+      onOpenSettings: () => {},
     })
   );
 
   assert.ok(html.includes('data-testid="compact-header"'));
   assert.ok(html.includes('data-testid="header-era-badge"'));
   assert.ok(html.includes('Stone Age'));
+  assert.ok(html.includes('data-testid="header-coin-chip"'));
+  assert.ok(html.includes('data-testid="header-level-badge"'));
+  assert.ok(html.includes('data-testid="header-xp-bar"'));
   assert.ok(html.includes('data-testid="help-btn"'));
-  assert.ok(html.includes('data-testid="language-toggle-btn"'));
+  assert.ok(html.includes('data-testid="settings-btn"'));
+  assert.ok(!html.includes('data-testid="language-toggle-btn"'), 'Inline EN/VI toggle moved to Settings');
+  assert.ok(!html.includes('FOCUS QUEST'), 'FOCUS QUEST brand text removed in compact Header');
   assert.ok(!html.includes('data-testid="back-to-map-btn"'), 'Back to Map button must not exist in Header');
   assert.ok(!html.includes('Study &amp; Research') && !html.includes('Study & Research'), 'Idle profile chip must be hidden from Header');
 });

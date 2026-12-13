@@ -76,7 +76,7 @@ import { PixelSprite, VillagerRole, getBuildingSprite } from './spriteRegistry.t
 import { getPathSpriteMatrix } from './pathSprites.ts';
 import { formatJobDurationMinutes } from './jobProjection.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
-import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import { SupportedLocale, TranslationKey } from '../../../i18n/types.ts';
 import {
   getLocalizedBuildingDescription,
@@ -464,7 +464,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
               {t('civ.catalog.summary', {
                 level: playerLevel,
-                coins: formatCompactCoins(playerCoins),
+                coins: formatCoins(playerCoins, locale),
                 minutes: lifetimeFocusMinutes,
               })}
             </p>
@@ -550,10 +550,10 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
                 {t('civ.catalog.eraFeeWarning', {
-                  gap: formatCompactCoins(eraFeeGap),
+                  gap: formatCoins(eraFeeGap, locale),
                   era: nextEraDisplayName,
-                  current: formatCompactCoins(playerCoins),
-                  required: formatCompactCoins(eraAdvanceStatus?.feeCoins ?? 0),
+                  current: formatCoins(playerCoins, locale),
+                  required: formatCoins(eraAdvanceStatus?.feeCoins ?? 0, locale),
                 })}
               </span>
             </div>
@@ -631,10 +631,10 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                 : isPurchasing
                 ? t('civ.catalog.buyingBtn')
                 : pathInsufficientCoins
-                ? t('civ.catalog.needCoins', { cost: formatCompactCoins(pathTotalCost) })
+                ? t('civ.catalog.needCoins', { cost: formatCoins(pathTotalCost, locale) })
                 : t('civ.catalog.buyBtn', {
                     qty: pathQty,
-                    cost: formatCompactCoins(pathTotalCost),
+                    cost: formatCoins(pathTotalCost, locale),
                   });
 
               return (
@@ -668,7 +668,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                         </div>
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
                           <Coins className="w-3 h-3 text-amber-500 shrink-0" />
-                          <span>{formatCompactCoins(pathDisplayUnitCost)}</span>
+                          <span>{formatCoins(pathDisplayUnitCost, locale)}</span>
                         </span>
                       </div>
 
@@ -701,7 +701,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                           {t('civ.catalog.path.effect')}
                         </span>
 
-                        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
                           {pathUnlocked && (
                             <div
                               data-testid="shop-qty-stepper-path"
@@ -790,14 +790,14 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                                 setQuantitiesByDef((prev) => ({ ...prev, [PATH_ITEM_ID]: 1 }));
                               }
                             }}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[165px] truncate ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                               canBuyPath
                                 ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
                             }`}
                           >
                             {!pathUnlocked && <Lock className="w-3 h-3 shrink-0" />}
-                            <span className="truncate">{pathBuyLabel}</span>
+                            <span>{pathBuyLabel}</span>
                           </button>
                         </div>
                       </div>
@@ -875,8 +875,8 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               ? !isLocked && !capReached && !insufficientCoins && !isPurchasing
               : !isLocked && !capReached && !crewShort && !insufficientCoins;
 
-            const effectiveCostFormatted = formatCompactCoins(effectivePlaceCost);
-            const totalPurchaseCostFormatted = formatCompactCoins(totalPurchaseCost);
+            const effectiveCostFormatted = formatCoins(effectivePlaceCost, locale);
+            const totalPurchaseCostFormatted = formatCoins(totalPurchaseCost, locale);
             let actionLabel = isShopMode
               ? isPurchasing
                 ? t('civ.catalog.buyingBtn')
@@ -997,7 +997,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                             data-testid={`catalog-base-cost-strike-${def.id}`}
                             className="line-through text-[10px] font-normal text-slate-400 dark:text-slate-500"
                           >
-                            {formatCompactCoins(grossPlaceCost)}
+                            {formatCoins(grossPlaceCost, locale)}
                           </span>
                         )}
                         <span>{effectiveCostFormatted}</span>
@@ -1240,7 +1240,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
                         {isShopMode && !isLocked && !capReached && (
                           <div
                             data-testid={`shop-qty-stepper-${def.id}`}
@@ -1301,14 +1301,14 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                               onSelectBuilding?.(def);
                             }
                           }}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 max-w-[165px] truncate ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                             canBuild
                               ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
                           }`}
                         >
                           {isLocked && <Lock className="w-3 h-3 shrink-0" />}
-                          <span className="truncate">{actionLabel}</span>
+                          <span>{actionLabel}</span>
                         </button>
                       </div>
                     </div>

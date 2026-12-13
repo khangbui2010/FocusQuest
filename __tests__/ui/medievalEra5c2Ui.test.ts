@@ -225,12 +225,8 @@ test('5C-2 UI: EraAdvanceModal (Classical->Medieval & Medieval terminal), StatsV
         onAdvanceEra: async () => {},
       })
     );
-    assert.ok(classicalChecklistHtml.includes('4200') || classicalChecklistHtml.includes('4,200'));
-    assert.ok(
-      classicalChecklistHtml.includes('18.5K') ||
-        classicalChecklistHtml.includes('18,500') ||
-        classicalChecklistHtml.includes('18500')
-    );
+    assert.ok(classicalChecklistHtml.includes('4200') || classicalChecklistHtml.includes('4,200') || classicalChecklistHtml.includes('4.200'));
+    assert.ok(classicalChecklistHtml.includes(locale === 'vi' ? '18.500' : '18,500'));
     assertNoRawI18nKeys(classicalChecklistHtml, `EraAdvanceModal(Classical->Medieval:${locale})`);
 
     // 2. Medieval success banner

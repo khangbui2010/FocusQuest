@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Compass, Trash2 } from 'lucide-react';
 import { ConstructionJob } from '../../../core/civilization/jobs.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
-import { formatCompactCoins } from '../../utils/formatters.ts';
+import { formatCoins } from '../../utils/formatters.ts';
 import { formatJobCountdown, getCancelJobRefundPreview } from './jobProjection.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon } from './spriteRegistry.ts';
 
@@ -21,7 +21,7 @@ export const ClearingChunkModal: React.FC<ClearingChunkModalProps> = ({
   onCancelJob,
   isSubmitting = false,
 }) => {
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
   const [isCancelling, setIsCancelling] = useState(false);
   const cancelLockRef = useRef(false);
 
@@ -36,8 +36,8 @@ export const ClearingChunkModal: React.FC<ClearingChunkModalProps> = ({
 
   const isActive = job.status === 'ACTIVE';
   const refundPreview = getCancelJobRefundPreview(job, allJobs);
-  const formattedRefund = formatCompactCoins(refundPreview.refundCoins);
-  const formattedPaid = formatCompactCoins(job.paidCoins);
+  const formattedRefund = formatCoins(refundPreview.refundCoins, locale);
+  const formattedPaid = formatCoins(job.paidCoins, locale);
   const busy = isSubmitting || isCancelling;
 
   const handleCancelClick = async () => {

@@ -22,6 +22,7 @@ import {
   BRONZE_AGE_SPRITE_DATA,
   BRONZE_CONSTRUCTION_SPRITE_STAGES,
   BRONZE_STARDEW_SPRITE_DATA,
+  CLASSICAL_STARDEW_SPRITE_DATA,
   CLOCK_TILE_INDEX,
   CLOCK_TILES_SHEET_PATH,
   CONSTRUCTION_SPRITE_STAGES,
@@ -407,6 +408,7 @@ export function runSpriteExport(): ExportSummary {
       const isStoneStardew = Boolean(STONE_STARDEW_SPRITE_DATA[res.spriteId]);
       const isBronzeStardew = Boolean(BRONZE_STARDEW_SPRITE_DATA[res.spriteId]);
       const isIronStardew = Boolean(IRON_STARDEW_SPRITE_DATA[res.spriteId]);
+      const isClassicalStardew = Boolean(CLASSICAL_STARDEW_SPRITE_DATA[res.spriteId]);
       const isBatch1 = Boolean(BATCH1_SPRITE_DATA[res.spriteId]);
       const sourceFile = isStoneStardew
         ? 'src/ui/components/civilization/stoneStardewSpriteData.ts'
@@ -414,6 +416,8 @@ export function runSpriteExport(): ExportSummary {
         ? 'src/ui/components/civilization/bronzeStardewSpriteData.ts'
         : isIronStardew
         ? 'src/ui/components/civilization/ironStardewSpriteData.ts'
+        : isClassicalStardew
+        ? 'src/ui/components/civilization/classicalStardewSpriteData.ts'
         : isBatch1
         ? 'src/ui/components/civilization/spriteDataBatch1.ts'
         : res.spriteId.startsWith('bronze_')
@@ -445,6 +449,8 @@ export function runSpriteExport(): ExportSummary {
           ? 'Project original pixel art — Bronze Age Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
           : isIronStardew
           ? 'Project original pixel art — Iron Age Neo-Assyrian Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
+          : isClassicalStardew
+          ? 'Project original pixel art — Classical Age Greco-Roman Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
           : isBatch1
           ? 'Project original pixel art — Batch 1 (Tiny Town CC0 palette)'
           : 'Project original pixel art (Tiny Town CC0 palette)',

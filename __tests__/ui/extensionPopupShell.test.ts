@@ -28,7 +28,9 @@ test('Extension popup: live extension renders only the functional popup UI', () 
     assert.ok(!html.includes('Manifest V3'), 'marketing header must not be rendered');
 
     // Functional popup UI must still be present.
-    assert.ok(html.includes('Focus Quest'), 'popup header must remain');
+    assert.ok(html.includes('data-testid="compact-header"'), 'compact popup header must remain');
+    assert.ok(html.includes('data-testid="header-era-badge"'), 'era badge in popup header must remain');
+    assert.ok(html.includes('data-testid="header-coin-chip"'), 'coin chip in popup header must remain');
     assert.ok(html.includes('Your Civilization'), 'default Map title must remain');
     assert.ok(html.includes('Quests'), 'Quests bottom tab must remain');
     assert.ok(html.includes('Focus'), 'Focus bottom tab must remain');

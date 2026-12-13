@@ -289,7 +289,6 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         era={civEra}
         activeView={effectiveTab}
         onNavigateHome={inFocusSession ? undefined : () => handleChangeTab('map')}
-        onToggleLanguage={onToggleLanguage}
       />
 
       {awardToast && (

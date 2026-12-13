@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,040/1,040 PASS (`183` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,133,282 B`, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,047/1,047 PASS (`184` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,166,291 B`, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -88,11 +88,12 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bro
 | P8.2a | **Công cụ xuất toàn bộ sprite (`ART-1`)** | `npm run export:sprites` (chỉ-đọc `tools/` → `exports/`): `1×`/`x4/` PNG, contact sheets, `manifest.json`/`MANIFEST.md`, `.zip` | ✅ |
 | P8.2b | **Tích hợp sprite Batch 1 (`ART-2`)** | Thay `12/12` placeholder Era 1–3 (`Stone 1, Bronze 5, Iron 6`) vào `spriteDataBatch1.ts` (`938/938`); còn `26` placeholder Classical + Medieval | ✅🧪 |
 | P8.2c | **Khung thi công tự động `_c0.._c3` (`ART-3`)** | Bộ sinh thuần xác định `constructionGenerator.ts` cho **12 Batch 1** (gồm `line_hearth` Bronze/Iron) + **26 placeholder** Era 4–5 (`941/941`, `0` khung vẽ tay mới) | ✅🧪 |
-| P8.3 | Sprite Era 4–6 thay `42` placeholder (`Classical 12`, `Medieval 14`, `Renaissance 16`) & dân làng riêng nếu cần | Sau P7.3–P7.6 & P8.5 (`ART-4` phong cách Stardew V2) | ⏳ |
+| P8.3 | Sprite Era 5–6 thay `30` placeholder (`Medieval 14`, `Renaissance 16`) & dân làng riêng nếu cần | Sau P7.3–P7.6 & P8.8 (`ART-4..7` phong cách Stardew V2) | ⏳ |
 | P8.4 | **Nền bản đồ theo Era (Hướng B)** | Từ P7.7 (`ERA_GROUND_REGISTRY`, Era 1–6 + khung 7–11, hài hòa rừng tối `0.44` & ngày đêm `P8.1/P8.1b`; **P8.4 vẽ tile đường kiểu ray theo layout `64×64`** — `4×4` biến thể `conn 0..15` đường mảnh `8px`) | ⏳ |
 | P8.5 | **Sprite nhô lên (`OVERFLOW`) + Stone Age Stardew (`ART-4`)** | Neo đáy (`0 <= overflowTop <= 32`), `BUILDING_PALETTE_V2` (`64` entries + bóng `S`), tích hợp `5` sprite Stone Stardew (`0` quantized), Y-sort thống nhất, pixel hit-test, neo ánh sáng `anchorPx`, `docs/ART_DIRECTION.md` (`996/997 PASS`) | ✅🧪 |
 | P8.6 | **8 sprite Bronze Age Stardew V2 (`ART-5`)** | Lưỡng Hà + Ai Cập (`bronzeStardewSpriteData.ts`, `67` màu Palette V2, `0` diff vs `bronze_matrices.md`), thay trọn `8` Bronze Band (`60` generated / `4` hand_drawn / `1` instant), ánh sáng đa điểm `bandAnchors` (`line_council` Lv.1 dual braziers, `line_monument` `minLevel: 11`), tên lịch sử EN/VI (`1,018/1,018 PASS`) | ✅🧪 |
 | P8.7-FIX | **10 sprite Iron Age Stardew V2 (Neo-Assyrian)** | Thay thế bản tự vẽ P8.7 bằng đúng **10 PNG + `iron_matrices.md`** đính kèm của chủ dự án (`ironStardewSpriteData.ts`, `73` màu Palette V2, `0` diff, `64` generated / `0` hand_drawn / `1` instant), ánh sáng đêm đúng 5 slot Iron (`hearth`, `workshop`, `dwelling`, `wisdom`, `council`), tên lịch sử EN/VI (`10` Iron + `2` Bronze), xóa `generate-iron-stardew.ts` & `public/assets/aistudio/` (`1,026/1,026 PASS`) | ✅🧪 |
+| P8.8 | **12 sprite Classical Age Stardew V2 (Hy Lạp–La Mã, `ART-7`)** | Tích hợp đúng **12 PNG + `classical_matrices.md`** (`classicalStardewSpriteData.ts`, `82` màu Palette V2, `0` diff, `0` quantized, giảm placeholder `42 → 30`, giữ `64/0/1`), ánh sáng đêm đúng **5 sáng / 7 tối** (Pharos `line_survey` `minLevel: 11..17` `r=20/16`, `line_council` Lv.3 chậu lửa đôi), tên lịch sử Hy–La EN/VI, xuất `728 / 1,456` PNGs (`1,047/1,047 PASS`) | ✅🧪 |
 | P8.9 | **Credits trong Cài đặt, bỏ khung Attribution ở trình phát nhạc & xóa `/CREDITS.md`** | Màn hình phụ `Credits` trong `SettingsModal.tsx` (đọc từ `musicCatalog`, nhóm tác giả/giấy phép, fallback offline + link kho nhạc/Refresh, Kenney CC0 + pixel art gốc, kiểm `https:` & thoát HTML); `MusicPlayerSheet.tsx` thay `music-credits-section` bằng nút `music-credits-open-settings-btn`; xóa `/CREDITS.md` (giữ `public/assets/sprites/CREDITS.md`); `1,448` khóa EN/VI (`1,040/1,040 PASS`) | ✅🧪 |
 
 ## PHASE 9 — CỔNG BETA ⏳

@@ -321,13 +321,14 @@ test('LOFI-2 Header Anti-Overlap & Cleanup: zero music open button and collision
     );
 
     assert.ok(!html.includes('data-testid="music-player-open-btn"'));
+    assert.ok(!html.includes('data-testid="language-toggle-btn"'));
     assert.ok(html.includes('data-testid="header-era-badge"'));
     assert.ok(html.includes('overflow-hidden'));
     assert.ok(html.includes('min-w-0'));
     assert.ok(html.includes('data-testid="help-btn"'));
-    assert.ok(html.includes('data-testid="language-toggle-btn"'));
+    assert.ok(html.includes('data-testid="header-level-badge"'));
     assert.ok(html.includes('Lv. '));
-    assert.ok(html.includes('1250.5'));
+    assert.ok(html.includes(locale === 'vi' ? '1.250,5' : '1,250.5'));
     if (locale === 'vi') {
       assert.ok(html.includes('Đồ Đồng'));
     } else {

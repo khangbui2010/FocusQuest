@@ -21,6 +21,7 @@ export interface RemoteMusicTrackRaw {
   readonly license: string;
   readonly licenseUrl: string;
   readonly sourceUrl: string;
+  readonly attribution?: string;
   readonly modified: boolean;
 }
 

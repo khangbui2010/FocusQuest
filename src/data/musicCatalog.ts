@@ -13,6 +13,7 @@ export const LOFI_CATALOG_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 export const MAX_CATALOG_TRACKS = 200;
 export const MAX_TRACK_STRING_LENGTH = 200;
 export const MAX_TRACK_URL_LENGTH = 500;
+export const MAX_TRACK_ATTRIBUTION_LENGTH = 500;
 export const MAX_TRACK_DURATION_SEC = 86400;
 export const VALID_TRACK_ID_REGEX = /^[a-z0-9-]+$/;
 
@@ -170,6 +171,31 @@ export function buildTrackAttribution(raw: {
   return `${title} by ${artist}${sourcePart} — ${licensePart}`;
 }
 
+/**
+ * Sanitizes an optional remote `attribution` field from tracks.json:
+ * - Normalizes CRLF/CR to LF
+ * - Strips ASCII control characters other than '\n'
+ * - Collapses 3+ consecutive newlines to 2
+ * - Trims whitespace and caps at MAX_TRACK_ATTRIBUTION_LENGTH (500 chars)
+ * - Returns null if non-string or empty after sanitization so caller falls back cleanly
+ */
+export function sanitizeRemoteAttribution(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    // Strip ASCII control chars except '\n' (0x0A)
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (!normalized) return null;
+  if (normalized.length <= MAX_TRACK_ATTRIBUTION_LENGTH) {
+    return normalized;
+  }
+  const truncated = normalized.slice(0, MAX_TRACK_ATTRIBUTION_LENGTH - 1).trimEnd();
+  return truncated ? `${truncated}…` : normalized.slice(0, MAX_TRACK_ATTRIBUTION_LENGTH);
+}
+
 export function normalizeRemoteTrack(
   raw: RemoteMusicTrackRaw,
   baseUrl: string = LOFI_BASE_URL
@@ -184,6 +210,7 @@ export function normalizeRemoteTrack(
   const licenseUrl = String(raw.licenseUrl ?? '').trim();
   const sourceUrl = String(raw.sourceUrl ?? '').trim();
   const file = String(raw.file ?? '').trim();
+  const remoteAttribution = sanitizeRemoteAttribution(raw.attribution);
 
   return {
     id: String(raw.id ?? '').trim(),
@@ -198,13 +225,15 @@ export function normalizeRemoteTrack(
     licenseUrl,
     creator: artist,
     sourceUrl,
-    attribution: buildTrackAttribution({
-      title: String(raw.title ?? ''),
-      artist,
-      license,
-      licenseUrl,
-      sourceUrl,
-    }),
+    attribution:
+      remoteAttribution ??
+      buildTrackAttribution({
+        title: String(raw.title ?? ''),
+        artist,
+        license,
+        licenseUrl,
+        sourceUrl,
+      }),
     isModified: modified,
     modified,
   };

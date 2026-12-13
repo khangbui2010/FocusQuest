@@ -201,8 +201,8 @@ test('5C-1 UI: EraAdvanceModal (Iron->Classical & Classical terminal), StatsView
         onAdvanceEra: async () => {},
       })
     );
-    assert.ok(ironChecklistHtml.includes('2340') || ironChecklistHtml.includes('2,340'));
-    assert.ok(ironChecklistHtml.includes('10.4K') || ironChecklistHtml.includes('10,400') || ironChecklistHtml.includes('10400'));
+    assert.ok(ironChecklistHtml.includes('2340') || ironChecklistHtml.includes('2,340') || ironChecklistHtml.includes('2.340'));
+    assert.ok(ironChecklistHtml.includes(locale === 'vi' ? '10.400' : '10,400'));
     assertNoRawI18nKeys(ironChecklistHtml, `EraAdvanceModal(Iron->Classical:${locale})`);
 
     // 2. Classical success banner

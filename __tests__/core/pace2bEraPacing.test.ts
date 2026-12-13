@@ -31,7 +31,7 @@ import { MemoryStorageAdapter } from '../../src/storage/memoryStorageAdapter.ts'
 import { STORAGE_KEYS } from '../../src/storage/storageKeys.ts';
 import { StorageManager } from '../../src/storage/storageManager.ts';
 import { EraAdvanceModal } from '../../src/ui/components/civilization/EraAdvanceModal.tsx';
-import { formatCompactCoins } from '../../src/ui/utils/formatters.ts';
+import { formatCoins } from '../../src/ui/utils/formatters.ts';
 import { PROPOSED_GATES_PACE2A } from '../../scripts/simulatePacing.ts';
 
 test('PACE-2b: all 10 Era advance gates match approved values and PROPOSED_GATES_PACE2A parity', () => {
@@ -159,11 +159,12 @@ test('PACE-2b: unlockRequirements lowered for Bronze/Iron/Classical/Medieval lin
   }
 });
 
-test('PACE-2b: formatCompactCoins & EraAdvanceModal handle high-Era fees (79K, 123K, 193K, 309K)', () => {
-  assert.equal(formatCompactCoins(79000), '79K');
-  assert.equal(formatCompactCoins(123000), '123K');
-  assert.equal(formatCompactCoins(193000), '193K');
-  assert.equal(formatCompactCoins(309000), '309K');
+test('PACE-2b: formatCoins & EraAdvanceModal render full high-Era fees (79,000 / 123,000 / 193,000 / 309,000)', () => {
+  assert.equal(formatCoins(79000, 'en'), '79,000');
+  assert.equal(formatCoins(123000, 'en'), '123,000');
+  assert.equal(formatCoins(193000, 'en'), '193,000');
+  assert.equal(formatCoins(309000, 'en'), '309,000');
+  assert.equal(formatCoins(309000, 'vi'), '309.000');
 
   const html = renderToString(
     React.createElement(
@@ -189,6 +190,6 @@ test('PACE-2b: formatCompactCoins & EraAdvanceModal handle high-Era fees (79K, 1
     )
   );
   assert.ok(html.includes('Electric Era'));
-  assert.ok(html.includes('79K'));
+  assert.ok(html.includes('79,000'));
   assert.ok(html.includes('14820'));
 });

@@ -245,12 +245,8 @@ test('5C-3 UI: EraAdvanceModal (Medieval->Renaissance, Renaissance success & Ind
         onAdvanceEra: async () => {},
       })
     );
-    assert.ok(medievalChecklistHtml.includes('6780') || medievalChecklistHtml.includes('6,780'));
-    assert.ok(
-      medievalChecklistHtml.includes('30.5K') ||
-        medievalChecklistHtml.includes('30,500') ||
-        medievalChecklistHtml.includes('30500')
-    );
+    assert.ok(medievalChecklistHtml.includes('6780') || medievalChecklistHtml.includes('6,780') || medievalChecklistHtml.includes('6.780'));
+    assert.ok(medievalChecklistHtml.includes(locale === 'vi' ? '30.500' : '30,500'));
     assertNoRawI18nKeys(medievalChecklistHtml, `EraAdvanceModal(Medieval->Renaissance:${locale})`);
 
     // 2. Medieval success banner mentions Renaissance Age now available

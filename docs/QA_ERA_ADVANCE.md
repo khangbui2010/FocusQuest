@@ -1,144 +1,296 @@
-# Checklist QA Chuyển Era Trên Chrome Thật — Focus Quest
+# Checklist QA Toàn Diện Trên Google Chrome MV3 — Focus Quest
 
-> Lưu ý: Tài liệu này dùng để kiểm chứng thủ công trên Google Chrome MV3 thật trước khi bật `ERA_ADVANCE_ENABLED` ra production.
+> **Mục đích:** Tài liệu kiểm thử thủ công đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker) trước vòng QA lớn sau `P8.10`.
+> **Hiện trạng code áp dụng:** `v1.0.0` · Schema `v14 / fq_civilization v9` · Era 1–6 `implemented: true` (`STONE_AGE` → `RENAISSANCE`), Era 7–11 `implemented: false` · `30` skin placeholder còn lại (Medieval `14`, Renaissance `16`) · `ERA_ADVANCE_ENABLED=false` (mặc định production).
+> **Quy ước ghi biên bản:** Mọi ca đều có `Mục tiêu`, `Bước thực hiện`, `Kỳ vọng`, và dòng điền `Kết quả` / `Ghi chú`. Khi kiểm thử xong một ca, đánh dấu `[x] PASS` hoặc `[x] FAIL` kèm mô tả nếu có lỗi.
 
-## 1. Chuẩn bị bản build QA
-1. Build bản mặc định (production lock, `ERA_ADVANCE_ENABLED=false`):
+---
+
+## Phần 1 — Chuẩn Bị Bản Build & Công Cụ Debug Chrome
+
+### 1.1. Hai lệnh build chuẩn
+1. **Bản mặc định (Production Lock — `ERA_ADVANCE_ENABLED=false`):**
    ```bash
    npm run clean && npm run build
    ```
-2. Build bản QA bật switch chuyển Era (không sửa mã nguồn):
+2. **Bản QA bật công tắc chuyển Era (`VITE_ERA_ADVANCE=true`, không sửa mã nguồn):**
    ```bash
    npm run clean && VITE_ERA_ADVANCE=true npm run build
    ```
-3. Mở `chrome://extensions`, bật **Developer mode**, chọn **Load unpacked** và trỏ vào thư mục `dist/`.
 
-## 2. Kịch bản kiểm chứng Popup `400px` & MV3 Service Worker
+### 1.2. Nạp vào Google Chrome (`chrome://extensions`)
+1. Mở `chrome://extensions`, bật **Developer mode** (góc trên bên phải).
+2. Bấm **Load unpacked** và chọn thư mục `dist/` ở gốc repo.
+3. Ghim icon **Focus Quest** lên thanh công cụ Chrome để mở popup ở đúng kích thước `400px` (`min-h-[580px] max-h-[600px]`).
 
-### Ca 1: Bản mặc định (`ERA_ADVANCE_ENABLED=false`)
-- [ ] Mở popup (`400px`), không có thanh cuộn ngang, không tràn chữ ở Header / CivilizationHeader.
-- [ ] Khi đủ điều kiện Stone Age, nút chuyển Era hiển thị trạng thái khóa / banner báo tính năng chưa bật.
-- [ ] Gửi `ADVANCE_ERA` (hoặc cố bấm nếu bị ép) luôn trả về `ERA_ADVANCE_DISABLED`, không trừ Coins, không đổi `era`.
-- [ ] Nếu nạp một save đang ở `BRONZE_AGE` hoặc `IRON_AGE` khi switch tắt: mở popup không crash, toàn bộ công trình/dân làng/CoinBonus/catalog/awards đã mở vẫn hiển thị và hoạt động bình thường; chỉ thao tác lên Era mới bị khóa.
+### 1.3. Debug Service Worker & Storage trong Chrome DevTools
+- **Reload bản build mới:** sau khi chạy lại `npm run build`, bấm nút **Reload (↻)** trên thẻ Focus Quest tại `chrome://extensions`.
+- **Inspect Service Worker:** bấm liên kết **service worker** trên thẻ Focus Quest để xem log background, kiểm tra lỗi runtime và chạy lệnh Storage debug trong tab Console:
+  - Xem toàn bộ save hiện tại: `await chrome.storage.local.get(null)`
+  - Xóa sạch dữ liệu test (reset về lần mở đầu tiên): `await chrome.storage.local.clear()` rồi đóng và mở lại popup.
+  - Bơm Coin / FocusMinutes / Save mẫu để kiểm tra Migration `v13 → v14` hoặc các Era 1–6: sửa trực tiếp qua `await chrome.storage.local.set({ ... })` (nhớ tắt popup trước khi ghi đè storage rồi bấm Reload SW).
+- **Web Preview DevTools (khi test nhanh giao diện/Sky/Era preset trên trình duyệt thường):** mở bản chạy `vite` (cổng preview), dùng cột **GOD MODE** bên cạnh khung `400px Popup` (chỉ có trong web preview, không có trong `dist/` Chrome Extension).
 
-### Ca 2: Bản QA (`VITE_ERA_ADVANCE=true`) — Chuyển Stone → Bronze
-- [ ] Từ trạng thái chưa đủ điều kiện: mở `EraAdvanceModal`, thanh tiến độ và đúng 2 dòng checklist (`Phút tập trung tích lũy`, `Xu cần thiết`) hiển thị đúng (EN & VI), nút Bước 1 bị vô hiệu hóa.
-- [ ] Đáp ứng đủ 2 điều kiện Stone → Bronze (`420` phút tập trung tích lũy + `1.550` Coins): nút Bước 1 sáng lên.
-- [ ] Bấm Bước 1 → hiện bước xác nhận 2 lớp; đóng popup Chrome giữa chừng rồi mở lại → quay về Bước 1 (không tự xác nhận, không lưu confirm state).
-- [ ] Mở lại Bước 2, chuyển tab/giảm Coins ở background trong lúc modal mở → Bước 2 tự reset, không cho xác nhận với trạng thái cũ.
-- [ ] Xác nhận chuyển Era → Coins trừ đúng `1.550`, `era` thành `BRONZE_AGE`, màn hình chúc mừng hiển thị đúng Era, catalog mở thêm tab `BRONZE_AGE`, toàn bộ công trình thống nhất giữ nguyên vị trí và cấp hiện tại (`entryFloor = 1`), nâng cấp tối đa lên `Lv.10`.
-- [ ] Đổi ngôn ngữ EN ↔ VI: 100% nhãn, checklist, thông báo lỗi đều được dịch không còn khóa thô.
+---
 
-### Ca 3: Chuyển Bronze → Iron (`VITE_ERA_ADVANCE=true`)
-- [ ] Khi đang ở `BRONZE_AGE`: modal chuyển Era hiển thị hướng `BRONZE_AGE → IRON_AGE` với đúng 2 điều kiện (`1.140` phút tập trung tích lũy + `4.700` Coins) cùng ghi chú ân hạn dân làng Era cũ (`240–420m` Focus).
-- [ ] Trước khi lên `IRON_AGE`: tab `IRON_AGE` trong Catalog (`Cống Dẫn Nước`, `Hội Quán Công Nghiệp`) và các thành tựu riêng của Iron Age được ẩn hoàn toàn.
-- [ ] Sau khi xác nhận chuyển `BRONZE_AGE → IRON_AGE`: trừ đúng `4.700` Coins, mở khóa tab `IRON_AGE` trong Catalog, nâng trần nâng cấp các dòng công trình sang dải Sắt (`Lv.15` / `Lv.10` / `Lv.2` tùy dòng) và trần CoinBonus lên `+350%`.
-- [ ] Kiểm chứng nâng cấp dòng thống nhất (ví dụ `line_provisions`, `line_dwelling`, `line_wisdom`, `line_hearth`, `line_monument`): qua mốc `Lv.6` đổi sang diện mạo/tên Đồ Đồng, qua `Lv.11` đổi sang diện mạo/tên Đồ Sắt; hiển thị cảnh báo O4 khi CoinBonus tổng vượt ngưỡng cap Era.
-- [ ] Reload Extension Service Worker (`chrome://extensions` → Reload / Inspect service worker): dữ liệu vẫn bền vững trong `chrome.storage.local`, không mất Era/Coins/dân làng/công trình.
+## Phần 2 — Kiểm Chứng Nền Tảng, Khởi Động & Khóa Era (`ERA_ADVANCE_ENABLED`)
 
-### Ca 4: Vòng đời Dân làng (`STAGGERED_240_420`), Elder Quarters, Đặt mới Đồng bộ Era & Nền Đa Era (`ERA-4b` → `ERA-5b`)
-- [ ] **Đặt mới theo Band Era (`startLevel`):** Ở `BRONZE_AGE`, thẻ Catalog của 5 dòng gốc Stone hiển thị `Lv.6`, chi phí gộp `Lv.1..6`, giảm giá bởi `Smith` (`BUILD_COST_DISCOUNT`) và thời gian thi công 75% (`line_hearth = 60m`, không còn `0s`); ở `IRON_AGE`, 5 dòng Stone đặt tại `Lv.11`, `line_survey/workshop` tại `Lv.6`, `line_council` tại `Lv.2`. Phá dỡ chỉ hoàn `50%` thực chi (không phát sinh chênh lệch lãi).
-- [ ] **Chống kẹt `line_dwelling` (`crew = 1` + `BASE_VILLAGER_CAPACITY = 1` ở `P6.12`):** Đặt mới và nâng cấp `line_dwelling` ở mọi cấp `Lv.1..39` luôn hiển thị và thực thi với **`1` thợ**; ngay cả khi `Pop = 0` và chưa có `line_dwelling` (hoặc Dwelling chưa nâng tới tier Era), người chơi vẫn luôn tuyển được **`1` dân Era hiện tại** từ **`BASE_VILLAGER_CAPACITY = 1`** để làm thợ xây/nâng cấp Dwelling và gỡ kẹt tài khoản ở mọi Era 1–6.
-- [ ] **Khu Elder Quarters, Tách buff & Khóa tuyển Era cũ (`P6.12`):** Sau khi lên `BRONZE_AGE` (hoặc Era cao hơn), dân Era trước có **buff** suy giảm bậc thang `240–420m` Focus (Founder cuối); dân lứa liền kề trước **tiếp tục đứng giữ `crew` chờ Dwelling** cho tới khi `line_dwelling` đạt `minLevel` Era mới mới chuyển sang `Khu trưởng lão (Ân hạn)` `240–420m` (Founder cuối). Mở `BuildingDetailsModal` kiểm tra trạng thái *Đang chờ Nhà ở* / *Hết buff (còn thợ)* / *Elder*, nút tuyển dân Era cũ bị khóa (`CIV_VILLAGER_ERA_LOCKED`), và phá dỡ `line_dwelling` giữ kiểm tra theo đúng hiện trạng.
-- [ ] **Hoạt ảnh rời bản đồ & Bất biến Focus:** Cho **Give Up** phiên Countdown → tuổi thọ dân Elder Quarters **không** đổi; hoàn thành phiên Focus vượt ngưỡng `retiresAtFocusMinutes` → dân chạy hoạt ảnh đi bộ ra rìa bản đồ (`1.5s`, hoặc mờ dần `300ms` khi bật `prefers-reduced-motion`) kèm toast chia tay; đóng/mở lại popup không phát lại toast cũ.
-- [ ] **Không tụt Awards & Giá tuyển đơn điệu:** Sau khi dân Stone/Bronze nghỉ hưu, giá tuyển dân còn lại không giảm (`recruitedHistory` theo `CivilizationEra`) và thành tựu `Bộ tộc` / `Bộ tộc Đủ vai trò` vẫn giữ nguyên trạng thái đã mở.
-- [ ] **Migration `v9 → v10` (`fq_civilization: v5`) & Rào Era 4–11 (`ERA-5b`):** Nâng cấp save cũ đang có `villagers` + `bronzeVillagers` + `ironVillagers` sang Schema `v10` gộp 1 mảng `villagers[]` mang `era` mà không mất dân, không đổi mốc ân hạn, không sai `CoinBonus` hay số thợ.
+### Ca 1: Bản mặc định khóa chuyển Era (`ERA_ADVANCE_ENABLED=false`)
+- **Mục tiêu:** Đảm bảo bản production build (`npm run clean && npm run build`) khóa cứng thao tác chuyển Era nhưng vẫn đọc tốt các save đang ở Era cao.
+- **Bước thực hiện:**
+  1. Nạp bản `dist/` mặc định (không đặt `VITE_ERA_ADVANCE=true`).
+  2. Mở popup (`400px`) trên tab **Bản đồ / Map**, đạt đủ `420` phút + `1,550` Coins ở `STONE_AGE` và mở `EraAdvanceModal`.
+  3. Nạp thử một save đang ở `BRONZE_AGE` hoặc `RENAISSANCE` vào `chrome.storage.local`, reload SW và mở lại popup.
+- **Kỳ vọng:**
+  - Khi đủ điều kiện ở `STONE_AGE`, modal báo tính năng chuyển Era chưa mở và chặn tiến hành; mọi message `ADVANCE_ERA` gửi xuống SW trả mã lỗi `ERA_ADVANCE_DISABLED`, không trừ Coins và không đổi `era`.
+  - Khi mở save đang ở `BRONZE_AGE` hoặc `RENAISSANCE`: popup không crash, toàn bộ công trình/dân/CoinBonus/Catalog/Awards hiện có hoạt động bình thường, chỉ chặn lên Era kế tiếp.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 5: Chuyển Iron → Classical (`VITE_ERA_ADVANCE=true`) & Nội dung Era 4 (`ERA-5c-1`)
-- [ ] **Cân lại giá `line_hearth`:** Ở Stone `Lv.1`, `Lửa trại` hiển thị giá **`6C`** (`baseCost = 6`, nâng `Lv.2 = 7C`, `mult = 1.20`), vẫn đặt tức thì `0s`; khi đặt mới ở Bronze (`Lv.6`) giá gộp `59C / 60m`, Iron (`Lv.11`) giá `192C / 338m`.
-- [ ] **Chuyển `IRON_AGE → CLASSICAL` (`10,400C + 2,340m`):** Ở `IRON_AGE`, `EraAdvanceModal` (hoặc preset DevTools `classical_ready` / `classical_started`) hiển thị hướng `IRON_AGE → CLASSICAL` với đúng `2` điều kiện (`2,340` phút tập trung tích lũy + `10,400` Coins) và nhắc ân hạn `STAGGERED_240_420`. Sau xác nhận trừ đúng `10,400` Coins, `era` thành `CLASSICAL`, dân Iron vào **Elder Quarters** và Founder/dân cũ không chiếm slot Era 4.
-- [ ] **Catalog & Mở khóa Era 4 (`CLASSICAL`):** Tab thứ 4 `CLASSICAL` chỉ mở khi `era === 'CLASSICAL'`; mở khóa `line_amphitheater` (*Đấu Trường Cổ*, `2×3`, `180C / 180m`, `COIN_BONUS + RECRUIT_COST_DISCOUNT`) và `line_academy` (*Học Viện Cổ Điển*, `3×2`, `150C / 180m`, `UPGRADE_COST_DISCOUNT + EXPAND_TIME_REDUCTION`); các dòng cũ mở Band 4 (`Lv.16–22` / `Lv.11–17` / `Lv.3` / `Lv.6–12`), tổng bản đồ tối đa `24` công trình / `114` ô.
-- [ ] **Tab thứ 4 `line_dwelling` & Dân Cổ Đại:** Trước `Lv.16`, tab `Cổ Đại` của `line_dwelling` hiển thị khóa nâng `Lv.16` kèm preview `+2 slot/cấp` (`Lv.15→16`). Khi đạt `Lv.16..22`, mở tuyển `Philosopher` (`+5%/+20% CoinBonus`), `Orator` (`-5%/-20% UpgradeCost`), `Legion Engineer` (`-5%/-20% AllJobTime`), thang giá `140 × 1.14^n` (`max 12` paid / `4` per role), **Hội Cổ Đại (`+10% CoinBonus`)**, và trần `CoinBonus` lên **`+475%`**.
-- [ ] **Tính năng Focus & Thành tựu mới:** Sau khi xây xong `line_amphitheater`, `DurationPresetChips` mở khóa mốc **`90m` Marathon** (Countdown/Pomodoro); sau khi xây `line_academy`, `StatsView` mở khóa thẻ **Nhịp Tập Trung 28 Ngày (Classical Focus Consistency)** kèm biểu đồ `7` ngày trong tuần; tab `Awards` mở thêm `2` thành tựu Cổ Đại (`classical_patron`, `classical_scribe_master`, tổng `20` thành tựu).
-- [ ] **Chặn Era 5 (`MEDIEVAL`) an toàn:** Khi đang ở `CLASSICAL` (kể cả khi `VITE_ERA_ADVANCE=true`), `EraAdvanceModal` hiển thị trạng thái Era 5 (`MEDIEVAL`) sắp ra mắt / chưa mở và `ADVANCE_ERA` bị chặn bằng `ERA_TARGET_INVALID`.
+### Ca 2: Lần mở đầu tiên (`FounderPickerModal`) & Đổi ngôn ngữ qua Header `⚙`
+- **Mục tiêu:** Xác nhận người chơi mới có thể chọn Founder mượt mà và luôn truy cập được Settings (đổi ngôn ngữ EN ↔ VI, bật/tắt chuông, xem Credits) ngay từ lần mở đầu.
+- **Bước thực hiện:**
+  1. Xóa sạch `chrome.storage.local`, mở popup lần đầu và chuyển sang tab **Bản đồ / Map**.
+  2. Khi `FounderPickerModal` đang phủ bên trên vùng bản đồ, bấm nút bánh răng `⚙` (`settings-btn`) ở góc trên bên phải Header.
+  3. Đổi ngôn ngữ `English ↔ Tiếng Việt` trong `SettingsModal`, đóng Settings rồi chọn 1 vai trò Founder và xác nhận.
+- **Kỳ vọng:**
+  - Nút `⚙` trên Header luôn bấm được vì `FounderPickerModal` nằm gọn trong `<main>` (`z-40`) còn `SettingsModal` nổi lên trên (`z-50`).
+  - Mọi nhãn trong `FounderPickerModal` đổi ngôn ngữ tức thì `100%` theo Settings, không còn chữ cứng sai ngôn ngữ.
+  - Chọn Founder xong không gây softlock: `BASE_VILLAGER_CAPACITY = 1` vẫn cho phép có thợ xử lý `line_dwelling`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 6: Chu kỳ Ngày/Đêm & Nguồn sáng công trình (`P8.1 / VIS-1`)
-- [ ] **Mở lần đầu ở ban ngày sáng (`morning`):** Bản đồ và `FocusSceneArea` hiển thị nền ban ngày sáng (`darkness = 0%`), góc phải bản đồ hiển thị HUD thời điểm `Buổi sáng` / `Morning` không che chữ hay đẩy nút `Mở rộng` / `Xây dựng`.
-- [ ] **6 thời điểm & tua nhanh bằng DevTools (`Web Preview`):** Trong `GOD MODE → Sky Preview (P8.1)`, bấm lần lượt `Morning → Afternoon → Dusk → Evening → Night → Dawn` hoặc `+2m Sky` / `+6m Sky` → kiểm tra bầu trời, độ tối nền (`<= 60%`, chữ và ô đất vẫn đọc rõ), chuyển pha mượt `smoothstep`, và đồng bộ màu khí quyển trên `FocusSceneArea` (các chip HUD `Working/Rest` và nút chuông vẫn tương phản rõ).
-- [ ] **Nguồn sáng 7 công trình & điều kiện loại trừ:** Đặt `Lửa trại` (`line_hearth`), `Đá dựng` (`line_monument`), `Nhà ở` (`line_dwelling`), `Xưởng` (`line_workshop`), `Hội quán` (`line_guildhouse`), `Đấu trường` (`line_amphitheater`), `Học viện` (`line_academy`) và bật sang `Evening`/`Night`:
-  - Công trình đang thi công (`place` trong hàng rào gỗ) **không** phát sáng cho tới khi hoàn thành.
-  - `line_dwelling` khi `0` dân hoạt động **không** phát sáng; sau khi tuyển `1` dân hoặc chọn Founder thì cửa sổ/cửa hang sáng lên.
-  - Dân làng bước vào vùng sáng quanh lửa trại/xưởng sáng rõ hơn vùng tối xung quanh (`data-lit="true"`).
-  - Các công trình không có đèn (`line_provisions`, `line_wisdom`, `line_survey`, `line_council`, `line_aqueduct`) giữ tối dịu hòa vào nền đêm.
-- [ ] **Đồng hồ `fq_sky_clock` chỉ chạy khi Popup mở:** Đóng popup hoàn toàn `2` phút rồi mở lại trên Chrome thật → pha bầu trời **không** nhảy tới theo giờ thật, tiếp tục đúng tại thời điểm trước khi đóng; mở `2` popup song song không làm đồng hồ chạy nhanh gấp đôi.
-- [ ] **Chế độ `Luôn ban ngày` (`always_day`) & Cài đặt:** Bấm nút chuyển nhanh trên bản đồ (`sky-mode-toggle-btn`) hoặc vào Cài đặt (`settings-btn` → `Chu kỳ Bầu trời` → `Luôn ban ngày`), kể cả khi đang chạy phiên Focus → ánh tối/đèn tắt ngay lập tức; tải lại popup vẫn giữ cài đặt `always_day`; xác nhận **Coins / XP / Thời gian job / Giá công trình không đổi 1 xu** giữa ngày và đêm.
+### Ca 3: Khung Popup `400×600px` toàn ứng dụng (Light & Dark, EN & VI)
+- **Mục tiêu:** Đảm bảo không có tràn ngang, che chữ, hay cắt nút ở kích thước thật của Chrome Extension Popup (`w-[400px] min-h-[580px] max-h-[600px]`).
+- **Bước thực hiện:**
+  1. Lần lượt mở đủ 4 tab chính (`Focus`, `Map`, `Stats`, `Awards`) ở cả 2 ngôn ngữ EN & VI và chế độ Sáng/Tối.
+  2. Mở từng modal/sheet lớn: `SettingsModal` (+ màn phụ `Credits`), `MusicPlayerSheet`, `RewardHelpModal`, `BuildingCatalogPanel` (đủ 6 tab Era + Đường), `BuildingDetailsModal`, `HorizontalBuildBar`, `EraAdvanceModal`.
+  3. Kiểm tra bằng DevTools (`document.documentElement.scrollWidth <= 400`).
+- **Kỳ vọng:**
+  - `scrollWidth <= 400` ở mọi tab và modal; không xuất hiện thanh cuộn ngang.
+  - Nút **Xây dựng / Build (`N`)** nằm gọn trên tab Map và cụm Zoom/Recenter không che lấp nút hay nhãn bản đồ.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 7: Chuyển Classical → Medieval (`VITE_ERA_ADVANCE=true`) & Nội dung Era 5 (`P7.4 / ERA-5c-2`)
-- [ ] **Chuyển `CLASSICAL → MEDIEVAL` (`18,500C + 4,200m`):** Ở `CLASSICAL`, `EraAdvanceModal` (hoặc preset DevTools `medieval_ready` / `medieval_started`) hiển thị hướng `CLASSICAL → MEDIEVAL` với đúng `2` điều kiện (`4,200` phút tập trung tích lũy + `18,500` Coins). Sau xác nhận trừ đúng `18,500` Coins, `era` thành `MEDIEVAL`, dân Classical vào **Elder Quarters** (`STAGGERED_240_420`) và không chiếm slot Era 5.
-- [ ] **Catalog & Mở khóa Era 5 (`MEDIEVAL`):** Tab thứ 5 `MEDIEVAL` chỉ mở khi `era === 'MEDIEVAL'`; mở khóa `line_windmill` (*Cối Xay Gió Trung Cổ*, `2×2`, `220C / 240m`, `COIN_BONUS + BUILD_COST_DISCOUNT + BUILD_TIME_REDUCTION`) và `line_keep` (*Thành Trì Trung Cổ*, `3×3`, `280C / 240m`, `ALL_JOB_TIME_REDUCTION + IRON_HEAVY_UPGRADE_DISCOUNT + LAND_COST_DISCOUNT + COIN_BONUS`, có `lightSource`); `12` dòng cũ mở Band 5 (`Lv.23–30` / `Lv.18–25` / `Lv.4` Council cho `8` slot việc / `Lv.13–20` / `Lv.8–15`), tổng tối đa `27` công trình / `131` ô.
-- [ ] **Tab thứ 5 `line_dwelling` & Dân Trung Cổ:** Trước `Lv.23`, tab `Trung Cổ` của `line_dwelling` hiển thị khóa nâng `Lv.23` kèm preview `Lv.22→23` (`+2` slot). Khi đạt `Lv.23..30`, mở tuyển `Knight` (`+5%/+20% CoinBonus`), `Scribe` (`-5%/-20% BuildCost`), `Master Carpenter` (`-5%/-20% UPGRADE_TIME_REDUCTION` — **chỉ giảm thời gian nâng cấp, KHÔNG giảm thời gian xây mới hoặc mở đất**), thang giá `180 × 1.12^n`, **Hội Trung Cổ (`+15% CoinBonus`)**, và trần `CoinBonus` lên **`+625%`**.
-- [ ] **Thống kê ROI & Thành tựu mới:** Xây xong `line_keep` mở khóa thẻ **ROI 4 Tuần & Đóng góp theo Era (`stats-medieval-roi-card`)** trong `StatsView`; tab `Awards` mở thêm `2` thành tựu Trung Cổ (`medieval_guild_lord`, `medieval_citadel`, tổng `22` thành tựu) và bậc `6` của `focus_streak` (`100` ngày).
-- [ ] **Chặn Era 6 (`RENAISSANCE`) an toàn:** Khi đang ở `MEDIEVAL`, `EraAdvanceModal` hiển thị trạng thái Thời kỳ Phục Hưng sẽ có sau (`civ.era.renaissanceComingLater`) và `ADVANCE_ERA` bị chặn bằng `ERA_TARGET_INVALID`.
+### Ca 4: Header gọn 2 hàng, Số Coins 12 chữ số, Thanh XP & Màu nhấn Era
+- **Mục tiêu:** Kiểm chứng thiết kế Header mới (`P8.10`) hiển thị đầy đủ số lớn không viết tắt `K/M/B`, không rớt dòng và đổi màu nhấn tinh tế theo từng Era.
+- **Bước thực hiện:**
+  1. Bơm số dư Coins lên `999,999,999,999` (`12` chữ số) và kiểm tra lần lượt ở giao diện EN (`999,999,999,999`) và VI (`999.999.999.999`).
+  2. Mở lần lượt các save qua tất cả **11 Era** (`STONE_AGE` → `INTERPLANETARY`), cùng kiểm tra thanh XP ở mức `0%`, `50%`, `100%`.
+  3. Soi Header, `BuildingCatalogPanel`, `BuildingDetailsModal`, `EraAdvanceModal` và modal mua/nâng cấp.
+- **Kỳ vọng:**
+  - Header gồm đúng 2 hàng gọn gàng trong `400px`, **không** còn chữ `FOCUS QUEST`, **không** có nút đổi ngôn ngữ riêng trên thanh top và **không** còn chuỗi `header.xpLabel`; nút `⚙` nằm gọn góc trên phải.
+  - Toàn bộ số Coins (`999,999,999,999` / `999.999.999.999`, `1,550`, `32,000`, `58,000`, `327,000`) hiện đầy đủ theo đúng định dạng EN (`,` ngăn nghìn) và VI (`.` ngăn nghìn), **tuyệt đối không** viết tắt `K/M/B` và không cắt lẹm chữ.
+  - Thanh XP kẹp sạch trong `0..100%`; màu nhấn (`border`, badge Era, badge Lv, thanh XP) thay đổi rõ ràng qua Era 1–6 (đủ độ tương phản dễ đọc ở cả Sáng & Tối) và giữ tông trung tính sạch ở Era 7–11.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 8: Nâng nhiều cấp (`+N`) & Gợi ý Hiệu quả thu nhập Casual (`P7.5 / ERA-5d`)
-- [ ] **Bộ chọn `"Nâng tới Lv.X"` & Phím nhanh `+1 / +5 / MAX` (`BuildingDetailsModal`):** Mở công trình có thể nâng >= 2 cấp (ví dụ `line_provisions` ở `MEDIEVAL`), kiểm tra bảng xem trước hiện đúng giá từng cấp + tổng giá (giảm giá bậc Heavy `Lv.11+` khớp nâng từng bước), tổng thời gian (không vượt qua trần `360m` từng job), số thợ cao nhất cần, hiệu ứng trước → sau, và cảnh báo kẹp trần `O4` (`upgrade-clamp-warning`) nếu vượt ngưỡng Era.
-- [ ] **Xác nhận 1 bước & Đề xuất `"Nâng tối đa trong khả năng"`:** Chọn mức `+N` vượt ví hiện có → hiển thị rõ số Coins thiếu và nút áp dụng cấp cao nhất mua được (`apply-max-affordable-btn`). Chọn mức hợp lệ (với `steps >= 2`) → bấm `Nâng tới Lv.X` phải mở hộp xác nhận 1 bước (`multi-upgrade-confirm-box`), chưa trừ tiền cho tới khi xác nhận; bấm xác nhận tạo đủ `N` job nối tầng tuần tự, đóng/mở lại popup hoặc reload Service Worker không bị trùng hay mất job, và hủy job đầu hoàn `50%` (nếu đã chạy) + `100%` các job nối đuôi phía sau.
-- [ ] **Gợi ý hiệu quả thu nhập cho nhóm Casual (`TimerView` & `RewardHelpModal`):** Ở màn Countdown setup (`TimerView`), kiểm tra hộp `duration-efficiency-hint` hiển thị đúng bậc nhân hiện tại `M(T)` (`×1.0..×2.5`), dòng *"Còn X phút nữa để lên bậc kế tiếp (×Y)"* (kèm nút nhảy nhanh khi còn bậc kế tiếp), làm nổi bật mốc có Coins/phút cao nhất đang mở khóa (gồm `90m` sau khi xây `line_amphitheater`), đổi EN/VI sạch `100%`, và xác nhận **không thay đổi** công thức thưởng hay cơ chế bảo vệ Streak.
+---
 
-### Ca 9: Chế độ Xây dựng Ngang, Ghost `fq_build_draft` & Khóa Pan Thông minh (`P7.8b / BUILD-BAR`)
-- [ ] **Mua vào Kho & Gỡ cầu nối tạm (`BuildingCatalogPanel`):** Mua công trình từ Shop chỉ cộng vào Kho (`In Inventory: N` / `Trong Kho: N`), **không** hiện nút `"Đặt ngay"` trên thẻ công trình; banner sau khi mua vẫn có `"Đặt ngay →"` mở thẳng Build Bar với công trình vừa mua đang chọn.
-- [ ] **Nút `Xây dựng (N)` & `HorizontalBuildBar` (`400×600` & zoom `125%/150%`):** Trên tab Map thấy nút `Xây dựng (N)` (`Build (N)`) nằm giữa ngay trên tab `Map` của `Navbar`; khi chưa mở và khi đã mở `HorizontalBuildBar`, cụm nút Zoom/Thu gọn/Recenter góc phải tự nhấc lên (`bottom-12` / `bottom-[118px]`), **không đè chữ hay bị che khuất** trên EN & VI; đầu bản đồ **không** còn banner `"Đang đặt công trình"` cũ.
-- [ ] **Tự chọn & Cuộn ngang:** Mở Build Bar khi có đồ trong Kho → tự chọn item đầu tiên (`aria-pressed="true"`); bấm lại item đang chọn → bỏ chọn (`null`); cuộn ngang các thẻ item không kéo trôi bản đồ; khi đặt bản sao cuối cùng của một dòng → tự nhảy sang dòng còn tồn đầu tiên (hoặc `null` nếu hết).
-- [ ] **Khóa Pan thông minh & Hover 2 bước:** Khi đang chọn một item trên Build Bar (`data-pan-locked="true"`), kéo chuột trên lưới bản đồ **không** làm trôi camera (chỉ hiện preview xanh / đỏ `CELL_OCCUPIED` / `GHOST_OVERLAP` / `OUT_OF_BOUNDS`), nút Zoom/Recenter vẫn hoạt động; bấm bỏ chọn (`selectedItemKey = null`, `data-pan-locked="false"`) → kéo chuột pan map mượt mà bình thường; click lên công trình đã xây khi đang ở Build Mode không mở `BuildingDetailsModal`.
-- [ ] **Ghost `fq_build_draft`, Xóa & Phím tắt:** Đặt `2–3` ghost lên bản đồ → đóng popup Chrome hoàn toàn rồi mở lại (hoặc chuyển sang tab `Focus`/`Stats` rồi quay lại `Map`) → tất cả ghost vẫn còn nguyên ở đúng tọa độ; bấm nút `×` góc ghost, bấm phím `Delete`/`Backspace` (xóa ghost đang chọn/mới nhất), bấm `Esc` (lần 1 bỏ chọn item, lần 2 đóng Build Bar nhưng giữ nguyên ghost), bấm `Xóa hết` (xóa hết ghost, Kho giữ nguyên), bấm `Enter` hoặc `Xác nhận (K)` (`CONFIRM_PLACEMENTS`) → đặt hàng loạt nguyên tử all-or-nothing (`Lửa trại` Stone `0s` xong ngay, các công trình khác xếp hàng `FIFO`), dọn sạch `fq_build_draft`, và trừ tồn kho tương ứng.
-- [ ] **Hồi quy `P7.8b-FIX` & `P7.8b-FIX2` — Cổng dân khi đặt ghost (`Crew 0/1`, `113%` zoom, `GHOST_OVERLAP`, `0` thợ):**
-  1. Ở `IRON_AGE` (`4` chunks, `0` buildings, **`Crew 0/1`**, zoom `113%`), mua `1 × Iron Senate` (`4` dân) + `2 × Iron Foundry` (`3` dân) vào Kho rồi mở Build Bar → badge **`Còn thợ: 1/1`** hiện ở dải trên, cả 2 thẻ đều **mờ/khóa** kèm nhãn `Cần 4 · còn 1` / `Cần 3 · còn 1`, pan bản đồ vẫn kéo tự do và **không** đặt được ghost xuống đất; thử ép `CONFIRM_PLACEMENTS` qua SW bị từ chối bằng `CIV_NOT_ENOUGH_VILLAGERS`.
-  2. Khi có đủ dân (vd `10` dân ở `IRON_AGE` hoặc `2` dân ở `STONE_AGE` với `2 × Đá dựng` [`1` dân] + `1 × Lều Trưởng Lão` [`2` dân] + `1 × Bếp Lửa Trại` [`0` dân]): đặt ghost thứ nhất (`1` dân) → ghost **viền xanh**, badge nhảy **`Còn thợ: 1/2`** và `Lều Trưởng Lão` (`2` dân) tự khóa; đặt ghost thứ hai (`1` dân) → **`Còn thợ: 0/2`**, tự chuyển sang `Bếp Lửa Trại` (`0` dân, đặt được ngay cả khi còn `0/2` hoặc `0/0` dân); bấm `×` xóa `1` ghost trả ngay dân vào badge & mở khóa lại thẻ tương ứng; cố đặt `2` ghost chồng nhau (`GHOST_OVERLAP`) chỉ làm đỏ đúng cặp trùng và bật riêng `build-bar-warning-banner`, xóa `1` ghost trùng lập tức hết đỏ.
+## Phần 3 — Chuyển Era 1 → 6, Cổng Chặn Era 7 & Số Dư Tập Trung (`VITE_ERA_ADVANCE=true`)
 
-### Ca 10: Đường (`Path`), Kho FIFO, Kéo vẽ 4-bit, Khóa Pan & Giữ Era Sau Khi Đặt (`P7.9 / PATH-1`)
-- [ ] **Khóa Era 1 (`STONE_AGE`):** Mở Cửa hàng (`catalog-card-path`) khi đang ở `STONE_AGE` → thẻ Đường hiển thị khóa ở Era 1 (`Mở ở Đồ Đồng / Unlocks in Bronze Age`), `0` nút mua; ép `PURCHASE_BUILDINGS` qua SW trả về `CIV_PATH_ERA_LOCKED`.
-- [ ] **Mua Đường vào Kho (`BRONZE_AGE+`, `2/4/6/8/10 C`, max `200`/lần):** Lên `BRONZE_AGE`, mở Shop → thấy giá **`2C / ô`**, nhãn `1×1 · 0s · 0 thợ · Trang trí`, bộ chọn `+/-/MAX` mua tối đa `200` ô vào `inventory['path']` (không bị chặn khi `Crew 0/0`), hiện đúng `Trong Kho: N`.
-- [ ] **Rải kéo Manhattan, `Shift` khóa trục & Khóa Pan thông minh:** Mở `HorizontalBuildBar` và bấm **Cọ Đường** (`build-bar-path-brush`, có badge số lượng trong Kho + giá hiện tại):
-  - `data-pan-locked="true"` — kéo chuột trên lưới bản đồ **không** trôi camera mà rải liên tục qua các ô liền kề 4-hướng (không rớt ô khi kéo nhanh chéo), giữ **`Shift`** kéo thẳng ngang/dọc theo trục chính, tự bỏ qua ô khóa/nhà/ghost/đường sẵn và dừng khi hết tồn kho.
-  - Tự nối **bitmask 4-bit (`0..15`)** theo thời gian thực giữa đường đã đặt + đường nháp (`0` đường nứt seam khi zoom `0.5×..2×`, nằm dưới nhà/dân và chịu tối/đèn `P8.1`).
-- [ ] **Hoàn tác (`Ctrl+Z`), Tẩy (`REMOVE_PATHS`) & Xóa sạch (`0` Coin hoàn ví):**
-  - Bấm `Hoàn tác nét` (`Undo Stroke`) hoặc nhấn `Ctrl+Z` → rút đúng nét vừa vẽ trả về Kho nháp; nhấn `Delete` xóa ô nháp mới nhất; chuyển qua **Tẩy Đường** (`build-bar-path-eraser`, vẫn khóa pan) kéo xóa các ô nháp và ô đã đặt.
-  - Đổi `CONFIRM_PLACEMENTS` khi có sẵn Đường nháp + Ghost công trình (`Lửa trại` / `Kho lương`): xác nhận tất cả trong 1 batch; đặt nhà đè lên đường đã đặt hoặc dùng Tẩy xóa đường đã đặt (`REMOVE_PATHS`) → **hoàn trả đúng số ô vào Kho (`0` Coin cộng lại vào ví)** và giữ nguyên `era` + `paidCoins` của ô đường đó.
-- [ ] **Chuyển Era với Đường đa thời kỳ (`VITE_ERA_ADVANCE=true`):** Có `2` ô Đường Bronze đã đặt trên bản đồ + `5` ô Đường Bronze chưa đặt trong Kho → chuyển `BRONZE_AGE → IRON_AGE` → **`5` ô trong Kho hoàn 100% Coins (`+10C`)**, còn **`2` ô đã đặt giữ nguyên chất liệu Bronze**, và mua thêm Đường mới ở Iron Age (`4C/ô`) đặt nối cạnh nhau vẫn nối bitmask 4-bit mượt mà giữa 2 Era.
-- [ ] **Đường kiểu "ray" (`P7.9d / RAIL-CODE` — kiểm cả Ghost lẫn sau Xác nhận):**
-  1. **Hai hàng song song `2×7` tách khe cỏ `8px`:** Rải nét thứ nhất `(0..6, 0)` rồi nhả chuột, rải nét thứ hai `(0..6, 1)` ở cùng Era hoặc trộn `BRONZE + IRON` → hai hàng giữ nguyên `conn` ngang `[2, 10..10, 8]`, **lộ `8px` khe cỏ liền mạch giữa 2 hàng** ở cả ghost nháp lẫn sau bấm `Xác nhận` (không bao giờ tự dính thành mảng đặc).
-  2. **Ngã rẽ `L`, `T` (`J1/J3`), `+`, Vòng kín & Cắt đứt vì Vật cản:** Kéo gập góc `L`, kéo cắt ngang tạo `+`, kéo từ đầu mút hoặc thả ngay trước đường ngang (`J3 Head-on Stop`) tạo ngã ba `T`, đi vòng 4 cạnh tạo vòng kín; kéo đâm qua công trình/ghost/ô khóa bị chặn sạch (`0` vượt xuyên). Click đơn `1` ô chỉ nối khi cạnh đầu mút cụt thẳng hàng (`J2`), click cạnh hông song song giữ `conn=0`.
-  3. **Công cụ `Cắt/Nối` (`build-bar-path-unlink-btn`) & `blocked` thắng `brush`:** Bật `Cắt/Nối` (`data-pan-locked="true"`), rê qua biên giữa 2 ô kề → hiện hover **`Cắt` (cam)** nếu đang nối hoặc **`Nối` (xanh)** nếu đang rời. Bấm cắt 1 cạnh `placed ↔ placed` (lưu ngay kể cả khi `Draft = 0`) hoặc `draft ↔ draft`/`draft ↔ placed`; kéo Cọ Đường đi xuyên lại cạnh đã cắt → **giữ nguyên vết cắt (`blocked = 1`)**, muốn nối lại phải bấm `Cắt/Nối`; bật `Cắt/Nối` bấm lại đúng cạnh đó để nối cầu nối hình thang.
-  4. **Hoàn tác, Tẩy ô giữa & Phóng thu `0.5×..2×`:** `Ctrl+Z` rút nét phụ tự trả hàng xóm từ `T` về thẳng; dùng `Tẩy Đường` xóa `1` ô giữa từng có bit `blocked` → đặt lại ô Đường mới ở chỗ đó nối lại bình thường (**Quyết định #6** xóa cả `conn` & `blocked`); đổi zoom `100% / 125% / 150%` và bật đêm `P8.1b` không nứt pixel.
+### Ca 5: Chuyển `STONE_AGE → BRONZE_AGE` (`1,550C + 420m`) & Xác nhận 2 lớp
+- **Mục tiêu:** Kiểm tra cổng tiến Era đầu tiên, bảo vệ 2 bước xác nhận và độ bền qua reload popup/Service Worker.
+- **Bước thực hiện:**
+  1. Bơm build `VITE_ERA_ADVANCE=true`. Ở `STONE_AGE` khi chưa đủ `420` phút / `1,550` Coins, mở `EraAdvanceModal`.
+  2. Đáp ứng đủ `420m` + `1,550` Coins (kể cả trường hợp tiền mặt + tiền hoàn Inventory `100%` gộp lại đạt `1,550`), bấm Bước 1 để sang Bước 2.
+  3. Đóng popup rồi mở lại giữa Bước 2; mở lại Bước 2 rồi giảm Coins ở storage trước khi xác nhận; cuối cùng bấm xác nhận hợp lệ.
+- **Kỳ vọng:**
+  - Khi chưa đủ điều kiện, nút Bước 1 khóa và hiển thị đúng 2 dòng checklist (EN/VI).
+  - Đóng popup khi đang ở Bước 2 sẽ reset về Bước 1; nếu tiền bị thay đổi lúc mở Bước 2, bước xác nhận tự đặt lại và từ chối giao dịch lỗi thời.
+  - Xác nhận thành công: hoàn `100%` Coins của mọi công trình & Đường còn nằm trong `Inventory`, xóa sạch `fq_build_draft`, trừ `1,550` Coins, chuyển `era` thành `BRONZE_AGE`, mở tab `BRONZE_AGE` trong Shop và giữ nguyên công trình cũ (`entryFloor = 1`, nâng lên tối đa `Lv.10`).
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 11: Sprite Nhô Lên (`OVERFLOW`), Y-Sort, Hit-Test Pixel & 5 Sprite Stone Age Stardew (`P8.5 / ART-4`)
-- [ ] **Neo đáy & Nhô lên ở biên Bắc:** Đặt `Hang Trú Ẩn` (`48×64`, `overflowTop=16`), `Kho Lương Sàn` (`32×48`, `overflowTop=16`), `Lều Trưởng Lão` (`32×56`, `overflowTop=24`), `Đá Dựng` (`16×32`, `overflowTop=16`), `Bếp Lửa Trại` (`16×16`) sát hàng `y = 0` và rải đều bản đồ; kiểm tra chân công trình luôn khít đáy footprint, phần mái nhô lên hướng Bắc không đẩy nút hay làm lệch vị trí đất chiếm, đặt ở `y = 0` bình thường và nâng cấp lên Bronze/Iron (`Lv.6`/`Lv.11`) giữ nguyên vị trí không va chạm.
-- [ ] **Y-Sort Thống nhất (Công trình + Dân làng):** Quan sát dân làng đi ngang qua phía Bắc (sau mái `Hang Trú Ẩn` / `Lều Trưởng Lão`) và phía Nam (trước cửa công trình) — dân phía Bắc bị phần mái nhô lên che tự nhiên; dân phía Nam vẽ đè lên phần chân đế công trình. Công trình ở hàng phía Nam che phần mái nhô lên của công trình ngay phía Bắc nó.
-- [ ] **Pixel Hit-Testing & Build Mode Pass-Through:**
-  - Ở chế độ bình thường: bấm trực tiếp lên phần mái nhô lên (ví dụ đỉnh mái `Lều Trưởng Lão` hoặc `Đá Dựng` nằm ở ô phía Bắc ngoài footprint) → mở đúng `BuildingDetailsModal` của công trình đó.
-  - Bấm vào phần nền cỏ trong suốt (`.`) hoặc bóng đổ xanh lục nhạt (`S` V2) bên cạnh mái → không chọn nhầm công trình (hoặc chọn đúng công trình phía dưới nếu đang che).
-  - Mở Build Bar / Cọ Đường / Expansion Mode: bấm qua phần mái nhô lên của nhà đã xây vẫn đặt ghost / vẽ đường / chọn chunk xuyên suốt mà không bật modal chi tiết.
-- [ ] **Neo Ánh sáng Mặt tiền (`P8.1b` + `P8.5`):** Chuyển giờ trời sang `Evening`/`Night`: `Hang Trú Ẩn` (có dân) sáng đúng cửa hang phía trước; `Lều Trưởng Lão` (`line_wisdom`) sáng đèn lồng mặt tiền; `Đá Dựng` (`line_monument`) tắt đèn ở Stone Age (`Lv.1–5`) và sáng lại từ Bronze Age (`Lv.6+`).
-- [ ] **Tỉ lệ hiển thị đồng bộ:** Kiểm tra `FocusSceneArea`, `HorizontalBuildBar`, `BuildingDetailsModal`, và `#sprites` (`SpriteGallery` có `gallery-palette-v2` + `gallery-stone-stardew-scale` đối chiếu cùng dân `16×16`): không bị bóp méo về `1:1`; thi công `_c0.._c3` hiển thị khung giàn giáo đủ chiều cao.
+### Ca 6: Chuyển `BRONZE_AGE → IRON_AGE` (`4,700C + 1,140m`)
+- **Mục tiêu:** Xác nhận mở khóa Iron Age, nâng dải cấp thống nhất và bền vững qua Reload Service Worker.
+- **Bước thực hiện:**
+  1. Ở `BRONZE_AGE`, xác nhận tab `IRON_AGE` và thành tựu Iron Age đang bị ẩn.
+  2. Đạt đủ `1,140` phút + `4,700` Coins, hoàn tất chuyển `BRONZE_AGE → IRON_AGE`.
+  3. Vào `chrome://extensions` bấm **Reload** Service Worker rồi mở lại popup.
+- **Kỳ vọng:**
+  - Trừ đúng `4,700` Coins, mở khóa tab `IRON_AGE` trong Catalog, nâng trần CoinBonus lên `+350%`, nâng cấp các dòng thống nhất qua mốc `Lv.6` (Đồ Đồng) và `Lv.11` (Đồ Sắt).
+  - Sau Reload Service Worker, mọi công trình, dân, Coins và Era vẫn giữ nguyên `100%` trong `chrome.storage.local`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 12: Chuyển Medieval → Renaissance (`VITE_ERA_ADVANCE=true`) & Nội dung Era 6 (`P7.6 / ERA-5c-3`)
-- [ ] **Chuyển `MEDIEVAL → RENAISSANCE` (`32,000C + 6,780m`):** Ở `MEDIEVAL`, `EraAdvanceModal` (hoặc preset DevTools `renaissance_ready` / `renaissance_started`) hiển thị hướng `MEDIEVAL → RENAISSANCE` với đúng `2` điều kiện (`6,780` phút tập trung tích lũy + `32,000` Coins) và hoàn `100%` giá đã mua của item/Đường chưa đặt trong Kho. Sau xác nhận trừ đúng `32,000` Coins, `era` thành `RENAISSANCE`, dân Medieval áp dụng cơ chế vòng đời `P6.12` (buff suy giảm `240–420m` và chờ `line_dwelling` đạt `Lv.31` mới vào **Elder Quarters** `240–420m`), không chiếm slot Era 6.
-- [ ] **Catalog & Mở khóa Era 6 (`RENAISSANCE`):** Tab thứ 6 `RENAISSANCE` chỉ mở khi `era === 'RENAISSANCE'`; mở khóa `line_printing_press` (*Nhà In Phục Hưng*, `2×2`, `280C / 280m`, `COIN_BONUS + RECRUIT_COST_DISCOUNT + UPGRADE_TIME_REDUCTION`) và `line_observatory` (*Đài Thiên Văn Phục Hưng*, `3×3`, `340C / 300m`, `COIN_BONUS + UPGRADE_COST_DISCOUNT + EXPAND_TIME_REDUCTION`, **0 `focus_preset_*`**), cả 2 có `lightSource` hoạt động ban đêm; `14` dòng cũ mở Band 6 (`Lv.31–39` / `Lv.26–34` / `Lv.5` Council cho `9` slot việc / `Lv.21–29` / `Lv.16–24` / `Lv.10–18`), tổng tối đa `30` công trình / `148` ô.
-- [ ] **Tab thứ 6 `line_dwelling` & Dân Phục Hưng:** Trước `Lv.31`, tab `Phục Hưng` của `line_dwelling` hiển thị khóa nâng `Lv.31` kèm preview `Lv.30→31` (`+2` slot). Khi đạt `Lv.31..39`, mở tuyển `Banker` (`+6%/+24% CoinBonus`), `Humanist` (`-5%/-20% RecruitCost`), `Inventor` (`-5%/-20% AllJobTime`), thang giá `230 × 1.10^n` (`max 12` paid / `4` per role), **Hội Phục Hưng (`+15% CoinBonus`)**, và trần `CoinBonus` lên **`+800%`**; sprite dân có tint `hue-rotate(305deg)`.
-- [ ] **Thành tựu mới & Chặn Era 7 (`INDUSTRIAL`):** Tab `Awards` mở thêm `2` thành tựu Phục Hưng (`renaissance_polymath`, `renaissance_enlightenment`, tổng `24` thành tựu). Khi đang ở `RENAISSANCE` (kể cả khi `VITE_ERA_ADVANCE=true`), `EraAdvanceModal` hiển thị Thời đại Công Nghiệp sẽ có sau (`civ.era.industrialComingLater`) và `ADVANCE_ERA` bị chặn bằng `ERA_TARGET_INVALID`.
+### Ca 7: Chuyển `IRON_AGE → CLASSICAL` (`10,400C + 2,340m`) & Nội dung Era 4
+- **Mục tiêu:** Kiểm tra mở khóa Classical Age, cân lại `line_hearth` và chỉ số thống kê mới (không còn `DurationPresetChips / 90m Marathon`).
+- **Bước thực hiện:**
+  1. Kiểm tra `line_hearth` ở Stone `Lv.1` (`6C / 0s`, nâng `Lv.2 = 7C`), Bronze (`59C / 60m`), Iron (`192C / 338m`).
+  2. Chuyển `IRON_AGE → CLASSICAL` (`10,400` Coins + `2,340` phút).
+  3. Mở Catalog tab `CLASSICAL`, kiểm tra `line_amphitheater` (`2×3`, `180C / 180m`, CoinBonus + RecruitDiscount) và `line_academy` (`3×2`, `150C / 180m`, UpgradeDiscount + AllJobTime + CoinBonus + mở khóa `focus_metric_classical_consistency`).
+  4. Mở tab `Stats`, tab `Awards`, và kiểm tra `TimerView` (chỉ có bộ chọn `HH : MM`, không có chip preset `90m`).
+- **Kỳ vọng:**
+  - Trần bản đồ tối đa `24` công trình / `114` ô; trần CoinBonus lên `+475%`.
+  - Sau khi xây `line_academy`, thẻ **Nhịp Tập Trung 28 Ngày** hiển thị trong `StatsView` kèm biểu đồ `7` ngày trong tuần; tab `Awards` mở thêm `2` thành tựu Cổ Đại (`classical_patron`, `classical_scribe_master`, tổng `20` thành tựu).
+  - Bảng tuyển dân tab `Cổ Đại` của `line_dwelling` khóa trước `Lv.16`, mở `Philosopher` / `Orator` / `Legion Engineer` (`140 × 1.14^n`) từ `Lv.16..22`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 13: 8 Sprite Bronze Age Stardew V2 Đúng Lịch Sử (`P8.6 / ART-5`)
-- [ ] **Tỉ lệ & Bảng màu `#sprites` (`SpriteGallery`):** Mở `#sprites`, kiểm tra mục đối chiếu tỷ lệ Bronze Stardew (`gallery-bronze-stardew-scale`) và Palette V2 (`67` entries): hiển thị sắc nét trọn 8 công trình Bronze (`32×48`, `48×64`, `32×48`, `16×24`, `16×32`, `32×64`, `48×48`, `64×72`) cùng dân làng `16×16` với bóng đổ `S` dịu đồng nhất.
-- [ ] **Tên & Mô tả Lịch sử EN/VI:** Chuyển EN ↔ VI trong Catalog / Build Bar / DetailsModal cho cả 8 công trình Bronze: *Kho Thóc Gạch Bùn*, *Nhà Sân Trong Gạch Bùn*, *Nhà Bảng Đất Sét (Edubba)*, *Lò Gốm Gạch Bùn*, *Bia Đá Chữ Hình Nêm*, *Viện Khế Ước Đất Sét*, *Xưởng Đúc & Gốm Đồng*, *Điện Hội Đồng Thành Quách*.
-- [ ] **Đặt bản đồ, `overflowTop` (`ov=8/16/24`) & Zoom `100% / 113% / 150%`:** Đặt cả 8 công trình Bronze (kể cả sát biên Bắc `y=0` và xen kẽ Đường ray `P7.9d` hoặc dân làng đi trước/sau mái): chân đế khớp khít đáy footprint, mái/đỉnh `Điện Hội Đồng Thành Quách` (`ov=24`) & chóp đồng `Viện Khế Ước` (`ov=16`) nhô lên mượt không che UI hay lệch ô, pixel hit-testing bấm đúng lên phần đỉnh nhô lên và xuyên qua bóng `S` / nền trong suốt.
-- [ ] **Ánh sáng Đêm Đa Điểm & Tối Bia Đá:** Chuyển giờ sang `Dusk` / `Night`: `Điện Hội Đồng Thành Quách` Lv.1 phát sáng đồng bộ **2 chậu lửa** ở cổng tháp; `Lò Gốm Gạch Bùn`, `Xưởng Đúc & Gốm Đồng`, `Nhà Bảng Đất Sét (Edubba)` & `Nhà Sân Trong Gạch Bùn` (có dân) sáng đúng vị trí ngọn lửa/đèn; riêng `Bia Đá Chữ Hình Nêm` (`line_monument` Lv.6..10), `Kho Thóc Gạch Bùn` và `Viện Khế Ước Đất Sét` giữ tối tự nhiên ban đêm.
-- [ ] **Thi công `_c0.._c3`, `DetailsModal` & `FocusSceneArea`:** Theo dõi quá trình xây `Viện Khế Ước Đất Sét` hoặc `Điện Hội Đồng Thành Quách` (4 khung sinh tự động đầy đủ chiều cao overflow) và kiểm tra icon header trong `BuildingDetailsModal` + nền trong `FocusSceneArea` giữ nguyên tỉ lệ thực (`32×36`, `48×64`, `48×96`), không méo `1:1`.
+### Ca 8: Chuyển `CLASSICAL → MEDIEVAL` (`18,500C + 4,200m`) & Nội dung Era 5
+- **Mục tiêu:** Xác nhận mở khóa Medieval Age, Master Carpenter chỉ giảm thời gian nâng cấp và thẻ ROI 4 Tuần.
+- **Bước thực hiện:**
+  1. Thực hiện chuyển `CLASSICAL → MEDIEVAL` (`18,500` Coins + `4,200` phút).
+  2. Kiểm tra Catalog tab `MEDIEVAL`: `line_windmill` (`2×2`, `220C / 240m`) và `line_keep` (`3×3`, `280C / 240m`, mở `focus_metric_medieval_roi`).
+  3. Tuyển `Knight`, `Scribe`, `Master Carpenter` (`180 × 1.12^n`) khi `line_dwelling` đạt `Lv.23..30`.
+  4. Đặt `line_keep` hoàn chỉnh rồi mở tab `Stats` và `Awards`.
+- **Kỳ vọng:**
+  - Trần bản đồ tối đa `27` công trình / `131` ô; trần CoinBonus lên `+625%`; Council `Lv.4` mở `8` slot xây dựng.
+  - `Master Carpenter` giảm thời gian **nâng cấp**, không giảm thời gian đặt mới hoặc mở đất.
+  - `StatsView` hiện thẻ **ROI 4 Tuần & Đóng góp theo Era (`stats-medieval-roi-card`)**; tab `Awards` mở thêm `2` thành tựu (`medieval_guild_lord`, `medieval_citadel`, tổng `22` thành tựu) và bậc 6 `focus_streak` (`100` ngày).
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 14: 10 Sprite Iron Age Stardew V2 Đúng Lịch Sử Neo-Assyrian (`P8.7-FIX`)
-- [ ] **Tỉ lệ & Bảng màu `#sprites` (`SpriteGallery`):** Mở `#sprites`, kiểm tra mục đối chiếu tỷ lệ Iron Stardew (`gallery-iron-stardew-scale`) và Palette V2 (`73` entries): hiển thị sắc nét trọn 10 công trình Neo-Assyrian (`32×40`, `48×56`, `32×48`, `16×24`, `16×32`, `32×64`, `48×48`, `64×72`, `48×40`, `48×64`) với dải gạch men xanh lam/ngọc lam, bò thần Lamassu, và bóng đổ `S` dịu đồng nhất.
-- [ ] **Tên & Mô tả Lịch sử EN/VI (Iron + Bronze):** Chuyển EN ↔ VI trong Catalog / Build Bar / DetailsModal cho cả 10 công trình Iron (*Kho cột đá*, *Nhà Assyria*, *Thư viện bảng đất sét*, *Lò luyện sắt*, *Tháp bia đen*, *Tháp canh biên giới*, *Lò rèn sắt*, *Cổng cung điện*, *Cầu máng đá*, *Sảnh thương nhân*) và 2 tên cập nhật ở Bronze (*Bia luật*, *Kho đo đạc đất*); kiểm tra không còn chữ "Hội quán", "Thương hội", "Nghị viện", "ngói", "slate" ở tên/mô tả công trình Iron (vẫn giữ *Hội Đồ Sắt* cho hiệu ứng dân).
-- [ ] **Đặt bản đồ, `overflowTop` (`ov=8/16/24`) & Zoom `100% / 113% / 150%`:** Đặt cả 10 công trình Iron (kể cả sát biên Bắc `y=0` và dân làng đi trước/sau mái): chân đế khớp khít đáy footprint, cột cờ `Cổng cung điện` (`ov=24`) & cờ `Tháp canh biên giới` (`ov=16`) nhô lên mượt, pixel hit-testing bấm đúng lên phần đỉnh nhô lên và xuyên qua bóng `S` / nền `.`.
-- [ ] **Ánh sáng Đêm Chính xác `5` Sáng / `5` Tối:** Chuyển giờ sang `Dusk` / `Night`: chỉ **`5` công trình sáng** (*Lò luyện sắt*, *Lò rèn sắt*, *Nhà Assyria* có dân, *Thư viện bảng đất sét*, *Cổng cung điện*), còn lại **`5` công trình giữ tối tự nhiên** (*Kho cột đá*, *Tháp bia đen*, *Tháp canh biên giới*, *Cầu máng đá*, *Sảnh thương nhân*).
-- [ ] **Thi công `_c0.._c3` & `FocusSceneArea`:** Theo dõi thi công `Cổng cung điện` / `Lò rèn sắt` (4 khung sinh tự động `64/0/1` đủ chiều cao overflow) và kiểm tra nền trong `FocusSceneArea` cho `3×2` (`72×60` không méo).
+### Ca 9: Chuyển `MEDIEVAL → RENAISSANCE` (`32,000C + 6,780m`) & Chặn Era 7 (`INDUSTRIAL`)
+- **Mục tiêu:** Xác nhận Era 6 chạy đầy đủ và Era 7 (`INDUSTRIAL`, `58,000C + 10,200m`) bị chặn an toàn ở cả UI lẫn SW.
+- **Bước thực hiện:**
+  1. Có sẵn item/Đường trong `Inventory` và draft ghost trong `fq_build_draft`, xác nhận chuyển `MEDIEVAL → RENAISSANCE` (`32,000` Coins + `6,780` phút).
+  2. Kiểm tra Catalog tab `RENAISSANCE`: `line_printing_press` (`2×2`, `280C / 280m`) và `line_observatory` (`3×3`, `340C / 300m`).
+  3. Nâng `line_dwelling` đạt `Lv.31..39`, kiểm tra tuyển `Banker` / `Humanist` / `Inventor` (`230 × 1.10^n`) và màu dân `hue-rotate(305deg)`.
+  4. Từ `RENAISSANCE` (khi `VITE_ERA_ADVANCE=true`), mở `EraAdvanceModal` và thử ép gửi `ADVANCE_ERA` tới `INDUSTRIAL`.
+- **Kỳ vọng:**
+  - Inventory được hoàn `100%` Coins trước khi trừ `32,000` Coins và `fq_build_draft` được dọn sạch.
+  - Trần bản đồ `30` công trình / `148` ô; trần CoinBonus `+800%`; Council `Lv.5` mở `9` slot việc; tổng `24` thành tựu (`renaissance_polymath`, `renaissance_enlightenment`).
+  - Tại `RENAISSANCE`, `EraAdvanceModal` báo `INDUSTRIAL` chưa mở (`implemented: false`) và SW trả mã lỗi `ERA_TARGET_INVALID`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
 
-### Ca 15: Vòng đời Dân làng Gắn Dwelling, `crew = 1`, `BASE_VILLAGER_CAPACITY = 1` & Luật B.3 (`P6.12`)
-- [ ] **Dân Era trước chờ `line_dwelling` đạt `minLevel` Era mới mới vào Elder:** Chuyển `STONE_AGE → BRONZE_AGE` khi `line_dwelling` mới ở `Lv.1..5` → dân Stone vẫn hiển thị giữ vai trò thợ (`Waiting for Dwelling Lv.6+` / *Đang chờ Nhà ở Đạt cấp 6+*), chưa bắt đầu đếm ngược rời map; nâng xong `line_dwelling` lên `Lv.6` (với `crew = 1`) → toàn bộ dân Stone lập tức chuyển sang **Elder Quarters** (`STAGGERED_240_420`, Founder luôn xếp cuối cùng).
-- [ ] **Tách suy giảm Buff (`buffExpiresAtFocusMinutes`) khỏi tư cách Thợ (`crew`):** Sau khi chuyển Era khi Dwelling chưa đạt `minLevel`, chạy quá `240–420m` Focus → buff (`CoinBonus` / giảm giá) của dân cũ hết hạn theo lịch so le (hiển thị nhãn *Buff hết hạn (vẫn giữ thợ)* trong `BuildingDetailsModal` và bảng thưởng), nhưng dân vẫn tiếp tục ở lại làm `crew` xây/nâng công trình bình thường.
-- [ ] **Chuyển Era liên tiếp trước khi xong Dwelling (Luật B.3):** Từ `BRONZE_AGE` (khi Dwelling vẫn `< Lv.6` nên dân Stone còn đang chờ) chuyển tiếp lên `IRON_AGE` → lứa `<= targetEraIdx - 2` (dân Stone & Founder ở Iron) lập tức chuyển thẳng vào **Elder Quarters** (`240–420m`), mọi timer Elder đang chạy được siết `min(existing, now + min(180, grace))`, trong khi dân `BRONZE_AGE` (`targetEraIdx - 1`) tiếp tục chờ Dwelling đạt `Lv.11`.
-- [ ] **Chống Softlock `0` dân qua `BASE_VILLAGER_CAPACITY = 1` & Dwelling `crew = 1` + Banner cảnh báo nhẹ:** Trên tài khoản `0` dân (ở mọi Era 1–6) dù chưa có hoặc chưa nâng `line_dwelling` tới tier mới: mở bảng tuyển dân luôn thấy **`+1` slot cơ sở (`BASE_VILLAGER_CAPACITY = 1`)** tuyển được `1` dân Era hiện tại để làm thợ (`crew = 1`) xây/nâng Dwelling; khi đang ở tình trạng `0` thợ hoặc thiếu thợ nâng Dwelling, hiển thị **banner cảnh báo không chặn thao tác** (EN & VI) hướng dẫn tuyển `1` dân ở slot cơ sở.
+---
 
-### Ca 16: Credits trong Cài đặt, nút Ghi công trên Trình phát nhạc & Xử lý Offline (`P8.9`)
-- [ ] **Mở từ Cài đặt (`Header → SettingsModal → Credits`) & Nút `Quay lại`:** Mở popup (`400px`), bấm bánh răng Cài đặt → kiểm tra Chuông báo & Ngôn ngữ vẫn hoạt động bình thường; bấm dòng `Ghi công` / `Credits` → chuyển sang màn hình phụ cuộn dọc gọn trong khung `360×540` (không tràn ngang), bấm `Quay lại` trở về màn chính Cài đặt.
-- [ ] **Danh sách nhạc đầy đủ từ `musicCatalog`:** Khi đã tải `tracks.json`, mục *Nhạc Lofi tập trung* liệt kê đủ toàn bộ bài hát (ví dụ `14 tracks` / `14 bài`) nhóm theo tác giả/giấy phép kèm tên bài, album (nếu có), nhãn *Nguyên bản*/*Đã chỉnh sửa*, link `https:` mở tab mới (`Trang Tác giả` / `Chi tiết Giấy phép`), và chỉ hiện huy hiệu *Yêu cầu Ghi công* + chuỗi ghi công đầy đủ cho `CC-BY*` / `CC-BY-SA*` (không hiện cho `CC0-1.0`).
-- [ ] **Mở thẳng từ Trình phát nhạc (`MusicPlayerSheet → Credits`):** Trong phiên Focus đang phát nhạc, mở rộng `MusicPlayerSheet`: kiểm tra khung *License & Attribution* cũ (`music-credits-section`) đã biến mất hoàn toàn, từng dòng bài vẫn giữ badge ngắn (`CC0`/`BY`/`BY-SA`) và chân trang giữ tổng số bài; bấm nút `Ghi công` / `Credits` dưới chân trang → mở thẳng `SettingsModal` tại màn hình `Credits`, đóng modal quay lại phiên mà nhạc vẫn đang phát liên tục không bị dừng/reset.
-- [ ] **Offline chưa có cache & Phần Pixel Art:** Ngắt mạng khi chưa có cache `tracks.json` rồi mở `Settings → Credits` → không crash, hiển thị thông báo chưa tải danh sách kèm link mở kho nhạc trực tuyến (`FocusQuest-LOFI-archive`) và nút `Tải lại danh sách`; bật mạng lại và bấm nút đó để tải danh sách ngay. Kiểm tra nhóm *Pixel Art & Tài nguyên hình ảnh* hiển thị đúng ghi công Kenney Tiny Town & Tiny Dungeon (`CC0-1.0`, `kenney.nl`) và Pixel Art gốc của Focus Quest (cả EN & VI).
+## Phần 4 — Vòng Đời Dân, Chống Softlock, Nâng Nhiều Cấp & Focus Timer
+
+### Ca 10: Vòng đời Dân gắn `line_dwelling`, `crew = 1`, `BASE_VILLAGER_CAPACITY = 1` & Luật B.3 (`P6.12`)
+- **Mục tiêu:** Đảm bảo không bao giờ xảy ra kẹt `0` dân / không đủ thợ nâng Dwelling ở bất kỳ Era 1–6 nào.
+- **Bước thực hiện:**
+  1. Ở Era 2–6 với `line_dwelling` chưa đạt `minLevel` Era mới (`Lv.6/11/16/23/31`): đặt save có `0` dân Era hiện tại và kiểm tra bảng tuyển dân.
+  2. Chuyển `STONE_AGE → BRONZE_AGE` khi `line_dwelling` mới ở `Lv.1..5`, quan sát trạng thái dân Stone trong `BuildingDetailsModal` và bảng thưởng trước/sau khi chạy quá `240–420m` Focus, rồi nâng `line_dwelling` lên `Lv.6` (với `1` thợ).
+  3. Thử chuyển tiếp lần nữa lên `IRON_AGE` khi Dwelling vẫn `< Lv.6` (Luật B.3).
+  4. Bỏ dở (Give Up) 1 phiên Countdown vs hoàn thành 1 phiên vượt `retiresAtFocusMinutes`.
+- **Kỳ vọng:**
+  - Dù `0` dân và chưa có/chưa nâng Dwelling, luôn có **`+1` slot cơ sở (`BASE_VILLAGER_CAPACITY = 1`)** tuyển được `1` dân Era hiện tại; mọi mức đặt mới & nâng cấp `line_dwelling` (`Lv.1..39`) luôn chỉ yêu cầu **`1` thợ (`crew = 1`)** kèm banner cảnh báo nhẹ khi đang `0` thợ.
+  - Khi Dwelling chưa đạt `minLevel`, dân lứa liền kề giữ vai trò `crew` bình thường (khi quá `240–420m`, buff hết hạn nhưng vẫn làm thợ); ngay khi Dwelling đạt `minLevel`, cả lứa chuyển sang Elder Quarters `240–420m` (Founder cuối cùng).
+  - Chuyển liên tiếp (Luật B.3) đẩy ngay lứa `<= targetEraIdx - 2` vào Elder Quarters và siết trần `<= now + 180m`.
+  - Give Up không rút ngắn tuổi thọ Elder; hoàn thành phiên làm dân nghỉ hưu chạy animation rời map (`1.5s` / `300ms` reduced motion), hiện toast 1 lần và không giảm thành tựu / tăng lại ngưỡng giá rẻ.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+### Ca 11: Nâng nhiều cấp (`+N`) & Bất biến không còn gợi ý Casual (`P7.5` + `P8.10`)
+- **Mục tiêu:** Kiểm chứng chọn nâng nhiều cấp nối tầng an toàn trong `BuildingDetailsModal` và xác nhận `TimerView` đã gỡ hoàn toàn hộp gợi ý hiệu quả Casual (`duration-efficiency-hint`).
+- **Bước thực hiện:**
+  1. Mở `BuildingDetailsModal` của 1 công trình nâng được >= `2` cấp (ví dụ `line_provisions` ở `MEDIEVAL`), bấm `+1 / +5 / MAX`, thử chọn mức vượt ví để bấm `apply-max-affordable-btn`, rồi xác nhận nâng >= `2` cấp qua `multi-upgrade-confirm-box`.
+  2. Reload Service Worker khi chuỗi job nối đuôi đang chạy; hủy job đầu hoặc job nối đuôi để kiểm tra tiền hoàn.
+  3. Mở tab `Focus` → chế độ Countdown setup (`TimerView`) và mở `RewardHelpModal` (`?`).
+- **Kỳ vọng:**
+  - Tổng giá khớp nâng từng bước (gồm giảm giá Heavy `Lv.11+`), thời gian từng job không vượt `360m`, hiển thị đúng cảnh báo kẹp `O4` (`upgrade-clamp-warning`) khi vượt trần Era; không trừ tiền trước khi bấm xác nhận trong `multi-upgrade-confirm-box`.
+  - Đóng popup / Reload SW không mất hay nhân đôi job; hủy job đang chạy hoàn `50%`, hủy job xếp sau trong chuỗi hoàn `100%`.
+  - Trong `TimerView` (Countdown setup) và `RewardHelpModal`, **không còn** khung `duration-efficiency-hint` hay mẹo tối ưu thời lượng Casual (`P8.10` Chặng C).
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+---
+
+## Phần 5 — Cửa Hàng, Kho, Build Bar Ngang & Hệ Thống Đường Ray (`P7.8` + `P7.9`)
+
+### Ca 12: Cửa hàng vào Kho, Build Bar Ngang, Ghost `fq_build_draft` & Cổng dân
+- **Mục tiêu:** Kiểm tra quy trình Mua vào Kho → đặt Ghost hàng loạt nguyên tử (`CONFIRM_PLACEMENTS`) và khóa Pan thông minh.
+- **Bước thực hiện:**
+  1. Mua nhiều công trình từ `BuildingCatalogPanel` (không có nút đặt ngay trên từng card; banner sau mua có `"Đặt ngay →"`).
+  2. Mở Build Bar từ nút `Xây dựng (N)` trên tab Map, kéo bản đồ khi đang chọn item (`data-pan-locked="true"`) vs khi bấm bỏ chọn (`data-pan-locked="false"`).
+  3. Thử đặt 2 ghost chồng nhau (`GHOST_OVERLAP`), thử dùng phím `Delete`, `Esc` (lần 1 bỏ chọn, lần 2 đóng bar), `Xóa hết`, đóng/mở lại popup Chrome rồi bấm `Xác nhận (K)`.
+  4. Kiểm thử hồi quy `Crew 0/1` tại `IRON_AGE` (zoom `113%`): mua `Iron Senate` (`4` thợ) + `Iron Foundry` (`3` thợ) vs công trình `0` thợ (`Lửa trại`).
+- **Kỳ vọng:**
+  - Khi `data-pan-locked="true"`, kéo chuột trên bản đồ không làm trôi camera mà hiện preview Xanh/Đỏ; click lên nhà đã xây khi đang mở Build Bar không bật `BuildingDetailsModal`.
+  - Ghost lưu bền trong `fq_build_draft` qua chuyển tab và đóng/mở lại popup Chrome.
+  - Badge `Còn thợ` cập nhật tức thì khi đặt/xóa ghost; nhà cần nhiều thợ hơn số thợ khả dụng bị khóa rõ ràng và SW từ chối bằng `CIV_NOT_ENOUGH_VILLAGERS` nếu ép gửi.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+### Ca 13: Đường (`Path`), Khóa Era 1, Kéo vẽ Manhattan, Cắt/Nối & Giữ Era Sau Chuyển Thời Đại
+- **Mục tiêu:** Kiểm tra đầy đủ cơ chế Đường ray (`P7.9d`), không hoàn tiền khi tẩy và bảo toàn chất liệu Era cũ.
+- **Bước thực hiện:**
+  1. Ở `STONE_AGE`, mở Shop kiểm tra thẻ Đường (`catalog-card-path`).
+  2. Lên `BRONZE_AGE`, mua Đường (`2C/ô`, tối đa `200`/lần), bật Cọ Đường (`build-bar-path-brush`) vẽ 2 hàng song song `2×7` bằng 2 nét chuột riêng, kéo giữ `Shift` thẳng trục, thử cắt 1 cạnh bằng công cụ `Cắt/Nối` (`build-bar-path-unlink-btn`) rồi kéo Cọ Đường đi ngang qua vết cắt đó.
+  3. Bấm `Hoàn tác nét` (`Ctrl+Z`), dùng `Tẩy Đường` xóa `1` ô từng cắt rồi vẽ lại, xác nhận đặt nhà đè lên Đường đã đặt.
+  4. Giữ `2` ô Đường Bronze trên bản đồ + `5` ô Bronze trong Kho rồi chuyển `BRONZE_AGE → IRON_AGE`, mua thêm Đường Iron (`4C/ô`) đặt nối cạnh Đường Bronze.
+- **Kỳ vọng:**
+  - Stone Age khóa mua Đường (`CIV_PATH_ERA_LOCKED`).
+  - Hai hàng song song giữ **khe cỏ `8px`** rõ ràng ở cả Ghost và sau `Xác nhận`; vết cắt `blocked` giữ nguyên khi kéo Cọ Đường xuyên qua, chỉ nối lại khi bấm `Cắt/Nối` hoặc tẩy ô đó và vẽ mới.
+  - Tẩy Đường đã đặt (`REMOVE_PATHS`) hoặc xây nhà đè lên Đường hoàn đúng số ô về Kho (**`0` Coin hoàn ví**) và giữ nguyên `era` + `paidCoins` gốc của ô Đường.
+  - Sau chuyển Era, `5` ô Đường trong Kho hoàn `100%` (`+10C`), `2` ô trên bản đồ giữ nguyên gạch Bronze và nối bitmask 4-bit mượt mà với Đường Iron.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+---
+
+## Phần 6 — Đồ Họa Sprite, Nền Bản Đồ, Chu Kỳ Trời Đêm & Migration `v13 → v14`
+
+### Ca 14: Sprite Stone / Bronze / Iron / Classical Stardew V2 & Nền Placeholder Medieval/Renaissance
+- **Mục tiêu:** Xác nhận hiển thị chuẩn tỉ lệ, pixel hit-test `overflowTop`, Y-Sort với dân làng và trạng thái `30` skin placeholder còn lại.
+- **Bước thực hiện:**
+  1. Mở `#sprites` (`SpriteGallery`): kiểm tra bảng màu V2 và các dải đối chiếu tỷ lệ `Stone`, `Bronze`, `Iron`, `Classical` cạnh dân làng `16×16` và ghi nhận danh sách placeholder (`Medieval: 14`, `Renaissance: 16`, tổng `30`).
+  2. Trên bản đồ (`100% / 113% / 150%`), đặt các công trình cao sát biên Bắc `y = 0` (`Hang Trú Ẩn`, `Lều Trưởng Lão`, `Điện Hội Đồng`, `Cổng Cung Điện`, `Cột Chiến Thắng` `ov=32`, `Tháp Hải Đăng` `ov=24`, `Nguyên Lão Viện` `ov=24`).
+  3. Bấm vào phần đỉnh mái nhô lên (nằm ở ô phía Bắc), bấm vào bóng đổ `S` / nền trong suốt cạnh mái, quan sát dân đi phía Bắc và phía Nam nhà.
+  4. Chuyển lên `MEDIEVAL` và `RENAISSANCE`, kiểm tra cách render `30` placeholder trong Shop, Build Bar, `BuildingDetailsModal`, và trên bản đồ (chỉ `line_provisions_medieval` / `line_hearth_medieval` hay các skin chưa thay nằm đúng trạng thái sạch).
+- **Kỳ vọng:**
+  - Không bị bóp méo về `1:1` ở Map, `FocusSceneArea`, Build Bar, `BuildingDetailsModal`; khung thi công tự động `_c0.._c3` phủ đủ chiều cao overflow.
+  - Click đúng lên đỉnh nhô lên mở `BuildingDetailsModal`, click qua bóng `S` / nền `.` không chọn nhầm; dân đi phía Bắc bị mái che, dân đi phía Nam đè lên chân đế.
+  - Toàn bộ `30` sprite placeholder Medieval (`14`) và Renaissance (`16`) hiển thị rõ khung/nhãn placeholder gọn gàng, không vỡ layout hay gãy ảnh.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+### Ca 15: Chu kỳ Trời 24h (`fq_sky_clock`) & Đèn ban đêm từ Era 1 đến Era 6 (`P8.1` → `P7.6`)
+- **Mục tiêu:** Xác nhận đồng hồ trời chỉ chạy khi mở popup, đèn công trình bật/tắt đúng quy tắc trên toàn bộ Era 1–6 và không còn nút `always_day` cũ.
+- **Bước thực hiện:**
+  1. Mở popup lần đầu kiểm tra HUD thời điểm góc bản đồ (`map-sky-hud`); đóng popup hoàn toàn `2` phút rồi mở lại để chắc đồng hồ trời không nhảy vọt theo giờ hệ thống; kiểm tra `SettingsModal` xác nhận không còn mục `always_day` hay nút `sky-mode-toggle-btn`.
+  2. Chuyển qua các pha `Morning → Afternoon → Dusk → Evening → Night → Dawn` (qua DevTools Preview hoặc chạy thực):
+     - **Era 1–3:** Lửa/Đèn Stone (`Lửa trại`, `Kho` tối, `Nhà ở` chỉ sáng khi có dân), Bronze (`8` nhà: `2` chậu lửa `Điện Hội Đồng`, `Lò Gốm`, `Xưởng Đúc`, `Edubba`, `Nhà Sân Trong` sáng; `Bia Đá` tối), Iron (`5` sáng: `Lò luyện sắt`, `Lò rèn sắt`, `Nhà Assyria` có dân, `Thư viện bảng đất sét`, `Cổng cung điện`; `5` tối).
+     - **Era 4 (`CLASSICAL`):** đúng **`5` sáng** (`Đài Lửa Thiêng`, `Tháp Hải Đăng` quầng sáng rộng, `Xưởng Rèn & Đá`, `Biệt Thự` có dân, `Nguyên Lão Viện` `2` chậu lửa) và **`7` tối** (`Horreum`, `Đại Thư Viện`, `Cột Chiến Thắng`, `Cầu Dẫn Nước`, `Diễn Đàn`, `Đấu Trường`, `Học Viện`).
+     - **Era 5 (`MEDIEVAL`) & Era 6 (`RENAISSANCE`):** kiểm tra `line_keep` (`evening+` torch), `line_printing_press` (`dusk+` lamp) và `line_observatory` (`evening+` lamp) sáng đúng vị trí, không phát sáng khi đang đặt mới (`place` trong hàng rào gỗ) hoặc khi `0` dân đối với Dwelling.
+  3. Kiểm tra `FocusSceneArea` nền bầu trời đồng bộ theo pha, chip HUD vẫn tương phản rõ và **Coins / XP / Thời gian job không đổi 1 xu** giữa ngày và đêm.
+- **Kỳ vọng:**
+  - `fq_sky_clock` chỉ tiến khi popup mở; mở 2 popup không nhân đôi tốc độ.
+  - Toàn bộ quy tắc sáng/tối Era 1–6 hoạt động chính xác như mô tả trên; công trình đang thi công không phát sáng.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+### Ca 16: Migration `v13 → v14` (`fq_civilization v8 → v9`) & Dữ liệu cũ trước `P6.12`
+- **Mục tiêu:** Bảo đảm người chơi nâng cấp từ save phiên bản cũ (`v13 / civ v8` hoặc cũ hơn) không bị mất công trình, dân, Đường ray, Inventory hay lịch sử tuyển.
+- **Bước thực hiện:**
+  1. Bơm vào `chrome.storage.local` một save mẫu ở schema `v13 / fq_civilization v8` (có sẵn `buildings`, `villagers` nhiều Era gồm `founderRole`, `paths` đã đặt có `conn`/`blocked`/`era`, `inventory[]`, `recruitedHistory`, `economy`).
+  2. Reload Service Worker và mở popup.
+  3. Inspect `chrome.storage.local` sau khi mở popup để xác nhận schema đã nâng cấp thành `v14` và `civilization.schemaVersion === 9`.
+- **Kỳ vọng:**
+  - Không crash hay văng về save trắng; `buildings`, `paths` (kèm `conn`/`blocked`/`era`), `inventory[]`, `villagers`, `founderRole`, `recruitedHistory` và `economy` bảo toàn `100%`.
+  - Dân cũ nhận đầy đủ trường vòng đời `P6.12` hợp lệ (không bị nghỉ hưu oan nếu Dwelling chưa đạt ngưỡng Era mới).
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+---
+
+## Phần 7 — Cài Đặt, Phiên Bản & Credits (`P8.9` + `P8.10`)
+
+### Ca 17: Phiên bản `SettingsModal` khớp `manifest.json` (`1.0.0`)
+- **Mục tiêu:** Xác nhận chân trang `SettingsModal` đọc động đúng số phiên bản extension thay vì chuỗi gán cứng lỗi thời.
+- **Bước thực hiện:**
+  1. Mở `public/manifest.json` (và `dist/manifest.json`) ghi nhận `"version": "1.0.0"`.
+  2. Mở popup → bấm `⚙` (`settings-btn`) → kéo xuống chân `SettingsModal` (`settings-version-footer`) ở cả EN & VI.
+- **Kỳ vọng:**
+  - Hiện đúng `Version 1.0.0` (EN) và `Phiên bản 1.0.0` (VI), khớp `100%` với `manifest.json` và `package.json`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`
+
+### Ca 18: Credits trong Cài đặt, `attribution` nhiều dòng & Bảo vệ `<script>` / Offline (`P8.9` + `P8.10`)
+- **Mục tiêu:** Kiểm tra trang Credits mới trong `SettingsModal`, đọc trường `attribution` từ `tracks.json` (cả chuỗi nhiều dòng lẫn đầu vào độc hại), giữ nguyên phát nhạc từ `MusicPlayerSheet`, và xử lý Offline sạch.
+- **Bước thực hiện:**
+  1. Khi có mạng bình thường: mở `SettingsModal → Credits` (`settings-credits-open-btn`) và thử bấm `Ghi công / Credits` từ chân `MusicPlayerSheet` trong khi nhạc đang phát; kiểm tra `MusicPlayerSheet` không còn khung *License & Attribution* cũ (`music-credits-section`).
+  2. Kiểm tra danh sách bài nhạc: nhóm theo tác giả/giấy phép, link `https:` mở tab mới, bài `CC-BY*` / `CC-BY-SA*` có badge `Yêu cầu Ghi công` + chuỗi ghi công hiển thị xuống dòng chuẩn (`whitespace-pre-line`), bài `CC0-1.0` không hiện badge yêu cầu ghi công; nhóm *Pixel Art* hiện đủ Kenney (`CC0-1.0`) và Pixel Art gốc của Focus Quest.
+  3. Test bảo mật & Fallback Offline:
+     - Đổi tạm cache/response `tracks.json` trong DevTools để có 1 track chứa `attribution: "Line 1\nLine 2 <script>alert(1)</script>"` và 1 track thiếu `attribution`.
+     - Xóa cache nhạc, bật **Offline** trong DevTools Network tab, mở lại `Settings → Credits`, sau đó tắt Offline và bấm `Tải lại danh sách`.
+- **Kỳ vọng:**
+  - Mở Credits từ `MusicPlayerSheet` không làm dừng hay tua lại bản nhạc đang phát; bấm `Quay lại` trở về màn chính `SettingsModal` gọn trong `400px` không tràn ngang.
+  - Chuỗi `attribution` có `\n` xuống dòng tự nhiên; thẻ `<script>alert(1)</script>` được render thành văn bản thuần an toàn (tuyệt đối không thực thi script hay inject HTML); track thiếu `attribution` vẫn tự tạo ghi công hợp lệ không crash; mọi URL không phải `https:` bị bỏ qua an toàn.
+  - Khi Offline chưa có cache: hiện thông báo chưa tải danh sách kèm liên kết kho nhạc và nút `Tải lại danh sách`; bật mạng lại và bấm nút đó tải ngay danh sách đầy đủ.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL`
+- **Ghi chú:** `_`

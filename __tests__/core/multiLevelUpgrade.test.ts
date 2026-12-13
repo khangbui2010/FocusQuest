@@ -16,8 +16,8 @@ import { getCivilizationEffectSummary } from '../../src/core/civilization/civili
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
 import { getEffectiveMaxLevel } from '../../src/core/civilization/eraRules.ts';
 import { ConstructionJob, getUpgradeJobSpec } from '../../src/core/civilization/jobs.ts';
-import { getDurationEfficiencyHint } from '../../src/core/reward/rewardPreview.ts';
-import { MultiplierRules, SESSION_MULTIPLIER_TIERS } from '../../src/core/reward/multiplierRules.ts';
+import { getSessionRewardPreview } from '../../src/core/reward/rewardPreview.ts';
+import { MultiplierRules } from '../../src/core/reward/multiplierRules.ts';
 import { DEFAULT_REWARD_CONFIG } from '../../src/core/reward/rewardEngine.ts';
 import { BuildingInstance, CivilizationEra } from '../../src/core/civilization/buildingTypes.ts';
 
@@ -288,45 +288,20 @@ test('Core P7.5: Multi-level upgrade computes affordable cap, gate failures, que
   assert.equal(clampPlan.clampedLanesAtTarget.length >= 1, true);
 });
 
-test('Core P7.5: Dynamic duration efficiency hint computes M(T) and minutes-to-next-tier without hardcoding or presets', () => {
-  // 25m with 0% bonus
-  const hint25 = getDurationEfficiencyHint({
+test('Core P7.5: Session reward preview scales dynamically with MultiplierRules without duration hint helper', () => {
+  const preview25 = getSessionRewardPreview({
+    mode: 'COUNTDOWN',
+    status: 'IDLE',
     targetMinutes: 25,
     coinBonusRate: 0,
   });
-  assert.equal(hint25.currentMultiplier, MultiplierRules.getSessionMultiplier(25));
-  assert.equal(hint25.nextTier?.minMinutes, SESSION_MULTIPLIER_TIERS[1].minMinutes); // 30
-  assert.equal(hint25.nextTier?.multiplier, SESSION_MULTIPLIER_TIERS[1].multiplier); // 1.2
-  assert.equal(hint25.minutesToNextTier, 5);
-  assert.equal(hint25.isAtMaxMultiplierTier, false);
-  assert.ok(
-    Math.abs(
-      hint25.coinsPerMinute - DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute * 1.0
-    ) < EPSILON
-  );
-
-  // 60m with +20% CoinBonus
-  const hint60WithBonus = getDurationEfficiencyHint({
+  const preview60 = getSessionRewardPreview({
+    mode: 'COUNTDOWN',
+    status: 'IDLE',
     targetMinutes: 60,
     coinBonusRate: 0.2,
   });
-  assert.equal(hint60WithBonus.currentMultiplier, 1.4);
-  assert.equal(hint60WithBonus.nextTier?.minMinutes, 90);
-  assert.equal(hint60WithBonus.minutesToNextTier, 30);
-  assert.ok(
-    Math.abs(
-      hint60WithBonus.coinsPerMinute -
-        DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute * 1.4 * 1.2
-    ) < EPSILON
-  );
-
-  // 180m -> max tier reached (x2.5)
-  const hint180 = getDurationEfficiencyHint({
-    targetMinutes: 180,
-    coinBonusRate: 0,
-  });
-  assert.equal(hint180.currentMultiplier, 2.5);
-  assert.equal(hint180.isAtMaxMultiplierTier, true);
-  assert.equal(hint180.nextTier, null);
-  assert.equal(hint180.minutesToNextTier, null);
+  assert.equal(preview25.multiplier, MultiplierRules.getSessionMultiplier(25));
+  assert.equal(preview60.multiplier, MultiplierRules.getSessionMultiplier(60));
+  assert.ok(preview60.coins > preview25.coins);
 });

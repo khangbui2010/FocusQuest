@@ -28,6 +28,9 @@ import {
   IRON_STARDEW_SPRITE_DATA,
 } from './ironStardewSpriteData.ts';
 import {
+  CLASSICAL_STARDEW_SPRITE_DATA,
+} from './classicalStardewSpriteData.ts';
+import {
   CONSTRUCTION_STAGE_COUNT,
   CONSTRUCTION_SPRITE_STAGES,
   getConstructionSprite as getStoneConstructionSprite,
@@ -105,6 +108,7 @@ export {
   STONE_STARDEW_SPRITE_DATA,
   BRONZE_STARDEW_SPRITE_DATA,
   IRON_STARDEW_SPRITE_DATA,
+  CLASSICAL_STARDEW_SPRITE_DATA,
   getCellDecor,
   TERRAIN_DECOR_SEED,
   VillagerSprite,
@@ -569,11 +573,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 16,
       maxLevel: 22,
       slotKey: 'line_provisions:CLASSICAL',
-      spriteId: 'iron_milestone_arch',
-      isPlaceholder: true,
+      spriteId: 'classical_line_provisions_l16_22',
+      isPlaceholder: false,
       footprint: { width: 2, height: 2 },
-      expectedNameVi: 'Kho Lương Lớn Cổ Đại',
-      expectedNameEn: 'Classical Public Granary',
+      expectedNameVi: 'Kho Ngũ Cốc Horreum',
+      expectedNameEn: 'Classical Horreum',
       constructionMode: 'generated',
     },
     {
@@ -643,11 +647,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 16,
       maxLevel: 22,
       slotKey: 'line_dwelling:CLASSICAL',
-      spriteId: 'iron_quarry',
-      isPlaceholder: true,
+      spriteId: 'classical_line_dwelling_l16_22',
+      isPlaceholder: false,
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Biệt Thự Cổ Đại',
-      expectedNameEn: 'Classical Domus',
+      expectedNameEn: 'Classical Villa',
       constructionMode: 'generated',
     },
     {
@@ -717,11 +721,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 16,
       maxLevel: 22,
       slotKey: 'line_wisdom:CLASSICAL',
-      spriteId: 'iron_milestone_arch',
-      isPlaceholder: true,
+      spriteId: 'classical_line_wisdom_l16_22',
+      isPlaceholder: false,
       footprint: { width: 2, height: 2 },
-      expectedNameVi: 'Thư Viện Cổ Đại',
-      expectedNameEn: 'Classical Library',
+      expectedNameVi: 'Đại Thư Viện Cổ Đại',
+      expectedNameEn: 'Classical Great Library',
       constructionMode: 'generated',
     },
     {
@@ -790,11 +794,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 16,
       maxLevel: 22,
       slotKey: 'line_hearth:CLASSICAL',
-      spriteId: 'stone_age_campfire',
-      isPlaceholder: true,
+      spriteId: 'classical_line_hearth_l16_22',
+      isPlaceholder: false,
       footprint: { width: 1, height: 1 },
-      expectedNameVi: 'Lò Nung Cẩm Thạch',
-      expectedNameEn: 'Classical Kiln',
+      expectedNameVi: 'Đài Lửa Thiêng Cổ Đại',
+      expectedNameEn: 'Classical Brazier Shrine',
       constructionMode: 'generated',
     },
     {
@@ -864,11 +868,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 16,
       maxLevel: 22,
       slotKey: 'line_monument:CLASSICAL',
-      spriteId: 'stone_age_totem',
-      isPlaceholder: true,
+      spriteId: 'classical_line_monument_l16_22',
+      isPlaceholder: false,
       footprint: { width: 1, height: 1 },
-      expectedNameVi: 'Cột Đài Tưởng Niệm',
-      expectedNameEn: 'Classical Obelisk',
+      expectedNameVi: 'Cột Chiến Thắng Cổ Đại',
+      expectedNameEn: 'Classical Victory Column',
       constructionMode: 'generated',
     },
     {
@@ -926,11 +930,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 11,
       maxLevel: 17,
       slotKey: 'line_survey:CLASSICAL',
-      spriteId: 'bronze_scribe_hall',
-      isPlaceholder: true,
+      spriteId: 'classical_line_survey_l11_17',
+      isPlaceholder: false,
       footprint: { width: 2, height: 3 },
-      expectedNameVi: 'Văn Phòng Địa Bạ Cổ Đại',
-      expectedNameEn: 'Classical Census Bureau',
+      expectedNameVi: 'Tháp Hải Đăng Cổ Đại',
+      expectedNameEn: 'Classical Pharos Beacon',
       constructionMode: 'generated',
     },
     {
@@ -988,11 +992,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 11,
       maxLevel: 17,
       slotKey: 'line_workshop:CLASSICAL',
-      spriteId: 'iron_foundry',
-      isPlaceholder: true,
+      spriteId: 'classical_line_workshop_l11_17',
+      isPlaceholder: false,
       footprint: { width: 3, height: 2 },
-      expectedNameVi: 'Công Trường Cổ Đại',
-      expectedNameEn: 'Classical Stoneworks',
+      expectedNameVi: 'Xưởng Rèn & Đá Cổ Đại',
+      expectedNameEn: 'Classical Stone & Forge Yard',
       constructionMode: 'generated',
     },
     {
@@ -1050,10 +1054,10 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 3,
       maxLevel: 3,
       slotKey: 'line_council:CLASSICAL',
-      spriteId: 'iron_senate',
-      isPlaceholder: true,
+      spriteId: 'classical_line_council_l3',
+      isPlaceholder: false,
       footprint: { width: 4, height: 3 },
-      expectedNameVi: 'Viện Nguyên Lão Cổ Đại',
+      expectedNameVi: 'Nguyên Lão Viện Cổ Đại',
       expectedNameEn: 'Classical Curia',
       constructionMode: 'generated',
     },
@@ -1100,11 +1104,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 12,
       slotKey: 'line_aqueduct:CLASSICAL',
-      spriteId: 'iron_aqueduct',
-      isPlaceholder: true,
+      spriteId: 'classical_line_aqueduct_l6_12',
+      isPlaceholder: false,
       footprint: { width: 3, height: 2 },
-      expectedNameVi: 'Hệ Thống Cống Vòm',
-      expectedNameEn: 'Grand Roman Aqueduct',
+      expectedNameVi: 'Đại Cầu Dẫn Nước Cổ Đại',
+      expectedNameEn: 'Classical Grand Aqueduct',
       constructionMode: 'generated',
     },
     {
@@ -1150,11 +1154,11 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 6,
       maxLevel: 12,
       slotKey: 'line_guildhouse:CLASSICAL',
-      spriteId: 'iron_guildhouse',
-      isPlaceholder: true,
+      spriteId: 'classical_line_guildhouse_l6_12',
+      isPlaceholder: false,
       footprint: { width: 3, height: 3 },
-      expectedNameVi: 'Thương Hội Đá Cẩm Thạch',
-      expectedNameEn: 'Classical Forum Guild',
+      expectedNameVi: 'Đại Sảnh Diễn Đàn Cổ Đại',
+      expectedNameEn: 'Classical Forum Collegium',
       constructionMode: 'generated',
     },
     {
@@ -1188,10 +1192,10 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 7,
       slotKey: 'line_amphitheater:CLASSICAL',
-      spriteId: 'bronze_scribe_hall',
-      isPlaceholder: true,
+      spriteId: 'classical_line_amphitheater_l1_7',
+      isPlaceholder: false,
       footprint: { width: 2, height: 3 },
-      expectedNameVi: 'Đấu Trường Cổ / Giảng Đài',
+      expectedNameVi: 'Đấu Trường Cổ',
       expectedNameEn: 'Classical Amphitheater',
       constructionMode: 'generated',
     },
@@ -1226,8 +1230,8 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       minLevel: 1,
       maxLevel: 7,
       slotKey: 'line_academy:CLASSICAL',
-      spriteId: 'iron_foundry',
-      isPlaceholder: true,
+      spriteId: 'classical_line_academy_l1_7',
+      isPlaceholder: false,
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Học Viện Cổ Điển',
       expectedNameEn: 'Classical Academy',
@@ -1342,7 +1346,7 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
 
 /**
  * Documented manifest of the remaining placeholder skin slots awaiting dedicated pixel art
- * (Classical 12 + Medieval 14 + Renaissance 16 = 42; see docs/ERA_ASSET_PLAN.md). Each fallback guarantees 1:1 footprint match.
+ * (Medieval 14 + Renaissance 16 = 30; see docs/ERA_ASSET_PLAN.md). Each fallback guarantees 1:1 footprint match.
  */
 export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] = Object.freeze(
   Object.entries(UNIFIED_LINE_SPRITE_BANDS).flatMap(([lineId, bands]) =>
@@ -1368,6 +1372,7 @@ function lookupRawSpriteMatrix(spriteId: string): PixelSpriteMatrix | null {
     STONE_STARDEW_SPRITE_DATA[spriteId] ??
     BRONZE_STARDEW_SPRITE_DATA[spriteId] ??
     IRON_STARDEW_SPRITE_DATA[spriteId] ??
+    CLASSICAL_STARDEW_SPRITE_DATA[spriteId] ??
     BATCH1_SPRITE_DATA[spriteId] ??
     STONE_AGE_SPRITE_DATA[spriteId] ??
     BRONZE_AGE_SPRITE_DATA[spriteId] ??

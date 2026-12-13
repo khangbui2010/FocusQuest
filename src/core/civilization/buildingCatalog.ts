@@ -316,6 +316,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           radiusTiles: 6 / 16,
           anchors: Object.freeze([Object.freeze({ x: 14, y: 48, overflowTopPx: 8 })]),
         }),
+        Object.freeze({
+          minLevel: 16,
+          maxLevel: 22,
+          radiusTiles: 8 / 16,
+          anchors: Object.freeze([Object.freeze({ x: 24, y: 58, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -433,6 +439,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'lamp',
+      excludedLevelRanges: Object.freeze([
+        Object.freeze({ minLevel: 16, maxLevel: 22 }),
+      ]),
       anchorPx: Object.freeze({ x: 17, y: 41 }),
       bandAnchors: Object.freeze([
         Object.freeze({
@@ -604,6 +613,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           radiusTiles: 12 / 16,
           anchors: Object.freeze([Object.freeze({ x: 8, y: 19, overflowTopPx: 8 })]),
         }),
+        Object.freeze({
+          minLevel: 16,
+          maxLevel: 22,
+          radiusTiles: 12 / 16,
+          anchors: Object.freeze([Object.freeze({ x: 8, y: 8, overflowTopPx: 8 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -735,6 +750,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       minLevel: 11,
       excludedLevelRanges: Object.freeze([
         Object.freeze({ minLevel: 11, maxLevel: 15 }),
+        Object.freeze({ minLevel: 16, maxLevel: 22 }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -855,6 +871,25 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2 }),
     maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10, CLASSICAL: 17, MEDIEVAL: 25, RENAISSANCE: 34 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 5400 }),
+    lightSource: Object.freeze({
+      radiusTiles: 20 / 16,
+      color: '#ffbe6b',
+      intensity: 0.78,
+      flicker: true,
+      activeFromPhase: 'dusk',
+      scaleWithLevel: false,
+      kind: 'torch',
+      minLevel: 11,
+      maxLevel: 17,
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 11,
+          maxLevel: 17,
+          radiusTiles: 20 / 16,
+          anchors: Object.freeze([Object.freeze({ x: 15, y: 7, overflowTopPx: 24 })]),
+        }),
+      ]),
+    }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 6,
       minTotalFocusMinutes: 420,
@@ -995,6 +1030,12 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           radiusTiles: 14 / 16,
           anchors: Object.freeze([Object.freeze({ x: 36, y: 40, overflowTopPx: 16 })]),
         }),
+        Object.freeze({
+          minLevel: 11,
+          maxLevel: 17,
+          radiusTiles: 14 / 16,
+          anchors: Object.freeze([Object.freeze({ x: 37, y: 33, overflowTopPx: 8 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -1126,7 +1167,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: false,
       kind: 'torch',
       minLevel: 1,
-      maxLevel: 2,
+      maxLevel: 3,
       bandAnchors: Object.freeze([
         Object.freeze({
           minLevel: 1,
@@ -1142,6 +1183,15 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           radiusTiles: 12 / 16,
           anchors: Object.freeze([
             Object.freeze({ x: 32, y: 52, overflowTopPx: 24 }),
+          ]),
+        }),
+        Object.freeze({
+          minLevel: 3,
+          maxLevel: 3,
+          radiusTiles: 8 / 16,
+          anchors: Object.freeze([
+            Object.freeze({ x: 17, y: 63, overflowTopPx: 24 }),
+            Object.freeze({ x: 48, y: 63, overflowTopPx: 24 }),
           ]),
         }),
       ]),
@@ -1372,6 +1422,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       kind: 'forge',
       excludedLevelRanges: Object.freeze([
         Object.freeze({ minLevel: 1, maxLevel: 5 }),
+        Object.freeze({ minLevel: 6, maxLevel: 12 }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -1465,7 +1516,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     id: 'line_amphitheater',
     lineId: 'line_amphitheater',
     name: 'Classical Amphitheater',
-    description: 'Open-air civic arena amplifying Focus session Coin rewards and discounting villager recruitment.',
+    description: 'Tiered limestone civic arena shaded by a striped velarium awning, amplifying Focus session Coin rewards and discounting villager recruitment.',
     era: 'CLASSICAL',
     unlockEra: 'CLASSICAL',
     category: 'ECONOMY_EFFECT',
@@ -1484,6 +1535,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'dusk',
       scaleWithLevel: true,
       kind: 'torch',
+      minLevel: 8,
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 18,
@@ -1568,7 +1620,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     id: 'line_academy',
     lineId: 'line_academy',
     name: 'Classical Academy',
-    description: 'Philosophical school lowering building upgrade Coin costs, accelerating all Focus jobs, and lifting Coins yield while unlocking Focus consistency analytics.',
+    description: 'Olive-grove philosophical stoa lowering building upgrade Coin costs, accelerating all Focus jobs, and lifting Coins yield while unlocking Focus consistency analytics.',
     era: 'CLASSICAL',
     unlockEra: 'CLASSICAL',
     category: 'FOCUS_SUPPORT',
@@ -1587,6 +1639,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'lamp',
+      minLevel: 8,
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 19,

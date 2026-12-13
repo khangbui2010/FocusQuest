@@ -37,7 +37,6 @@ import {
 } from '../../core/timer/timeCalculator.ts';
 import { DEFAULT_REWARD_CONFIG } from '../../core/reward/rewardEngine.ts';
 import {
-  getDurationEfficiencyHint,
   getSessionRewardPreview,
   getSessionRewardPreviewFromSnapshot,
 } from '../../core/reward/rewardPreview.ts';
@@ -509,14 +508,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
     }
   };
 
-  const durationEfficiencyHint = useMemo(
-    () =>
-      getDurationEfficiencyHint({
-        targetMinutes,
-        coinBonusRate: activeBonusRate,
-      }),
-    [targetMinutes, activeBonusRate]
-  );
 
   // -------------------------------------------------------------
   // STATE 1: COMPLETED, ABANDONED, or INTERRUPTED (Terminal Outcomes)
@@ -1401,57 +1392,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
                   </>
                 )}
               </div>
-            </div>
-
-            {/* Casual Duration Efficiency Hint (display-only) */}
-            <div
-              data-testid="duration-efficiency-hint"
-              className="bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/70 dark:border-indigo-800/50 rounded-lg p-2.5 text-[11px] space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-indigo-800 dark:text-indigo-200 tabular-nums">
-                  {t('timer.setup.efficiencyBadge', {
-                    multiplier: durationEfficiencyHint.currentMultiplier.toFixed(1),
-                    coinsPerMin: formatRewardAmount(durationEfficiencyHint.coinsPerMinute),
-                  })}
-                </span>
-                {!durationEfficiencyHint.isAtMaxMultiplierTier &&
-                  durationEfficiencyHint.nextTier &&
-                  durationEfficiencyHint.nextTier.minMinutes <= 180 && (
-                    <button
-                      type="button"
-                      data-testid="efficiency-jump-next-tier-btn"
-                      disabled={isLoading}
-                      onClick={() => setTargetMinutes(durationEfficiencyHint.nextTier!.minMinutes)}
-                      className="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-40 tabular-nums"
-                    >
-                      {t('timer.setup.efficiencyJumpNextBtn', {
-                        minutes: durationEfficiencyHint.nextTier.minMinutes,
-                      })}
-                    </button>
-                  )}
-              </div>
-
-              {durationEfficiencyHint.isAtMaxMultiplierTier ? (
-                <div className="text-[10px] text-emerald-700 dark:text-emerald-300 font-medium tabular-nums">
-                  {t('timer.setup.efficiencyMaxTier', {
-                    multiplier: durationEfficiencyHint.currentMultiplier.toFixed(1),
-                  })}
-                </div>
-              ) : (
-                durationEfficiencyHint.nextTier &&
-                durationEfficiencyHint.minutesToNextTier !== null && (
-                  <div className="text-[10px] text-slate-600 dark:text-slate-300 tabular-nums">
-                    {t('timer.setup.efficiencyNextTier', {
-                      minutes: durationEfficiencyHint.minutesToNextTier,
-                      nextMultiplier: durationEfficiencyHint.nextTier.multiplier.toFixed(1),
-                      nextCoinsPerMin: formatRewardAmount(
-                        durationEfficiencyHint.nextTierCoinsPerMinute ?? 0
-                      ),
-                    })}
-                  </div>
-                )
-              )}
             </div>
           </div>
         )}

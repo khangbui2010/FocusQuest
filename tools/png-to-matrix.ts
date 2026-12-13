@@ -416,7 +416,7 @@ export function runBatch1Conversion(options: { writeFile?: boolean } = {}): {
 export interface V2OverflowSlotSpec {
   readonly spriteId: string;
   readonly lineId: string;
-  readonly bandId: 'STONE' | 'BRONZE' | 'IRON';
+  readonly bandId: 'STONE' | 'BRONZE' | 'IRON' | 'CLASSICAL';
   readonly levelRange: string;
   readonly footprint: { readonly width: number; readonly height: number };
   readonly overflowTop: number;
@@ -641,6 +641,117 @@ export const IRON_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.fre
   },
 ]);
 
+export const CLASSICAL_STARDEW_SLOT_SPECS: readonly V2OverflowSlotSpec[] = Object.freeze([
+  {
+    spriteId: 'classical_line_provisions_l16_22',
+    lineId: 'line_provisions',
+    bandId: 'CLASSICAL',
+    levelRange: 'L16-22',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_provisions_l16_22.png',
+  },
+  {
+    spriteId: 'classical_line_dwelling_l16_22',
+    lineId: 'line_dwelling',
+    bandId: 'CLASSICAL',
+    levelRange: 'L16-22',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_dwelling_l16_22.png',
+  },
+  {
+    spriteId: 'classical_line_wisdom_l16_22',
+    lineId: 'line_wisdom',
+    bandId: 'CLASSICAL',
+    levelRange: 'L16-22',
+    footprint: { width: 2, height: 2 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_wisdom_l16_22.png',
+  },
+  {
+    spriteId: 'classical_line_hearth_l16_22',
+    lineId: 'line_hearth',
+    bandId: 'CLASSICAL',
+    levelRange: 'L16-22',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_hearth_l16_22.png',
+  },
+  {
+    spriteId: 'classical_line_monument_l16_22',
+    lineId: 'line_monument',
+    bandId: 'CLASSICAL',
+    levelRange: 'L16-22',
+    footprint: { width: 1, height: 1 },
+    overflowTop: 32,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_monument_l16_22.png',
+  },
+  {
+    spriteId: 'classical_line_survey_l11_17',
+    lineId: 'line_survey',
+    bandId: 'CLASSICAL',
+    levelRange: 'L11-17',
+    footprint: { width: 2, height: 3 },
+    overflowTop: 24,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_survey_l11_17.png',
+  },
+  {
+    spriteId: 'classical_line_workshop_l11_17',
+    lineId: 'line_workshop',
+    bandId: 'CLASSICAL',
+    levelRange: 'L11-17',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_workshop_l11_17.png',
+  },
+  {
+    spriteId: 'classical_line_aqueduct_l6_12',
+    lineId: 'line_aqueduct',
+    bandId: 'CLASSICAL',
+    levelRange: 'L6-12',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 24,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_aqueduct_l6_12.png',
+  },
+  {
+    spriteId: 'classical_line_guildhouse_l6_12',
+    lineId: 'line_guildhouse',
+    bandId: 'CLASSICAL',
+    levelRange: 'L6-12',
+    footprint: { width: 3, height: 3 },
+    overflowTop: 16,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_guildhouse_l6_12.png',
+  },
+  {
+    spriteId: 'classical_line_academy_l1_7',
+    lineId: 'line_academy',
+    bandId: 'CLASSICAL',
+    levelRange: 'L1-7',
+    footprint: { width: 3, height: 2 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_academy_l1_7.png',
+  },
+  {
+    spriteId: 'classical_line_amphitheater_l1_7',
+    lineId: 'line_amphitheater',
+    bandId: 'CLASSICAL',
+    levelRange: 'L1-7',
+    footprint: { width: 2, height: 3 },
+    overflowTop: 8,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_amphitheater_l1_7.png',
+  },
+  {
+    spriteId: 'classical_line_council_l3',
+    lineId: 'line_council',
+    bandId: 'CLASSICAL',
+    levelRange: 'L3',
+    footprint: { width: 4, height: 3 },
+    overflowTop: 24,
+    pngRelativePath: 'art_src/classical_stardew/sprites/classical_council_l3.png',
+  },
+]);
+
 const STONE_STARDEW_OUTPUT_TS_PATH = path.join(
   ROOT_DIR,
   'src/ui/components/civilization/stoneStardewSpriteData.ts'
@@ -654,6 +765,11 @@ const BRONZE_STARDEW_OUTPUT_TS_PATH = path.join(
 const IRON_STARDEW_OUTPUT_TS_PATH = path.join(
   ROOT_DIR,
   'src/ui/components/civilization/ironStardewSpriteData.ts'
+);
+
+const CLASSICAL_STARDEW_OUTPUT_TS_PATH = path.join(
+  ROOT_DIR,
+  'src/ui/components/civilization/classicalStardewSpriteData.ts'
 );
 
 const V2_OPAQUE_ENTRIES: readonly PaletteEntry[] = Object.entries(BUILDING_PALETTE_V2)
@@ -1115,11 +1231,231 @@ export function runIronStardewConversion(options: { writeFile?: boolean } = {}):
   };
 }
 
+const CLASSICAL_MD_SECTION_BY_SPRITE_ID: Readonly<Record<string, string>> = Object.freeze({
+  classical_line_provisions_l16_22: 'provisions_l16_22',
+  classical_line_dwelling_l16_22: 'dwelling_l16_22',
+  classical_line_wisdom_l16_22: 'wisdom_l16_22',
+  classical_line_hearth_l16_22: 'hearth_l16_22',
+  classical_line_monument_l16_22: 'monument_l16_22',
+  classical_line_survey_l11_17: 'survey_l11_17',
+  classical_line_workshop_l11_17: 'workshop_l11_17',
+  classical_line_aqueduct_l6_12: 'aqueduct_l6_12',
+  classical_line_guildhouse_l6_12: 'guildhouse_l6_12',
+  classical_line_academy_l1_7: 'academy_l1_7',
+  classical_line_amphitheater_l1_7: 'amphitheater_l1_7',
+  classical_line_council_l3: 'council_l3',
+});
+
+function parseClassicalMatricesMd(): {
+  legend: Map<string, string>;
+  sections: Map<string, { width: number; height: number; rows: string[] }>;
+} {
+  const mdPath = path.join(ROOT_DIR, 'art_src/classical_stardew/classical_matrices.md');
+  if (!fs.existsSync(mdPath)) {
+    throw new Error('Missing authoritative art_src/classical_stardew/classical_matrices.md');
+  }
+  const mdText = fs.readFileSync(mdPath, 'utf8');
+  const legend = new Map<string, string>();
+  const legendRe = /^- `([^`])` = (#[0-9a-fA-F]{6})/gm;
+  let m: RegExpExecArray | null;
+  while ((m = legendRe.exec(mdText)) !== null) {
+    legend.set(m[1], m[2].toLowerCase());
+  }
+
+  const sections = new Map<string, { width: number; height: number; rows: string[] }>();
+  const sectionRe = /## (\S+)\s+\((\d+)x(\d+)\)\r?\n```\r?\n([\s\S]*?)```/g;
+  while ((m = sectionRe.exec(mdText)) !== null) {
+    sections.set(m[1], {
+      width: Number(m[2]),
+      height: Number(m[3]),
+      rows: m[4].trimEnd().split(/\r?\n/),
+    });
+  }
+  return { legend, sections };
+}
+
+function materializeClassicalPngsFromMd(): void {
+  const { legend, sections } = parseClassicalMatricesMd();
+  const [sr, sg, sb, sa] = [34, 60, 26, 90];
+  const x4Dir = path.join(ROOT_DIR, 'art_src/classical_stardew/sprites/x4');
+  fs.mkdirSync(x4Dir, { recursive: true });
+
+  for (const spec of CLASSICAL_STARDEW_SLOT_SPECS) {
+    const mdKey = CLASSICAL_MD_SECTION_BY_SPRITE_ID[spec.spriteId];
+    const sec = mdKey ? sections.get(mdKey) : undefined;
+    if (!sec) {
+      throw new Error(`Missing section ${mdKey ?? spec.spriteId} in classical_matrices.md`);
+    }
+    if (sec.rows.length !== sec.height) {
+      throw new Error(
+        `Row count mismatch for ${mdKey} in classical_matrices.md: ${sec.rows.length} != ${sec.height}`
+      );
+    }
+    const img = createImage(sec.width, sec.height);
+    for (let y = 0; y < sec.height; y++) {
+      const row = sec.rows[y];
+      if (row.length !== sec.width) {
+        throw new Error(`Width mismatch in ${mdKey} row ${y}: ${row.length} != ${sec.width}`);
+      }
+      for (let x = 0; x < sec.width; x++) {
+        const ch = row[x];
+        if (ch === '.') continue;
+        if (ch === 'S') {
+          setPixelRaw(img, x, y, sr, sg, sb, sa);
+        } else {
+          const hex = legend.get(ch);
+          if (!hex) {
+            throw new Error(`Unmapped legend key '${ch}' in ${mdKey} at (${x},${y})`);
+          }
+          const [r, g, b, a] = parsePaletteColorRgba(hex, 255);
+          setPixelRaw(img, x, y, r, g, b, a);
+        }
+      }
+    }
+    const abs1x = path.join(ROOT_DIR, spec.pngRelativePath);
+    fs.mkdirSync(path.dirname(abs1x), { recursive: true });
+    fs.writeFileSync(abs1x, encodePng(img));
+    fs.writeFileSync(path.join(x4Dir, path.basename(spec.pngRelativePath)), encodePng(scaleNearest(img, 4)));
+  }
+}
+
+function verifyClassicalMatricesMatch(audits: readonly SpriteConversionAudit[]): void {
+  const { legend, sections } = parseClassicalMatricesMd();
+  for (const audit of audits) {
+    const mdKey = CLASSICAL_MD_SECTION_BY_SPRITE_ID[audit.spriteId];
+    const sec = mdKey ? sections.get(mdKey) : undefined;
+    if (!sec) {
+      throw new Error(`Missing section ${mdKey ?? audit.spriteId} in classical_matrices.md`);
+    }
+    if (sec.width !== audit.width || sec.height !== audit.height || sec.rows.length !== audit.height) {
+      throw new Error(
+        `Matrix dimension mismatch in classical_matrices.md for ${mdKey}: expected ${audit.width}x${audit.height}, got ${sec.width}x${sec.height}`
+      );
+    }
+    for (let y = 0; y < audit.height; y++) {
+      for (let x = 0; x < audit.width; x++) {
+        const mdCh = sec.rows[y][x];
+        const v2Ch = audit.matrix.rows[y][x];
+        if (mdCh === '.') {
+          if (v2Ch !== '.') {
+            throw new Error(`classical_matrices.md diff for ${mdKey} at (${x},${y}): expected '.', got '${v2Ch}'`);
+          }
+        } else if (mdCh === 'S') {
+          if (v2Ch !== 'S') {
+            throw new Error(`classical_matrices.md diff for ${mdKey} at (${x},${y}): expected 'S', got '${v2Ch}'`);
+          }
+        } else {
+          const mdHex = legend.get(mdCh);
+          const v2Hex = BUILDING_PALETTE_V2[v2Ch]?.toLowerCase();
+          if (!mdHex || mdHex !== v2Hex) {
+            throw new Error(
+              `classical_matrices.md color diff for ${mdKey} at (${x},${y}): md=${mdHex ?? mdCh}, png=${v2Hex ?? v2Ch}`
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
+function writeClassicalComparisonSheet(audits: readonly SpriteConversionAudit[]): void {
+  const scale = 2;
+  const colW = 148;
+  const rowH = 176;
+  const cols = 4;
+  const rows = Math.ceil(audits.length / cols);
+  const pad = 12;
+  const headerH = 34;
+  const canvasW = pad * 2 + cols * colW + (cols - 1) * 10;
+  const canvasH = pad * 2 + headerH + rows * rowH + (rows - 1) * 10;
+  const sheet = createImage(canvasW, canvasH, [248, 250, 252, 255]);
+
+  drawText(sheet, 'CLASSICAL STARDEW P8.8: SOURCE PNG (L) VS GAME MATRIX (R)', pad, pad + 6, [15, 23, 42, 255], 1);
+  drawText(sheet, '12/12 Greco-Roman sprites | 0 quantized | 0 diff vs classical_matrices.md', pad, pad + 18, [71, 85, 105, 255], 1);
+
+  audits.forEach((audit, idx) => {
+    const spec = CLASSICAL_STARDEW_SLOT_SPECS[idx];
+    const srcPng = decodePng(fs.readFileSync(path.join(ROOT_DIR, spec.pngRelativePath)));
+
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const cardX = pad + col * (colW + 10);
+    const cardY = pad + headerH + row * (rowH + 10);
+    drawBorder(sheet, cardX, cardY, colW, rowH, 1, [203, 213, 225, 255]);
+
+    const label = audit.spriteId.replace(/^classical_line_/, '');
+    drawText(sheet, `${label} ${audit.width}x${audit.height}`, cardX + 6, cardY + 6, [15, 23, 42, 255], 1);
+
+    const previewY = cardY + 20;
+    const halfW = Math.floor((colW - 14) / 2);
+    const boxH = rowH - 28;
+    const leftX = cardX + 5;
+    const rightX = cardX + 9 + halfW;
+    drawCheckerboard(sheet, leftX, previewY, halfW, boxH, 6);
+    drawCheckerboard(sheet, rightX, previewY, halfW, boxH, 6);
+
+    const pngScaled = audit.width * scale > halfW ? srcPng : scaleNearest(srcPng, scale);
+    const gameScaled =
+      audit.width * scale > halfW
+        ? rasterizeV2Sprite(audit.matrix)
+        : scaleNearest(rasterizeV2Sprite(audit.matrix), scale);
+
+    const offsetY = Math.max(0, boxH - pngScaled.height - 4);
+    const leftOx = Math.max(0, Math.floor((halfW - pngScaled.width) / 2));
+    const rightOx = Math.max(0, Math.floor((halfW - gameScaled.width) / 2));
+    blitImage(sheet, pngScaled, leftX + leftOx, previewY + offsetY);
+    blitImage(sheet, gameScaled, rightX + rightOx, previewY + offsetY);
+  });
+
+  fs.writeFileSync(path.join(ROOT_DIR, 'art_src/classical_stardew/comparison.png'), encodePng(sheet));
+}
+
+export function runClassicalStardewConversion(options: { writeFile?: boolean } = {}): {
+  readonly audits: readonly SpriteConversionAudit[];
+  readonly outputPath: string;
+  readonly code: string;
+} {
+  const writeFile = options.writeFile ?? true;
+  if (writeFile) {
+    materializeClassicalPngsFromMd();
+  }
+  const audits = CLASSICAL_STARDEW_SLOT_SPECS.map((spec) =>
+    convertV2OverflowPngToPixelSprite(spec, ROOT_DIR)
+  );
+  verifyClassicalMatricesMatch(audits);
+
+  const code = renderV2StardewSpriteDataTs(audits, {
+    exportName: 'CLASSICAL_STARDEW_SPRITE_DATA',
+    headerLines: [
+      '/**',
+      ' * Auto-generated by tools/png-to-matrix.ts (`npx tsx tools/png-to-matrix.ts --classical-stardew`).',
+      ' * Phase 8.8 (ART-7): 12 historically accurate Classical Age Greco-Roman Stardew-style sprites with bottom-anchored OVERFLOW.',
+      ' * Uses BUILDING_PALETTE_V2 ("." transparent, "S" shadow RGBA(34,60,26,90), 82 entries total).',
+      ' * Authoritative sources: art_src/classical_stardew/classical_matrices.md & art_src/classical_stardew/sprites/classical_*.png',
+      ' */',
+    ],
+  });
+
+  if (writeFile) {
+    fs.writeFileSync(CLASSICAL_STARDEW_OUTPUT_TS_PATH, code, 'utf8');
+    writeClassicalComparisonSheet(audits);
+  }
+
+  return {
+    audits,
+    outputPath: CLASSICAL_STARDEW_OUTPUT_TS_PATH,
+    code,
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const isStoneStardew = process.argv.includes('--stone-stardew');
   const isBronzeStardew = process.argv.includes('--bronze-stardew');
   const isIronStardew = process.argv.includes('--iron-stardew');
-  const result = isIronStardew
+  const isClassicalStardew = process.argv.includes('--classical-stardew');
+  const result = isClassicalStardew
+    ? runClassicalStardewConversion({ writeFile: true })
+    : isIronStardew
     ? runIronStardewConversion({ writeFile: true })
     : isBronzeStardew
     ? runBronzeStardewConversion({ writeFile: true })

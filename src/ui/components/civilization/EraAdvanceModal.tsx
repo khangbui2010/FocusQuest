@@ -20,7 +20,7 @@ import {
   getEraAdvanceRequirements,
 } from '../../../core/civilization/eraRules.ts';
 import { EraAdvanceStatusResponseData } from '../../../types/messages.ts';
-import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import {
   getLocalizedBuildingName,
   getLocalizedEraName,
@@ -162,8 +162,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
     }
     if (check.id === 'fee_coins') {
       return t('civ.era.coinsPair', {
-        current: formatCompactCoins(check.current),
-        required: formatCompactCoins(check.required),
+        current: formatCoins(check.current, locale),
+        required: formatCoins(check.required, locale),
       });
     }
     return t('civ.era.countPair', {
@@ -285,7 +285,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 {t('civ.era.successSubtext', {
                   era: getLocalizedEraName(locale, successEra),
-                  cost: formatCompactCoins(paidFeeCoins ?? feeCoins),
+                  cost: formatCoins(paidFeeCoins ?? feeCoins, locale),
                 })}
               </p>
               {(completedRefundCoins > 0 || completedRefundCount > 0) && (
@@ -294,7 +294,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                   className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 leading-snug"
                 >
                   {t('civ.era.successInventoryRefund', {
-                    refundCoins: formatCompactCoins(completedRefundCoins),
+                    refundCoins: formatCoins(completedRefundCoins, locale),
                     itemCount: completedRefundCount,
                   })}
                 </p>
@@ -497,7 +497,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                         {t('civ.era.confirmWarning', {
                           fromEra: currentEraLabel,
                           targetEra: nextEraLabel,
-                          cost: formatCompactCoins(feeCoins),
+                          cost: formatCoins(feeCoins, locale),
                         })}
                       </p>
                       <p
@@ -513,7 +513,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                         >
                           {t('civ.era.confirmInventoryRefund', {
                             targetEra: nextEraLabel,
-                            refundCoins: formatCompactCoins(previewRefundCoins),
+                            refundCoins: formatCoins(previewRefundCoins, locale),
                             itemCount: previewRefundCount,
                           })}
                         </p>
@@ -540,7 +540,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                     >
                       {isSubmitting
                         ? t('civ.era.confirmingBtn')
-                        : t('civ.era.confirmBtn', { cost: formatCompactCoins(feeCoins) })}
+                        : t('civ.era.confirmBtn', { cost: formatCoins(feeCoins, locale) })}
                     </button>
                   </div>
                 </div>

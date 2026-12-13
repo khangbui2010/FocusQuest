@@ -6,7 +6,7 @@
 >
 > **Cập nhật hiệu lực tại `P6.12` (Schema `v14 / civ v9`):**
 > - Mô hình vòng đời đổi từ "nghỉ hưu thẳng sau chuyển Era + Dwelling `crew = 0`" sang **Mô hình Full P6.12**: `line_dwelling crew = 1`, `BASE_VILLAGER_CAPACITY = 1`, buff suy giảm riêng (`240–420m`, Founder cuối), dân liền kề giữ `crew` tới khi Dwelling đạt `minLevel` Era mới rồi mới vào Elder (`240–420m`) + **Luật B.3**.
-> - Retune chỉ `feeCoins` của Era 5–10 (`MEDIEVAL 32,000C`, `RENAISSANCE 58,000C`, `INDUSTRIAL 92,500C`, `ELECTRIC 143,000C`, `MODERN 218,000C`, `FUTURISTIC 327,000C`, giữ nguyên `minTotalFocusMinutes` và kinh tế) đưa `2h/d [60,60] OPTIMAL_AGGRESSIVE` về **`+0.0%` trên cả `10/10` chặng (`4/7/12/18/25/34/45/57/70/85d`, tổng `357d`, `RetireDip = 0%`)**. Chi tiết xem [`docs/reports/report_p6_12_lifecycle.md`](./reports/report_p6_12_lifecycle.md).
+> - Retune `feeCoins` của Era 5–10 (`MEDIEVAL 32,000C`, `RENAISSANCE 58,000C`, `INDUSTRIAL 92,500C`, `ELECTRIC 143,000C`, `MODERN 218,000C`, `FUTURISTIC 327,000C`, giữ nguyên `minTotalFocusMinutes` và kinh tế) đưa `2h/d [60,60] OPTIMAL_AGGRESSIVE` về **`+0.0%` trên cả `10/10` chặng (`4/7/12/18/25/34/45/57/70/85d`, tổng `357d`, `RetireDip = 0%`)**. Chi tiết xem [`docs/reports/report_p6_12_lifecycle.md`](./reports/report_p6_12_lifecycle.md).
 
 ---
 
@@ -32,7 +32,7 @@ Chủ dự án chốt nhịp toàn game từ **Stone Age (`Era 1`)** qua **Inter
 ### 1.2. Các bất biến kinh tế & vòng đời KHÔNG thay đổi
 - **Công thức thưởng & `M(T)` (`src/core/reward/rewardEngine.ts`, `multiplierRules.ts:9–59`):** Countdown `1.5C / 5.0XP` mỗi phút; Stopwatch `1.0C / 3.0XP` (`>= 5m`); `M(T)` giữ nguyên 7 bậc `1.0× (<30m)`, `1.2× (30–59m)`, `1.4× (60–89m)`, `1.6× (90–119m)`, `1.8× (120–149m)`, `2.0× (150–179m)`, `2.5× (180m+)`.
 - **Zero Passive Income & All-or-Nothing:** Không sinh Coins/XP thụ động; Give Up = `0` phút Focus và `0` tiến độ job.
-- **Vòng đời dân & Chống softlock (`STAGGERED_240_420`):** Dân Era cũ nghỉ hưu tại `graceStartedAtFocusMinutes + 240 + min(10, idx) × 20` phút; Founder nghỉ hưu cuối cùng trong đợt Stone; `line_dwelling` giữ `crew = 0`; giá đặt mới tại `startLevel` theo Phương án A + hoàn `50%` khi phá; Quest pool giữ trần **Daily `40C · 100XP`**, **Weekly `150C · 370XP`**.
+- **Vòng đời dân & Chống softlock (`P6.12` + `STAGGERED_240_420`):** Buff giảm theo `buffExpiresAtFocusMinutes` (`240–420m`), dân lứa liền kề giữ `crew` chờ `line_dwelling` đạt `minLevel` Era mới mới vào Elder (`240–420m`, Founder cuối) + **Luật B.3**; `line_dwelling` giữ **`crew = 1`** kết hợp **`BASE_VILLAGER_CAPACITY = 1`** để chống softlock mọi Era; giá đặt mới tại `startLevel` theo Phương án A + hoàn `50%` khi phá; Quest pool giữ trần **Daily `40C · 100XP`**, **Weekly `150C · 370XP`**.
 - **Chi phí công trình & trần `O4` (`src/core/civilization/constants.ts:114–126, 210–221`):** Giữ nguyên toàn bộ `baseCost` (gồm `line_hearth` `6C / ×1.20`), `costMultiplier`, và bảng trần `O4` hiện hành (`CoinBonus`: `+150% / +250% / +350% / +475% / +625% / +800% / +1000% / +1250% / +1550% / +1900% / +2300%`; các lane giảm giá/thời gian chạm trần `0.60/0.65/0.50/0.60/0.50/0.65` từ Era 6 trở đi). Chỉ điều chỉnh **`ERA_ADVANCE_FEE_DATA`** (`feeCoins` & `minTotalFocusMinutes`), **`unlockRequirements` trong `buildingCatalog.ts`**, và **đổi tên `EARLY_MODERN` → `ELECTRIC`**.
 
 ---
@@ -48,30 +48,29 @@ Chạy `scripts/simulatePacing.ts` (đọc trực tiếp từ `src/core/`):
 | `B → I` | `5,500C + 1,380m` | `+7.5d / +8.5d` (`d13 / d14`) | **`4,700C + 1,140m`** | `86.4%` | **`+7.0d` (`d11`, `+0.0%`)** | `+8.0d` (`d12`) |
 | `I → C` | `12,100C + 2,820m` | `+14.0d / +14.5d` (`d27 / d29`) | **`10,400C + 2,340m`** | `84.8%` | **`+12.0d` (`d23`, `+0.0%`)** | `+12.5d` (`d25`) |
 | `C → M` | `24,500C + 5,100m` | `+22.5d / +23.5d` (`d49 / d52`) | **`18,500C + 4,200m`** | `85.4%` | **`+18.0d` (`d41`, `+0.0%`)** | `+18.5d` (`d43`) |
-| `M → R` | `37,500C + 8,280m` | `+28.5d / +28.5d` (`d78 / d81`) | **`30,500C + 6,780m`** | `85.6%` | **`+25.0d` (`d66`, `+0.0%`)** | `+25.5d` (`d69`) |
-| `R → Ind` | `55,000C + 12,480m` | `+36.0d / +35.5d` (`d114 / d116`) | **`48,500C + 10,200m`** | `85.0%` | **`+34.0d` (`d100`, `+0.0%`)** | `+33.5d` (`d102`) |
+| `M → R` | `37,500C + 8,280m` | `+28.5d / +28.5d` (`d78 / d81`) | **`32,000C + 6,780m`** *(retuned `P6.12`)* | `85.6%` | **`+25.0d` (`d66`, `+0.0%`)** | `+25.0d` (`d69`) |
+| `R → Ind` | `55,000C + 12,480m` | `+36.0d / +35.5d` (`d114 / d116`) | **`58,000C + 10,200m`** *(retuned `P6.12`)* | `85.0%` | **`+34.0d` (`d100`, `+0.0%`)** | `+34.5d` (`d104`) |
 
 > **Cơ chế hoạt động của cổng Focus `~85%`:** Trước đây (`ERA-5c-2`), cổng Focus đặt ở `~100%` (`480m`, `1,380m`, `2,820m`...) khiến cả người chơi đầu tư tốt lẫn người chơi hơi lệch chiến lược đôi khi đều bị ghim đúng ngưỡng phút ở Era 1–2. Với ngưỡng **`84.8%–87.5%` tổng phút tối đa** (`420m`, `1,140m`, `2,340m`, `4,200m`...), người chơi chuẩn `2h/ngày` đạt đủ phút từ ~`85%` chặng Era và **Coins là nút thắt chính** (`0.0%` sai lệch so với mục tiêu), trong khi người chơi tích cực `[120]` (`1×120m`) vẫn được thưởng tiến độ hợp lý nhưng không bị lạm dụng nhảy cóc Era bằng cách farm Quest ít phút mỗi ngày.
 
-### 2.2. Bảng tổng hợp toàn bộ 11 Era (`PACE-2a`, kèm `Era 7–11` ngoại suy tham số)
+### 2.2. Bảng tổng hợp toàn bộ 11 Era (`PACE-2a` + retune `P6.12`, kèm `Era 7–11` ngoại suy tham số)
 
 > **Minh bạch mô hình Era 6 & Era 7–11 trong `scripts/simulatePacing.ts`:**
-> - **Era 1–5 (`STONE_AGE..MEDIEVAL`):** Đọc 100% dữ liệu thật từ `UNIFIED_BUILDING_LINES`, `ERA_O4_LANE_CAPS`, `ERA_BAND_WIDTHS`, và dân làng từ `src/core/civilization/`.
-> - **Era 6 (`RENAISSANCE`):** Tham số theo `docs/design_era_4_6.md` đã duyệt (`line_printing_press` `2×2 / 280C`, `line_observatory` `3×3 / 340C`, Band width `9`, trần `+800%`, dân `banker/humanist/inventor` `230×1.10^n`, Hội `+20%`).
-> - **Era 7–11 (`INDUSTRIAL..INTERPLANETARY`, chưa cài đặt):** Mô hình **ngoại suy tham số** (`buildAll26Lines()` dòng `437–467` trong `scripts/simulatePacing.ts`) với `2` dòng mới mỗi Era (`1× 2×2 lim=2` + `1× 3×3/2×3 lim=1`, tăng nền giá ~`1.23×/Era`), hệ số nâng thuôn (`1.04 → 1.03 → 1.025 → 1.02 → 1.015`), dân `290×1.09^n → 700×1.05^n`, Hội `+20%..+30%`, trần `O4` từ `ERA_O4_LANE_CAPS` (`+1000%..+2300%`). Đây là khung chuẩn cho Phase 10, sẽ kiểm chứng lại khi vẽ nội dung cụ thể từng Era.
+> - **Era 1–6 (`STONE_AGE..RENAISSANCE`):** Đọc 100% dữ liệu thật từ `UNIFIED_BUILDING_LINES`, `ERA_O4_LANE_CAPS`, `ERA_BAND_WIDTHS`, và dân làng từ `src/core/civilization/` (`P7.6` đã cài `line_printing_press` & `line_observatory` vào `src/core`).
+> - **Era 7–11 (`INDUSTRIAL..INTERPLANETARY`, chưa cài đặt):** Mô hình **ngoại suy tham số** (`buildAll26Lines()` dòng `447–462` trong `scripts/simulatePacing.ts`) với `2` dòng mới mỗi Era (`1× 2×2 lim=2` + `1× 3×3/2×3 lim=1`, tăng nền giá ~`1.23×/Era`), hệ số nâng thuôn (`1.04 → 1.03 → 1.025 → 1.02 → 1.015`), dân `290×1.09^n → 700×1.05^n`, Hội `+20%..+30%`, trần `O4` từ `ERA_O4_LANE_CAPS` (`+1000%..+2300%`). Đây là khung chuẩn cho Phase 10, sẽ kiểm chứng lại khi vẽ nội dung cụ thể từng Era.
 
 | # | Era (`Enum Key`) | Nguồn dữ liệu | Band Width (`Stone MaxLv`) | Số dòng / Nhà / Ô | Trần `CoinBonus` (`O4`) | Phí sang Era kế (`feeCoins + focusMin`) | Mục tiêu `AGG` (`Thực đo`) | `CB@Adv` (`raw`) | `RetireDip` |
 |---:|---|---|---:|---:|---:|---|---|---|---|
 | 1 | `STONE_AGE` | `src/core` | `5` (`5`) | `5 / 13 / 39` | `+150%` | **`1,550C + 420m`** (`87.5%`) | `4d` (`4.0d`, `d4`, `+0.0%`) | `+150%` (`+167%`) | `0%` |
-| 2 | `BRONZE_AGE` | `src/core` | `5` (`10`) | `8 / 18 / 75` | `+250%` | **`4,700C + 1,140m`** (`86.4%`) | `7d` (`7.0d`, `d11`, `+0.0%`) | `+250%` (`+278%`) | `5%` |
-| 3 | `IRON_AGE` | `src/core` | `5` (`15`) | `10 / 21 / 96` | `+350%` | **`10,400C + 2,340m`** (`84.8%`) | `12d` (`12.0d`, `d23`, `+0.0%`) | `+350%` (`+374%`) | `20%` |
-| 4 | `CLASSICAL` | `src/core` | `7` (`22`) | `12 / 24 / 114` | `+475%` | **`18,500C + 4,200m`** (`85.4%`) | `18d` (`18.0d`, `d41`, `+0.0%`) | `+475%` (`+503%`) | `15%` |
-| 5 | `MEDIEVAL` | `src/core` | `8` (`30`) | `14 / 27 / 131` | `+625%` | **`30,500C + 6,780m`** (`85.6%`) | `25d` (`25.0d`, `d66`, `+0.0%`) | `+611%` (`+611%`) | `20%` |
-| 6 | `RENAISSANCE` | `design_era_4_6.md` | `9` (`39`) | `16 / 30 / 148` | `+800%` | **`48,500C + 10,200m`** (`85.0%`) | `34d` (`34.0d`, `d100`, `+0.0%`) | `+721%` (`+721%`) | `20%` |
-| 7 | `INDUSTRIAL` | *Ngoại suy* | `11` (`50`) | `18 / 33 / 162` | `+1,000%` | **`79,000C + 14,820m`** (`85.2%`) | `45d` (`45.0d`, `d145`, `+0.0%`) | `+899%` (`+899%`) | `20%` |
-| 8 | **`ELECTRIC`** *(mới)* | *Ngoại suy* | `12` (`62`) | `20 / 36 / 176` | `+1,250%` | **`123,000C + 20,640m`** (`85.1%`) | `57d` (`57.0d`, `d202`, `+0.0%`) | `+1,161%` (`+1,161%`) | `20%` |
-| 9 | `MODERN` | *Ngoại suy* | `14` (`76`) | `22 / 39 / 193` | `+1,550%` | **`193,000C + 27,720m`** (`84.9%`) | `70d` (`70.0d`, `d272`, `+0.0%`) | `+1,550%` (`+1,561%`) | `20%` |
-| 10 | `FUTURISTIC` | *Ngoại suy* | `16` (`92`) | `24 / 42 / 210` | `+1,900%` | **`309,000C + 36,420m`** (`85.0%`) | `85d` (`85.0d`, `d357`, `+0.0%`) | `+1,900%` (`+2,078%`) | `20%` |
+| 2 | `BRONZE_AGE` | `src/core` | `5` (`10`) | `8 / 18 / 75` | `+250%` | **`4,700C + 1,140m`** (`86.4%`) | `7d` (`7.0d`, `d11`, `+0.0%`) | `+250%` (`+254%`) | `0%` |
+| 3 | `IRON_AGE` | `src/core` | `5` (`15`) | `10 / 21 / 96` | `+350%` | **`10,400C + 2,340m`** (`84.8%`) | `12d` (`12.0d`, `d23`, `+0.0%`) | `+350%` (`+382%`) | `0%` |
+| 4 | `CLASSICAL` | `src/core` | `7` (`22`) | `12 / 24 / 114` | `+475%` | **`18,500C + 4,200m`** (`85.4%`) | `18d` (`18.0d`, `d41`, `+0.0%`) | `+475%` (`+519%`) | `0%` |
+| 5 | `MEDIEVAL` | `src/core` | `8` (`30`) | `14 / 27 / 131` | `+625%` | **`32,000C + 6,780m`** (`85.6%`) | `25d` (`25.0d`, `d66`, `+0.0%`) | `+625%` (`+653%`) | `0%` |
+| 6 | `RENAISSANCE` | `src/core` | `9` (`39`) | `16 / 30 / 148` | `+800%` | **`58,000C + 10,200m`** (`85.0%`) | `34d` (`34.0d`, `d100`, `+0.0%`) | `+789%` (`+789%`) | `0%` |
+| 7 | `INDUSTRIAL` | *Ngoại suy* | `11` (`50`) | `18 / 33 / 162` | `+1,000%` | **`92,500C + 14,820m`** (`85.2%`) | `45d` (`45.0d`, `d145`, `+0.0%`) | `+982%` (`+982%`) | `0%` |
+| 8 | **`ELECTRIC`** *(mới)* | *Ngoại suy* | `12` (`62`) | `20 / 36 / 176` | `+1,250%` | **`143,000C + 20,640m`** (`85.1%`) | `57d` (`57.0d`, `d202`, `+0.0%`) | `+1,248%` (`+1,248%`) | `0%` |
+| 9 | `MODERN` | *Ngoại suy* | `14` (`76`) | `22 / 39 / 193` | `+1,550%` | **`218,000C + 27,720m`** (`84.9%`) | `70d` (`70.0d`, `d272`, `+0.0%`) | `+1,550%` (`+1,677%`) | `0%` |
+| 10 | `FUTURISTIC` | *Ngoại suy* | `16` (`92`) | `24 / 42 / 210` | `+1,900%` | **`327,000C + 36,420m`** (`85.0%`) | `85d` (`85.0d`, `d357`, `+0.0%`) | `+1,900%` (`+2,335%`) | `0%` |
 | 11 | `INTERPLANETARY` | *Ngoại suy* | `18` (`110`) | `26 / 45 / 231` | `+2,300%` | *(Endgame)* | **`∞`** | — | — |
 
 - **Kiểm tra sụt giảm khi dân nghỉ hưu (`RetireDip`):** Mọi Era đều `<= 20%` (`0%, 5%, 20%, 15%, 20%...`), không vượt ngưỡng giật hụt; cơ chế `STAGGERED_240_420` tiếp tục phát huy tốt ngay cả khi thời lượng Era 1–3 rút gọn còn `4 / 7 / 12` ngày (`Bronze 7d = 840m` > hạn nghỉ hưu tối đa của đợt Stone `420m`, `Iron 12d = 1,440m` > `420m`).
@@ -97,12 +96,16 @@ Chạy `scripts/simulatePacing.ts` (đọc trực tiếp từ `src/core/`):
 | Profile | S→B | B→I | I→C | C→M | M→R | R→Ind | Ind→Ele | Ele→Mod | Mod→Fut | Fut→Int | Tổng 11 Era |
 |---|---|---|---|---|---|---|---|---|---|---|---:|
 | **`2h/d [60, 60]` (`AGG`, Chuẩn)** | `4.0d` | `+7.0d` | `+12.0d` | `+18.0d` | `+25.0d` | `+34.0d` | `+45.0d` | `+57.0d` | `+70.0d` | `+85.0d` | **`357d`** |
-| **`1h/d [60]` (`AGG`)** | `8.0d` | `+14.0d` | `+25.0d` | `+37.0d` | `+50.0d` | `+67.0d` | `+91.0d` | `+113.0d` | `+141.0d` | `+172.0d` | **`718d`** (`2.01×`) |
-| **`1h/d [60]` (`BAL`)** | `8.0d` | `+15.0d` | `+25.0d` | `+36.0d` | `+52.0d` | `+73.0d` | `+97.0d` | `+108.0d` | `+137.0d` | `+170.0d` | **`721d`** (`2.02×`) |
-| **`4h/d [60×4]` (`AGG`)** | `2.0d` | `+3.5d` | `+5.8d` | `+9.3d` | `+13.3d` | `+17.0d` | `+23.5d` | `+29.8d` | `+36.5d` | `+44.0d` | **`185d`** (`0.52×`) |
-| **`Pomodoro 2h [25×5 = 125m]`** | `4.6d` | `+10.0d` | `+17.4d` | `+24.8d` | `+32.6d` | `+40.6d` | `+51.8d` | `+65.0d` | `+81.6d` | `+101.6d` | **`430d`** (`1.20×`) |
-| **`Casual 1h/d [30,30 skp 1/7]`** | `16.0d` | `+29.0d` | `+55.5d` | `+93.0d` | `+140.5d` | `+187.0d` | `+238.0d` | `+365.5d` | `>1400d` | `>1400d` | — |
-| **`Casual 2h/d [30×4 skp 1/7]`** | `8.3d` | `+15.3d` | `+29.0d` | `+48.3d` | `+72.3d` | `+95.5d` | `+120.8d` | `+186.0d` | `+255.8d` | `+297.0d` | **`1,128d`** (`3.16×`) |
+| **`1h/d [60]` (`AGG`)** | `8.0d` | `+14.0d` | `+25.0d` | `+36.0d` | `+49.0d` | `+69.0d` | `+90.0d` | `+114.0d` | `+140.0d` | `+176.0d` | **`721d`** (`2.02×`) |
+| **`1h/d [60]` (`BAL`)** | `8.0d` | `+15.0d` | `+25.0d` | `+37.0d` | `+50.0d` | `+69.0d` | `+90.0d` | `+114.0d` | `+139.0d` | `+181.0d` | **`728d`** (`2.04×`) |
+| **`4h/d [60×4]` (`AGG`)** | `2.0d` | `+3.5d` | `+5.5d` | `+9.3d` | `+12.5d` | `+17.5d` | `+23.0d` | `+28.8d` | `+34.8d` | `+41.0d` | **`178d`** (`0.50×`) |
+| **`Pomodoro 2h [25×5 = 125m]`** | `4.8d` | `+10.0d` | `+18.0d` | `+25.0d` | `+32.8d` | `+48.8d` | `+74.4d` | `+106.0d` | `+114.4d` | `+135.6d` | **`570d`** (`1.60×`) |
+| **`Casual 1h/d [30,30 skp 1/7]`** | `16.5d` | `+29.0d` | `+55.0d` | `+72.5d` | `+69.5d` | `+98.5d` | `+117.5d` | `+163.0d` | `+371.5d` | `>1400d` | — |
+| **`Casual 2h/d [30×4 skp 1/7]`** | `8.8d` | `+15.0d` | `+28.8d` | `+39.0d` | `+36.0d` | `+50.8d` | `+60.3d` | `+82.3d` | `+453.3d` | `+308.8d` | **`1,083d`** (`3.03×`) |
+
+> **Giải thích toán học `Casual 1h/d` & `Casual 2h/d` tại Era muộn (`P8.10`):**
+> - Trong Era 1–6 (các Era đã cài đặt), `Casual 1h/d` lên Renaissance ở `d243` (~`8` tháng, `1.84×` so với `1h/d [60]`) và `Casual 2h/d` ở `d128` (`1.94×` so với `2h/d [60,60]`) — hợp lý với thu nhập giảm do phiên `30p` (`1.2× / 1.4× = -14.3%`) và nghỉ `1/7` ngày (`6/7 = -14.3%`).
+> - Độ trễ đột biến ở Era 10 (`FUT +371.5d / +453.3d`, `INT -`) chỉ xảy ra trong bot `CASUAL_SUBOPTIMAL` (`scripts/simulatePacing.ts:992`) vì bot này **tắt hoàn toàn bộ lọc tiết kiệm `savingPhase`/`pb`** (cứ đủ tiền là tiêu vào nâng cấp lẻ `5K–15K` thay vì tích lũy lên cổng `218K/327K` tới khi hầu hết công trình kịch trần). Đây là hành vi bot giả lập, **không** phản ánh lỗi công thức hay bất khả thi trong kinh tế game.
 
 ### 3.3. Kiểm tra Anti-Skip (`5 / 10 / 15 / 25 phút/ngày` chỉ làm Quest, `NO_INVEST`)
 | Tần suất/ngày | Stone → Bronze | Bronze → Iron | Iron → Classical | Ghi chú chặn nhảy cóc |

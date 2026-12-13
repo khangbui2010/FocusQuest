@@ -66,12 +66,12 @@ test('i18n: EN and VI dictionaries share 100% identical non-empty keys', () => {
 
 test('i18n: translate supports parameter interpolation in both EN and VI', () => {
   assert.strictEqual(
-    translate('en', 'common.language.switchAria', { language: 'VI' }),
-    'Switch language to VI'
+    translate('en', 'header.eraTitle', { era: 'Bronze Age' }),
+    'Current Era: Bronze Age'
   );
   assert.strictEqual(
-    translate('vi', 'common.language.switchAria', { language: 'EN' }),
-    'Chuyển ngôn ngữ sang EN'
+    translate('vi', 'header.eraTitle', { era: 'Thời đại Đồ Đồng' }),
+    'Thời đại hiện tại: Thời đại Đồ Đồng'
   );
 });
 

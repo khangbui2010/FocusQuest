@@ -24,6 +24,24 @@ import {
 
 const KENNEY_SITE_URL = 'https://kenney.nl/';
 const CC0_LICENSE_URL = 'https://creativecommons.org/publicdomain/zero/1.0/';
+const FALLBACK_EXTENSION_VERSION = '1.0.0';
+
+export function getExtensionVersion(): string {
+  try {
+    const manifestVersion =
+      typeof chrome !== 'undefined' &&
+      chrome.runtime &&
+      typeof chrome.runtime.getManifest === 'function'
+        ? chrome.runtime.getManifest()?.version
+        : undefined;
+    if (typeof manifestVersion === 'string' && manifestVersion.trim().length > 0) {
+      return manifestVersion.trim();
+    }
+  } catch {
+    // Ignore errors outside Chrome extension runtime
+  }
+  return FALLBACK_EXTENSION_VERSION;
+}
 
 export type SettingsModalSection = 'main' | 'credits';
 
@@ -266,6 +284,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
               </button>
             </section>
+
+            {/* Version footer */}
+            <footer
+              data-testid="settings-version-footer"
+              className="pt-2 border-t border-slate-200/80 dark:border-slate-800/80 flex items-center justify-center text-[10px] font-medium text-slate-400 dark:text-slate-500 tabular-nums"
+            >
+              {t('settings.modal.versionLabel', { version: getExtensionVersion() })}
+            </footer>
           </div>
         ) : (
           <div
@@ -395,7 +421,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 {trackAttributionRequired && track.attribution && (
                                   <p
                                     data-testid={`settings-credits-attribution-text-${track.id}`}
-                                    className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed break-words"
+                                    className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-line"
                                   >
                                     {track.attribution}
                                   </p>

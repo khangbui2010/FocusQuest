@@ -283,7 +283,7 @@ test('5C-2c-1 UI TimerView & FocusSceneArea: Focus Presets removed even with Cou
   assert.equal(timerWithTownHall.includes('data-testid="duration-preset-chips"'), false);
   assert.equal(timerWithTownHall.includes('data-testid="bronze-council-preset-chips"'), false);
   assert.ok(timerWithTownHall.includes('data-testid="hours-display"'));
-  assert.ok(timerWithTownHall.includes('data-testid="duration-efficiency-hint"'));
+  assert.equal(timerWithTownHall.includes('data-testid="duration-efficiency-hint"'), false);
 
   // FocusSceneArea renders Bronze construction job with unified sprite lookup & Bronze tool row 1
   const bronzeCiv = {

@@ -231,7 +231,7 @@ test('P7.5 UI SSR (BuildingDetailsModal): renders multi-level +N selector, +1/+5
   assert.ok(viQueued.includes('Đã xếp 4 cấp nâng cấp (Lv.1→Lv.5)!'));
 });
 
-test('P7.5 UI SSR (TimerView & RewardHelpModal): Casual duration efficiency hint displays M(T) and minutes to next tier without presets in EN & VI', () => {
+test('P7.5 UI SSR (TimerView & RewardHelpModal): omits Casual duration efficiency hint, jump-next button, and presets in EN & VI', () => {
   const councilLv6: BuildingInstance = {
     id: 'b_council_6',
     definitionId: 'line_council',
@@ -262,18 +262,14 @@ test('P7.5 UI SSR (TimerView & RewardHelpModal): Casual duration efficiency hint
   };
 
   const enTimer = renderLocale('en', React.createElement(TimerView, timerProps));
-  assert.ok(enTimer.includes('data-testid="duration-efficiency-hint"'));
-  assert.ok(enTimer.includes('×1.0 tier · 1.5 Coins/min'));
-  assert.ok(enTimer.includes('5m away from ×1.2 tier (1.8 Coins/min)'));
-  assert.ok(enTimer.includes('data-testid="efficiency-jump-next-tier-btn"'));
-  assert.ok(enTimer.includes('Set 30m'));
+  assert.equal(enTimer.includes('data-testid="duration-efficiency-hint"'), false);
+  assert.equal(enTimer.includes('data-testid="efficiency-jump-next-tier-btn"'), false);
   assert.equal(enTimer.includes('data-testid="efficiency-best-preset-btn"'), false);
   assert.equal(enTimer.includes('data-testid="duration-preset-chips"'), false);
 
   const viTimer = renderLocale('vi', React.createElement(TimerView, timerProps));
-  assert.ok(viTimer.includes('Bậc ×1.0 · 1.5 Coin/phút'));
-  assert.ok(viTimer.includes('Còn 5 phút để lên bậc ×1.2 (1.8 Coin/phút)'));
-  assert.ok(viTimer.includes('Chọn 30p'));
+  assert.equal(viTimer.includes('data-testid="duration-efficiency-hint"'), false);
+  assert.equal(viTimer.includes('data-testid="efficiency-jump-next-tier-btn"'), false);
   assert.equal(viTimer.includes('data-testid="efficiency-best-preset-btn"'), false);
 
   const enHelp = renderLocale(
@@ -284,8 +280,6 @@ test('P7.5 UI SSR (TimerView & RewardHelpModal): Casual duration efficiency hint
     'vi',
     React.createElement(RewardHelpModal, { isOpen: true, onClose: () => {} })
   );
-  assert.ok(enHelp.includes('data-testid="help-casual-efficiency-tip"'));
-  assert.ok(enHelp.includes('Short-session tip'));
-  assert.ok(viHelp.includes('data-testid="help-casual-efficiency-tip"'));
-  assert.ok(viHelp.includes('Mẹo cho người bận rộn'));
+  assert.equal(enHelp.includes('data-testid="help-casual-efficiency-tip"'), false);
+  assert.equal(viHelp.includes('data-testid="help-casual-efficiency-tip"'), false);
 });

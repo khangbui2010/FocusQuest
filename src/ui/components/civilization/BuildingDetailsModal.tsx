@@ -137,7 +137,7 @@ import {
   formatJobDurationMinutes,
   getCancelJobRefundPreview,
 } from './jobProjection.ts';
-import { formatCompactCoins, formatRewardAmount } from '../../utils/formatters.ts';
+import { formatCoins, formatRewardAmount } from '../../utils/formatters.ts';
 import {
   getLocalizedBuildingDescription,
   getLocalizedBuildingName,
@@ -772,7 +772,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     }
   };
 
-  const formattedUpgradeCost = formatCompactCoins(upgradeEval.cost);
+  const formattedUpgradeCost = formatCoins(upgradeEval.cost, locale);
   let upgradeBtnLabel = t('civ.details.upgradeBtn');
   if (!upgradeEval.isCategoryUpgradeable) {
     upgradeBtnLabel = t('civ.details.upgradeFixedBadge');
@@ -793,7 +793,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       });
     } else if (multiUpgradePlan.failureReason === 'INSUFFICIENT_COINS') {
       upgradeBtnLabel = t('civ.catalog.needCoins', {
-        cost: formatCompactCoins(multiUpgradePlan.totalCost),
+        cost: formatCoins(multiUpgradePlan.totalCost, locale),
       });
     } else {
       upgradeBtnLabel = t('civ.details.multiUpgradeBtn', {
@@ -828,7 +828,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
       )
     : 0;
   const formattedPlaceRefund = placeRefundPreview
-    ? formatCompactCoins(placeRefundPreview.refundCoins)
+    ? formatCoins(placeRefundPreview.refundCoins, locale)
     : '0';
 
   return (
@@ -1532,8 +1532,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : recruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatCompactCoins(recruitEval.cost),
-                        shortfall: formatCompactCoins(recruitEval.shortfallCoins ?? 0),
+                        cost: formatCoins(recruitEval.cost, locale),
+                        shortfall: formatCoins(recruitEval.shortfallCoins ?? 0, locale),
                       })}
                     </span>
                   ) : (
@@ -1547,7 +1547,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatCompactCoins(recruitEval.baseCost)}
+                              {formatCoins(recruitEval.baseCost, locale)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -1561,7 +1561,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.recruitCostLabel', {
-                          cost: formatCompactCoins(recruitEval.cost),
+                          cost: formatCoins(recruitEval.cost, locale),
                         })}
                       </span>
                     </span>
@@ -1587,7 +1587,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : recruitEval.reason === 'CIV_VILLAGER_CAPACITY_REACHED'
                       ? t('civ.details.recruitFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatCompactCoins(recruitEval.cost),
+                          cost: formatCoins(recruitEval.cost, locale),
                         })}
                   </span>
                 </button>
@@ -2139,8 +2139,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : renaissanceRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatCompactCoins(renaissanceRecruitEval.cost),
-                        shortfall: formatCompactCoins(renaissanceRecruitEval.shortfallCoins ?? 0),
+                        cost: formatCoins(renaissanceRecruitEval.cost, locale),
+                        shortfall: formatCoins(renaissanceRecruitEval.shortfallCoins ?? 0, locale),
                       })}
                     </span>
                   ) : (
@@ -2154,7 +2154,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatCompactCoins(renaissanceRecruitEval.baseCost)}
+                              {formatCoins(renaissanceRecruitEval.baseCost, locale)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -2168,7 +2168,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.renaissanceHallRecruitCostLabel', {
-                          cost: formatCompactCoins(renaissanceRecruitEval.cost),
+                          cost: formatCoins(renaissanceRecruitEval.cost, locale),
                         })}
                       </span>
                     </span>
@@ -2196,7 +2196,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : renaissanceRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.renaissanceRoleFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatCompactCoins(renaissanceRecruitEval.cost),
+                          cost: formatCoins(renaissanceRecruitEval.cost, locale),
                         })}
                   </span>
                 </button>
@@ -2440,8 +2440,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : medievalRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatCompactCoins(medievalRecruitEval.cost),
-                        shortfall: formatCompactCoins(medievalRecruitEval.shortfallCoins ?? 0),
+                        cost: formatCoins(medievalRecruitEval.cost, locale),
+                        shortfall: formatCoins(medievalRecruitEval.shortfallCoins ?? 0, locale),
                       })}
                     </span>
                   ) : (
@@ -2455,7 +2455,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatCompactCoins(medievalRecruitEval.baseCost)}
+                              {formatCoins(medievalRecruitEval.baseCost, locale)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -2469,7 +2469,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.medievalHallRecruitCostLabel', {
-                          cost: formatCompactCoins(medievalRecruitEval.cost),
+                          cost: formatCoins(medievalRecruitEval.cost, locale),
                         })}
                       </span>
                     </span>
@@ -2497,7 +2497,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : medievalRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.medievalRoleFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatCompactCoins(medievalRecruitEval.cost),
+                          cost: formatCoins(medievalRecruitEval.cost, locale),
                         })}
                   </span>
                 </button>
@@ -2737,8 +2737,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : classicalRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatCompactCoins(classicalRecruitEval.cost),
-                        shortfall: formatCompactCoins(classicalRecruitEval.shortfallCoins ?? 0),
+                        cost: formatCoins(classicalRecruitEval.cost, locale),
+                        shortfall: formatCoins(classicalRecruitEval.shortfallCoins ?? 0, locale),
                       })}
                     </span>
                   ) : (
@@ -2752,7 +2752,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatCompactCoins(classicalRecruitEval.baseCost)}
+                              {formatCoins(classicalRecruitEval.baseCost, locale)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -2766,7 +2766,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.classicalHallRecruitCostLabel', {
-                          cost: formatCompactCoins(classicalRecruitEval.cost),
+                          cost: formatCoins(classicalRecruitEval.cost, locale),
                         })}
                       </span>
                     </span>
@@ -2794,7 +2794,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : classicalRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.classicalRoleFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatCompactCoins(classicalRecruitEval.cost),
+                          cost: formatCoins(classicalRecruitEval.cost, locale),
                         })}
                   </span>
                 </button>
@@ -3033,8 +3033,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : bronzeRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatCompactCoins(bronzeRecruitEval.cost),
-                        shortfall: formatCompactCoins(bronzeRecruitEval.shortfallCoins ?? 0),
+                        cost: formatCoins(bronzeRecruitEval.cost, locale),
+                        shortfall: formatCoins(bronzeRecruitEval.shortfallCoins ?? 0, locale),
                       })}
                     </span>
                   ) : (
@@ -3048,7 +3048,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatCompactCoins(bronzeRecruitEval.baseCost)}
+                              {formatCoins(bronzeRecruitEval.baseCost, locale)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -3062,7 +3062,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.longhouseRecruitCostLabel', {
-                          cost: formatCompactCoins(bronzeRecruitEval.cost),
+                          cost: formatCoins(bronzeRecruitEval.cost, locale),
                         })}
                       </span>
                     </span>
@@ -3090,7 +3090,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : bronzeRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.bronzeRoleFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatCompactCoins(bronzeRecruitEval.cost),
+                          cost: formatCoins(bronzeRecruitEval.cost, locale),
                         })}
                   </span>
                 </button>
@@ -3325,8 +3325,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   ) : ironRecruitEval.reason === 'CIV_VILLAGER_INSUFFICIENT_COINS' ? (
                     <span className="text-rose-600 dark:text-rose-400 font-medium tabular-nums">
                       {t('civ.details.recruitNeedCoins', {
-                        cost: formatCompactCoins(ironRecruitEval.cost),
-                        shortfall: formatCompactCoins(ironRecruitEval.shortfallCoins ?? 0),
+                        cost: formatCoins(ironRecruitEval.cost, locale),
+                        shortfall: formatCoins(ironRecruitEval.shortfallCoins ?? 0, locale),
                       })}
                     </span>
                   ) : (
@@ -3340,7 +3340,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               data-testid="recruit-base-cost-strike"
                               className="line-through text-slate-400 dark:text-slate-500"
                             >
-                              {formatCompactCoins(ironRecruitEval.baseCost)}
+                              {formatCoins(ironRecruitEval.baseCost, locale)}
                             </span>
                             <span
                               data-testid="recruit-discount-badge"
@@ -3354,7 +3354,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         )}
                       <span>
                         {t('civ.details.ironHallRecruitCostLabel', {
-                          cost: formatCompactCoins(ironRecruitEval.cost),
+                          cost: formatCoins(ironRecruitEval.cost, locale),
                         })}
                       </span>
                     </span>
@@ -3382,7 +3382,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       : ironRecruitEval.reason === 'CIV_VILLAGER_ROLE_CAP_REACHED'
                       ? t('civ.details.ironRoleFullBtn')
                       : t('civ.details.recruitBtn', {
-                          cost: formatCompactCoins(ironRecruitEval.cost),
+                          cost: formatCoins(ironRecruitEval.cost, locale),
                         })}
                   </span>
                 </button>
@@ -3665,7 +3665,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                   const fromLevel = toLevel - 1;
                   const isActive = uJob.status === 'ACTIVE';
                   const preview = getCancelJobRefundPreview(uJob, jobs);
-                  const previewRefund = formatCompactCoins(preview.refundCoins);
+                  const previewRefund = formatCoins(preview.refundCoins, locale);
                   const formattedCountdown = formatJobCountdown(uJob.remainingSeconds);
 
                   return (
@@ -3859,7 +3859,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         {t('civ.details.multiUpgradeSummary', {
                           target: multiUpgradePlan.selectedTargetLevel,
                           steps: multiUpgradePlan.stepsCount,
-                          cost: formatCompactCoins(multiUpgradePlan.totalCost),
+                          cost: formatCoins(multiUpgradePlan.totalCost, locale),
                         })}
                       </span>
                       {multiUpgradePlan.totalBaseCost > multiUpgradePlan.totalCost && (
@@ -3867,7 +3867,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                           data-testid="multi-upgrade-base-cost-strike"
                           className="line-through text-slate-400 dark:text-slate-500"
                         >
-                          {formatCompactCoins(multiUpgradePlan.totalBaseCost)}
+                          {formatCoins(multiUpgradePlan.totalBaseCost, locale)}
                         </span>
                       )}
                     </div>
@@ -4016,7 +4016,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                         <div className="space-y-1">
                           <div className="text-rose-600 dark:text-rose-400 font-medium">
                             {t('civ.details.upgradeNeedCoins', {
-                              shortfall: formatCompactCoins(multiUpgradePlan.shortfallCoins),
+                              shortfall: formatCoins(multiUpgradePlan.shortfallCoins, locale),
                             })}
                           </div>
                           {multiUpgradePlan.maxAffordableLevel > fromLevel && (
@@ -4031,7 +4031,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               {t('civ.details.multiUpgradeMaxAffordableBtn', {
                                 level: multiUpgradePlan.maxAffordableLevel,
                                 steps: multiUpgradePlan.maxAffordableSteps,
-                                cost: formatCompactCoins(multiUpgradePlan.maxAffordableCost),
+                                cost: formatCoins(multiUpgradePlan.maxAffordableCost, locale),
                               })}
                             </button>
                           )}
@@ -4093,7 +4093,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                               {t('civ.details.multiUpgradeStepRow', {
                                 from: st.fromLevel,
                                 to: st.targetLevel,
-                                cost: formatCompactCoins(st.cost),
+                                cost: formatCoins(st.cost, locale),
                                 minutes: formatJobDurationMinutes(st.durationSeconds),
                                 crew: st.crewRequired,
                               })}
@@ -4118,7 +4118,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                             data-testid="upgrade-base-cost-strike"
                             className="line-through text-slate-400 dark:text-slate-500"
                           >
-                            {formatCompactCoins(upgradeEval.baseCost)}
+                            {formatCoins(upgradeEval.baseCost, locale)}
                           </span>
                           <span
                             data-testid="upgrade-discount-badge"
@@ -4367,7 +4367,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                       upgradeEval.shortfallCoins > 0 && (
                         <div className="text-rose-600 dark:text-rose-400 font-medium">
                           {t('civ.details.upgradeNeedCoins', {
-                            shortfall: formatCompactCoins(upgradeEval.shortfallCoins),
+                            shortfall: formatCoins(upgradeEval.shortfallCoins, locale),
                           })}
                         </div>
                       )}
@@ -4448,7 +4448,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 </div>
                 <p className="text-slate-600 dark:text-slate-300 leading-snug">
                   {t('civ.details.multiUpgradeConfirmBody', {
-                    cost: formatCompactCoins(multiUpgradePlan.totalCost),
+                    cost: formatCoins(multiUpgradePlan.totalCost, locale),
                     steps: multiUpgradePlan.stepsCount,
                     minutes: formatJobDurationMinutes(multiUpgradePlan.totalDurationSeconds),
                   })}
@@ -4473,7 +4473,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                     {isUpgradeBusy
                       ? t('civ.details.upgradingBtn')
                       : t('civ.details.multiUpgradeConfirmPayBtn', {
-                          cost: formatCompactCoins(multiUpgradePlan.totalCost),
+                          cost: formatCoins(multiUpgradePlan.totalCost, locale),
                         })}
                   </button>
                 </div>
@@ -4610,7 +4610,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                     <span>
                       {t('civ.details.demolishWarning', {
                         name,
-                        refund: formatCompactCoins(demolishRefund),
+                        refund: formatCoins(demolishRefund, locale),
                       })}
                     </span>
                   </div>

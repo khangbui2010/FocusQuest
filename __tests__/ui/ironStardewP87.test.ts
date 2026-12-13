@@ -113,7 +113,7 @@ test('P8.7 Palette V2: expands cleanly to 73 entries (+6 Iron Neo-Assyrian hexes
   assert.equal(Object.keys(BRONZE_V2_EXTRA_PALETTE).length, 3);
 
   const keys = Object.keys(BUILDING_PALETTE_V2);
-  assert.equal(keys.length, 73, '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze + 6 Iron = 73');
+  assert.equal(keys.length, 82, '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze + 6 Iron + 9 Classical = 82');
 
   const lowerValues = Object.values(BUILDING_PALETTE_V2).map((v) => v.toLowerCase());
   assert.equal(new Set(lowerValues).size, lowerValues.length, 'Palette V2 must have zero duplicate color values');
@@ -498,7 +498,7 @@ test('P8.7 Historical Iron + Bronze Names, Zero Guild Leakage in Iron Buildings,
     React.createElement(I18nProvider, { locale: 'en' }, React.createElement(SpriteGallery))
   );
   assert.ok(galleryHtml.includes('data-testid="gallery-iron-stardew-scale"'));
-  assert.match(galleryHtml, /73(?:<!-- -->)? entries/);
+  assert.match(galleryHtml, /82(?:<!-- -->)? entries/);
 
   // BuildingDetailsModal renders Palace Gate proportionally (64x72 -> scaled 32x36 in header)
   const councilModalHtml = renderToString(

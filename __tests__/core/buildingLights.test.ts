@@ -38,6 +38,7 @@ test('P8.1 Building Lights Catalog: target lines declare lightSource while non-l
     'line_monument',
     'line_dwelling',
     'line_wisdom',
+    'line_survey',
     'line_workshop',
     'line_council',
     'line_guildhouse',
@@ -51,10 +52,14 @@ test('P8.1 Building Lights Catalog: target lines declare lightSource while non-l
     assert.ok(def.lightSource.intensity > 0 && def.lightSource.intensity <= 1);
   }
 
-  for (const id of ['line_provisions', 'line_survey', 'line_aqueduct']) {
+  for (const id of ['line_provisions', 'line_aqueduct']) {
     const def = getBuildingDefinition(id);
     assert.equal(def?.lightSource, undefined, `${id} should not emit building light`);
   }
+
+  const survey = getBuildingDefinition('line_survey')!;
+  assert.equal(survey.lightSource!.minLevel, 11, 'Bronze/Iron survey stay dark while Classical Pharos Lv.11..17 lights');
+  assert.equal(survey.lightSource!.maxLevel, 17);
 
   const hearth = getBuildingDefinition('line_hearth')!;
   const monument = getBuildingDefinition('line_monument')!;
@@ -72,6 +77,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
     makeBuilding('b-monument-stone', 'line_monument', 5, 1, 1),
     makeBuilding('b-monument-iron', 'line_monument', 6, 1, 11),
     makeBuilding('b-monument-classical', 'line_monument', 7, 1, 16),
+    makeBuilding('b-monument-medieval', 'line_monument', 7, 2, 23),
     makeBuilding('b-dwelling', 'line_dwelling', 0, 4, 3),
     makeBuilding('b-workshop', 'line_workshop', 4, 4, 15),
     makeBuilding('b-unbuilt-hearth', 'line_hearth', 2, 2, 1),
@@ -118,7 +124,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
   const duskIds = duskLights.map((l) => l.buildingId).sort();
   assert.deepEqual(duskIds, ['b-dwelling', 'b-hearth', 'b-workshop']);
 
-  // Night -> Classical Monument (Lv.16+) turns on while Stone Standing Stone (Lv.1..5), Bronze Stele (Lv.6..10), and Iron Black Obelisk (Lv.11..15) stay dark
+  // Night -> Medieval Monument (Lv.23+) turns on while Stone (Lv.1..5), Bronze (Lv.6..10), Iron (Lv.11..15), and Classical Victory Column (Lv.16..22) stay dark
   const nightLights = resolveActiveBuildingLights({
     buildings,
     jobs,
@@ -128,7 +134,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
     lightFactor: 1,
   });
   const nightIds = nightLights.map((l) => l.buildingId).sort();
-  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument-classical', 'b-workshop']);
+  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument-medieval', 'b-workshop']);
 
   for (const light of nightLights) {
     assert.ok(light.radiusTiles <= MAX_LIGHT_RADIUS_TILES);
@@ -165,7 +171,7 @@ test('P8.7-FIX Building Lights AnchorsByLevel: 5 lit Iron Neo-Assyrian bands res
     makeBuilding('ir-council', 'line_council', 0, 8, 2),
     makeBuilding('ir-guildhouse', 'line_guildhouse', 4, 4, 1),
     makeBuilding('br-dwelling', 'line_dwelling', 4, 8, 6),
-    makeBuilding('cl-workshop-center', 'line_workshop', 8, 8, 11),
+    makeBuilding('med-workshop-center', 'line_workshop', 8, 8, 18),
   ];
   const chunks = [
     ...DEFAULT_CHUNKS,
@@ -203,8 +209,8 @@ test('P8.7-FIX Building Lights AnchorsByLevel: 5 lit Iron Neo-Assyrian bands res
   assert.equal(byId.get('br-dwelling')?.xTiles, 4 + 15 / 16);
   assert.equal(byId.get('br-dwelling')?.yTiles, 8 + (54 - 16) / 16);
 
-  // Classical workshop (Lv.11) has no bandAnchor/anchorPx -> centers inside 3x2 footprint
-  assert.equal(byId.get('cl-workshop-center')?.xTiles, 8 + 1.5);
-  assert.equal(byId.get('cl-workshop-center')?.yTiles, 8 + 1);
+  // Medieval workshop (Lv.18) has no bandAnchor/anchorPx -> centers inside 3x2 footprint
+  assert.equal(byId.get('med-workshop-center')?.xTiles, 8 + 1.5);
+  assert.equal(byId.get('med-workshop-center')?.yTiles, 8 + 1);
 });
 

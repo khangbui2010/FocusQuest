@@ -1,6 +1,6 @@
 # FOCUS QUEST — HƯỚNG DẪN NGHỆ THUẬT & KỸ THUẬT SPRITE (ART DIRECTION V2)
 
-> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**, mở rộng tại **Milestone P8.6 (`ART-5`)** cho bộ **Bronze Age Stardew** (Lưỡng Hà + Ai Cập), và hoàn thiện toàn bộ Era 1–3 tại **Milestone P8.7-FIX** bằng bộ **10 sprite Iron Age Stardew V2 phong cách Tân Assyria (Neo-Assyrian)** từ nguồn đính kèm của chủ dự án (`art_src/iron_stardew/{iron_matrices.md,sprites/*.png}`). Áp dụng cho toàn bộ đợt vẽ công trình tiếp theo (Classical, Medieval, Renaissance+).
+> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**, mở rộng tại **Milestone P8.6 (`ART-5`)** cho bộ **Bronze Age Stardew** (Lưỡng Hà + Ai Cập), hoàn thiện Era 1–3 tại **Milestone P8.7-FIX** bằng **10 sprite Iron Age Stardew V2 Tân Assyria (`art_src/iron_stardew/`)**, và hoàn thiện Era 4 tại **Milestone P8.8 (`ART-7`)** bằng **12 sprite Classical Age Stardew V2 Hy–La (`art_src/classical_stardew/{classical_matrices.md,sprites/*.png}`)**. Áp dụng cho toàn bộ đợt vẽ công trình tiếp theo (Medieval, Renaissance+).
 
 ---
 
@@ -55,18 +55,34 @@
   - `line_aqueduct:IRON` (*Cầu máng đá* / *Limestone Aqueduct*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`** (tối ban đêm).
   - `line_guildhouse:IRON` (*Sảnh thương nhân* / *Merchants' Hall*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`** (tối ban đêm).
 
+- **Ví dụ Classical Age V2 — Hy Lạp–La Mã (`classicalStardewSpriteData.ts`, `P8.8 / ART-7`):**
+  - Kiến trúc Hy–La: đá vôi / cẩm thạch kem trắng (`#ece4d0`), mái ngói đất nung ấm (`#963428`, `#be4634`, `#c85438`, `#ec7850`), trán tường tam giác (pediment), hàng cột đối xứng, đài lửa đồng (`#c88a52`), mái bạt velarium đấu trường và cầu dẫn nước hai tầng.
+  - `line_provisions:CLASSICAL` (*Kho Ngũ Cốc Horreum* / *Classical Horreum*): `2×2` (`32×32`) + `overflowTop = 8` → **`32×40 px`** (tối ban đêm).
+  - `line_dwelling:CLASSICAL` (*Biệt Thự Cổ Đại* / *Classical Villa*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
+  - `line_wisdom:CLASSICAL` (*Đại Thư Viện Cổ Đại* / *Classical Great Library*): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`** (tối ban đêm).
+  - `line_hearth:CLASSICAL` (*Đài Lửa Thiêng Cổ Đại* / *Classical Brazier Shrine*): `1×1` (`16×16`) + `overflowTop = 8` → **`16×24 px`**.
+  - `line_monument:CLASSICAL` (*Cột Chiến Thắng Cổ Đại* / *Classical Victory Column*): `1×1` (`16×16`) + `overflowTop = 32` → **`16×48 px`** (tối ban đêm).
+  - `line_survey:CLASSICAL` (*Tháp Hải Đăng Cổ Đại* / *Classical Pharos Beacon*): `2×3` (`32×48`) + `overflowTop = 24` → **`32×72 px`** (ngọn hải đăng sáng rộng nhất Era 4).
+  - `line_workshop:CLASSICAL` (*Xưởng Rèn & Đá Cổ Đại* / *Classical Stone & Forge Yard*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`**.
+  - `line_council:CLASSICAL` (*Nguyên Lão Viện Cổ Đại* / *Classical Curia*): `4×3` (`64×48`) + `overflowTop = 24` → **`64×72 px`** (chậu lửa đôi trước cổng).
+  - `line_aqueduct:CLASSICAL` (*Đại Cầu Dẫn Nước Cổ Đại* / *Classical Grand Aqueduct*): `3×2` (`48×32`) + `overflowTop = 24` → **`48×56 px`** (tối ban đêm).
+  - `line_guildhouse:CLASSICAL` (*Đại Sảnh Diễn Đàn Cổ Đại* / *Classical Forum Collegium*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`** (tối ban đêm).
+  - `line_amphitheater:CLASSICAL` (*Đấu Trường Cổ* / *Classical Amphitheater*): `2×3` (`32×48`) + `overflowTop = 8` → **`32×56 px`** (tối ban đêm ở Era 4).
+  - `line_academy:CLASSICAL` (*Học Viện Cổ Điển* / *Classical Academy*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`** (tối ban đêm ở Era 4).
+
 ---
 
 ## 3. Bảng màu V2 (`BUILDING_PALETTE_V2`)
 
-- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) được mở rộng an toàn từ bộ Tiny Town gốc (**`73` ký tự**):
+- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) được mở rộng an toàn từ bộ Tiny Town gốc (**`82` ký tự**):
   1. **Giữ toàn bộ `26` hex của `TINY_TOWN_PALETTE`** để tương thích ngược tuyệt đối (`S` ở Tiny Town = `#5a6988` được ánh xạ sang ký tự **`Z`** trong V2).
   2. **Ký tự `'S'` riêng cho bóng đổ bán trong suốt (`V2_SHADOW_RGBA`):** `rgba(34, 60, 26, 0.352941)` = **`RGBA(34, 60, 26, 90)`**. Không dùng bóng đen đục cho bóng đổ trên cỏ.
   3. **Bổ sung `37` hex của Stone Age Stardew Pilot (`PILOT_V2_EXTRA_PALETTE`):** từ `#2e1c1e` tới `#ff8a2a`.
   4. **Bổ sung `3` hex đất sét/gỗ/đá vôi Bronze (`BRONZE_V2_EXTRA_PALETTE`, `P8.6`):** `'#': '#55302a'`, `'$': '#966e46'`, `'%': '#beb8ae'`.
-  5. **Bổ sung `6` hex men lam & đá vôi Neo-Assyrian Iron (`IRON_V2_EXTRA_PALETTE`, `P8.7-FIX`):** `'&': '#1c6084'`, `'*': '#2f9cbc'`, `'+': '#86dce0'`, `'-': '#a8946a'`, `'/': '#aaa69e'`, `':': '#bebab2'` (tổng **`73` entries** không trùng lặp màu + `'.'` trong suốt).
+  5. **Bổ sung `6` hex men lam & đá vôi Neo-Assyrian Iron (`IRON_V2_EXTRA_PALETTE`, `P8.7-FIX`):** `'&': '#1c6084'`, `'*': '#2f9cbc'`, `'=': '#86dce0'`, `'^': '#a8946a'`, `'~': '#aaa69e'`, `';': '#bebab2'`.
+  6. **Bổ sung `9` hex đá cẩm thạch & ngói đất nung Hy–La (`CLASSICAL_V2_EXTRA_PALETTE`, `P8.8`):** `'(': '#3c2822'`, `')': '#46342c'`, `'+': '#6e2e26'`, `'-': '#963428'`, `'/': '#968260'`, `':': '#be4634'`, `'<': '#c85438'`, `'>': '#ec7850'`, `'?': '#ece4d0'` (tổng **`82` entries** không trùng lặp màu + `'.'` trong suốt).
 - **Quy trình chuyển PNG → Ma trận (`tools/png-to-matrix.ts`):**
-  - Nguồn PNG nằm tại `art_src/<batch>/sprites/*.png` (kèm ma trận chuẩn nếu có, ví dụ `art_src/bronze_stardew/bronze_matrices.md`, `art_src/iron_stardew/iron_matrices.md`).
+  - Nguồn PNG nằm tại `art_src/<batch>/sprites/*.png` (kèm ma trận chuẩn nếu có, ví dụ `art_src/bronze_stardew/bronze_matrices.md`, `art_src/iron_stardew/iron_matrices.md`, `art_src/classical_stardew/classical_matrices.md`).
   - Mọi pixel RGBA trong PNG phải khớp **0 pixel lượng tử hóa (`quantized = 0`)** vào `BUILDING_PALETTE_V2`; mọi alpha bán trong suốt chuẩn bóng đổ gom về `'S'`.
 
 ---
@@ -83,8 +99,8 @@
    - Pixel trong suốt `'.'` và pixel bóng đổ đất `'S'` của Palette V2 được **bỏ qua** (xuyên thấu tới công trình/địa hình phía dưới).
    - Khi đang mở chế độ Build / Path / Expansion, toàn bộ công trình bật `pointer-events-none` để thao tác đặt/vẽ/chọn chunk xuyên thẳng xuống lưới bản đồ.
 3. **Neo Ánh sáng Theo Tọa độ Pixel & Dải Cấp (`anchorPx` + `bandAnchors`):**
-   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.bandAnchors` (ưu tiên theo khoảng cấp `[minLevel..maxLevel]` như Bronze `line_dwelling` `{15,54,ov:16}`, `line_wisdom` `{15,40,ov:16}`, `line_hearth` `{8,20,ov:8}`, `line_workshop` `{35,42,ov:16}`, `line_council` Lv.1 `{22,29}` & `{41,29}`; và Iron `line_hearth` `{8,19,ov:8}`, `line_workshop` `{36,40,ov:16}`, `line_dwelling` `{14,48,ov:8}`, `line_wisdom` `{15,40,ov:16}`, `line_council` `{32,52,ov:24}`) rồi mới fallback sang `anchorPx` mặc định (`{ x, y, overflowTopPx }`).
-   - Công trình có `minLevel` / `maxLevel` (ví dụ `line_monument` đặt `minLevel: 16` để Đá Dựng Stone, Bia Luật Bronze và Tháp Bia Đen Iron giữ tối tự nhiên; `line_guildhouse` đặt `minLevel: 6` để Sảnh Thương Nhân Iron giữ tối tự nhiên ban đêm) chỉ phát sáng đúng ở các Band có ngọn đuốc/lò thật.
+   - Ánh sáng ban đêm (`MapLightingOverlay`) đọc `lightSource.bandAnchors` (ưu tiên theo khoảng cấp `[minLevel..maxLevel]` như Bronze `line_dwelling` `{15,54,ov:16}`, `line_wisdom` `{15,40,ov:16}`, `line_hearth` `{8,20,ov:8}`, `line_workshop` `{35,42,ov:16}`, `line_council` Lv.1 `{22,29}` & `{41,29}`; Iron `line_hearth` `{8,19,ov:8}`, `line_workshop` `{36,40,ov:16}`, `line_dwelling` `{14,48,ov:8}`, `line_wisdom` `{15,40,ov:16}`, `line_council` `{32,52,ov:24}`; và Classical `line_hearth` `{8,8,ov:8}`, `line_survey` Pharos `{15,7,ov:24}`, `line_workshop` `{37,33,ov:8}`, `line_dwelling` `{24,58,ov:16}`, `line_council` Lv.3 `{17,63,ov:24}` & `{48,63,ov:24}`) rồi mới fallback sang `anchorPx` mặc định (`{ x, y, overflowTopPx }`).
+   - Công trình có `minLevel` / `maxLevel` / `excludedLevelRanges` (ví dụ `line_monument` loại trừ `[11..15]` Iron & `[16..22]` Classical để giữ tối tự nhiên; `line_wisdom` loại trừ `[16..22]`; `line_guildhouse` loại trừ `[1..5]` & `[6..12]`; `line_survey` giới hạn `minLevel: 11, maxLevel: 17` chỉ sáng Pharos ở Classical; `line_council` giới hạn `maxLevel: 3`; `line_amphitheater` & `line_academy` đặt `minLevel: 8`) chỉ phát sáng đúng ở các Band có ngọn đuốc/lò thật.
 4. **Hiển thị Đồng bộ Tỉ lệ & Khung Thi công (`_c0.._c3`):**
    - Khung thi công tự động (`constructionGenerator.ts`) giữ nguyên chiều cao đầy đủ `footprint.height * 16 + overflowTop`, dùng nền đất + cọc/giàn giáo đặt trên nền footprint và mở dần lớp cấu trúc thật từ đáy lên đỉnh mái.
    - `FocusSceneArea`, `HorizontalBuildBar`, và `BuildingDetailsModal` luôn scale theo **đúng tỉ lệ khung hình thực (`sprite.width : sprite.height`)** neo đáy, tuyệt đối không bóp méo công trình cao về hình vuông `1:1`.

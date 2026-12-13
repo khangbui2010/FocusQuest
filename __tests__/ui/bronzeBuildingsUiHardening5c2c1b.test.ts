@@ -129,8 +129,9 @@ test('5C-2c-1b UI BuildingCatalogPanel 400px layout: renders all 3 Bronze lines 
       assert.ok(html.includes(`catalog-card-${def.id}`), `Missing ${def.id} in ${locale}`);
       assert.ok(html.includes(`catalog-effects-${def.id}`), `Missing effects ${def.id} in ${locale}`);
     }
-    // Check 400px overflow prevention tokens on buttons & cards
-    assert.ok(html.includes('max-w-[165px] truncate'));
+    // P8.10: full prices wrap cleanly on 400px instead of truncating inside narrow buttons
+    assert.ok(!html.includes('max-w-[165px] truncate'));
+    assert.ok(html.includes('flex-wrap'));
     assert.ok(html.includes('1/1'));
     assert.ok(html.includes('0/2'));
   }
