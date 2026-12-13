@@ -210,13 +210,13 @@ test('ERA-5b Chặng 1: Data-driven CoinBonus caps, O4 caps, and Era Advance fee
   assert.deepStrictEqual(ERA_ADVANCE_FEE_DATA.MEDIEVAL, {
     fromEra: 'MEDIEVAL',
     nextEra: 'RENAISSANCE',
-    feeCoins: 30500,
+    feeCoins: 32000,
     minTotalFocusMinutes: 6780,
   });
   assert.deepStrictEqual(ERA_ADVANCE_FEE_DATA.RENAISSANCE, {
     fromEra: 'RENAISSANCE',
     nextEra: 'INDUSTRIAL',
-    feeCoins: 48500,
+    feeCoins: 58000,
     minTotalFocusMinutes: 10200,
   });
 
@@ -270,7 +270,9 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
 
     for (const up of gb.upgrades) {
       assert.equal(calculateUpgradeCost(def, up.fromLevel), up.cost, `${gb.id} cost Lv.${up.fromLevel}`);
-      assert.deepStrictEqual(getUpgradeJobSpec(up.fromLevel, def), up.job, `${gb.id} job Lv.${up.fromLevel}`);
+      // P6.12: line_dwelling now requires crew=1 (DWELLING_CREW_REQUIRED=1) instead of historical 0.
+      const expectedJob = def.id === 'line_dwelling' ? { ...up.job, crew: 1 } : up.job;
+      assert.deepStrictEqual(getUpgradeJobSpec(up.fromLevel, def), expectedJob, `${gb.id} job Lv.${up.fromLevel}`);
     }
 
     const lineEffects = def.lineEffects ?? [];
@@ -292,7 +294,11 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
       const startLv = getPlacementStartLevel(def, era);
       assert.equal(startLv, expectedEra.placementStartLevel);
       assert.equal(calculateGrossPlacementCost(def, startLv), expectedEra.grossPlacementCost);
-      assert.deepStrictEqual(getEraMatchedPlaceJobSpec(def, era), expectedEra.eraMatchedPlaceJob);
+      const expectedPlaceJob =
+        def.id === 'line_dwelling'
+          ? { ...expectedEra.eraMatchedPlaceJob, crewRequired: 1 }
+          : expectedEra.eraMatchedPlaceJob;
+      assert.deepStrictEqual(getEraMatchedPlaceJobSpec(def, era), expectedPlaceJob);
     }
   }
 

@@ -141,14 +141,14 @@ test('ERA-4b UI: BuildingCatalogPanel displays Era-matched startLevel badges, Lv
   assert.ok(ironStoneTabVi.includes('Lv.11'));
 });
 
-test('ERA-4b UI: BuildingDetailsModal shows Stone Era recruit lock, Elder Quarters countdowns, 0-crew dwelling upgrade & prior-Era safe demolish', () => {
+test('ERA-4b UI: BuildingDetailsModal shows Stone Era recruit lock, Elder Quarters countdowns, 1-crew dwelling upgrade & prior-Era safe demolish', () => {
   const dwellingLv6 = makeBuilding('dw_6', 'line_dwelling', 6, 2, 2);
 
   // 1) In BRONZE_AGE with only Stone Elders (Founder + 1 Elder) & 0 Bronze villagers:
   //    - Stone recruitment is locked with Stone Era Only + hint
   //    - Elder Quarters displays active Founder + Elder countdowns
   //    - Demolish is UNBLOCKED because prior-Era Elders occupy 0 current-Era slots
-  //    - Dwelling upgrade shows 0 crew
+  //    - Dwelling upgrade shows 1 crew (P6.12 DWELLING_CREW_REQUIRED = 1)
   const htmlBronzeOnlyElders = renderLocale(
     'en',
     React.createElement(BuildingDetailsModal, {
@@ -189,7 +189,7 @@ test('ERA-4b UI: BuildingDetailsModal shows Stone Era recruit lock, Elder Quarte
   assert.ok(htmlBronzeOnlyElders.includes(`data-testid="elder-resident-${FOUNDER_VILLAGER_ID}"`));
   assert.ok(htmlBronzeOnlyElders.includes('Retires in 140m Focus'));
   assert.ok(htmlBronzeOnlyElders.includes('Retires in 160m Focus'));
-  assert.ok(htmlBronzeOnlyElders.includes('0 crew'));
+  assert.ok(htmlBronzeOnlyElders.includes('1 crew'));
   assert.strictEqual(htmlBronzeOnlyElders.includes('data-testid="demolish-blocked-dwelling-hint"'), false);
 
   // Verify demolish button is enabled when only prior-Era Elders exist in Bronze Age

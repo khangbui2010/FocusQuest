@@ -101,13 +101,21 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   await h.seed(5000, 10000, 10, 600);
   const profile = await h.profileManager.createProfile('Villager Integrity', []);
 
-  // 0. Recruiting before building a Cave fails with CIV_NO_DWELLING_FOR_ERA
-  const noCaveRes = await h.handler.handleMessage({
+  // 0. Before building a Cave: BASE_VILLAGER_CAPACITY = 1 allows 1st villager (founder counts in exponent n=1 -> 34C), blocks 2nd at capacity=1
+  const r1 = await h.handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'elder' },
   });
-  assert.equal(noCaveRes.success, false);
-  assert.equal(noCaveRes.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
+  assert.equal(r1.success, true);
+  assert.equal((r1.data as RecruitVillagerResponseData).cost, 34);
+
+  const capBeforeCaveRes = await h.handler.handleMessage({
+    action: 'RECRUIT_VILLAGER',
+    payload: { role: 'crafter' },
+  });
+  assert.equal(capBeforeCaveRes.success, false);
+  assert.equal(capBeforeCaveRes.errorCode, 'CIV_VILLAGER_CAPACITY_REACHED');
+  assert.equal(capBeforeCaveRes.errorParams?.capacity, 1);
 
   // Invalid role fails with CIV_INVALID_VILLAGER_ROLE
   const badRoleRes = await h.handler.handleMessage({
@@ -117,7 +125,7 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   assert.equal(badRoleRes.success, false);
   assert.equal(badRoleRes.errorCode, 'CIV_INVALID_VILLAGER_ROLE');
 
-  // 1. Place 1st Cave (3x3 at (1,1), baseCost 12, 60m build) -> coins 4988
+  // 1. Place 1st Cave (3x3 at (1,1), baseCost 12, 60m build)
   const placeRes = await h.handler.handleMessage({
     action: 'PLACE_BUILDING',
     payload: { buildingDefinitionId: 'line_dwelling', position: { x: 1, y: 1 } },
@@ -125,13 +133,13 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   assert.equal(placeRes.success, true);
   const cave = (placeRes.data as PlaceBuildingResponseData).building;
 
-  // Recruiting while Cave is still UNDER_CONSTRUCTION fails with CIV_NO_DWELLING_FOR_ERA
+  // Recruiting 2nd villager while Cave is still UNDER_CONSTRUCTION fails with CIV_VILLAGER_CAPACITY_REACHED
   const buildingCaveRes = await h.handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
-    payload: { role: 'elder' },
+    payload: { role: 'crafter' },
   });
   assert.equal(buildingCaveRes.success, false);
-  assert.equal(buildingCaveRes.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
+  assert.equal(buildingCaveRes.errorCode, 'CIV_VILLAGER_CAPACITY_REACHED');
 
   // 2nd Cave must be rejected with CIV_VILLAGE_CAVE_LIMIT_REACHED
   const secondCaveRes = await h.handler.handleMessage({
@@ -144,12 +152,9 @@ test('Villager V2 Integration: 1-Cave cap, Lv1->5 upgrade capacity, exponential 
   // Complete 60m Focus session to finish Cave construction
   await h.runFocusMinutes(profile.id, 60);
 
-  // 2. Recruit 2 villagers at Lv.1 (founder woodworker counts in cost exponent n=1,2) -> costs [34, 46] = 80
-  const r1 = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'elder' } });
+  // 2. Recruit 2nd villager at Lv.1 (founder + r1 count in cost exponent n=2 -> 46C)
   const r2 = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'crafter' } });
-  assert.equal(r1.success, true);
   assert.equal(r2.success, true);
-  assert.equal((r1.data as RecruitVillagerResponseData).cost, 34);
   assert.equal((r2.data as RecruitVillagerResponseData).cost, 46);
 
   // 3rd villager at Lv.1 blocked by CIV_VILLAGER_CAPACITY_REACHED

@@ -49,6 +49,7 @@ import {
   evaluateVillagerRecruitmentForEra,
   getVillagerCapacityForEra,
   getVillagerRecruitCostForEra,
+  triggerDwellingElderTransitionIfReady,
 } from '../../src/core/civilization/villager.ts';
 import {
   extractVillagerCoinBonuses,
@@ -156,13 +157,29 @@ test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplem
   assert.equal(classicalCiv.era, 'CLASSICAL');
   assert.equal(classicalCiv.eraAdvancedAtMinutes?.CLASSICAL, 2340);
 
-  // STAGGERED_240_420 places Founder strictly LAST after prior-era villagers
+  // P6.12: applyEraAdvance sets buffExpiresAtFocusMinutes (Founder LAST), Rule B.3 sets Elder retiresAtFocusMinutes
+  // for >=2-Era-behind bv1 & Stone Founder, while immediate prior-Era iv1/iv2 wait for Lv.16+ Dwelling
   const iv1 = classicalCiv.villagers!.find((v) => v.id === 'iv1')!;
   const iv2 = classicalCiv.villagers!.find((v) => v.id === 'iv2')!;
-  assert.ok(typeof iv1.retiresAtFocusMinutes === 'number');
-  assert.ok(typeof iv2.retiresAtFocusMinutes === 'number');
+  const bv1 = classicalCiv.villagers!.find((v) => v.id === 'bv1')!;
+  assert.ok(typeof iv1.buffExpiresAtFocusMinutes === 'number');
+  assert.ok(typeof iv2.buffExpiresAtFocusMinutes === 'number');
+  assert.ok(typeof classicalCiv.founderLifecycle?.buffExpiresAtFocusMinutes === 'number');
+  assert.ok(classicalCiv.founderLifecycle!.buffExpiresAtFocusMinutes! >= iv2.buffExpiresAtFocusMinutes!);
+  assert.ok(typeof bv1.retiresAtFocusMinutes === 'number');
   assert.ok(typeof classicalCiv.founderLifecycle?.retiresAtFocusMinutes === 'number');
-  assert.ok(classicalCiv.founderLifecycle!.retiresAtFocusMinutes! >= iv2.retiresAtFocusMinutes!);
+  assert.ok(classicalCiv.founderLifecycle!.retiresAtFocusMinutes! >= bv1.retiresAtFocusMinutes!);
+  assert.equal(iv1.retiresAtFocusMinutes, undefined);
+
+  const classicalLv16 = triggerDwellingElderTransitionIfReady(
+    { ...classicalCiv, buildings: [makeBuilding('d1', 'line_dwelling', 16)] },
+    2500
+  ).state;
+  const iv1After = classicalLv16.villagers!.find((v) => v.id === 'iv1')!;
+  const iv2After = classicalLv16.villagers!.find((v) => v.id === 'iv2')!;
+  assert.ok(typeof iv1After.retiresAtFocusMinutes === 'number');
+  assert.ok(typeof iv2After.retiresAtFocusMinutes === 'number');
+  assert.ok(iv2After.retiresAtFocusMinutes! >= iv1After.retiresAtFocusMinutes!);
 
   assert.throws(
     () => applyEraAdvance({ ...classicalCiv, era: 'RENAISSANCE' }, 'RENAISSANCE', 'INDUSTRIAL', 12000),
@@ -229,7 +246,7 @@ test('ERA-5c-1 Chặng 1: Classical 12 unlocked lines, 24 max buildings / 114 ce
   assert.equal(classicalCells, 114);
 });
 
-test('ERA-5c-1 Chặng 1: line_dwelling Classical [2,2,2,1,1,1,1] slots (crew 0) & line_council Lv.3 (+1 slot + 6% ALL_JOB_TIME)', () => {
+test('ERA-5c-1 Chặng 1: line_dwelling Classical [2,2,2,1,1,1,1] slots (crew 1) & line_council Lv.3 (+1 slot + 6% ALL_JOB_TIME)', () => {
   const dwelling = getBuildingDefinition('line_dwelling')!;
   assert.equal(dwelling.maxLevel, 39);
   assert.equal(getEffectiveMaxLevel(dwelling, 'CLASSICAL'), 22);
@@ -244,11 +261,11 @@ test('ERA-5c-1 Chặng 1: line_dwelling Classical [2,2,2,1,1,1,1] slots (crew 0)
     );
     assert.equal(
       getUpgradeJobSpec(lv - 1, dwelling).crew,
-      0,
-      `Dwelling upgrade to Lv.${lv} must require 0 crew`
+      1,
+      `Dwelling upgrade to Lv.${lv} must require 1 crew`
     );
   }
-  assert.equal(getEraMatchedPlaceJobSpec(dwelling, 'CLASSICAL').crewRequired, 0);
+  assert.equal(getEraMatchedPlaceJobSpec(dwelling, 'CLASSICAL').crewRequired, 1);
 
   const council = getBuildingDefinition('line_council')!;
   assert.equal(council.maxLevel, 5);
@@ -572,7 +589,7 @@ test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Tra
   assert.equal(placeRes.building.level, 1);
 
   const upDwelling = await coordinator.upgradeBuilding({ buildingId: 'd1', expectedLevel: 15 });
-  assert.equal(upDwelling.job?.crewRequired, 0);
+  assert.equal(upDwelling.job?.crewRequired, 1);
   await storage.updateCivilizationState((cur) => ({
     ...cur,
     buildings: cur.buildings.map((b) => (b.id === 'd1' ? { ...b, level: 16 } : b)),

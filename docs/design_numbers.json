@@ -1,7 +1,7 @@
 {
   "schema": {
-    "appSchemaVersion": 13,
-    "civilizationSchemaVersion": 8,
+    "appSchemaVersion": 14,
+    "civilizationSchemaVersion": 9,
     "eraAdvanceEnabled": false
   },
   "unifiedModel": {
@@ -229,7 +229,7 @@
     "dwellingRenaissanceSlotsSchedule": [2, 1, 1, 1, 1, 1, 1, 1, 1],
     "dwellingRenaissanceMaxSlots": 10,
     "advanceRequirementsFromMedieval": {
-      "feeCoins": 30500,
+      "feeCoins": 32000,
       "minTotalFocusMinutes": 6780
     },
     "villagerRecruitment": {
@@ -259,7 +259,10 @@
       "staggeredMaxMinutes": 420,
       "alternativeFixedMinutes": 360,
       "founderRetiresLast": true,
-      "dwellingCrewRequiredZeroAntiSoftlock": true
+      "dwellingCrewRequiredZeroAntiSoftlock": false,
+      "supersededByP612": true,
+      "p612DwellingCrewRequired": 1,
+      "p612BaseVillagerCapacity": 1
     },
     "advanceRequirements": {
       "stoneToBronze": { "feeCoins": 1550, "minTotalFocusMinutes": 420 },
@@ -378,12 +381,12 @@
     "advanceRequirementsEra4To6": {
       "ironToClassical": { "feeCoins": 10400, "minTotalFocusMinutes": 2340 },
       "classicalToMedieval": { "feeCoins": 18500, "minTotalFocusMinutes": 4200 },
-      "medievalToRenaissance": { "feeCoins": 30500, "minTotalFocusMinutes": 6780 },
-      "renaissanceToIndustrial": { "feeCoins": 48500, "minTotalFocusMinutes": 10200 },
-      "industrialToElectric": { "feeCoins": 79000, "minTotalFocusMinutes": 14820 },
-      "electricToModern": { "feeCoins": 123000, "minTotalFocusMinutes": 20640 },
-      "modernToFuturistic": { "feeCoins": 193000, "minTotalFocusMinutes": 27720 },
-      "futuristicToInterplanetary": { "feeCoins": 309000, "minTotalFocusMinutes": 36420 }
+      "medievalToRenaissance": { "feeCoins": 32000, "minTotalFocusMinutes": 6780 },
+      "renaissanceToIndustrial": { "feeCoins": 58000, "minTotalFocusMinutes": 10200 },
+      "industrialToElectric": { "feeCoins": 92500, "minTotalFocusMinutes": 14820 },
+      "electricToModern": { "feeCoins": 143000, "minTotalFocusMinutes": 20640 },
+      "modernToFuturistic": { "feeCoins": 218000, "minTotalFocusMinutes": 27720 },
+      "futuristicToInterplanetary": { "feeCoins": 327000, "minTotalFocusMinutes": 36420 }
     },
     "villagerSpecsEra4To6": {
       "CLASSICAL": {
@@ -427,6 +430,24 @@
       "medievalDuration": 31.5,
       "renaissanceDuration": 40.0,
       "cumulativeToIndustrial": 121.5
+    }
+  },
+  "p612Lifecycle": {
+    "status": "IMPLEMENTED_IN_P6_12",
+    "dwellingCrewRequired": 1,
+    "baseVillagerCapacityPerActiveEra": 1,
+    "staggeredBaseMinutes": 240,
+    "staggeredStepMinutes": 20,
+    "staggeredMaxMinutes": 420,
+    "founderRetiresLast": true,
+    "elderTransitionGatedByActiveDwellingMinLevel": true,
+    "retunedFeeCoins": {
+      "MEDIEVAL": 32000,
+      "RENAISSANCE": 58000,
+      "INDUSTRIAL": 92500,
+      "ELECTRIC": 143000,
+      "MODERN": 218000,
+      "FUTURISTIC": 327000
     }
   }
 }

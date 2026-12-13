@@ -23,8 +23,8 @@ import {
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('v13 Migration: upgrades v12 (and v11->v12->v13) pre-v8 paths with 4-way conn, preserves Era/Economy/Draft, and is idempotent', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 13);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 8);
+  assert.equal(CURRENT_SCHEMA_VERSION, 14);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 9);
 
   const adapter = new MemoryStorageAdapter();
   const gm = new GridMap();
@@ -97,7 +97,7 @@ test('v13 Migration: upgrades v12 (and v11->v12->v13) pre-v8 paths with 4-way co
   });
 
   const runner = new MigrationRunner(adapter);
-  const res = await runner.runMigrations();
+  const res = await runner.runMigrations(13);
   assert.equal(res.previousVersion, 11);
   assert.equal(res.currentVersion, 13);
   assert.equal(await adapter.get<number>(STORAGE_KEYS.SCHEMA_VERSION), 13);
@@ -134,7 +134,7 @@ test('v13 Migration: upgrades v12 (and v11->v12->v13) pre-v8 paths with 4-way co
   // Strict idempotency on second run
   const beforeCivJson = JSON.stringify(migratedCiv);
   const beforeDraftJson = JSON.stringify(migratedDraft);
-  const res2 = await runner.runMigrations();
+  const res2 = await runner.runMigrations(13);
   assert.equal(res2.previousVersion, 13);
   assert.equal(res2.currentVersion, 13);
   assert.equal(JSON.stringify(await adapter.get(STORAGE_KEYS.CIVILIZATION)), beforeCivJson);

@@ -37,8 +37,8 @@ function createLifecycleHarness() {
     () => civCoordinator.getActiveCoinBonuses(),
     undefined,
     undefined,
-    (civState) => {
-      civCoordinator.refreshCachedBonuses(civState);
+    (civState, completedFocusMinutes) => {
+      civCoordinator.refreshCachedBonuses(civState, completedFocusMinutes);
     }
   );
   const handler = new MessageHandler(
@@ -106,17 +106,21 @@ test('ERA-4b Coordinator Lifecycle: era-matched placement, Pop=0 dwelling recove
     [STORAGE_KEYS.QUESTS]: createInitialQuestState(Date.now()),
   });
 
-  // 1. Advance Stone -> Bronze at 480 completed Focus minutes
+  // 1. Advance Stone -> Bronze at 480 completed Focus minutes with Lv.5 Dwelling (NOT Bronze Lv.6 yet)
+  //    P6.12: Buffs expire at +240/+260/+280m, but Elder retirement does NOT start until Dwelling reaches Bronze Lv.6+!
   const advRes = await h.civCoordinator.advanceEra({
     fromEra: 'STONE_AGE',
     targetEra: 'BRONZE_AGE',
   });
   assert.equal(advRes.newEra, 'BRONZE_AGE');
   assert.equal(advRes.civilizationState.eraAdvancedAtMinutes?.BRONZE_AGE, 480);
-  // sv_1 retires at 720, sv_2 at 740, Founder at 760
-  assert.equal(advRes.civilizationState.villagers?.[0].retiresAtFocusMinutes, 720);
-  assert.equal(advRes.civilizationState.villagers?.[1].retiresAtFocusMinutes, 740);
-  assert.equal(advRes.civilizationState.founderLifecycle?.retiresAtFocusMinutes, 760);
+  assert.equal(advRes.civilizationState.villagers?.[0].buffExpiresAtFocusMinutes, 720);
+  assert.equal(advRes.civilizationState.villagers?.[1].buffExpiresAtFocusMinutes, 740);
+  assert.equal(advRes.civilizationState.founderLifecycle?.buffExpiresAtFocusMinutes, 760);
+  assert.equal(advRes.civilizationState.villagers?.[0].retiresAtFocusMinutes ?? null, null);
+  assert.equal(advRes.civilizationState.villagers?.[1].retiresAtFocusMinutes ?? null, null);
+  assert.equal(advRes.civilizationState.founderLifecycle?.retiresAtFocusMinutes ?? null, null);
+  assert.equal(Boolean(advRes.civilizationState.elderTriggeredEras?.BRONZE_AGE), false);
 
   // 2. Old-Era villager recruitment blocked
   await assert.rejects(
@@ -124,24 +128,61 @@ test('ERA-4b Coordinator Lifecycle: era-matched placement, Pop=0 dwelling recove
     (err: unknown) => err instanceof AppError && err.code === 'CIV_VILLAGER_ERA_LOCKED'
   );
 
-  // 3. Give Up session (20m) adds 0 completed minutes -> ZERO retirement!
+  // 3. Give Up session (20m) adds 0 completed minutes -> ZERO buff fade or retirement!
   await h.sessionCoordinator.startSession('COUNTDOWN', 30, profile.id);
   await h.sessionCoordinator.giveUpCountdown();
   const afterGiveUp = await h.storage.getCivilizationState();
   assert.equal(afterGiveUp.villagers?.length, 2);
   assert.equal(afterGiveUp.founderRetired, false);
 
-  // 4. Complete 240m Focus (lifetime reaches 720m -> sv_1 retires, sv_2 + Founder active, 0 jobs!)
+  // 4. Complete 280m Focus (lifetime reaches 760m):
+  //    - All Stone villager + Founder buffs have expired,
+  //    - YET they stay active as construction crew because Dwelling is still Lv.5!
   for (let i = 0; i < 2; i++) {
     await h.sessionCoordinator.startSession('COUNTDOWN', 120, profile.id);
     await h.sessionCoordinator.completeCountdown();
   }
-  const after240 = await h.storage.getCivilizationState();
-  assert.equal(after240.villagers?.length, 1);
-  assert.equal(after240.villagers?.[0].id, 'sv_2');
-  assert.equal(after240.founderRetired, false);
+  await h.sessionCoordinator.startSession('COUNTDOWN', 40, profile.id);
+  await h.sessionCoordinator.completeCountdown();
 
-  // Complete 40m more (lifetime 760m -> sv_2 + Founder retire -> Pop=0!)
+  const afterBuffFade = await h.storage.getCivilizationState();
+  assert.equal(afterBuffFade.villagers?.length, 2);
+  assert.equal(afterBuffFade.founderLifecycle?.buffExpiresAtFocusMinutes, 760);
+  assert.equal(h.civCoordinator.getActiveCoinBonuses().length, 0);
+  assert.equal(afterBuffFade.founderRetired, false);
+  assert.equal(afterBuffFade.villagers?.[0].retiresAtFocusMinutes ?? null, null);
+
+  // 5. Upgrade Dwelling Lv.5 -> Lv.6 (requires 1 crew per P6.12; 30m Focus = 1800s).
+  //    Staying Stone crew can build it; once Lv.6 completes at 790m Focus, Elder transition triggers!
+  const oldDw = afterBuffFade.buildings.find((b) => b.definitionId === 'line_dwelling');
+  assert.ok(oldDw);
+  const upDw = await h.civCoordinator.upgradeBuilding({
+    buildingId: oldDw.id,
+    expectedLevel: 5,
+  });
+  assert.equal(upDw.job?.crewRequired, 1);
+
+  await h.sessionCoordinator.startSession('COUNTDOWN', 30, profile.id);
+  await h.sessionCoordinator.completeCountdown();
+
+  const afterDwellingLv6 = await h.storage.getCivilizationState();
+  assert.equal(afterDwellingLv6.buildings.find((b) => b.id === oldDw.id)?.level, 6);
+  assert.equal(afterDwellingLv6.elderTriggeredEras?.BRONZE_AGE, true);
+  assert.equal(afterDwellingLv6.villagers?.[0].retiresAtFocusMinutes, 790 + 240);
+  assert.equal(afterDwellingLv6.villagers?.[1].retiresAtFocusMinutes, 790 + 260);
+  assert.equal(afterDwellingLv6.founderLifecycle?.retiresAtFocusMinutes, 790 + 280);
+
+  // Complete 240m -> sv_1 retires, sv_2 + Founder still active
+  for (let i = 0; i < 2; i++) {
+    await h.sessionCoordinator.startSession('COUNTDOWN', 120, profile.id);
+    await h.sessionCoordinator.completeCountdown();
+  }
+  const after240Elder = await h.storage.getCivilizationState();
+  assert.equal(after240Elder.villagers?.length, 1);
+  assert.equal(after240Elder.villagers?.[0].id, 'sv_2');
+  assert.equal(after240Elder.founderRetired, false);
+
+  // Complete 40m -> sv_2 + Founder retire -> Pop=0!
   await h.sessionCoordinator.startSession('COUNTDOWN', 40, profile.id);
   await h.sessionCoordinator.completeCountdown();
   const afterPop0 = await h.storage.getCivilizationState();
@@ -155,31 +196,31 @@ test('ERA-4b Coordinator Lifecycle: era-matched placement, Pop=0 dwelling recove
     (err: unknown) => err instanceof AppError && err.code === 'CIV_FOUNDER_ALREADY_SELECTED'
   );
 
-  // 5. Anti-softlock Pop=0: Can still demolish old Lv.5 dwelling and place Bronze Lv.6 dwelling with 0 crew!
-  const oldDw = afterPop0.buildings.find((b) => b.definitionId === 'line_dwelling');
-  assert.ok(oldDw);
+  // 6. Anti-softlock Pop=0: demolish Lv.6 Dwelling, then EVEN WITH 0 BUILDINGS / 0 VILLAGERS,
+  //    BASE_VILLAGER_CAPACITY=1 allows recruiting 1 Bronze villager (60C), who covers crew=1 for Bronze Lv.6 Dwelling!
   await h.civCoordinator.removeBuilding({ buildingInstanceId: oldDw.id });
+
+  const recBronze1 = await h.civCoordinator.recruitVillager({ role: 'smith' });
+  assert.equal(recBronze1.cost, 60);
 
   const newDwPlace = await h.civCoordinator.placeBuilding({
     buildingDefinitionId: 'line_dwelling',
     position: oldDw.position,
   });
   assert.equal(newDwPlace.building.level, 6);
-  assert.equal(newDwPlace.job?.crewRequired, 0);
+  assert.equal(newDwPlace.job?.crewRequired, 1);
 
-  // Finish Lv.6 dwelling (125m) with 0 villagers!
+  // Finish Lv.6 dwelling (125m) using our 1 Bronze villager!
   await h.sessionCoordinator.startSession('COUNTDOWN', 120, profile.id);
   await h.sessionCoordinator.completeCountdown();
   await h.sessionCoordinator.startSession('COUNTDOWN', 5, profile.id);
   await h.sessionCoordinator.completeCountdown();
 
-  // Recruit 2 Bronze villagers (60C, 74C per retuned curve) -> meets crewRequired=2 for Bronze Lv.6 placements!
-  const recBronze1 = await h.civCoordinator.recruitVillager({ role: 'smith' });
-  assert.equal(recBronze1.cost, 60);
+  // Recruit 2nd Bronze villager (74C) -> meets crewRequired=2 for Bronze Lv.6 placements!
   const recBronze2 = await h.civCoordinator.recruitVillager({ role: 'merchant' });
   assert.equal(recBronze2.cost, 74);
 
-  // 6. Place Bronze-matched Hearth (Lv.6, gross 59C -> 56C w/ Smith -5% discount, 60m) and verify 50% demolish refund (28C)
+  // 7. Place Bronze-matched Hearth (Lv.6, gross 59C -> 56C w/ Smith -5% discount, 60m) and verify 50% demolish refund (28C)
   const hr2Place = await h.civCoordinator.placeBuilding({
     buildingDefinitionId: 'line_hearth',
     position: { x: 0, y: 4 },
@@ -191,7 +232,7 @@ test('ERA-4b Coordinator Lifecycle: era-matched placement, Pop=0 dwelling recove
   const remHr2 = await h.civCoordinator.removeBuilding({ buildingInstanceId: hr2Place.building.id });
   assert.equal(remHr2.refundedCoins, 28);
 
-  // 7. Awards do not regress after retirement!
+  // 8. Awards do not regress after retirement!
   const awardsRes = await h.handler.handleMessage({ action: 'GET_AWARDS_STATE' });
   assert.equal(awardsRes.success, true);
   const awardsData = awardsRes.data as {

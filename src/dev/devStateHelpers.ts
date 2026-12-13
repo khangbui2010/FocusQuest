@@ -35,6 +35,7 @@ import {
   getVillagerCapacityForEra,
   getVillagersForEra,
   normalizeRecruitedHistory,
+  triggerDwellingElderTransitionIfReady,
 } from '../core/civilization/villager.ts';
 import {
   AnyVillagerRole,
@@ -1502,15 +1503,18 @@ export function buildDevPresetState(
       },
     };
 
-    const finalized = finalizeBuildingsAndJobs(
-      withBronze,
-      gridMap,
-      upgradedBuildings,
-      [],
-      withBronze.villagers ?? [],
-      withBronze.founderRole,
-      safeNow
-    );
+    const finalized = triggerDwellingElderTransitionIfReady(
+      finalizeBuildingsAndJobs(
+        withBronze,
+        gridMap,
+        upgradedBuildings,
+        [],
+        withBronze.villagers ?? [],
+        withBronze.founderRole,
+        safeNow
+      ),
+      graceAnchorMinutes
+    ).state;
 
     const totalXP = getMinimumXpForLevel(15);
     return {
@@ -1660,15 +1664,18 @@ export function buildDevPresetState(
       },
     };
 
-    const finalized = finalizeBuildingsAndJobs(
-      withIron,
-      gridMap,
-      upgradedBuildings,
-      [],
-      withIron.villagers ?? [],
-      withIron.founderRole,
-      safeNow
-    );
+    const finalized = triggerDwellingElderTransitionIfReady(
+      finalizeBuildingsAndJobs(
+        withIron,
+        gridMap,
+        upgradedBuildings,
+        [],
+        withIron.villagers ?? [],
+        withIron.founderRole,
+        safeNow
+      ),
+      ironGraceAnchor
+    ).state;
 
     const totalXP = getMinimumXpForLevel(32);
     return {
@@ -1833,15 +1840,18 @@ export function buildDevPresetState(
       },
     };
 
-    const finalized = finalizeBuildingsAndJobs(
-      withClassical,
-      gridMap,
-      upgradedBuildings,
-      [],
-      withClassical.villagers ?? [],
-      withClassical.founderRole,
-      safeNow
-    );
+    const finalized = triggerDwellingElderTransitionIfReady(
+      finalizeBuildingsAndJobs(
+        withClassical,
+        gridMap,
+        upgradedBuildings,
+        [],
+        withClassical.villagers ?? [],
+        withClassical.founderRole,
+        safeNow
+      ),
+      classicalGraceAnchor
+    ).state;
 
     const totalXP = getMinimumXpForLevel(42);
     return {
@@ -2022,15 +2032,18 @@ export function buildDevPresetState(
       },
     };
 
-    const finalized = finalizeBuildingsAndJobs(
-      withMedieval,
-      gridMap,
-      upgradedBuildings,
-      [],
-      withMedieval.villagers ?? [],
-      withMedieval.founderRole,
-      safeNow
-    );
+    const finalized = triggerDwellingElderTransitionIfReady(
+      finalizeBuildingsAndJobs(
+        withMedieval,
+        gridMap,
+        upgradedBuildings,
+        [],
+        withMedieval.villagers ?? [],
+        withMedieval.founderRole,
+        safeNow
+      ),
+      medievalGraceAnchor
+    ).state;
 
     const totalXP = getMinimumXpForLevel(56);
     return {
@@ -2217,15 +2230,18 @@ export function buildDevPresetState(
       },
     };
 
-    const finalized = finalizeBuildingsAndJobs(
-      withRenaissance,
-      gridMap,
-      upgradedBuildings,
-      [],
-      withRenaissance.villagers ?? [],
-      withRenaissance.founderRole,
-      safeNow
-    );
+    const finalized = triggerDwellingElderTransitionIfReady(
+      finalizeBuildingsAndJobs(
+        withRenaissance,
+        gridMap,
+        upgradedBuildings,
+        [],
+        withRenaissance.villagers ?? [],
+        withRenaissance.founderRole,
+        safeNow
+      ),
+      renaissanceGraceAnchor
+    ).state;
 
     const totalXP = getMinimumXpForLevel(70);
     return {

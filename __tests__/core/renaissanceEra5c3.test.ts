@@ -53,6 +53,7 @@ import {
   evaluateVillagerRecruitmentForEra,
   getVillagerCapacityForEra,
   getVillagerRecruitCostForEra,
+  triggerDwellingElderTransitionIfReady,
 } from '../../src/core/civilization/villager.ts';
 import {
   extractVillagerCoinBonuses,
@@ -104,7 +105,7 @@ test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimple
   assert.ok(medievalReq, 'Medieval -> Renaissance advance requirements must be active');
   assert.equal(medievalReq.fromEra, 'MEDIEVAL');
   assert.equal(medievalReq.nextEra, 'RENAISSANCE');
-  assert.equal(medievalReq.feeCoins, 30500);
+  assert.equal(medievalReq.feeCoins, 32000);
   assert.equal(medievalReq.minTotalFocusMinutes, 6780);
 
   assert.equal(getEraAdvanceRequirements('RENAISSANCE'), null);
@@ -129,11 +130,11 @@ test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimple
     founderRetired: medievalCiv.founderRetired,
     playerLevel: 26,
     totalFocusMinutes: 6779,
-    coins: 30499,
+    coins: 31999,
   });
   assert.equal(evalNotReady.eligible, false);
   assert.equal(evalNotReady.nextEra, 'RENAISSANCE');
-  assert.equal(evalNotReady.feeCoins, 30500);
+  assert.equal(evalNotReady.feeCoins, 32000);
 
   const evalReady = evaluateEraAdvance({
     era: 'MEDIEVAL',
@@ -143,7 +144,7 @@ test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimple
     founderRetired: medievalCiv.founderRetired,
     playerLevel: 26,
     totalFocusMinutes: 6780,
-    coins: 30500,
+    coins: 32000,
   });
   assert.equal(evalReady.eligible, true);
   assert.equal(evalReady.nextEra, 'RENAISSANCE');
@@ -152,12 +153,23 @@ test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimple
   assert.equal(renCiv.era, 'RENAISSANCE');
   assert.equal(renCiv.eraAdvancedAtMinutes?.RENAISSANCE, 6780);
 
-  // STAGGERED_240_420 places prior Medieval villagers at +240.. and Founder strictly LAST
+  // P6.12: applyEraAdvance sets buffExpiresAtFocusMinutes (Founder LAST), Stone Founder enters Elder via Rule B.3 (6780+240),
+  // while immediate prior-Era mv1/mv2 wait for Lv.31 Dwelling (6900+240/260)
   const mv1 = renCiv.villagers!.find((v) => v.id === 'mv1')!;
   const mv2 = renCiv.villagers!.find((v) => v.id === 'mv2')!;
-  assert.equal(mv1.retiresAtFocusMinutes, 6780 + 240);
-  assert.equal(mv2.retiresAtFocusMinutes, 6780 + 260);
-  assert.equal(renCiv.founderLifecycle?.retiresAtFocusMinutes, 6780 + 280);
+  assert.equal(mv1.buffExpiresAtFocusMinutes, 6780 + 240);
+  assert.equal(mv2.buffExpiresAtFocusMinutes, 6780 + 260);
+  assert.equal(renCiv.founderLifecycle?.buffExpiresAtFocusMinutes, 6780 + 280);
+  assert.equal(renCiv.founderLifecycle?.retiresAtFocusMinutes, 6780 + 240);
+  assert.equal(mv1.retiresAtFocusMinutes, undefined);
+
+  const renLv31 = triggerDwellingElderTransitionIfReady(
+    { ...renCiv, buildings: [makeBuilding('d1', 'line_dwelling', 31)] },
+    6900
+  ).state;
+  assert.equal(renLv31.villagers!.find((v) => v.id === 'mv1')!.retiresAtFocusMinutes, 6900 + 240);
+  assert.equal(renLv31.villagers!.find((v) => v.id === 'mv2')!.retiresAtFocusMinutes, 6900 + 260);
+  assert.equal(renLv31.founderLifecycle?.retiresAtFocusMinutes, 6780 + 240);
 
   assert.throws(
     () => applyEraAdvance(renCiv, 'RENAISSANCE', 'INDUSTRIAL', 11000),
@@ -228,7 +240,7 @@ test('ERA-5c-3 Chặng 1: 16 unified lines, 30 max buildings / 148 cells in Rena
   assert.equal(getUnlockedFocusFeaturesAndStats(ALL_BUILDING_DEFINITIONS.map((d, i) => makeBuilding(`b${i}`, d.id, d.maxLevel))).features.size, 0);
 });
 
-test('ERA-5c-3 Chặng 1: line_dwelling Renaissance [2,1,1,1,1,1,1,1,1] slots (crew 0), line_council Lv.5 (9 slots, +0.18 ALL_JOB_TIME), & Lv.1->Lv.39 multi-upgrade parity', () => {
+test('ERA-5c-3 Chặng 1: line_dwelling Renaissance [2,1,1,1,1,1,1,1,1] slots (crew 1), line_council Lv.5 (9 slots, +0.18 ALL_JOB_TIME), & Lv.1->Lv.39 multi-upgrade parity', () => {
   const dwelling = getBuildingDefinition('line_dwelling')!;
   assert.equal(dwelling.maxLevel, 39);
   assert.equal(getEffectiveMaxLevel(dwelling, 'MEDIEVAL'), 30);
@@ -244,11 +256,11 @@ test('ERA-5c-3 Chặng 1: line_dwelling Renaissance [2,1,1,1,1,1,1,1,1] slots (c
     );
     assert.equal(
       getUpgradeJobSpec(lv - 1, dwelling).crew,
-      0,
-      `Dwelling upgrade to Lv.${lv} must require 0 crew`
+      1,
+      `Dwelling upgrade to Lv.${lv} must require 1 crew`
     );
   }
-  assert.equal(getEraMatchedPlaceJobSpec(dwelling, 'RENAISSANCE').crewRequired, 0);
+  assert.equal(getEraMatchedPlaceJobSpec(dwelling, 'RENAISSANCE').crewRequired, 1);
 
   // Verify Lv.1 -> Lv.39 single-step upgrade duration cap and sum
   let singleSumCost = 0;
@@ -606,7 +618,7 @@ test('ERA-5c-3 Chặng 1: Renaissance Awards & Coordinator End-to-End', async ()
   assert.equal(placeObs.building.level, 1);
 
   const upDwelling = await coordinator.upgradeBuilding({ buildingId: 'd1', expectedLevel: 30 });
-  assert.equal(upDwelling.job?.crewRequired, 0);
+  assert.equal(upDwelling.job?.crewRequired, 1);
 
   await storage.updateCivilizationState((cur) => ({
     ...cur,

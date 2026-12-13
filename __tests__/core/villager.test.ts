@@ -262,12 +262,20 @@ test('validateCivilizationState (V2): validates villager invariants & Cave bonus
   };
   assert.equal(validateCivilizationState(overCapacity).isValid, false);
 
-  // Villagers without a Cave must fail validation
-  const orphanVillagers = {
+  // P6.12 BASE_VILLAGER_CAPACITY = 1: 1 villager without a Cave is allowed (anti-softlock), 2 must fail
+  const oneOrphanVillager = {
     ...base,
     villagers: [{ id: 'v1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 }],
   };
-  assert.equal(validateCivilizationState(orphanVillagers).isValid, false);
+  assert.equal(validateCivilizationState(oneOrphanVillager).isValid, true);
+  const twoOrphanVillagers = {
+    ...base,
+    villagers: [
+      { id: 'v1', era: 'STONE_AGE' as const, role: 'elder' as const, recruitedAt: 10 },
+      { id: 'v2', era: 'STONE_AGE' as const, role: 'crafter' as const, recruitedAt: 20 },
+    ],
+  };
+  assert.equal(validateCivilizationState(twoOrphanVillagers).isValid, false);
 
   // Duplicate villager IDs must fail validation
   const dupVillagers = {

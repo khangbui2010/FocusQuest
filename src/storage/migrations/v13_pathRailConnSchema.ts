@@ -18,7 +18,6 @@ import { Migration } from './types.ts';
 import { IStorageAdapter } from '../storageInterface.ts';
 import { STORAGE_KEYS } from '../storageKeys.ts';
 import {
-  CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
   createInitialCivilizationState,
   normalizeLegacyCivilizationEraFields,
@@ -54,7 +53,7 @@ export const v13_pathRailConnSchema: Migration = {
       const obj = normalizedRaw as Record<string, unknown>;
       let candidateObj: Record<string, unknown> = {
         ...obj,
-        schemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        schemaVersion: 8,
       };
 
       if (Array.isArray(obj.paths) && obj.grid && typeof obj.grid === 'object') {
@@ -111,9 +110,15 @@ export const v13_pathRailConnSchema: Migration = {
         }
       }
 
-      nextCiv = sanitizeCivilizationState(candidateObj) ?? createInitialCivilizationState();
+      nextCiv = sanitizeCivilizationState(candidateObj) ?? {
+        ...createInitialCivilizationState(),
+        schemaVersion: 8,
+      };
     } else {
-      nextCiv = createInitialCivilizationState();
+      nextCiv = {
+        ...createInitialCivilizationState(),
+        schemaVersion: 8,
+      };
     }
 
     const rawDraft = await storage.get<unknown>(STORAGE_KEYS.BUILD_DRAFT);

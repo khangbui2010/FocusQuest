@@ -378,7 +378,9 @@ export function createDevBackgroundController(
             const settled = settleVillagerRetirements(civ, lifetime);
             if (settled.retired.length > 0) {
               await deps.storageManager.setCivilizationState(settled.state);
-              deps.civilizationCoordinator.refreshCachedBonuses(settled.state);
+              deps.civilizationCoordinator.refreshCachedBonuses(settled.state, lifetime);
+            } else {
+              deps.civilizationCoordinator.refreshCachedBonuses(civ, lifetime);
             }
           });
           return { success: true, data: await readSnapshot(nowMs) };
@@ -559,7 +561,10 @@ export function createDevBackgroundController(
               nowMs,
             });
             await deps.storageManager.setAwards(awardsEval.nextState);
-            deps.civilizationCoordinator.refreshCachedBonuses(seeded.civ);
+            deps.civilizationCoordinator.refreshCachedBonuses(
+              seeded.civ,
+              calculateCompletedLifetimeFocusMinutes(seeded.dailyStats)
+            );
           });
           return { success: true, data: await readSnapshot(nowMs) };
         }
@@ -589,7 +594,10 @@ export function createDevBackgroundController(
               nowMs,
             });
             await deps.storageManager.setAwards(awardsEval.nextState);
-            deps.civilizationCoordinator.refreshCachedBonuses(presetState.civ);
+            deps.civilizationCoordinator.refreshCachedBonuses(
+              presetState.civ,
+              calculateCompletedLifetimeFocusMinutes(presetState.dailyStats)
+            );
           });
           return { success: true, data: await readSnapshot(nowMs) };
         }

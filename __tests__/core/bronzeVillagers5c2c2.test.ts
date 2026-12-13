@@ -502,7 +502,7 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
     false
   );
 
-  // Invalid Bronze villagers without Bronze-tier Dwelling (Lv.6+) rejected
+  // P6.12 BASE_VILLAGER_CAPACITY = 1: 1 Bronze villager without Bronze-tier Dwelling (Lv.6+) allowed; 2 rejected
   grid.placeBuilding('c_1', { x: 0, y: 0 }, { width: 3, height: 3 });
   assert.strictEqual(
     validateCivilizationState({
@@ -511,6 +511,19 @@ test('5C-2c-2 Crew Pool, CoinBonus Era Caps (+150% Stone / +250% Bronze), and St
       grid: grid.toSnapshot(),
       buildings: [{ id: 'c_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 1, placedAt: 1 }],
       villagers: [{ id: 'bv1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 5 }],
+    }).isValid,
+    true
+  );
+  assert.strictEqual(
+    validateCivilizationState({
+      ...baseInit,
+      era: 'BRONZE_AGE',
+      grid: grid.toSnapshot(),
+      buildings: [{ id: 'c_1', definitionId: 'line_dwelling', position: { x: 0, y: 0 }, level: 1, placedAt: 1 }],
+      villagers: [
+        { id: 'bv1', era: 'BRONZE_AGE', role: 'smith', recruitedAt: 5 },
+        { id: 'bv2', era: 'BRONZE_AGE', role: 'merchant', recruitedAt: 6 },
+      ],
     }).isValid,
     false
   );

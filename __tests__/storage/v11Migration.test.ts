@@ -21,8 +21,8 @@ import {
 import { createInitialAwardCounters } from '../../src/core/awards/awardsState.ts';
 
 test('v11 Migration: upgrades v10 Bronze save to schema v11 / civ v6, defaults inventory/paths/txIds, and clears fq_build_draft', async () => {
-  assert.equal(CURRENT_SCHEMA_VERSION, 13);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 8);
+  assert.equal(CURRENT_SCHEMA_VERSION, 14);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 9);
 
   const adapter = new MemoryStorageAdapter();
   const gm = new GridMap();

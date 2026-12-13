@@ -94,6 +94,7 @@ test('Migration v3: upgrades v2 -> v3 preserving 100% of player data with zero h
     inventory: _legacyInventoryOmitted,
     paths: _legacyPathsOmitted,
     processedClientTxIds: _legacyTxIdsOmitted,
+    elderTriggeredEras: _legacyElderTriggeredErasOmitted,
     ...v2CivBase
   } = createInitialCivilizationState();
   const v2Civ: CivilizationState = v2CivBase;
@@ -123,7 +124,7 @@ test('Migration v3: upgrades v2 -> v3 preserving 100% of player data with zero h
   await storage.set(STORAGE_KEYS.CIVILIZATION, v2Civ);
   await storage.set(STORAGE_KEYS.CURRENT_SESSION, v2Session);
 
-  assert.strictEqual(CURRENT_SCHEMA_VERSION, 13);
+  assert.strictEqual(CURRENT_SCHEMA_VERSION, 14);
 
   const runner = new MigrationRunner(storage);
   const res = await runner.runMigrations(7);

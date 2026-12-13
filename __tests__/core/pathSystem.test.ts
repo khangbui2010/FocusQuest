@@ -322,7 +322,7 @@ test('P7.9 Build Draft lifecycle: sanitizeBuildDraftState, reconcileBuildDraft, 
     getCivilizationEffectSummary(withoutPaths)
   );
   const dwellingDef = getBuildingDefinition('line_dwelling')!;
-  assert.equal(getEraMatchedPlaceJobSpec(dwellingDef, 'BRONZE_AGE').crewRequired, 0);
+  assert.equal(getEraMatchedPlaceJobSpec(dwellingDef, 'BRONZE_AGE').crewRequired, 1);
 
   const wanderNoPaths = buildWanderWorld(gm, civBronze.buildings, []);
   const wanderWithPaths = buildWanderWorld(gm, civBronze.buildings, withManyPaths.paths);

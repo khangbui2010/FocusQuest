@@ -31,6 +31,7 @@ import {
   getBronzeVillagerRecruitCost,
   getIronVillagerRecruitCost,
   settleVillagerRetirements,
+  triggerDwellingElderTransitionIfReady,
 } from '../../src/core/civilization/villager.ts';
 import {
   getVillagerBuffSummary,
@@ -68,7 +69,7 @@ test('ERA-4b Retune: Bronze->Iron requirements and Bronze/Iron villager cost tab
   assert.equal(ironCosts.reduce((sum, c) => sum + c, 0), 2596);
 });
 
-test('ERA-4b Placement: Era-matched startLevel, gross cost, duration, and line_dwelling crew=0 match design_numbers.json', () => {
+test('ERA-4b Placement: Era-matched startLevel, gross cost, duration, and line_dwelling crew=1 match design_numbers.json', () => {
   const dn = readDesignNumbers() as {
     era4aProposed: {
       eraMatchedPlacementGrossCostsAndMinutes: Record<string, Record<string, [number, number] | null>>;
@@ -112,13 +113,13 @@ test('ERA-4b Placement: Era-matched startLevel, gross cost, duration, and line_d
     }
   }
 
-  // Anti-softlock Pop=0: line_dwelling MUST require 0 crew on place AND all upgrades 1..14
+  // P6.12: line_dwelling requires 1 crew on place AND upgrades 1..14 (anti-softlock covered by BASE_VILLAGER_CAPACITY = 1)
   const dwellingDef = getBuildingDefinition('line_dwelling')!;
   for (const era of ['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE'] as const) {
-    assert.equal(getEraMatchedPlaceJobSpec(dwellingDef, era).crewRequired, 0);
+    assert.equal(getEraMatchedPlaceJobSpec(dwellingDef, era).crewRequired, 1);
   }
   for (let lv = 1; lv < 15; lv++) {
-    assert.equal(getUpgradeJobSpec(lv, dwellingDef).crew, 0, `line_dwelling upgrade Lv.${lv}->${lv + 1}`);
+    assert.equal(getUpgradeJobSpec(lv, dwellingDef).crew, 1, `line_dwelling upgrade Lv.${lv}->${lv + 1}`);
   }
 
   // Band-aware upgrade duration: line_aqueduct Lv.1->2 (Iron Band Lv.2) = 120m (7200s), line_survey Lv.1->2 (Bronze Band Lv.2) = 45m (2700s), line_council Lv.1->2 (Iron Band Lv.1) = 100m (6000s)
@@ -136,7 +137,7 @@ test('ERA-4b Placement: Era-matched startLevel, gross cost, duration, and line_d
 test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace buffs, Elder Quarters & crew survival', () => {
   const base = createInitialCivilizationState();
   assert.equal(base.schemaVersion, CURRENT_CIVILIZATION_SCHEMA_VERSION);
-  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 8);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 9);
 
   const grid = GridMap.fromSnapshot(base.grid);
   grid.placeBuilding('dw_1', { x: 0, y: 0 }, { width: 3, height: 3 });
@@ -171,22 +172,25 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
     recruitedHistory: { STONE_AGE: 9, BRONZE_AGE: 0, IRON_AGE: 0 },
   };
 
-  // Advance Stone -> Bronze at 480 completed Focus minutes
+  // Advance Stone -> Bronze at 480 completed Focus minutes:
+  // P6.12: buffExpiresAtFocusMinutes is scheduled immediately (720..880, Founder 900),
+  // while Elder retiresAtFocusMinutes waits until Dwelling upgrades to Lv.6!
   const bronzeState = applyEraAdvance(stoneState, 'STONE_AGE', 'BRONZE_AGE', 480);
   assert.equal(bronzeState.era, 'BRONZE_AGE');
   assert.equal(bronzeState.eraAdvancedAtMinutes?.BRONZE_AGE, 480);
-  assert.equal(bronzeState.founderLifecycle?.graceStartedAtFocusMinutes, 480);
-  // 9 villagers -> idx 0..8 -> 480 + 240..400 = 720..880; Founder idx 9 -> 480 + 240 + 180 = 900!
-  assert.equal(bronzeState.founderLifecycle?.retiresAtFocusMinutes, 900);
-  assert.equal(bronzeState.villagers?.[0].retiresAtFocusMinutes, 720);
-  assert.equal(bronzeState.villagers?.[8].retiresAtFocusMinutes, 880);
+  assert.equal(bronzeState.elderTriggeredEras?.BRONZE_AGE, false);
+  assert.equal(bronzeState.founderLifecycle?.buffExpiresAtFocusMinutes, 900);
+  assert.equal(bronzeState.founderLifecycle?.retiresAtFocusMinutes, null);
+  assert.equal(bronzeState.villagers?.[0].buffExpiresAtFocusMinutes, 720);
+  assert.equal(bronzeState.villagers?.[8].buffExpiresAtFocusMinutes, 880);
+  assert.equal(bronzeState.villagers?.[0].retiresAtFocusMinutes, undefined);
 
-  // During grace (700m): Elder Quarters hold all 10 Stone villagers -> 0 Bronze dwelling slots used!
+  // During grace (700m): Elder Quarters / pre-Dwelling crew hold all 10 Stone villagers -> 0 Bronze dwelling slots used!
   // Validation must pass even with 0 Bronze Lv.6 Dwelling (dw_1 is only Lv.5!)
   const valDuringGrace = validateCivilizationState(bronzeState);
   assert.equal(valDuringGrace.isValid, true, valDuringGrace.errors.join('; '));
 
-  // Buffs & crew remain 100% intact during grace (700m)
+  // Buffs & crew remain 100% intact before buff expiry (700m)
   assert.equal(
     getTotalVillagerCount(
       bronzeState.villagers,
@@ -198,15 +202,39 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
   const buffSummaryDuringGrace = getVillagerBuffSummary(
     bronzeState.villagers,
     bronzeState.founderRole,
-    bronzeState.founderRetired
+    bronzeState.founderRetired,
+    700,
+    bronzeState.founderLifecycle
   );
   assert.equal(buffSummaryDuringGrace.counts.total, 10);
   assert.ok(
     extractVillagerCoinBonuses(
       bronzeState.villagers,
       bronzeState.founderRole,
-      bronzeState.founderRetired
+      bronzeState.founderRetired,
+      700,
+      bronzeState.founderLifecycle
     ).length > 0
+  );
+
+  // At 920m (before Lv.6 Dwelling): all Stone buffs expired, but all 10 Stone villagers remain active crew!
+  assert.equal(
+    extractVillagerCoinBonuses(
+      bronzeState.villagers,
+      bronzeState.founderRole,
+      bronzeState.founderRetired,
+      920,
+      bronzeState.founderLifecycle
+    ).length,
+    0
+  );
+  assert.equal(
+    getTotalVillagerCount(
+      bronzeState.villagers,
+      bronzeState.founderRole,
+      bronzeState.founderRetired
+    ),
+    10
   );
 
   // Old-Era recruitment is locked in BRONZE_AGE
@@ -223,36 +251,49 @@ test('ERA-4b Lifecycle: STAGGERED_240_420 retirement, Founder last, full grace b
   assert.equal(stoneRecruitLocked.canRecruit, false);
   assert.equal(stoneRecruitLocked.reason, 'CIV_STONE_VILLAGER_ERA_LOCKED');
 
-  // At 739m, sv_1 (720m) retired, sv_2..sv_9 + Founder still active (9 total)
-  const settledAt739 = settleVillagerRetirements(bronzeState, 739);
-  assert.equal(settledAt739.retired.length, 1);
-  assert.equal(settledAt739.retired[0].id, 'sv_1');
-  assert.equal(settledAt739.state.founderRetired, false);
+  // Upgrade Dwelling to Lv.6 at 950m -> triggers Elder transition (`retiresAtFocusMinutes`: 950+240..400, Founder 950+420=1370)
+  const triggeredAt950 = triggerDwellingElderTransitionIfReady(
+    {
+      ...bronzeState,
+      buildings: bronzeState.buildings.map((b) => (b.id === 'dw_1' ? { ...b, level: 6 } : b)),
+    },
+    950
+  ).state;
+  assert.equal(triggeredAt950.elderTriggeredEras?.BRONZE_AGE, true);
+  assert.equal(triggeredAt950.villagers?.[0].retiresAtFocusMinutes, 1190);
+  assert.equal(triggeredAt950.villagers?.[8].retiresAtFocusMinutes, 1350);
+  assert.equal(triggeredAt950.founderLifecycle?.retiresAtFocusMinutes, 1370);
+
+  // At 1209m, sv_1 (1190m) retired, sv_2..sv_9 + Founder still active (9 total)
+  const settledAt1209 = settleVillagerRetirements(triggeredAt950, 1209);
+  assert.equal(settledAt1209.retired.length, 1);
+  assert.equal(settledAt1209.retired[0].id, 'sv_1');
+  assert.equal(settledAt1209.state.founderRetired, false);
   assert.equal(
     getTotalVillagerCount(
-      settledAt739.state.villagers,
-      settledAt739.state.founderRole,
-      settledAt739.state.founderRetired
+      settledAt1209.state.villagers,
+      settledAt1209.state.founderRole,
+      settledAt1209.state.founderRetired
     ),
     9
   );
 
-  // At 899m, sv_1..sv_9 all retired, ONLY Founder remains!
-  const settledAt899 = settleVillagerRetirements(settledAt739.state, 899);
-  assert.equal(settledAt899.retired.length, 8);
-  assert.equal(settledAt899.state.villagers?.length, 0);
-  assert.equal(settledAt899.state.founderRetired, false);
+  // At 1369m, sv_1..sv_9 all retired, ONLY Founder remains!
+  const settledAt1369 = settleVillagerRetirements(settledAt1209.state, 1369);
+  assert.equal(settledAt1369.retired.length, 8);
+  assert.equal(settledAt1369.state.villagers?.length, 0);
+  assert.equal(settledAt1369.state.founderRetired, false);
   assert.equal(
     getTotalVillagerCount(
-      settledAt899.state.villagers,
-      settledAt899.state.founderRole,
-      settledAt899.state.founderRetired
+      settledAt1369.state.villagers,
+      settledAt1369.state.founderRole,
+      settledAt1369.state.founderRetired
     ),
     1
   );
 
-  // At 900m, Founder retires LAST -> founderRetired=true, founderRole preserved!
-  const settledAt900 = settleVillagerRetirements(settledAt899.state, 900);
+  // At 1370m, Founder retires LAST -> founderRetired=true, founderRole preserved!
+  const settledAt900 = settleVillagerRetirements(settledAt1369.state, 1370);
   assert.equal(settledAt900.retired.length, 1);
   assert.equal(settledAt900.retired[0].isFounder, true);
   assert.equal(settledAt900.state.founderRetired, true);

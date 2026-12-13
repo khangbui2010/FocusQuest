@@ -143,15 +143,23 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
   await h.seedBronze(10000, 100000, 25, 5000, 5, true);
   const profile = await h.profileManager.createProfile('Bronze Integration', []);
 
-  // 0. Before Dwelling Lv.6 -> CIV_NO_DWELLING_FOR_ERA
-  const noLh = await h.handler.handleMessage({
+  // 0. Before Dwelling Lv.6: BASE_VILLAGER_CAPACITY = 1 allows 1st Bronze villager (60C), blocks 2nd with capacity 1
+  const b1 = await h.handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
     payload: { role: 'smith' },
   });
-  assert.equal(noLh.success, false);
-  assert.equal(noLh.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
+  assert.equal(b1.success, true);
+  assert.equal((b1.data as RecruitVillagerResponseData).cost, 60);
 
-  // Queue Dwelling Lv.5 -> Lv.6 (1800s = 30m) -> while under construction Lv.5 still gives CIV_NO_DWELLING_FOR_ERA
+  const capBeforeLv6 = await h.handler.handleMessage({
+    action: 'RECRUIT_VILLAGER',
+    payload: { role: 'merchant' },
+  });
+  assert.equal(capBeforeLv6.success, false);
+  assert.equal(capBeforeLv6.errorCode, 'CIV_VILLAGER_CAPACITY_REACHED');
+  assert.equal(capBeforeLv6.errorParams?.capacity, 1);
+
+  // Queue Dwelling Lv.5 -> Lv.6 (1800s = 30m) -> while under construction Lv.5 still has capacity 1
   const upTo6 = await h.handler.handleMessage({
     action: 'UPGRADE_BUILDING',
     payload: { buildingId: 'dw_seed', expectedLevel: 5 },
@@ -160,20 +168,17 @@ test('5C-2c-2 Background: Dwelling Lv.6+ gate, Bronze recruitment independent co
 
   const wipLh = await h.handler.handleMessage({
     action: 'RECRUIT_VILLAGER',
-    payload: { role: 'smith' },
+    payload: { role: 'merchant' },
   });
   assert.equal(wipLh.success, false);
-  assert.equal(wipLh.errorCode, 'CIV_NO_DWELLING_FOR_ERA');
+  assert.equal(wipLh.errorCode, 'CIV_VILLAGER_CAPACITY_REACHED');
 
   // Finish Dwelling Lv.5 -> Lv.6 (30m)
   await h.runFocusMinutes(profile.id, 30);
 
-  // Recruit 2 Bronze villagers -> cost [60, 74] independent of 3 Stone + 1 Founder
-  const b1 = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'smith' } });
+  // Recruit 2nd Bronze villager -> cost 74 independent of 3 Stone + 1 Founder
   const b2 = await h.handler.handleMessage({ action: 'RECRUIT_VILLAGER', payload: { role: 'merchant' } });
-  assert.equal(b1.success, true);
   assert.equal(b2.success, true);
-  assert.equal((b1.data as RecruitVillagerResponseData).cost, 60);
   assert.equal((b2.data as RecruitVillagerResponseData).cost, 74);
 
   // 3rd blocked at Lv.6 Bronze capacity (2/2)

@@ -40,12 +40,12 @@ test('PACE-2b: all 10 Era advance gates match approved values and PROPOSED_GATES
     { fromEra: 'BRONZE_AGE', nextEra: 'IRON_AGE', feeCoins: 4700, minTotalFocusMinutes: 1140 },
     { fromEra: 'IRON_AGE', nextEra: 'CLASSICAL', feeCoins: 10400, minTotalFocusMinutes: 2340 },
     { fromEra: 'CLASSICAL', nextEra: 'MEDIEVAL', feeCoins: 18500, minTotalFocusMinutes: 4200 },
-    { fromEra: 'MEDIEVAL', nextEra: 'RENAISSANCE', feeCoins: 30500, minTotalFocusMinutes: 6780 },
-    { fromEra: 'RENAISSANCE', nextEra: 'INDUSTRIAL', feeCoins: 48500, minTotalFocusMinutes: 10200 },
-    { fromEra: 'INDUSTRIAL', nextEra: 'ELECTRIC', feeCoins: 79000, minTotalFocusMinutes: 14820 },
-    { fromEra: 'ELECTRIC', nextEra: 'MODERN', feeCoins: 123000, minTotalFocusMinutes: 20640 },
-    { fromEra: 'MODERN', nextEra: 'FUTURISTIC', feeCoins: 193000, minTotalFocusMinutes: 27720 },
-    { fromEra: 'FUTURISTIC', nextEra: 'INTERPLANETARY', feeCoins: 309000, minTotalFocusMinutes: 36420 },
+    { fromEra: 'MEDIEVAL', nextEra: 'RENAISSANCE', feeCoins: 32000, minTotalFocusMinutes: 6780 },
+    { fromEra: 'RENAISSANCE', nextEra: 'INDUSTRIAL', feeCoins: 58000, minTotalFocusMinutes: 10200 },
+    { fromEra: 'INDUSTRIAL', nextEra: 'ELECTRIC', feeCoins: 92500, minTotalFocusMinutes: 14820 },
+    { fromEra: 'ELECTRIC', nextEra: 'MODERN', feeCoins: 143000, minTotalFocusMinutes: 20640 },
+    { fromEra: 'MODERN', nextEra: 'FUTURISTIC', feeCoins: 218000, minTotalFocusMinutes: 27720 },
+    { fromEra: 'FUTURISTIC', nextEra: 'INTERPLANETARY', feeCoins: 327000, minTotalFocusMinutes: 36420 },
   ] as const;
 
   assert.equal(BRONZE_TO_IRON_ADVANCE_COINS, 4700);
