@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.7-FIX)
+# TEST INVENTORY — FOCUS QUEST (P8.9)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`178`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`178`** tệp | **`1,022`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,026`** ca kiểm thử thực thi (`1,026 / 1,026 PASS`, `0` FAIL).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`183`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`183`** tệp | **`1,036`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,040`** ca kiểm thử thực thi (`1,040 / 1,040 PASS`, `0` FAIL).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `39` | `258` | `262` | `+4` | `262 / 262 PASS` |
-| `__tests__/core/` | `54` | `365` | `365` | `0` | `365 / 365 PASS` |
-| `__tests__/storage/` | `18` | `53` | `53` | `0` | `53 / 53 PASS` |
+| `__tests__/background/` | `40` | `260` | `264` | `+4` | `264 / 264 PASS` |
+| `__tests__/core/` | `55` | `368` | `368` | `0` | `368 / 368 PASS` |
+| `__tests__/storage/` | `19` | `55` | `55` | `0` | `55 / 55 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `64` | `339` | `339` | `0` | `339 / 339 PASS` |
-| **Tổng toàn repo** | **`178`** | **`1,022`** | **`1,026`** | **`+4`** | **`1,026 / 1,026 PASS`** |
+| `__tests__/ui/` | `66` | `346` | `346` | `0` | `346 / 346 PASS` |
+| **Tổng toàn repo** | **`183`** | **`1,036`** | **`1,040`** | **`+4`** | **`1,040 / 1,040 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -55,7 +55,9 @@
 | **P7.9d / RAIL-CODE** | `174` | `997` | `1,001` | `1,001 PASS` | Xóa `pathCornerAutoTile.test.ts` (`-5` `P7.9b`), thêm `pathRailRules.test.ts` (`+5`, đủ 9 ca biên `a–i` + `64×64` `8px`), `v13Migration.test.ts` (`+2`), mở rộng `pathTransactions.test.ts` (`+1` `UPDATE_PATH_CONNECTIONS` & commit/erase symmetry) & `pathUiAndPerf.test.ts` (`+1` `2×7` khe cỏ `8px` Draft/Confirmed, `Cắt/Nối`, Undo/erase), xóa `DurationPresetChips.tsx` đưa `i18nStaticGuard` & toàn suite về `1,001 / 1,001 PASS` |
 | **P7.6 / ERA-5c-3** | `176` | `1,007` | `1,011` | `1,011 PASS` | Thêm `renaissanceEra5c3.test.ts` (`+5`), `renaissanceEra5c3Ui.test.ts` (`+5`), đồng bộ `16` dòng / `65` Band Slots / `42` placeholder / `24` thành tựu / chặn `INDUSTRIAL` trên `spriteExport`, `eraAssets5g2`, `spriteBatch1Art2`, `constructionGenerator`, `classicalEra5c1Ui`, `medievalEra5c2Ui`, `eraAdvanceUi5c2a` (và các test core Era 6) → `1,011 / 1,011 PASS` |
 | **P8.6 / ART-5** | `177` | `1,014` | `1,018` | `1,018 PASS` | Thêm `__tests__/ui/bronzeStardewP86.test.ts` (`+7`) + đồng bộ `9` tệp test liên quan → `1,018 / 1,018 PASS` |
-| **P8.7-FIX (Hiện tại)** | **`178`** | **`1,022`** | **`1,026`** | **`1,026 PASS`** | Thêm `__tests__/ui/ironStardewP87.test.ts` (`+7`: `73` Palette V2, đối chiếu SHA-256 RGBA `0` diff `iron_matrices.md` vs PNG roundtrip, `10` Iron bands Neo-Assyrian + bảo toàn legacy hash, `64/0/1` construction descriptors, đèn đêm đúng 5 slot Iron + tắt 5 slot, overflow `ov=8/16/24`, tên EN/VI, xóa `generate-iron-stardew.ts` & `public/assets/aistudio/`), mở rộng `buildingLights.test.ts` (`+1` fallback footprint center), đồng bộ `spriteExport`, `bronzeStardewP86`, `bronzeBuildingsUi5c2c1`, `eraAdvanceUi5c2c3`, `constructionGenerator` → **`1,026 / 1,026 PASS`** |
+| **P8.7-FIX** | `178` | `1,022` | `1,026` | `1,026 PASS` | Thêm `__tests__/ui/ironStardewP87.test.ts` (`+7`: `73` Palette V2, đối chiếu SHA-256 RGBA `0` diff `iron_matrices.md` vs PNG roundtrip, `10` Iron bands Neo-Assyrian + bảo toàn legacy hash, `64/0/1` construction descriptors, đèn đêm đúng 5 slot Iron + tắt 5 slot, overflow `ov=8/16/24`, tên EN/VI, xóa `generate-iron-stardew.ts` & `public/assets/aistudio/`), mở rộng `buildingLights.test.ts` (`+1` fallback footprint center), đồng bộ `spriteExport`, `bronzeStardewP86`, `bronzeBuildingsUi5c2c1`, `eraAdvanceUi5c2c3`, `constructionGenerator` → `1,026 / 1,026 PASS` |
+| **P6.12** | `182` | `1,031` | `1,035` | `1,035 PASS` | Thêm `4` tệp (`+9` ca): `p612LifecycleAndAntiSoftlock.test.ts` (`+3` core), `p612AntiSoftlockCoordinator.test.ts` (`+2` background), `v14Migration.test.ts` (`+2` storage), `p612LifecycleUi.test.ts` (`+2` UI); đồng bộ `eraRules`, `eraLifecycle4b`, `bronzeBuildingsHardening5c2c1b`, `villagerBuffsIntegration`, `villagerMapUi`, `eraAdvanceUi5c2c3` → `1,035 / 1,035 PASS` |
+| **P8.9 (Hiện tại)** | **`183`** | **`1,036`** | **`1,040`** | **`1,040 PASS`** | Thêm `__tests__/ui/creditsSettingsP89.test.ts` (`+5`: navigation/main+credits EN/VI, full 14-track grouping & SPDX attribution, empty offline fallback + archive/refresh, XSS & non-HTTPS guard, `PopupShell` integration + `/CREDITS.md` removal & `README.md` link validation); đồng bộ `lofi2MusicUi.test.ts` & `musicPlayerSheet.test.ts`; `i18nStaticGuard` `1,448` khóa EN/VI → **`1,040 / 1,040 PASS`** |
 
 ---
 
@@ -1300,3 +1302,16 @@
   5. P8.7-FIX Night Lighting (strictly 5 lit Iron slots) & 5 dark Iron slots
   6. P8.7-FIX Overflow Geometry & Hit-Testing: Palace Gate (ov=24), Frontier Watchtower (ov=16), Limestone Aqueduct (ov=8), Bloomery Furnace (ov=8)
   7. P8.7-FIX Neo-Assyrian EN/VI Names, Bronze Renames, Gallery Showcase (73 entries), FocusSceneArea (72x60), and Economy/Schema Invariants
+- **`__tests__/core/p612LifecycleAndAntiSoftlock.test.ts`** (3 ca):
+  1. P6.12 Dwelling Crew = 1 across placement, era-matched placement & every upgrade band (Lv.1-39)
+  2. P6.12 BASE_VILLAGER_CAPACITY = 1 allows recruiting 1 villager in EVERY playable Era without Dwelling
+  3. P6.12 Full Model: Buff decay vs Dwelling-gated Elder, Rule B.3 consecutive advance, Founder last & idempotency
+- **`__tests__/background/p612AntiSoftlockCoordinator.test.ts`** (2 ca):
+  1. P6.12 Anti-Softlock Coordinator E2E across all 6 playable Eras: 0 villagers -> Focus earns Coins -> Recruit 1 base villager -> Build/Upgrade Dwelling with 1 crew -> Era Advance & Inventory Refund
+  2. P6.12 Coordinator: Era Advance & 100% Inventory Refund succeed even with 0 villagers
+- **`__tests__/storage/v14Migration.test.ts`** (2 ca):
+  1. v14 Migration: upgrades v13 to schema v14 / civ v9, backfills buffExpiresAtFocusMinutes & elderTriggeredEras, preserves state, and is idempotent
+  2. v14 Migration: leaves elderTriggeredEras unset when current-Era Dwelling is not yet upgraded to Era tier
+- **`__tests__/ui/p612LifecycleUi.test.ts`** (2 ca):
+  1. P6.12 UI EN/VI: i18n keys exact parity and EraAdvanceModal + RewardHelpModal reflect buff decay, Dwelling-gated Elder & base slot
+  2. P6.12 UI BuildingDetailsModal: shows waiting-for-Dwelling status, expired buff indicator, zero-villager base slot recruit & low-villager banner

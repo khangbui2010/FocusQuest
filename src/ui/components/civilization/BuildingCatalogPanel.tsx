@@ -66,6 +66,7 @@ import { ConstructionJob, getEraMatchedPlaceJobSpec } from '../../../core/civili
 import {
   VILLAGE_CAVE_DEFINITION_ID,
   Villager,
+  VillagerLifecycleTimestamps,
 } from '../../../core/civilization/villager.ts';
 import {
   applyCostDiscount,
@@ -105,6 +106,7 @@ export interface BuildingCatalogPanelProps {
   villagers?: readonly { role: string; era?: CivilizationEra }[];
   founderRole?: string | null;
   founderRetired?: boolean | null;
+  founderLifecycle?: VillagerLifecycleTimestamps | null;
   totalCrew?: number;
   initialEraTab?: CatalogEraTab;
   inventory?: readonly InventoryItemStack[];
@@ -274,6 +276,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   villagers = [],
   founderRole = null,
   founderRetired = false,
+  founderLifecycle = null,
   totalCrew,
   initialEraTab,
   inventory = [],
@@ -381,6 +384,8 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
     jobs: placedJobs,
     founderRole: founderRole as VillagerRole | null | undefined,
     founderRetired: Boolean(founderRetired),
+    founderLifecycle,
+    completedFocusMinutes: lifetimeFocusMinutes,
   });
   const effectiveEraTab: CatalogEraTab = !isBronzeUnlocked
     ? 'STONE_AGE'

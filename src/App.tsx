@@ -46,7 +46,7 @@ import { AwardIconSpec } from './types/awards.ts';
 import { AppError, ErrorCode } from './types/errors.ts';
 import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from './core/visuals/dayNightCycle.ts';
 import { useSkyClock } from './ui/hooks/useSkyClock.ts';
-import { SettingsModal } from './ui/components/SettingsModal.tsx';
+import { SettingsModal, SettingsModalSection } from './ui/components/SettingsModal.tsx';
 
 interface AwardUnlockToastData {
   readonly key: string;
@@ -126,6 +126,7 @@ interface PopupShellProps {
   setIsHelpOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isSettingsOpen?: boolean;
   setIsSettingsOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+  settingsInitialSection?: SettingsModalSection;
   skyState?: SkyState;
   isProfileSheetOpen: boolean;
   setIsProfileSheetOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -199,8 +200,9 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   setActiveTab,
   isHelpOpen,
   setIsHelpOpen,
-  isSettingsOpen = false,
+  isSettingsOpen,
   setIsSettingsOpen,
+  settingsInitialSection,
   skyState = resolveSkyState(DEFAULT_SKY_CLOCK_MS),
   isProfileSheetOpen,
   setIsProfileSheetOpen,
@@ -236,6 +238,31 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   handleRefreshMusicCatalog,
 }) => {
   const { t } = useTranslation();
+  const [internalSettingsOpen, setInternalSettingsOpen] = useState(false);
+  const [internalSettingsSection, setInternalSettingsSection] =
+    useState<SettingsModalSection>('main');
+  const resolvedSettingsOpen =
+    isSettingsOpen !== undefined ? isSettingsOpen : internalSettingsOpen;
+  const resolvedSettingsSection = settingsInitialSection ?? internalSettingsSection;
+
+  const openSettingsModal = (section: SettingsModalSection) => {
+    setInternalSettingsSection(section);
+    if (setIsSettingsOpen) {
+      setIsSettingsOpen(true);
+    } else {
+      setInternalSettingsOpen(true);
+    }
+  };
+
+  const closeSettingsModal = () => {
+    setInternalSettingsSection('main');
+    if (setIsSettingsOpen) {
+      setIsSettingsOpen(false);
+    } else {
+      setInternalSettingsOpen(false);
+    }
+  };
+
   const inFocusSession = isInFocusSession(session);
   const effectiveTab = resolveEffectiveTab(activeTab, session);
   const showMusicPlayer = Boolean(
@@ -256,7 +283,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         activeProfile={activeProfile}
         onOpenProfiles={() => setIsProfileSheetOpen(true)}
         onOpenHelp={() => setIsHelpOpen(true)}
-        onOpenSettings={setIsSettingsOpen ? () => setIsSettingsOpen(true) : undefined}
+        onOpenSettings={setIsSettingsOpen ? () => openSettingsModal('main') : undefined}
         isBlockingActive={isBlockingActive}
         isSessionActive={isSessionActive}
         era={civEra}
@@ -399,6 +426,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
           onToggleShuffle={handleToggleMusicShuffle}
           onCycleRepeat={handleCycleMusicRepeat}
           onRefreshCatalog={handleRefreshMusicCatalog}
+          onOpenCredits={() => openSettingsModal('credits')}
         />
       )}
 
@@ -431,11 +459,14 @@ export const PopupShell: React.FC<PopupShellProps> = ({
       <RewardHelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
 
       <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen?.(false)}
+        isOpen={resolvedSettingsOpen}
+        onClose={closeSettingsModal}
         chimeEnabled={settings?.chimeEnabled !== false}
         onToggleChime={handleToggleChime}
         onChangeLanguage={onToggleLanguage}
+        musicCatalog={musicCatalog}
+        onRefreshCatalog={handleRefreshMusicCatalog}
+        initialSection={resolvedSettingsSection}
       />
     </div>
   );

@@ -79,7 +79,7 @@ function renderSheet(
   locale: 'en' | 'vi',
   catalog: readonly MusicTrack[],
   musicState: MusicPlayerState,
-  options: { isExpanded?: boolean; defaultCreditsOpen?: boolean } = {}
+  options: { isExpanded?: boolean } = {}
 ): string {
   return renderToString(
     React.createElement(
@@ -88,7 +88,7 @@ function renderSheet(
       React.createElement(MusicPlayerSheet, {
         isExpanded: options.isExpanded ?? true,
         onToggleExpand: () => {},
-        defaultCreditsOpen: options.defaultCreditsOpen ?? true,
+        onOpenCredits: () => {},
         musicState,
         catalog,
         onPlayTrack: () => {},
@@ -125,59 +125,33 @@ test('MusicPlayerSheet UI: renders streamed EN & VI UI, SPDX attribution, refres
   assert.ok(htmlEn.includes('Streamed Lofi library'));
   assert.equal(htmlEn.includes('Bundled offline MP3 library'), false);
   assert.ok(htmlEn.includes('Twilight Market'));
-  assert.ok(htmlEn.includes('CC-BY-4.0'));
+  assert.ok(htmlEn.includes('data-testid="music-track-license-purrple-cat-twilight-market"'));
   assert.ok(htmlEn.includes('Purrple Cat'));
-  assert.ok(htmlEn.includes('Attribution Required'));
   assert.ok(htmlEn.includes('0:45'));
   assert.equal(htmlEn.includes('data-testid="music-sync-session-toggle"'), false);
   assert.equal(htmlEn.includes('data-testid="music-play-during-break-toggle"'), false);
   assert.ok(htmlEn.includes('data-testid="music-refresh-catalog-btn"'));
+  assert.ok(htmlEn.includes('data-testid="music-credits-open-settings-btn"'));
+  assert.equal(htmlEn.includes('data-testid="music-credits-section"'), false);
+  assert.equal(htmlEn.includes('data-testid="music-credits-toggle-btn"'), false);
 
   assert.ok(htmlVi.includes('Nhạc Lofi tập trung'));
   assert.ok(htmlVi.includes('Thư viện nhạc Lofi trực tuyến'));
   assert.ok(htmlVi.includes('Tạm dừng'));
-  assert.ok(htmlVi.includes('Ghi công &amp; giấy phép'));
-  assert.ok(htmlVi.includes('Bản quyền &amp; Ghi công'));
+  assert.ok(htmlVi.includes('data-testid="music-credits-open-settings-btn"'));
+  assert.ok(htmlVi.includes('Ghi công'));
+  assert.equal(htmlVi.includes('data-testid="music-credits-section"'), false);
   assert.equal(htmlVi.includes('Tiếp tục phát nhạc trong giờ nghỉ Pomodoro'), false);
 
   // Zero upload UI invariant
   assert.equal(htmlEn.includes('type="file"'), false, 'Must never render file upload input');
   assert.equal(htmlVi.includes('type="file"'), false, 'Must never render file upload input');
 
-  // Verify CC0-1.0 track renders cleanly without forcing "Attribution Required"
-  const cc0Track = catalog.find((t) => t.id === 'holizna-cc0-into-the-mist')!;
-  const cc0Html = renderSheet(
-    'en',
-    catalog,
-    makeMusicState(catalog, {
-      currentTrackId: cc0Track.id,
-      durationSec: cc0Track.durationSec ?? 130,
-      status: 'PLAYING',
-      positionSec: 15,
-    })
-  );
-  assert.ok(cc0Html.includes('Into The Mist'));
-  assert.ok(cc0Html.includes('HoliznaCC0'));
-  assert.ok(cc0Html.includes('CC0-1.0'));
-  assert.equal(cc0Html.includes('Attribution Required'), false);
-
-  // Verify CC-BY-SA-3.0 track displays Attribution Required and full credit
-  const ccBySaTrack = catalog.find((t) => t.id === 'ikkun-barradeen-whisper')!;
-  const ccBySaHtml = renderSheet(
-    'en',
-    catalog,
-    makeMusicState(catalog, {
-      currentTrackId: ccBySaTrack.id,
-      durationSec: ccBySaTrack.durationSec ?? 66,
-      status: 'PLAYING',
-      positionSec: 10,
-    })
-  );
-  assert.ok(ccBySaHtml.includes('whisper'));
-  assert.ok(ccBySaHtml.includes('ikkun (ex. Barradeen)'));
-  assert.ok(ccBySaHtml.includes('CC-BY-SA-3.0'));
-  assert.ok(ccBySaHtml.includes('soundcloud.com/ikkunwastaken'));
-  assert.ok(ccBySaHtml.includes('Attribution Required'));
+  // Row license badges remain compact across CC0-1.0 and CC-BY-SA-3.0 tracks
+  assert.ok(htmlEn.includes('data-testid="music-track-license-holizna-cc0-into-the-mist"'));
+  assert.ok(htmlEn.includes('>CC0<'));
+  assert.ok(htmlEn.includes('data-testid="music-track-license-ikkun-barradeen-whisper"'));
+  assert.ok(htmlEn.includes('>BY-SA<'));
 });
 
 test('MusicPlayerSheet UI: handles empty catalog, dynamic extra tracks, and bilingual playback errors cleanly', () => {
@@ -250,5 +224,6 @@ test('MusicPlayerSheet UI: handles empty catalog, dynamic extra tracks, and bili
   );
   assert.ok(extendedHtml.includes(`Tracks (${extendedCatalog.length})`));
   assert.ok(extendedHtml.includes('Dynamic Bonus Track'));
-  assert.ok(extendedHtml.includes('Modified'));
+  assert.ok(extendedHtml.includes('data-testid="music-track-license-dynamic-bonus-track"'));
+  assert.ok(extendedHtml.includes('>BY-SA<'));
 });

@@ -3,6 +3,10 @@
 > **Trạng thái:** **CHỈ THIẾT KẾ & MÔ PHỎNG** (không sửa mã sản phẩm `src/`, `public/`, `__tests__/`, `tools/`). Chờ Chủ dự án duyệt **Các Điểm Mở (Mục 10)** trước khi mở mốc cài đặt **`PACE-2b`**.
 > **Tệp mô phỏng đi kèm:** [`scripts/simulatePacing.ts`](../scripts/simulatePacing.ts) (`npx tsx scripts/simulatePacing.ts` → `EXIT 0`).
 > **Nền tảng kiểm định hiện hành:** `941 / 941` tests (`161` tệp), `npm run lint` = `0` lỗi, Schema `v10` (`civ v5`), `ERA_ADVANCE_ENABLED = false`.
+>
+> **Cập nhật hiệu lực tại `P6.12` (Schema `v14 / civ v9`):**
+> - Mô hình vòng đời đổi từ "nghỉ hưu thẳng sau chuyển Era + Dwelling `crew = 0`" sang **Mô hình Full P6.12**: `line_dwelling crew = 1`, `BASE_VILLAGER_CAPACITY = 1`, buff suy giảm riêng (`240–420m`, Founder cuối), dân liền kề giữ `crew` tới khi Dwelling đạt `minLevel` Era mới rồi mới vào Elder (`240–420m`) + **Luật B.3**.
+> - Retune chỉ `feeCoins` của Era 5–10 (`MEDIEVAL 32,000C`, `RENAISSANCE 58,000C`, `INDUSTRIAL 92,500C`, `ELECTRIC 143,000C`, `MODERN 218,000C`, `FUTURISTIC 327,000C`, giữ nguyên `minTotalFocusMinutes` và kinh tế) đưa `2h/d [60,60] OPTIMAL_AGGRESSIVE` về **`+0.0%` trên cả `10/10` chặng (`4/7/12/18/25/34/45/57/70/85d`, tổng `357d`, `RetireDip = 0%`)**. Chi tiết xem [`docs/reports/report_p6_12_lifecycle.md`](./reports/report_p6_12_lifecycle.md).
 
 ---
 

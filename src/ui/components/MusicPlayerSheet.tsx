@@ -4,14 +4,13 @@ import {
   ChevronDown,
   ChevronUp,
   Disc3,
-  ExternalLink,
+  Info,
   Music,
   Pause,
   Play,
   RefreshCw,
   Repeat,
   Repeat1,
-  ShieldCheck,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -20,11 +19,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { MusicPlayerState, MusicTrack, RepeatMode } from '../../types/music.ts';
-import {
-  formatMusicDuration,
-  getTrackById,
-  isAttributionRequired,
-} from '../../data/musicCatalog.ts';
+import { formatMusicDuration, getTrackById } from '../../data/musicCatalog.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { localizeErrorMessage } from '../../i18n/errorTranslator.ts';
 
@@ -39,8 +34,8 @@ export interface MusicPlayerSheetProps {
   onClose?: () => void;
   /** Whether the 64px bottom navigation bar is currently rendered below the mini-player. */
   hasBottomNav?: boolean;
-  /** Optional initial state for the License & Attribution panel (defaults to false). */
-  defaultCreditsOpen?: boolean;
+  /** Opens Settings directly to the Credits section. */
+  onOpenCredits?: () => void;
   musicState: MusicPlayerState;
   catalog: readonly MusicTrack[];
   onPlayTrack: (trackId?: string) => Promise<void> | void;
@@ -76,7 +71,7 @@ export const MusicPlayerSheet: React.FC<MusicPlayerSheetProps> = ({
   isOpen,
   onClose,
   hasBottomNav = true,
-  defaultCreditsOpen = false,
+  onOpenCredits,
   musicState,
   catalog,
   onPlayTrack,
@@ -94,7 +89,6 @@ export const MusicPlayerSheet: React.FC<MusicPlayerSheetProps> = ({
   const { locale, t } = useTranslation();
   const [scrubSec, setScrubSec] = useState<number | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isCreditsOpen, setIsCreditsOpen] = useState<boolean>(defaultCreditsOpen);
 
   const expanded = Boolean(isExpanded ?? isOpen ?? false);
   const safeCatalog = Array.isArray(catalog) ? catalog : [];
@@ -187,21 +181,6 @@ export const MusicPlayerSheet: React.FC<MusicPlayerSheetProps> = ({
       void onPlayTrack(activeTrack?.id);
     }
   };
-
-  // Attribution credits for currently active track (honoring CC-BY / CC-BY-SA)
-  const attributionEntries = (() => {
-    const targetTracks = activeTrack ? [activeTrack] : safeCatalog;
-    const seen = new Set<string>();
-    const list: MusicTrack[] = [];
-    for (const item of targetTracks) {
-      const key = `${item.license}|${item.creator}|${item.attribution}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        list.push(item);
-      }
-    }
-    return list;
-  })();
 
   const playPauseAriaLabel = isPlaying
     ? t('music.controls.pause')
@@ -748,76 +727,17 @@ export const MusicPlayerSheet: React.FC<MusicPlayerSheetProps> = ({
               )}
             </div>
 
-            {/* h. Expandable Attribution Panel + Sheet Footer Toggle */}
-            {isCreditsOpen && attributionEntries.length > 0 && (
-              <section
-                data-testid="music-credits-section"
-                className="mx-3.5 mb-1.5 rounded-xl border border-slate-800 bg-slate-900 p-2.5 space-y-1.5 max-h-[120px] overflow-y-auto shrink-0"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {t('music.creditsHeading')}
-                  </h3>
-                  {attributionEntries.some((entry) => isAttributionRequired(entry.license)) && (
-                    <span className="text-[10px] font-semibold text-indigo-300">
-                      {t('music.attributionRequiredBadge')}
-                    </span>
-                  )}
-                </div>
-
-                {attributionEntries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    data-testid={`music-attribution-${entry.id}`}
-                    className="text-[11px] text-slate-300 space-y-1 leading-relaxed"
-                  >
-                    <div className="font-medium text-slate-100">{entry.attribution}</div>
-                    <div className="text-[10px] text-slate-400">
-                      {t('music.licenseLabel')}: {entry.license} · {t('music.creatorLabel')}:{' '}
-                      {entry.creator} ·{' '}
-                      {(entry.isModified ?? entry.modified)
-                        ? t('music.modifiedYes')
-                        : t('music.modifiedNo')}
-                    </div>
-                    <div className="flex items-center gap-3 pt-0.5 text-[10px]">
-                      {entry.sourceUrl && (
-                        <a
-                          href={entry.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-indigo-300 hover:underline"
-                        >
-                          <span>{t('music.sourceLink')}</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                      )}
-                      {entry.licenseUrl && (
-                        <a
-                          href={entry.licenseUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-indigo-300 hover:underline"
-                        >
-                          <span>{t('music.licenseLink')}</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </section>
-            )}
-
+            {/* h. Sheet Footer: Open Settings Credits + Track Count */}
             <footer className="px-4 py-1.5 border-t border-slate-800/90 bg-slate-950 flex items-center justify-between shrink-0">
               <button
                 type="button"
-                data-testid="music-credits-toggle-btn"
-                aria-expanded={isCreditsOpen}
-                onClick={() => setIsCreditsOpen((prev) => !prev)}
+                data-testid="music-credits-open-settings-btn"
+                aria-label={t('settings.credits.openAria')}
+                onClick={() => onOpenCredits?.()}
                 className="inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-300 hover:text-indigo-200 cursor-pointer py-0.5"
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>{t('music.creditsFooterBtn')}</span>
+                <Info className="w-3.5 h-3.5" />
+                <span>{t('settings.credits.title')}</span>
               </button>
               <span className="text-[10px] font-mono text-slate-500">
                 {t('music.playlistHeading', { count: safeCatalog.length })}

@@ -248,6 +248,7 @@ export class StorageManager {
     dailyStats: Record<string, DailyStatRecord>;
     questState?: QuestState;
     civilizationState?: CivilizationState;
+    completedLifetimeFocusMinutes: number;
     retiredVillagers?: readonly RetiredVillagerRecord[];
     awardState?: AwardState;
     newlyUnlockedAwards?: readonly AwardUnlockEvent[];

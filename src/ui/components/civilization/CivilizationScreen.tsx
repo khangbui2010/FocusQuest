@@ -53,7 +53,9 @@ import {
   RetiredVillagerRecord,
   VILLAGE_DWELLING_DEFINITION_ID,
   findDwellingForEra,
+  getEffectiveVillagersForDisplay,
 } from '../../../core/civilization/villager.ts';
+import { getLocalizedEraName } from '../../utils/buildingI18n.ts';
 import { calculatePlayerLevel } from '../../../core/economy/levelSystem.ts';
 import { PlayerEconomy } from '../../../types/economy.ts';
 import {
@@ -901,9 +903,44 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
   const effectSummary = useMemo(() => {
     if (!civState) return null;
-    return getCivilizationEffectSummary(civState);
-  }, [civState]);
+    return getCivilizationEffectSummary({
+      ...civState,
+      completedFocusMinutes: effectiveLifetimeFocusMinutes,
+    });
+  }, [civState, effectiveLifetimeFocusMinutes]);
   const activeBonusRate = effectSummary?.coinBonus ?? 0;
+
+  const lowVillagerAlertKind = useMemo(() => {
+    if (!civState || !civState.founderRole) return null;
+    if (crewSummary.totalCrew === 0) return 'zero' as const;
+    const effective = getEffectiveVillagersForDisplay(
+      civState.villagers,
+      civState.founderRole,
+      civState.founderRetired,
+      civState.founderLifecycle
+    );
+    const nonRetiringCount = effective.filter(
+      (v) =>
+        !(
+          typeof v.retiresAtFocusMinutes === 'number' &&
+          Number.isFinite(v.retiresAtFocusMinutes)
+        )
+    ).length;
+    if (nonRetiringCount === 0) return 'retiring' as const;
+    if (crewSummary.totalCrew <= 1) return 'low' as const;
+    return null;
+  }, [civState, crewSummary.totalCrew]);
+
+  const dwellingBuildingForAlert = useMemo(() => {
+    if (!civState) return null;
+    return (
+      civState.buildings.find(
+        (b) =>
+          b.definitionId === VILLAGE_DWELLING_DEFINITION_ID ||
+          b.definitionId === 'stone_age_study_cave'
+      ) ?? null
+    );
+  }, [civState]);
 
   const playerLevel = useMemo(
     () =>
@@ -2462,6 +2499,46 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         </div>
       )}
 
+      {lowVillagerAlertKind && civState && (
+        <div
+          role="status"
+          data-testid="low-villager-warning-banner"
+          className="px-3 py-1.5 bg-amber-50/95 dark:bg-amber-950/70 border-b border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-100 text-[11px] flex items-center justify-between gap-2 shrink-0"
+        >
+          <div className="min-w-0 leading-snug">
+            {lowVillagerAlertKind === 'zero'
+              ? t('civ.map.lowVillagerZeroAlert', {
+                  era: getLocalizedEraName(locale, civState.era),
+                })
+              : lowVillagerAlertKind === 'retiring'
+              ? t('civ.map.lowVillagerRetiringAlert', {
+                  era: getLocalizedEraName(locale, civState.era),
+                })
+              : t('civ.map.lowVillagerLowAlert', {
+                  era: getLocalizedEraName(locale, civState.era),
+                })}
+          </div>
+          {dwellingBuildingForAlert && (
+            <button
+              type="button"
+              data-testid="low-villager-open-dwelling-btn"
+              onClick={() => {
+                setErrorMsg(null);
+                setUpgradeModalError(null);
+                setUpgradeSuccessLevel(null);
+                setRecruitModalError(null);
+                setRecruitSuccessRole(null);
+                setInspectedClearingJobId(null);
+                setInspectedBuilding(dwellingBuildingForAlert);
+              }}
+              className="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {t('civ.map.lowVillagerCta')}
+            </button>
+          )}
+        </div>
+      )}
+
       {isLoading || !civState ? (
         <div className="flex-1 flex items-center justify-center p-6 text-xs text-slate-500 dark:text-slate-400">
           {t('civ.map.loading')}
@@ -2600,6 +2677,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         villagers={civState?.villagers ?? []}
         founderRole={civState?.founderRole ?? null}
         founderRetired={civState?.founderRetired ?? false}
+        founderLifecycle={civState?.founderLifecycle ?? null}
         totalCrew={crewSummary.totalCrew}
         inventory={civState?.inventory ?? []}
         eraAdvanceStatus={eraAdvanceStatus}
@@ -2664,6 +2742,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         villagers={civState?.villagers ?? []}
         founderRole={civState?.founderRole ?? null}
         founderRetired={civState?.founderRetired ?? false}
+        founderLifecycle={civState?.founderLifecycle ?? null}
+        lifetimeFocusMinutes={effectiveLifetimeFocusMinutes}
         onConfirm={handleConfirmExpandLand}
         onClose={handleCloseExpansionModal}
         isSubmitting={isSubmitting}

@@ -5,6 +5,7 @@ import {
   RemoteMusicTrackRaw,
 } from '../types/music.ts';
 
+export const LOFI_ARCHIVE_URL = 'https://khangbui2010.github.io/FocusQuest-LOFI-archive/';
 export const LOFI_BASE_URL = 'https://khangbui2010.github.io/FocusQuest-LOFI-archive/tracks/';
 export const LOFI_CATALOG_URL = 'https://khangbui2010.github.io/FocusQuest-LOFI-archive/tracks.json';
 export const LOFI_CATALOG_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours

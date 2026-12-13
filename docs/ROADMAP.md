@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,026/1,026 PASS (`178` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,103,466 B`, schema **v13**, civ **v8**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,040/1,040 PASS (`183` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,133,282 B`, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -59,6 +59,7 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P6.9 | Tái cấu trúc tài liệu | DOC-1 |
 | P6.10 | **Thiết kế & mô phỏng retune nhịp Era 1–11** (`docs/design_pacing_v2.md`, `scripts/simulatePacing.ts`) | **PACE-2a** *(✅ chỉ thiết kế)* |
 | P6.11 | **Cài đặt retune nhịp Era 1–11** (`feeCoins`, `minTotalFocusMinutes`, `unlockRequirements`, đổi `EARLY_MODERN → ELECTRIC`) | **PACE-2b** *(✅🧪 đã cài)* |
+| P6.12 | **Vòng đời dân làng gắn Dwelling** (`line_dwelling crew = 1`, `BASE_VILLAGER_CAPACITY = 1`, tách buff decay vs Elder chờ Dwelling, Luật B.3, retune Era 5–10 `32k..327kC`, `v14 / civ v9`, `1,035/1,035`) | **LIFECYCLE-DWELLING** *(✅🧪 đã cài)* |
 
 ## PHASE 7 — MỞ RỘNG ERA 4–6 🔄
 | Mã chuẩn | Nội dung | Mã cũ | Trạng thái |
@@ -77,7 +78,7 @@ Popup React 400×600, allowlist, thống kê ngày, giao thức `ExtensionClient
 | P7.9c-DESIGN | **Thiết kế Đường kiểu "ray" (`Rail Path`)**: đường mảnh `8px`, `conn` 4-bit + `blocked` theo nét kéo, công cụ `Cắt/Nối`, `64×64`, dự kiến `v13 / civ v8` (`docs/design_path_rail.md`) | *(chỉ thiết kế, 0 sửa code)* | ✅ Đã duyệt (6 điểm Phương án A) |
 | P7.9d | **Cài đặt Đường kiểu "ray" (`RAIL-CODE`)** & gỡ sạch `P7.9b` + xóa `DurationPresetChips.tsx` (`Chặng 0 → C` theo `docs/design_path_rail.md`, `Schema v13 / civ v8`, `UPDATE_PATH_CONNECTIONS`, `1,001/1,001 PASS`) | RAIL-CODE *(sau P7.9c-DESIGN)* | ✅🧪 |
 
-Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 12, Classical 18, Medieval 25, Renaissance 34 ngày (tổng `357d` qua 10 chặng `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d`; Phí hiện hành: S→B `1.550C+420m`, B→I `4.700C+1.140m`, I→C `10.400C+2.340m`, C→M `18.500C+4.200m`, M→R `30.500C+6.780m`, R→Ind `48.500C+10.200m`).
+Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bronze 7, Iron 12, Classical 18, Medieval 25, Renaissance 34 ngày (tổng `357d` qua 10 chặng `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d`; Phí hiện hành: S→B `1.550C+420m`, B→I `4.700C+1.140m`, I→C `10.400C+2.340m`, C→M `18.500C+4.200m`, M→R `32.000C+6.780m`, R→Ind `58.000C+10.200m`).
 
 ## PHASE 8 — KHÔNG KHÍ & HÌNH ẢNH 🔄
 | Mã chuẩn | Nội dung | Ghi chú | Trạng thái |
@@ -92,6 +93,7 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b`): Stone 4, Bronze 7, Iron 
 | P8.5 | **Sprite nhô lên (`OVERFLOW`) + Stone Age Stardew (`ART-4`)** | Neo đáy (`0 <= overflowTop <= 32`), `BUILDING_PALETTE_V2` (`64` entries + bóng `S`), tích hợp `5` sprite Stone Stardew (`0` quantized), Y-sort thống nhất, pixel hit-test, neo ánh sáng `anchorPx`, `docs/ART_DIRECTION.md` (`996/997 PASS`) | ✅🧪 |
 | P8.6 | **8 sprite Bronze Age Stardew V2 (`ART-5`)** | Lưỡng Hà + Ai Cập (`bronzeStardewSpriteData.ts`, `67` màu Palette V2, `0` diff vs `bronze_matrices.md`), thay trọn `8` Bronze Band (`60` generated / `4` hand_drawn / `1` instant), ánh sáng đa điểm `bandAnchors` (`line_council` Lv.1 dual braziers, `line_monument` `minLevel: 11`), tên lịch sử EN/VI (`1,018/1,018 PASS`) | ✅🧪 |
 | P8.7-FIX | **10 sprite Iron Age Stardew V2 (Neo-Assyrian)** | Thay thế bản tự vẽ P8.7 bằng đúng **10 PNG + `iron_matrices.md`** đính kèm của chủ dự án (`ironStardewSpriteData.ts`, `73` màu Palette V2, `0` diff, `64` generated / `0` hand_drawn / `1` instant), ánh sáng đêm đúng 5 slot Iron (`hearth`, `workshop`, `dwelling`, `wisdom`, `council`), tên lịch sử EN/VI (`10` Iron + `2` Bronze), xóa `generate-iron-stardew.ts` & `public/assets/aistudio/` (`1,026/1,026 PASS`) | ✅🧪 |
+| P8.9 | **Credits trong Cài đặt, bỏ khung Attribution ở trình phát nhạc & xóa `/CREDITS.md`** | Màn hình phụ `Credits` trong `SettingsModal.tsx` (đọc từ `musicCatalog`, nhóm tác giả/giấy phép, fallback offline + link kho nhạc/Refresh, Kenney CC0 + pixel art gốc, kiểm `https:` & thoát HTML); `MusicPlayerSheet.tsx` thay `music-credits-section` bằng nút `music-credits-open-settings-btn`; xóa `/CREDITS.md` (giữ `public/assets/sprites/CREDITS.md`); `1,448` khóa EN/VI (`1,040/1,040 PASS`) | ✅🧪 |
 
 ## PHASE 9 — CỔNG BETA ⏳
 | Mã chuẩn | Nội dung |

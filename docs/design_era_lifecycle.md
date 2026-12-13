@@ -3,6 +3,11 @@
 > **Trạng thái tài liệu:** **BẢN THIẾT KẾ + MÔ PHỎNG (`MILESTONE ERA-4a`) — CHƯA SỬA MÃ GAME (`src/`, `__tests__/`, `ERA_ADVANCE_ENABLED = false`, schema `v8` / `civ v3` giữ nguyên 100%).**
 > **Công cụ kiểm chứng:** Toàn bộ số liệu kinh tế, nhịp độ `1h/2h/4h/ngày`, kịch bản Casual, Grace Period, Anti-Skip và Q2 đều chạy trực tiếp từ [`scripts/simulateEra4.ts`](../scripts/simulateEra4.ts) (`npx tsx scripts/simulateEra4.ts`), sử dụng thuần `RewardEngine`, `LevelSystem`, `QuestEngine`, `landExpansion` và `applyCostDiscount` từ `src/core/`.
 > **Bất biến giữ nguyên 100%:** `Zero Passive Income` · `All-or-Nothing` · Công thức thưởng (`Countdown 1.5C/5XP`, `Stopwatch 1.0C/3XP`, `1.0×..2.5×`) · Trần Quest (`Daily 40C/100XP`, `Weekly 150C/370XP`) · Hướng A (`line_provisions = 4/4/4`, bỏ `slotCostMult`) · O4 sub-caps (`CoinBonus +150% / +250% / +350%`) · `10` dòng thống nhất / `96` ô / `12` làn · Phút mở khóa/chuyển Era chỉ tính phiên **HOÀN TẤT**.
+>
+> **Cập nhật ghi đè tại `P6.12` (Schema `v14 / civ v9`):**
+> - Quy tắc `line_dwelling crewRequired = 0` trong Mục 1.3 và 2.2 đã được **thay thế bởi `P6.12`**: `line_dwelling` đặt mới & mọi cấp nâng (`Lv.1–39`) yêu cầu **`crew = 1`** (`DWELLING_CREW_REQUIRED = 1`), đi kèm **`BASE_VILLAGER_CAPACITY = 1`** độc lập với Dwelling để tài khoản `0` dân luôn tuyển được `1` dân Era hiện tại làm thợ xây/nâng Dwelling.
+> - **Tách buff & Elder gắn Dwelling + Luật B.3:** Khi chuyển Era, dân Era trước có **buff** suy giảm bậc thang `240–420m` (`buffExpiresAtFocusMinutes`, Founder cuối), nhưng riêng lứa **liền kề trước** giữ nguyên tư cách thợ (`crew`) cho tới khi `line_dwelling` chạm `minLevel` của Era mới (`elderTriggeredEras`), rồi mới bước vào `Elder Quarters` (`240–420m`, Founder cuối); chuyển tiếp liên tiếp khi chưa xong Dwelling kích hoạt **Luật B.3** (đẩy thẳng các thế hệ `<= targetEraIdx - 2` sang Elder & siết hẹn giờ Elder đang chạy `min(existing, now + min(180, grace))`).
+> - Các ngưỡng phí Era 5–10 đã được retune ở `P6.12` (`32,000 / 58,000 / 92,500 / 143,000 / 218,000 / 327,000C`; chi tiết xem [`docs/reports/report_p6_12_lifecycle.md`](./reports/report_p6_12_lifecycle.md)).
 
 ---
 

@@ -219,11 +219,11 @@ export const ERA_ADVANCE_GATES: Readonly<Partial<Record<ExtendedEra, EraAdvanceF
     minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.CLASSICAL!.minTotalFocusMinutes, // 4,200
   },
   MEDIEVAL: {
-    feeCoins: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.feeCoins, // 30,500
+    feeCoins: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.feeCoins, // 32,000
     minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.MEDIEVAL!.minTotalFocusMinutes, // 6,780
   },
   RENAISSANCE: {
-    feeCoins: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.feeCoins, // 48,500
+    feeCoins: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.feeCoins, // 58,000
     minTotalFocusMinutes: ERA_ADVANCE_FEE_DATA.RENAISSANCE!.minTotalFocusMinutes, // 10,200
   },
 };

@@ -112,7 +112,7 @@ function renderPlayer(
   locale: 'en' | 'vi',
   catalog: readonly MusicTrack[],
   musicState: MusicPlayerState,
-  options: { isExpanded?: boolean; defaultCreditsOpen?: boolean } = {}
+  options: { isExpanded?: boolean } = {}
 ): string {
   return renderToString(
     React.createElement(
@@ -121,7 +121,7 @@ function renderPlayer(
       React.createElement(MusicPlayerSheet, {
         isExpanded: options.isExpanded ?? false,
         onToggleExpand: () => {},
-        defaultCreditsOpen: options.defaultCreditsOpen ?? false,
+        onOpenCredits: () => {},
         musicState,
         catalog,
         onPlayTrack: () => {},
@@ -257,7 +257,7 @@ test('LOFI-2 Bottom Sheet: taller rounded-t-[22px] sheet, 56px cover, 52px play 
       positionSec: 45,
       durationSec: 175,
     }),
-    { isExpanded: true, defaultCreditsOpen: false }
+    { isExpanded: true }
   );
 
   // Sheet geometry & header
@@ -286,23 +286,13 @@ test('LOFI-2 Bottom Sheet: taller rounded-t-[22px] sheet, 56px cover, 52px play 
   assert.equal(formatShortLicenseBadge('CC-BY-SA-3.0'), 'BY-SA');
   assert.equal(catalog[0].license, 'CC-BY-4.0', 'Underlying catalog license must remain unmodified SPDX');
 
-  // Footer button collapses attribution panel by default and exposes toggle
-  assert.ok(expandedVi.includes('data-testid="music-credits-toggle-btn"'));
-  assert.ok(expandedVi.includes('Ghi công &amp; giấy phép'));
-  assert.ok(!expandedVi.includes('data-testid="music-credits-section"'), 'Credits panel closed by default');
-
-  // When attribution drawer opened, displays active track SPDX attribution
-  const withCredits = renderPlayer(
-    'vi',
-    catalog,
-    makeMusicState(catalog, { status: 'PLAYING', currentTrackId: catalog[3].id, durationSec: 66 }),
-    { isExpanded: true, defaultCreditsOpen: true }
-  );
-  assert.ok(withCredits.includes('data-testid="music-credits-section"'));
-  assert.ok(withCredits.includes('CC-BY-SA-3.0'));
-  assert.ok(withCredits.includes('soundcloud.com/ikkunwastaken'));
-  assert.ok(!withCredits.includes('data-testid="music-sync-session-toggle"'), 'Obsolete stop-on-end checkbox must be removed');
-  assert.ok(!withCredits.includes('data-testid="music-play-during-break-toggle"'), 'Obsolete play-during-break toggle must be removed');
+  // P8.9: Inline attribution drawer removed; footer links to Settings -> Credits
+  assert.ok(expandedVi.includes('data-testid="music-credits-open-settings-btn"'));
+  assert.ok(expandedVi.includes('Ghi công'));
+  assert.ok(!expandedVi.includes('data-testid="music-credits-toggle-btn"'));
+  assert.ok(!expandedVi.includes('data-testid="music-credits-section"'));
+  assert.ok(!expandedVi.includes('data-testid="music-sync-session-toggle"'), 'Obsolete stop-on-end checkbox must be removed');
+  assert.ok(!expandedVi.includes('data-testid="music-play-during-break-toggle"'), 'Obsolete play-during-break toggle must be removed');
 });
 
 test('LOFI-2 Header Anti-Overlap & Cleanup: zero music open button and collision-free 400px layout in EN & VI', () => {

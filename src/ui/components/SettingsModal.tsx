@@ -1,7 +1,31 @@
-import React from 'react';
-import { X, Bell, BellOff, Globe, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Award,
+  Bell,
+  BellOff,
+  ChevronRight,
+  ExternalLink,
+  Globe,
+  Music,
+  Palette,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { SupportedLocale } from '../../i18n/types.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
+import { MusicTrack } from '../../types/music.ts';
+import {
+  LOFI_ARCHIVE_URL,
+  isAttributionRequired,
+  isValidHttpsUrl,
+} from '../../data/musicCatalog.ts';
+
+const KENNEY_SITE_URL = 'https://kenney.nl/';
+const CC0_LICENSE_URL = 'https://creativecommons.org/publicdomain/zero/1.0/';
+
+export type SettingsModalSection = 'main' | 'credits';
 
 export interface SettingsModalProps {
   readonly isOpen: boolean;
@@ -9,6 +33,17 @@ export interface SettingsModalProps {
   readonly chimeEnabled: boolean;
   readonly onToggleChime: (enabled: boolean) => void | Promise<void>;
   readonly onChangeLanguage?: (locale: SupportedLocale) => void | Promise<void>;
+  readonly musicCatalog?: readonly MusicTrack[];
+  readonly onRefreshCatalog?: () => Promise<void> | void;
+  readonly initialSection?: SettingsModalSection;
+}
+
+interface MusicCreditGroup {
+  readonly key: string;
+  readonly creator: string;
+  readonly license: string;
+  readonly licenseUrl: string;
+  readonly tracks: readonly MusicTrack[];
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -17,8 +52,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   chimeEnabled,
   onToggleChime,
   onChangeLanguage,
+  musicCatalog = [],
+  onRefreshCatalog,
+  initialSection = 'main',
 }) => {
   const { locale, setLocale, t } = useTranslation();
+  const [section, setSection] = useState<SettingsModalSection>(initialSection);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSection(initialSection);
+    }
+  }, [isOpen, initialSection]);
+
+  const safeCatalog = Array.isArray(musicCatalog) ? musicCatalog : [];
+
+  const musicGroups = useMemo<readonly MusicCreditGroup[]>(() => {
+    const grouped = new Map<
+      string,
+      {
+        key: string;
+        creator: string;
+        license: string;
+        licenseUrl: string;
+        tracks: MusicTrack[];
+      }
+    >();
+
+    for (const track of safeCatalog) {
+      const creator = (track.creator || track.artist || '').trim() || 'Unknown';
+      const license = (track.license || '').trim() || 'Unknown';
+      const key = `${creator}::${license}`;
+      let entry = grouped.get(key);
+      if (!entry) {
+        entry = {
+          key,
+          creator,
+          license,
+          licenseUrl: track.licenseUrl ?? '',
+          tracks: [],
+        };
+        grouped.set(key, entry);
+      }
+      entry.tracks.push(track);
+    }
+
+    return Array.from(grouped.values());
+  }, [safeCatalog]);
 
   if (!isOpen) {
     return null;
@@ -32,12 +113,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const handleRefreshClick = async () => {
+    if (!onRefreshCatalog || isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await onRefreshCatalog();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   return (
     <div
       data-testid="settings-modal"
       role="dialog"
       aria-modal="true"
-      aria-label={t('settings.modal.title')}
+      aria-label={section === 'credits' ? t('settings.credits.title') : t('settings.modal.title')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 animate-fade-in"
       onClick={onClose}
     >
@@ -46,90 +137,364 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/70 dark:bg-slate-800/40">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <h2 className="text-sm font-bold tracking-tight">{t('settings.modal.title')}</h2>
+        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/70 dark:bg-slate-800/40 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {section === 'credits' ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="settings-credits-back-btn"
+                  aria-label={t('settings.credits.backAria')}
+                  onClick={() => setSection('main')}
+                  className="inline-flex items-center gap-1 px-1.5 py-1 -ml-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>{t('settings.credits.backBtn')}</span>
+                </button>
+                <span className="text-slate-300 dark:text-slate-700">|</span>
+                <h2 className="text-sm font-bold tracking-tight truncate">
+                  {t('settings.credits.title')}
+                </h2>
+              </>
+            ) : (
+              <>
+                <SlidersHorizontal className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <h2 className="text-sm font-bold tracking-tight truncate">
+                  {t('settings.modal.title')}
+                </h2>
+              </>
+            )}
           </div>
           <button
             type="button"
             data-testid="settings-close-btn"
             aria-label={t('settings.modal.closeAria')}
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-4 space-y-4 overflow-y-auto text-xs">
-          {/* Session Chime */}
-          <section className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                {chimeEnabled ? (
-                  <Bell className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                ) : (
-                  <BellOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                )}
-                <span>{t('settings.modal.chimeHeading')}</span>
+        {section === 'main' ? (
+          <div className="p-4 space-y-4 overflow-y-auto overflow-x-hidden text-xs">
+            {/* Session Chime */}
+            <section className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  {chimeEnabled ? (
+                    <Bell className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  ) : (
+                    <BellOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  )}
+                  <span>{t('settings.modal.chimeHeading')}</span>
+                </div>
+                <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {t('settings.modal.chimeDesc')}
+                </p>
               </div>
-              <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-                {t('settings.modal.chimeDesc')}
-              </p>
-            </div>
-            <button
-              type="button"
-              data-testid="settings-chime-toggle-btn"
-              aria-pressed={chimeEnabled}
-              onClick={() => void onToggleChime(!chimeEnabled)}
-              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
-                chimeEnabled
-                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-                  : 'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {chimeEnabled ? t('settings.modal.chimeOn') : t('settings.modal.chimeOff')}
-            </button>
-          </section>
+              <button
+                type="button"
+                data-testid="settings-chime-toggle-btn"
+                aria-pressed={chimeEnabled}
+                onClick={() => void onToggleChime(!chimeEnabled)}
+                className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
+                  chimeEnabled
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                    : 'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {chimeEnabled ? t('settings.modal.chimeOn') : t('settings.modal.chimeOff')}
+              </button>
+            </section>
 
-          {/* Language */}
-          <section className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-            <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-              <span>{t('settings.modal.languageHeading')}</span>
-            </div>
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800 p-0.5 gap-0.5">
+            {/* Language */}
+            <section className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span>{t('settings.modal.languageHeading')}</span>
+              </div>
+              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800 p-0.5 gap-0.5">
+                <button
+                  type="button"
+                  data-testid="settings-lang-en-btn"
+                  aria-pressed={locale === 'en'}
+                  onClick={() => handleLanguageSelect('en')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    locale === 'en'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                  }`}
+                >
+                  {t('common.language.en')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="settings-lang-vi-btn"
+                  aria-pressed={locale === 'vi'}
+                  onClick={() => handleLanguageSelect('vi')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    locale === 'vi'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                  }`}
+                >
+                  {t('common.language.vi')}
+                </button>
+              </div>
+            </section>
+
+            {/* Credits entry */}
+            <section className="pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
-                data-testid="settings-lang-en-btn"
-                aria-pressed={locale === 'en'}
-                onClick={() => handleLanguageSelect('en')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-                  locale === 'en'
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
-                }`}
+                data-testid="settings-credits-open-btn"
+                aria-label={t('settings.credits.openAria')}
+                onClick={() => setSection('credits')}
+                className="w-full flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-left"
               >
-                {t('common.language.en')}
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>{t('settings.credits.title')}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug truncate">
+                    {t('settings.credits.menuDesc')}
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
               </button>
-              <button
-                type="button"
-                data-testid="settings-lang-vi-btn"
-                aria-pressed={locale === 'vi'}
-                onClick={() => handleLanguageSelect('vi')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-                  locale === 'vi'
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
-                }`}
-              >
-                {t('common.language.vi')}
-              </button>
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
+        ) : (
+          <div
+            data-testid="settings-credits-section"
+            className="p-4 space-y-4 overflow-y-auto overflow-x-hidden text-xs"
+          >
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              {t('settings.credits.subtitle')}
+            </p>
+
+            {/* Music Group */}
+            <section data-testid="settings-credits-music-group" className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 min-w-0">
+                  <Music className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <span className="truncate">{t('settings.credits.musicHeading')}</span>
+                </h3>
+                <span
+                  data-testid="settings-credits-music-count"
+                  className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0"
+                >
+                  {t('settings.credits.musicCount', { count: safeCatalog.length })}
+                </span>
+              </div>
+
+              {safeCatalog.length === 0 ? (
+                <div
+                  data-testid="settings-credits-empty-music"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3 space-y-2"
+                >
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    {t('settings.credits.emptyTitle')}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {t('settings.credits.emptyDesc')}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {isValidHttpsUrl(LOFI_ARCHIVE_URL) && (
+                      <a
+                        data-testid="settings-credits-archive-link"
+                        href={LOFI_ARCHIVE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+                      >
+                        <span>{t('settings.credits.openArchiveLink')}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
+                    )}
+                    {onRefreshCatalog && (
+                      <button
+                        type="button"
+                        data-testid="settings-credits-refresh-btn"
+                        disabled={isRefreshing}
+                        onClick={() => void handleRefreshClick()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
+                        />
+                        <span>
+                          {isRefreshing
+                            ? t('settings.credits.refreshingBtn')
+                            : t('settings.credits.refreshBtn')}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {musicGroups.map((group) => {
+                    const needsAttribution = isAttributionRequired(group.license);
+                    return (
+                      <div
+                        key={group.key}
+                        data-testid="settings-credits-music-creator-group"
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-slate-200/80 dark:border-slate-700/70">
+                          <div className="font-bold text-slate-800 dark:text-slate-100 min-w-0 break-words">
+                            {group.creator}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-[10px] font-mono font-semibold text-slate-700 dark:text-slate-200">
+                              {group.license}
+                            </span>
+                            {needsAttribution && (
+                              <span
+                                data-testid="settings-credits-attribution-badge"
+                                className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
+                              >
+                                {t('settings.credits.attributionRequired')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <ul className="space-y-2">
+                          {group.tracks.map((track) => {
+                            const trackModified = Boolean(track.isModified ?? track.modified);
+                            const trackAttributionRequired = isAttributionRequired(track.license);
+                            return (
+                              <li
+                                key={track.id}
+                                data-testid={`settings-credits-track-${track.id}`}
+                                className="text-[11px] space-y-1 min-w-0 break-words"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                                      {track.title}
+                                    </span>
+                                    <span className="text-slate-500 dark:text-slate-400">
+                                      {' '}
+                                      · {track.artist}
+                                      {track.album ? ` · ${track.album}` : ''}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
+                                    {trackModified
+                                      ? t('settings.credits.modifiedYes')
+                                      : t('settings.credits.modifiedNo')}
+                                  </span>
+                                </div>
+
+                                {trackAttributionRequired && track.attribution && (
+                                  <p
+                                    data-testid={`settings-credits-attribution-text-${track.id}`}
+                                    className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed break-words"
+                                  >
+                                    {track.attribution}
+                                  </p>
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-3 text-[10px]">
+                                  {isValidHttpsUrl(track.sourceUrl) && (
+                                    <a
+                                      href={track.sourceUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 hover:underline"
+                                    >
+                                      <span>{t('settings.credits.sourceLink')}</span>
+                                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                    </a>
+                                  )}
+                                  {isValidHttpsUrl(track.licenseUrl) && (
+                                    <a
+                                      href={track.licenseUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 hover:underline"
+                                    >
+                                      <span>{t('settings.credits.licenseLink')}</span>
+                                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                    </a>
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Pixel Art & Assets Group */}
+            <section
+              data-testid="settings-credits-art-group"
+              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5"
+            >
+              <h3 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                <span>{t('settings.credits.artHeading')}</span>
+              </h3>
+
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                    {t('settings.credits.kenneyTitle')}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-[10px] font-mono font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+                    {t('settings.credits.kenneyLicense')}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {t('settings.credits.kenneyNote')}
+                </p>
+                <div className="flex flex-wrap items-center gap-3 text-[10px] pt-0.5">
+                  {isValidHttpsUrl(KENNEY_SITE_URL) && (
+                    <a
+                      href={KENNEY_SITE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 hover:underline"
+                    >
+                      <span>{t('settings.credits.kenneySiteLink')}</span>
+                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                    </a>
+                  )}
+                  {isValidHttpsUrl(CC0_LICENSE_URL) && (
+                    <a
+                      href={CC0_LICENSE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 hover:underline"
+                    >
+                      <span>{t('settings.credits.cc0Link')}</span>
+                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-1">
+                <div className="font-bold text-slate-800 dark:text-slate-100">
+                  {t('settings.credits.projectArtTitle')}
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {t('settings.credits.projectArtDesc')}
+                </p>
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );

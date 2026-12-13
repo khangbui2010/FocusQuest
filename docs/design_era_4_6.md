@@ -1,7 +1,7 @@
 # THIẾT KẾ CHI TIẾT ERA 4–6: CỔ ĐẠI (`CLASSICAL`), TRUNG CỔ (`MEDIEVAL`) & PHỤC HƯNG (`RENAISSANCE`) (`MILESTONE ERA-5a`)
 
 > **Nguồn sự thật & Kiểm chứng:** Toàn bộ con số trong tài liệu này được đối soát và chạy mô phỏng thực tế trên mã nguồn `RewardEngine`, `QuestEngine`, `calculatePlayerLevel`, `landExpansion` và `UNIFIED_BUILDING_LINES` tại **`scripts/simulateEra5.ts`** (`EXIT 0`).
-> **Bất biến giữ nguyên:** Không sửa Era 1–3 (`Stone 5d / Bronze +8d / Iron +14d`), `Zero Passive Income`, `All-or-Nothing`, `Direction A (line_provisions 4/4/4)`, `STAGGERED_240_420` (Founder nghỉ hưu cuối), `line_dwelling crew = 0`, `ERA_ADVANCE_ENABLED = false` trong giai đoạn thiết kế.
+> **Bất biến giữ nguyên:** Không sửa Era 1–3 (`Stone 5d / Bronze +8d / Iron +14d` — nhịp `PACE-2b` `4d / 7d / 12d`), `Zero Passive Income`, `All-or-Nothing`, `Direction A (line_provisions 4/4/4)`, `STAGGERED_240_420` (Founder nghỉ hưu cuối), **`P6.12`: `line_dwelling crew = 1` + `BASE_VILLAGER_CAPACITY = 1` + Elder chờ Dwelling**, `ERA_ADVANCE_ENABLED = false` trong giai đoạn thiết kế.
 
 ---
 
@@ -15,8 +15,8 @@
 | **Bronze → Iron** *(đã cài)* | **`4,700 C`** | **`1,140 m`** *(19h)* | `+7 ngày` *(tổng d11)* | **`+7.0 ngày`** *(d11)* | `86.4%` (`1140 / 1320m`) |
 | **Iron → Classical** *(đã cài)* | **`10,400 C`** | **`2,340 m`** *(39h)* | `+12 ngày` *(tổng d23)* | **`+12.0 ngày`** *(d23)* | `84.8%` (`2340 / 2760m`) |
 | **Classical → Medieval** *(đã cài)* | **`18,500 C`** | **`4,200 m`** *(70h)* | **`+18 ngày`** *(tổng d41)* | **`+18.0 ngày`** *(d41)* | `85.4%` (`4200 / 4920m`) |
-| **Medieval → Renaissance** *(dự kiến)* | **`30,500 C`** | **`6,780 m`** *(113h)* | **`+25 ngày`** *(tổng d66)* | **`+25.0 ngày`** *(d66)* | `85.6%` (`6780 / 7920m`) |
-| **Renaissance → Industrial** *(dự kiến)* | **`48,500 C`** | **`10,200 m`** *(170h)* | **`+34 ngày`** *(tổng d100)* | **`+34.0 ngày`** *(d100)* | `85.0%` (`10200 / 12000m`) |
+| **Medieval → Renaissance** *(đã cài P7.6 · retune P6.12)* | **`32,000 C`** | **`6,780 m`** *(113h)* | **`+25 ngày`** *(tổng d66)* | **`+25.0 ngày`** *(d66)* | `85.6%` (`6780 / 7920m`) |
+| **Renaissance → Industrial** *(dữ liệu P6.12)* | **`58,000 C`** | **`10,200 m`** *(170h)* | **`+34 ngày`** *(tổng d100)* | **`+34.0 ngày`** *(d100)* | `85.0%` (`10200 / 12000m`) |
 
 > **Xác nhận nút thắt 100% là Coins cho Optimal:** Tại mọi Era 1–6 ở `2h/ngày`, Focus Gate chỉ chiếm **`80.0%–88.5%`** thời gian tích lũy thực tế nên người chơi tối ưu luôn đủ phút trước và lấy **Coins làm mục tiêu chiến lược chính**; ngược lại người chơi cày phiên ngắn `5m–25m/ngày` (xem Bảng Anti-Skip Mục 6) bị chặn triệt để bởi ngưỡng `Coins + Focus`.
 
@@ -44,7 +44,7 @@
   - **`CLASSICAL`:** `24` công trình / **`114` ô** (`+18` ô từ `line_amphitheater` + `2× line_academy`). Khuyến nghị `9–10` chunk (`144–160` ô) với `landExpansion` tiếp tục công thức số học `+5` mỗi `5` lần mở đất (`k=13..24`: `195C..430C`, cần Level `15..26` — hoàn toàn khả thi ở ngày 27–50).
   - **`MEDIEVAL`:** `27` công trình / **`131` ô** (`+17` ô từ `2× line_windmill` + `line_keep`). Khuyến nghị `11` chunk (`176` ô).
   - **`RENAISSANCE`:** `30` công trình / **`148` ô** (`+17` ô từ `2× line_printing_press` + `line_observatory`). Khuyến nghị `12` chunk (`192` ô).
-- **`line_dwelling` (`crewRequired = 0` mọi Era, +10 slot mới mỗi Era):**
+- **`line_dwelling` (`P6.12`: `crewRequired = 1` đặt & mọi cấp nâng, +10 slot mới mỗi Era; cộng thêm `BASE_VILLAGER_CAPACITY = 1` độc lập):**
   - Band `CLASSICAL` (`Lv.16–22`, `7` cấp): phân bổ slot **`[2, 2, 2, 1, 1, 1, 1]` = `10` chỗ dân Classical**.
   - Band `MEDIEVAL` (`Lv.23–30`, `8` cấp): phân bổ slot **`[2, 2, 1, 1, 1, 1, 1, 1]` = `10` chỗ dân Medieval**.
   - Band `RENAISSANCE` (`Lv.31–39`, `9` cấp): phân bổ slot **`[2, 1, 1, 1, 1, 1, 1, 1, 1]` = `10` chỗ dân Renaissance**.

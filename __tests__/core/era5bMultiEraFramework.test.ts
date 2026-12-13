@@ -271,7 +271,8 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
     for (const up of gb.upgrades) {
       assert.equal(calculateUpgradeCost(def, up.fromLevel), up.cost, `${gb.id} cost Lv.${up.fromLevel}`);
       // P6.12: line_dwelling now requires crew=1 (DWELLING_CREW_REQUIRED=1) instead of historical 0.
-      const expectedJob = def.id === 'line_dwelling' ? { ...up.job, crew: 1 } : up.job;
+      const expectedJob: { crew: number; durationSeconds: number } =
+        def.id === 'line_dwelling' ? { ...up.job, crew: 1 } : up.job;
       assert.deepStrictEqual(getUpgradeJobSpec(up.fromLevel, def), expectedJob, `${gb.id} job Lv.${up.fromLevel}`);
     }
 
@@ -294,7 +295,7 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
       const startLv = getPlacementStartLevel(def, era);
       assert.equal(startLv, expectedEra.placementStartLevel);
       assert.equal(calculateGrossPlacementCost(def, startLv), expectedEra.grossPlacementCost);
-      const expectedPlaceJob =
+      const expectedPlaceJob: { startLevel: number; durationSeconds: number; crewRequired: number } =
         def.id === 'line_dwelling'
           ? { ...expectedEra.eraMatchedPlaceJob, crewRequired: 1 }
           : expectedEra.eraMatchedPlaceJob;

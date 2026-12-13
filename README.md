@@ -114,12 +114,10 @@ VITE_ERA_ADVANCE=true npm run build
 
 ## 🎨 Assets & Credits
 
-- **CC0 Sprite Packs:** [Kenney Tiny Town (v1.1)](https://www.kenney.nl) & [Kenney Tiny Dungeon (v1.0)](https://www.kenney.nl) under Creative Commons Zero (CC0 1.0).
-- **Project Building & Villager Pixel Art:** Hand-drawn Stone, Bronze (Ancient Near East mudbrick), and Iron building pixel matrices constrained to the Tiny Town palette, plus custom style-synced 64×64 Stone & Bronze villager sheets (`elder`, `crafter`, `woodworker`, `smith`, `merchant`, `mason`).
+- **CC0 Sprite Packs:** [Kenney Tiny Town (v1.1)](https://www.kenney.nl) & [Kenney Tiny Dungeon (v1.0)](https://www.kenney.nl) under Creative Commons Zero ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
+- **Project Building & Villager Pixel Art:** Original building and villager pixel art drawn by the Focus Quest creator for the project.
 - **Streamed Focus Music (`https://khangbui2010.github.io/FocusQuest-LOFI-archive/`):**
-  - Music by Purrple Cat ([purrplecat.com](https://purrplecat.com/)), licensed under `CC-BY-4.0`: https://creativecommons.org/licenses/by/4.0/
-  - Music by HoliznaCC0 ([Public Domain Lofi on FMA](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi)), licensed under `CC0-1.0`: https://creativecommons.org/publicdomain/zero/1.0/
-  - `whisper` by ikkun (ex. Barradeen) ([SoundCloud](https://soundcloud.com/ikkunwastaken)), licensed under `CC-BY-SA-3.0`: https://creativecommons.org/licenses/by-sa/3.0/deed.en_US
-  - Track metadata is fetched dynamically from [`tracks.json`](https://khangbui2010.github.io/FocusQuest-LOFI-archive/tracks.json); see [Music Credits (`CREDITS.md`)](./CREDITS.md).
-- Full tile mapping and license details: see [Assets & Sprite Credits (`public/assets/sprites/CREDITS.md`)](./public/assets/sprites/CREDITS.md).
+  - Track metadata, licenses (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-SA-3.0`, `CC-BY-SA-4.0`), creator links, and full attribution strings are loaded dynamically from [`tracks.json`](https://khangbui2010.github.io/FocusQuest-LOFI-archive/tracks.json) and displayed directly in-app under **Settings → Credits** (accessible from the popup Settings dialog or the Music Player footer).
+- Full sprite tile mapping and CC0 license details: see [Assets & Sprite Credits (`public/assets/sprites/CREDITS.md`)](./public/assets/sprites/CREDITS.md).
+
 

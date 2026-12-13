@@ -158,6 +158,7 @@ import {
   getVillagersForEra,
   normalizeRecruitedHistory,
   settleVillagerRetirements,
+  triggerDwellingElderTransitionIfReady,
 } from '../../core/civilization/villager.ts';
 import {
   ConstructionJob,
@@ -712,6 +713,10 @@ function advanceMockCivilizationAfterFocusSession(
     scheduleOpts
   );
   const completedLifetimeMinutes = getMockCompletedLifetimeFocusMinutes(nowMs);
+  const elderRes = triggerDwellingElderTransitionIfReady(workingCiv, completedLifetimeMinutes);
+  if (elderRes.state !== workingCiv) {
+    workingCiv = elderRes.state;
+  }
   const retireRes = settleVillagerRetirements(workingCiv, completedLifetimeMinutes);
   if (retireRes.retired.length > 0) {
     workingCiv = retireRes.state;
@@ -1110,7 +1115,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
             mockCivilizationState.jobs,
             mockCivilizationState.founderRole,
             mockCivilizationState.era,
-            mockCivilizationState.founderRetired
+            mockCivilizationState.founderRetired,
+            getMockCompletedLifetimeFocusMinutes(now),
+            mockCivilizationState.founderLifecycle
           );
           const appliedBonusRate = aggregateCoinBonus(coinBonuses);
           const rewardResult = rewardEngine.calculateReward({
@@ -1264,7 +1271,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           mockCivilizationState.jobs,
           mockCivilizationState.founderRole,
           mockCivilizationState.era,
-          mockCivilizationState.founderRetired
+          mockCivilizationState.founderRetired,
+          getMockCompletedLifetimeFocusMinutes(now),
+          mockCivilizationState.founderLifecycle
         );
         const coinBonusFactor = getCoinBonusMultiplier(coinBonuses);
         initialCoins =
@@ -1363,7 +1372,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           mockCivilizationState.jobs,
           mockCivilizationState.founderRole,
           mockCivilizationState.era,
-          mockCivilizationState.founderRetired
+          mockCivilizationState.founderRetired,
+          getMockCompletedLifetimeFocusMinutes(now),
+          mockCivilizationState.founderLifecycle
         );
         const coinBonusFactor = getCoinBonusMultiplier(coinBonuses);
         const appliedBonusRate = aggregateCoinBonus(coinBonuses);
@@ -1691,7 +1702,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         mockCivilizationState.jobs,
         mockCivilizationState.founderRole,
         mockCivilizationState.era,
-        mockCivilizationState.founderRetired
+        mockCivilizationState.founderRetired,
+        getMockCompletedLifetimeFocusMinutes(now),
+        mockCivilizationState.founderLifecycle
       );
       let coinsEarned = 0;
       let xpEarned = 0;
@@ -2314,7 +2327,10 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
 
-      const placeEffectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const placeEffectSummary = getCivilizationEffectSummary({
+        ...mockCivilizationState,
+        completedFocusMinutes: getMockCompletedLifetimeFocusMinutes(now),
+      });
       const grossPlaceCost = calculateGrossPlacementCost(def, placeSpec.startLevel);
       const placeCost = applyCostDiscount(grossPlaceCost, placeEffectSummary.buildCostDiscount);
       const placeDurationSeconds = applyDurationDiscount(
@@ -2695,7 +2711,10 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
 
-      const effectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const effectSummary = getCivilizationEffectSummary({
+        ...mockCivilizationState,
+        completedFocusMinutes: getMockCompletedLifetimeFocusMinutes(now),
+      });
       const grossUnitCost = calculateGrossPlacementCost(def, placeSpec.startLevel);
       const unitCost = applyCostDiscount(grossUnitCost, effectSummary.buildCostDiscount);
       const totalCost = unitCost * payload.quantity;
@@ -2903,7 +2922,10 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       let totalOverwrittenPaths = 0;
       let totalReturnedPaths = 0;
 
-      const effectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const effectSummary = getCivilizationEffectSummary({
+        ...mockCivilizationState,
+        completedFocusMinutes: getMockCompletedLifetimeFocusMinutes(now),
+      });
       const totalCrew = getTotalVillagerCount(
         mockCivilizationState.villagers,
         mockCivilizationState.founderRole,
@@ -3459,7 +3481,10 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         mockCivilizationState.founderRole,
         mockCivilizationState.founderRetired
       );
-      const upgradeEffectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const upgradeEffectSummary = getCivilizationEffectSummary({
+        ...mockCivilizationState,
+        completedFocusMinutes: getMockCompletedLifetimeFocusMinutes(now),
+      });
       const effectiveMaxLevel = getEffectiveMaxLevel(definition, mockCivilizationState.era);
       const evalResult = evaluateBuildingUpgrade({
         instance,
@@ -3658,7 +3683,11 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         mockCivilizationState.founderRole,
         mockCivilizationState.founderRetired
       );
-      const upgradeEffectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const focusMinutesNow = getMockCompletedLifetimeFocusMinutes(now);
+      const upgradeEffectSummary = getCivilizationEffectSummary({
+        ...mockCivilizationState,
+        completedFocusMinutes: focusMinutesNow,
+      });
 
       const plan = evaluateMultiLevelUpgradePlan({
         instance,
@@ -3672,6 +3701,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         effectSummary: upgradeEffectSummary,
         jobs: existingJobs,
         totalVillagers: totalCrew,
+        completedFocusMinutes: focusMinutesNow,
       });
 
       if (!plan.validContext) {
@@ -3874,7 +3904,10 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         mockState.economy.level ?? calculatePlayerLevel(mockState.economy.totalXP),
         calculatePlayerLevel(mockState.economy.totalXP)
       );
-      const expandEffectSummary = getCivilizationEffectSummary(mockCivilizationState);
+      const expandEffectSummary = getCivilizationEffectSummary({
+        ...mockCivilizationState,
+        completedFocusMinutes: getMockCompletedLifetimeFocusMinutes(now),
+      });
       const clearingCount = getClearingOrigins(existingJobs).length;
       const evalResult = evaluateExpansion({
         chunkCount: mockCivilizationState.grid.chunks.length + clearingCount,
@@ -4098,8 +4131,11 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
 
       const currentVillagers = mockCivilizationState.villagers ?? [];
       const existingJobs = mockCivilizationState.jobs ?? [];
-      const recruitEffectSummary = getCivilizationEffectSummary(mockCivilizationState);
       const focusMinutesNow = getMockCompletedLifetimeFocusMinutes(now);
+      const recruitEffectSummary = getCivilizationEffectSummary({
+        ...mockCivilizationState,
+        completedFocusMinutes: focusMinutesNow,
+      });
 
       const normalizedHistory = normalizeRecruitedHistory(mockCivilizationState.recruitedHistory);
       const eraHistory: Record<string, number> = { ...normalizedHistory };
@@ -4226,7 +4262,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         const stoneRoleCounts = getVillagerRoleCounts(
           nextVillagers,
           mockCivilizationState.founderRole,
-          mockCivilizationState.founderRetired
+          mockCivilizationState.founderRetired,
+          focusMinutesNow,
+          mockCivilizationState.founderLifecycle
         );
         everCompletedCohort =
           stoneRoleCounts.elder >= 1 &&
@@ -4306,7 +4344,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const founderRoleCounts = getVillagerRoleCounts(
         mockCivilizationState.villagers,
         role,
-        false
+        false,
+        focusMinutesNow,
+        mockCivilizationState.founderLifecycle
       );
       const founderCompletedCohort =
         founderRoleCounts.elder >= 1 &&

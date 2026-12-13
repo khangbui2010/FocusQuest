@@ -434,7 +434,7 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   assert.equal(missingCoins.eligible, false);
   assert.equal(missingCoins.checks.find((c) => c.id === 'fee_coins')?.met, false);
 
-  // applyEraAdvance Bronze -> Iron preserves buildings/villagers, updates only era & grace
+  // applyEraAdvance Bronze -> Iron sets buffExpiresAtFocusMinutes immediately, keeping Elder timer null until Dwelling Lv.11
   const bronzeState = {
     ...createInitialCivilizationState(),
     era: 'BRONZE_AGE' as const,
@@ -446,8 +446,9 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   assert.deepStrictEqual(ironState.buildings, bronzeState.buildings);
   const ironBronzeVillagers = (ironState.villagers ?? []).filter((v) => v.era === 'BRONZE_AGE');
   assert.equal(ironBronzeVillagers.length, 3);
-  assert.equal(ironBronzeVillagers[0].graceStartedAtFocusMinutes, 0);
-  assert.equal(ironBronzeVillagers[0].retiresAtFocusMinutes, 300);
+  assert.equal(ironBronzeVillagers[0].buffExpiresAtFocusMinutes, 300);
+  assert.equal(ironBronzeVillagers[0].graceStartedAtFocusMinutes ?? null, null);
+  assert.equal(ironBronzeVillagers[0].retiresAtFocusMinutes ?? null, null);
 
   const ironAdvReq = getEraAdvanceRequirements('IRON_AGE');
   assert.ok(ironAdvReq);
@@ -553,7 +554,7 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   await new MigrationRunner(mem).runMigrations();
   const afterMig = (await mem.get(STORAGE_KEYS.CIVILIZATION)) as CivilizationState;
   assert.equal(afterMig.era, 'IRON_AGE');
-  assert.equal(afterMig.schemaVersion, 8);
+  assert.equal(afterMig.schemaVersion, 9);
   const migratedVillagers = afterMig.villagers ?? [];
   assert.equal(migratedVillagers.length, 1);
   assert.equal(migratedVillagers[0].role, 'architect');

@@ -448,7 +448,10 @@ export class CivilizationCoordinator {
         );
       }
 
-      const placeEffectSummary = getCivilizationEffectSummary(civilization, lifetimeMinutes);
+      const placeEffectSummary = getCivilizationEffectSummary({
+        ...civilization,
+        completedFocusMinutes: lifetimeMinutes,
+      });
       const grossPlaceCost = calculateGrossPlacementCost(definition, placeSpec.startLevel);
       const placeCost = applyCostDiscount(grossPlaceCost, placeEffectSummary.buildCostDiscount);
       const placeDurationSeconds = applyDurationDiscount(
@@ -874,7 +877,10 @@ export class CivilizationCoordinator {
         );
       }
 
-      const effectSummary = getCivilizationEffectSummary(civilization, lifetimeMinutes);
+      const effectSummary = getCivilizationEffectSummary({
+        ...civilization,
+        completedFocusMinutes: lifetimeMinutes,
+      });
       const grossUnitCost = calculateGrossPlacementCost(definition, placeSpec.startLevel);
       const unitCost = applyCostDiscount(grossUnitCost, effectSummary.buildCostDiscount);
       const totalCost = unitCost * payload.quantity;
@@ -1105,7 +1111,10 @@ export class CivilizationCoordinator {
       let totalOverwrittenPaths = 0;
       let totalReturnedPaths = 0;
 
-      const effectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
+      const effectSummary = getCivilizationEffectSummary({
+        ...civilization,
+        completedFocusMinutes: focusMinutesNow,
+      });
       const totalCrew = getTotalVillagerCount(
         civilization.villagers,
         civilization.founderRole,
@@ -1741,7 +1750,10 @@ export class CivilizationCoordinator {
         civilization.founderRole,
         civilization.founderRetired
       );
-      const effectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
+      const effectSummary = getCivilizationEffectSummary({
+        ...civilization,
+        completedFocusMinutes: focusMinutesNow,
+      });
       const effectiveMaxLevel = getEffectiveMaxLevel(definition, civilization.era);
 
       const evalResult = evaluateBuildingUpgrade({
@@ -1958,7 +1970,10 @@ export class CivilizationCoordinator {
         civilization.founderRole,
         civilization.founderRetired
       );
-      const effectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
+      const effectSummary = getCivilizationEffectSummary({
+        ...civilization,
+        completedFocusMinutes: focusMinutesNow,
+      });
 
       const plan = evaluateMultiLevelUpgradePlan({
         instance,
@@ -2190,7 +2205,10 @@ export class CivilizationCoordinator {
         economy.level ?? calculatePlayerLevel(economy.totalXP),
         calculatePlayerLevel(economy.totalXP)
       );
-      const expandEffectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
+      const expandEffectSummary = getCivilizationEffectSummary({
+        ...civilization,
+        completedFocusMinutes: focusMinutesNow,
+      });
       const clearingCount = getClearingOrigins(existingJobs).length;
       const evalResult = evaluateExpansion({
         chunkCount: civilization.grid.chunks.length + clearingCount,
@@ -2453,7 +2471,10 @@ export class CivilizationCoordinator {
       const currentVillagers = civilization.villagers ?? [];
       const existingJobs = civilization.jobs ?? [];
       const focusMinutesNow = calculateCompletedLifetimeFocusMinutes(dailyStats);
-      const recruitEffectSummary = getCivilizationEffectSummary(civilization, focusMinutesNow);
+      const recruitEffectSummary = getCivilizationEffectSummary({
+        ...civilization,
+        completedFocusMinutes: focusMinutesNow,
+      });
 
       const normalizedHistory = normalizeRecruitedHistory(civilization.recruitedHistory);
       const eraHistory: Record<string, number> = { ...normalizedHistory };
@@ -2575,8 +2596,8 @@ export class CivilizationCoordinator {
           nextVillagers,
           civilization.founderRole,
           civilization.founderRetired,
-          civilization.founderLifecycle,
-          focusMinutesNow
+          focusMinutesNow,
+          civilization.founderLifecycle
         );
         everCompletedCohort =
           roleCounts.elder >= 1 && roleCounts.crafter >= 1 && roleCounts.woodworker >= 1;
@@ -2674,8 +2695,8 @@ export class CivilizationCoordinator {
         currentVillagers,
         role,
         false,
-        nextCivilization.founderLifecycle,
-        focusMinutesNow
+        focusMinutesNow,
+        nextCivilization.founderLifecycle
       );
       const everCompletedCohort =
         roleCounts.elder >= 1 && roleCounts.crafter >= 1 && roleCounts.woodworker >= 1;

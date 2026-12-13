@@ -108,6 +108,7 @@ import {
   getVillagerCapacityForEra,
   getVillagersForEra,
   normalizeRecruitedHistory,
+  resolveVillagerEra,
 } from '../../../core/civilization/villager.ts';
 import { renderBuildingIcon } from './BuildingCatalogPanel.tsx';
 import {
@@ -332,15 +333,22 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     jobs,
     founderRole,
     founderRetired: Boolean(founderRetired),
+    founderLifecycle,
+    completedFocusMinutes: lifetimeFocusMinutes,
   });
   const buffSummary = getVillagerBuffSummary(
     villagers,
     founderRole,
-    Boolean(founderRetired)
+    Boolean(founderRetired),
+    lifetimeFocusMinutes,
+    founderLifecycle
   );
-  const classicalBuffSummary = getClassicalVillagerBuffSummary(villagers);
-  const medievalBuffSummary = getMedievalVillagerBuffSummary(villagers);
-  const renaissanceBuffSummary = getRenaissanceVillagerBuffSummary(villagers);
+  const classicalBuffSummary = getClassicalVillagerBuffSummary(villagers, lifetimeFocusMinutes);
+  const medievalBuffSummary = getMedievalVillagerBuffSummary(villagers, lifetimeFocusMinutes);
+  const renaissanceBuffSummary = getRenaissanceVillagerBuffSummary(
+    villagers,
+    lifetimeFocusMinutes
+  );
   const totalCrew = getTotalVillagerCount(
     villagers,
     founderRole,
@@ -419,6 +427,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
     jobs,
     founderRole,
     founderRetired: Boolean(founderRetired),
+    founderLifecycle,
+    completedFocusMinutes: lifetimeFocusMinutes,
   };
 
   const multiUpgradePlan =
@@ -488,23 +498,39 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   );
   const showUpgradeSuccess = upgradeSuccessLevel === building.level || showMultiQueuedSuccess;
 
-  const elderResidents =
+  const allEffectiveResidents =
     isUnifiedDwelling || isCave || isLonghouse || isIronHall
       ? getEffectiveVillagersForDisplay(
           villagers,
           founderRole,
           founderRetired,
           founderLifecycle
-        ).filter(
-          (v) =>
-            typeof v.retiresAtFocusMinutes === 'number' &&
-            Number.isFinite(v.retiresAtFocusMinutes)
         )
       : [];
+  const elderResidents = allEffectiveResidents.filter(
+    (v) =>
+      typeof v.retiresAtFocusMinutes === 'number' &&
+      Number.isFinite(v.retiresAtFocusMinutes)
+  );
+  const waitingUpgradeResidents = allEffectiveResidents.filter(
+    (v) =>
+      resolveVillagerEra(v) !== currentEra &&
+      !(
+        typeof v.retiresAtFocusMinutes === 'number' &&
+        Number.isFinite(v.retiresAtFocusMinutes)
+      )
+  );
   const showElderQuarters =
     (isUnifiedDwelling || isCave || isLonghouse || isIronHall) &&
     !placeJob &&
-    (elderResidents.length > 0 || (Boolean(founderRetired) && Boolean(founderRole)));
+    (elderResidents.length > 0 ||
+      waitingUpgradeResidents.length > 0 ||
+      (Boolean(founderRetired) && Boolean(founderRole)));
+  const showLowVillagerBanner =
+    (isUnifiedDwelling || isCave || isLonghouse || isIronHall) &&
+    !placeJob &&
+    totalCrew <= 1 &&
+    (Boolean(founderRole) || Boolean(founderRetired) || villagers.length > 0 || currentEra !== 'STONE_AGE');
 
   const normalizedHistory = normalizeRecruitedHistory(recruitedHistory);
   const recruitEval = isCave
@@ -598,29 +624,33 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const showLonghouseSection =
     !placeJob &&
     Boolean(bronzeRecruitEval) &&
-    (isUnifiedDwelling ? dwellingTab === 'BRONZE' && building.level >= 6 : isLonghouse);
+    (isUnifiedDwelling
+      ? dwellingTab === 'BRONZE' && (building.level >= 6 || currentEra === 'BRONZE_AGE')
+      : isLonghouse);
   const showIronHallSection =
     !placeJob &&
     Boolean(ironRecruitEval) &&
-    (isUnifiedDwelling ? dwellingTab === 'IRON' && building.level >= 11 : isIronHall);
+    (isUnifiedDwelling
+      ? dwellingTab === 'IRON' && (building.level >= 11 || currentEra === 'IRON_AGE')
+      : isIronHall);
   const showClassicalHallSection =
     !placeJob &&
     Boolean(classicalRecruitEval) &&
     isUnifiedDwelling &&
     dwellingTab === 'CLASSICAL' &&
-    building.level >= 16;
+    (building.level >= 16 || currentEra === 'CLASSICAL');
   const showMedievalHallSection =
     !placeJob &&
     Boolean(medievalRecruitEval) &&
     isUnifiedDwelling &&
     dwellingTab === 'MEDIEVAL' &&
-    building.level >= 23;
+    (building.level >= 23 || currentEra === 'MEDIEVAL');
   const showRenaissanceHallSection =
     !placeJob &&
     Boolean(renaissanceRecruitEval) &&
     isUnifiedDwelling &&
     dwellingTab === 'RENAISSANCE' &&
-    building.level >= 31;
+    (building.level >= 31 || currentEra === 'RENAISSANCE');
 
   const canTriggerRecruit =
     (showCaveSection && Boolean(onRecruitVillager) && Boolean(recruitEval?.canRecruit) && !isAnyBusy) ||
@@ -1382,11 +1412,37 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             </div>
           )}
 
+          {showLowVillagerBanner && (
+            <div
+              role="status"
+              data-testid="dwelling-low-villager-banner"
+              className="p-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/35 text-amber-950 dark:text-amber-100 space-y-1 text-[10px]"
+            >
+              <div className="font-semibold flex items-center gap-1.5 text-[11px]">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {totalCrew === 0
+                    ? t('civ.details.lowVillagerBannerZeroTitle')
+                    : t('civ.details.lowVillagerBannerLowTitle')}
+                </span>
+              </div>
+              <p className="leading-snug text-amber-900/90 dark:text-amber-200/90">
+                {t('civ.details.lowVillagerBannerBody', {
+                  era: getLocalizedEraName(locale, currentEra),
+                })}
+              </p>
+            </div>
+          )}
+
           {/* Village & Villager Recruitment (Stone Age Lv.1-5 / Legacy Cave) */}
           {showCaveSection && recruitEval && (
             <div
               data-testid="cave-village-section"
-              className="p-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2"
+              className={`p-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2 ${
+                showLowVillagerBanner && currentEra === 'STONE_AGE'
+                  ? 'ring-2 ring-amber-400/80'
+                  : ''
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
@@ -1398,7 +1454,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 >
                   {t('civ.details.villageCapacityCounter', {
                     current: currentVillagerCount,
-                    capacity: caveCapacity,
+                    capacity: recruitEval.capacity,
                   })}
                 </span>
               </div>
@@ -1956,7 +2012,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {showRenaissanceHallSection && renaissanceRecruitEval && (
             <div
               data-testid="renaissance-hall-village-section"
-              className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2"
+              className={`p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2 ${
+                showLowVillagerBanner && currentEra === 'RENAISSANCE'
+                  ? 'ring-2 ring-amber-400/80'
+                  : ''
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
@@ -1968,10 +2028,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 >
                   {t('civ.details.renaissanceHallCapacityCounter', {
                     current: currentRenaissanceCount,
-                    capacity: renaissanceHallSlots,
+                    capacity: renaissanceRecruitEval.capacity,
                   })}
                 </span>
               </div>
+              {isUnifiedDwelling && currentEra === 'RENAISSANCE' && building.level < 31 && (
+                <div
+                  data-testid="recruit-base-slot-hint"
+                  className="text-[10px] font-medium text-amber-800 dark:text-amber-300"
+                >
+                  {t('civ.details.recruitBaseSlotHint', { minLevel: 31 })}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1.5">
                 {RENAISSANCE_VILLAGER_ROLES.map((role) => {
@@ -2241,7 +2309,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {showMedievalHallSection && medievalRecruitEval && (
             <div
               data-testid="medieval-hall-village-section"
-              className="p-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2"
+              className={`p-2.5 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2 ${
+                showLowVillagerBanner && currentEra === 'MEDIEVAL'
+                  ? 'ring-2 ring-amber-400/80'
+                  : ''
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
@@ -2253,10 +2325,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 >
                   {t('civ.details.medievalHallCapacityCounter', {
                     current: currentMedievalCount,
-                    capacity: medievalHallSlots,
+                    capacity: medievalRecruitEval.capacity,
                   })}
                 </span>
               </div>
+              {isUnifiedDwelling && currentEra === 'MEDIEVAL' && building.level < 23 && (
+                <div
+                  data-testid="recruit-base-slot-hint"
+                  className="text-[10px] font-medium text-indigo-700 dark:text-indigo-300"
+                >
+                  {t('civ.details.recruitBaseSlotHint', { minLevel: 23 })}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1.5">
                 {MEDIEVAL_VILLAGER_ROLES.map((role) => {
@@ -2530,7 +2610,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {showClassicalHallSection && classicalRecruitEval && (
             <div
               data-testid="classical-hall-village-section"
-              className="p-2.5 rounded-xl border border-rose-200/80 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 space-y-2"
+              className={`p-2.5 rounded-xl border border-rose-200/80 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 space-y-2 ${
+                showLowVillagerBanner && currentEra === 'CLASSICAL'
+                  ? 'ring-2 ring-amber-400/80'
+                  : ''
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
@@ -2542,10 +2626,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 >
                   {t('civ.details.classicalHallCapacityCounter', {
                     current: currentClassicalCount,
-                    capacity: classicalHallSlots,
+                    capacity: classicalRecruitEval.capacity,
                   })}
                 </span>
               </div>
+              {isUnifiedDwelling && currentEra === 'CLASSICAL' && building.level < 16 && (
+                <div
+                  data-testid="recruit-base-slot-hint"
+                  className="text-[10px] font-medium text-rose-700 dark:text-rose-300"
+                >
+                  {t('civ.details.recruitBaseSlotHint', { minLevel: 16 })}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1.5">
                 {CLASSICAL_VILLAGER_ROLES.map((role) => {
@@ -2815,7 +2907,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {showLonghouseSection && bronzeRecruitEval && (
             <div
               data-testid="longhouse-village-section"
-              className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2"
+              className={`p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2 ${
+                showLowVillagerBanner && currentEra === 'BRONZE_AGE'
+                  ? 'ring-2 ring-amber-400/80'
+                  : ''
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
@@ -2827,10 +2923,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 >
                   {t('civ.details.longhouseCapacityCounter', {
                     current: currentBronzeCount,
-                    capacity: longhouseSlots,
+                    capacity: bronzeRecruitEval.capacity,
                   })}
                 </span>
               </div>
+              {isUnifiedDwelling && currentEra === 'BRONZE_AGE' && building.level < 6 && (
+                <div
+                  data-testid="recruit-base-slot-hint"
+                  className="text-[10px] font-medium text-amber-800 dark:text-amber-300"
+                >
+                  {t('civ.details.recruitBaseSlotHint', { minLevel: 6 })}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1.5">
                 {BRONZE_VILLAGER_ROLES.map((role) => {
@@ -3095,7 +3199,11 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {showIronHallSection && ironRecruitEval && (
             <div
               data-testid="iron-hall-village-section"
-              className="p-2.5 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/40 space-y-2"
+              className={`p-2.5 rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/40 space-y-2 ${
+                showLowVillagerBanner && currentEra === 'IRON_AGE'
+                  ? 'ring-2 ring-amber-400/80'
+                  : ''
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
@@ -3107,10 +3215,18 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
                 >
                   {t('civ.details.ironHallCapacityCounter', {
                     current: currentIronCount,
-                    capacity: ironHallSlots,
+                    capacity: ironRecruitEval.capacity,
                   })}
                 </span>
               </div>
+              {isUnifiedDwelling && currentEra === 'IRON_AGE' && building.level < 11 && (
+                <div
+                  data-testid="recruit-base-slot-hint"
+                  className="text-[10px] font-medium text-slate-700 dark:text-cyan-300"
+                >
+                  {t('civ.details.recruitBaseSlotHint', { minLevel: 11 })}
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1.5">
                 {IRON_VILLAGER_ROLES.map((role) => {
@@ -3371,61 +3487,165 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
             </div>
           )}
 
-          {/* Elder Quarters (Prior-Era Retirees Grace Countdown, 0 Current-Era Slots) */}
+          {/* Elder Quarters & Prior-Era Waiting Crew (P6.12 Dwelling-gated Elder lifecycle) */}
           {showElderQuarters && (
             <div
               data-testid="elder-quarters-section"
-              className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-1.5"
+              className="p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 space-y-2"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                  {t('civ.details.activeVillagersHeading', { count: elderResidents.length })}
-                </span>
-                <span className="text-[10px] font-medium text-amber-800 dark:text-amber-300">
-                  {t('civ.details.elderQuartersNote')}
-                </span>
-              </div>
-
-              {elderResidents.length > 0 && (
-                <div className="space-y-1">
-                  {elderResidents.map((resident) => {
-                    const remainingMinutes = Math.max(
-                      0,
-                      Math.ceil((resident.retiresAtFocusMinutes ?? 0) - lifetimeFocusMinutes)
-                    );
-                    const isFounder = resident.id === FOUNDER_VILLAGER_ID;
-                    return (
-                      <div
-                        key={resident.id}
-                        data-testid={`elder-resident-${resident.id}`}
-                        className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/60 border border-amber-200/70 dark:border-amber-800/50 text-[10px]"
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                            {getLocalizedVillagerRoleName(locale, resident.role)}
-                          </span>
-                          <span className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[9px] font-semibold shrink-0">
-                            {isFounder ? t('civ.details.founderTag') : t('civ.details.elderTag')}
+              {waitingUpgradeResidents.length > 0 && (
+                <div
+                  data-testid="waiting-upgrade-residents-section"
+                  className="space-y-1.5 pb-1 border-b border-amber-200/60 dark:border-amber-800/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                      {t('civ.details.waitingUpgradeTitle', {
+                        count: waitingUpgradeResidents.length,
+                      })}
+                    </span>
+                    <span className="text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                      {t('civ.details.waitingUpgradeNote')}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {waitingUpgradeResidents.map((resident) => {
+                      const isFounder = resident.id === FOUNDER_VILLAGER_ID;
+                      const hasBuffWindow =
+                        typeof resident.buffExpiresAtFocusMinutes === 'number' &&
+                        Number.isFinite(resident.buffExpiresAtFocusMinutes);
+                      const buffRemaining = hasBuffWindow
+                        ? Math.max(
+                            0,
+                            Math.ceil((resident.buffExpiresAtFocusMinutes ?? 0) - lifetimeFocusMinutes)
+                          )
+                        : null;
+                      return (
+                        <div
+                          key={resident.id}
+                          data-testid={`waiting-upgrade-resident-${resident.id}`}
+                          className="flex flex-col gap-0.5 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/60 border border-sky-200/70 dark:border-sky-800/50 text-[10px]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                {getLocalizedVillagerRoleName(locale, resident.role)}
+                              </span>
+                              <span className="px-1 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 text-[9px] font-semibold shrink-0">
+                                {isFounder
+                                  ? t('civ.details.founderTag')
+                                  : t('civ.details.workingCrewTag')}
+                              </span>
+                            </div>
+                            {buffRemaining !== null && (
+                              <span
+                                data-testid={`resident-buff-status-${resident.id}`}
+                                className={`px-1 py-0.5 rounded text-[9px] font-semibold tabular-nums shrink-0 ${
+                                  buffRemaining <= 0
+                                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                                    : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                                }`}
+                              >
+                                {buffRemaining <= 0
+                                  ? t('civ.details.buffExpiredTag')
+                                  : t('civ.details.buffActiveMinutesLeft', {
+                                      minutes: buffRemaining,
+                                    })}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[9px] text-amber-800 dark:text-amber-300 leading-snug">
+                            {t('civ.details.waitingDwellingUpgradeToRetire', {
+                              era: getLocalizedEraName(locale, currentEra),
+                            })}
                           </span>
                         </div>
-                        <span className="font-mono font-medium text-amber-700 dark:text-amber-300 tabular-nums shrink-0">
-                          {t('civ.details.elderRetiresInFocus', { minutes: remainingMinutes })}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
-              {Boolean(founderRetired) && founderRole && (
-                <div
-                  data-testid="elder-founder-retired-note"
-                  className="text-[10px] text-slate-600 dark:text-slate-300"
-                >
-                  {t('civ.details.founderRetiredNote', {
-                    role: getLocalizedVillagerRoleName(locale, founderRole),
-                  })}
-                </div>
+              {(elderResidents.length > 0 || (Boolean(founderRetired) && Boolean(founderRole))) && (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                      {t('civ.details.activeVillagersHeading', { count: elderResidents.length })}
+                    </span>
+                    <span className="text-[10px] font-medium text-amber-800 dark:text-amber-300">
+                      {t('civ.details.elderQuartersNote')}
+                    </span>
+                  </div>
+
+                  {elderResidents.length > 0 && (
+                    <div className="space-y-1">
+                      {elderResidents.map((resident) => {
+                        const remainingMinutes = Math.max(
+                          0,
+                          Math.ceil((resident.retiresAtFocusMinutes ?? 0) - lifetimeFocusMinutes)
+                        );
+                        const hasBuffWindow =
+                          typeof resident.buffExpiresAtFocusMinutes === 'number' &&
+                          Number.isFinite(resident.buffExpiresAtFocusMinutes);
+                        const buffRemaining = hasBuffWindow
+                          ? Math.max(
+                              0,
+                              Math.ceil(
+                                (resident.buffExpiresAtFocusMinutes ?? 0) - lifetimeFocusMinutes
+                              )
+                            )
+                          : null;
+                        const isFounder = resident.id === FOUNDER_VILLAGER_ID;
+                        return (
+                          <div
+                            key={resident.id}
+                            data-testid={`elder-resident-${resident.id}`}
+                            className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/60 border border-amber-200/70 dark:border-amber-800/50 text-[10px]"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                                {getLocalizedVillagerRoleName(locale, resident.role)}
+                              </span>
+                              <span className="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[9px] font-semibold shrink-0">
+                                {isFounder ? t('civ.details.founderTag') : t('civ.details.elderTag')}
+                              </span>
+                              {buffRemaining !== null && (
+                                <span
+                                  data-testid={`resident-buff-status-${resident.id}`}
+                                  className={`px-1 py-0.5 rounded text-[9px] font-semibold tabular-nums shrink-0 ${
+                                    buffRemaining <= 0
+                                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                                      : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                                  }`}
+                                >
+                                  {buffRemaining <= 0
+                                    ? t('civ.details.buffExpiredTag')
+                                    : t('civ.details.buffActiveMinutesLeft', {
+                                        minutes: buffRemaining,
+                                      })}
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-mono font-medium text-amber-700 dark:text-amber-300 tabular-nums shrink-0">
+                              {t('civ.details.elderRetiresInFocus', { minutes: remainingMinutes })}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {Boolean(founderRetired) && founderRole && (
+                    <div
+                      data-testid="elder-founder-retired-note"
+                      className="text-[10px] text-slate-600 dark:text-slate-300"
+                    >
+                      {t('civ.details.founderRetiredNote', {
+                        role: getLocalizedVillagerRoleName(locale, founderRole),
+                      })}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}

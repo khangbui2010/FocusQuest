@@ -18,7 +18,7 @@ import {
   EXPAND_JOB_SPEC,
   getTotalVillagerCount,
 } from '../../../core/civilization/jobs.ts';
-import { Villager } from '../../../core/civilization/villager.ts';
+import { Villager, VillagerLifecycleTimestamps } from '../../../core/civilization/villager.ts';
 import { applyDurationDiscount } from '../../../core/civilization/villagerBuffs.ts';
 import { getCivilizationEffectSummary } from '../../../core/civilization/civilizationBonusHelper.ts';
 import { CLOCK_TILE_INDEX, ClockTileIcon, VillagerRole } from './spriteRegistry.ts';
@@ -37,6 +37,8 @@ export interface LandExpansionModalProps {
   villagers?: readonly Villager[];
   founderRole?: VillagerRole | null;
   founderRetired?: boolean | null;
+  founderLifecycle?: VillagerLifecycleTimestamps | null;
+  lifetimeFocusMinutes?: number;
   onConfirm: (origin: GridCoordinate) => Promise<void>;
   onClose: () => void;
   isSubmitting?: boolean;
@@ -53,6 +55,8 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
   villagers = [],
   founderRole = null,
   founderRetired = false,
+  founderLifecycle = null,
+  lifetimeFocusMinutes,
   onConfirm,
   onClose,
   isSubmitting = false,
@@ -68,6 +72,8 @@ export const LandExpansionModal: React.FC<LandExpansionModalProps> = ({
     jobs: [],
     founderRole,
     founderRetired: Boolean(founderRetired),
+    founderLifecycle,
+    completedFocusMinutes: lifetimeFocusMinutes,
   });
   const totalCrew = getTotalVillagerCount(
     villagers,
