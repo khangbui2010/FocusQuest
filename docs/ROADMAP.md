@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,047/1,047 PASS (`184` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,166,291 B`, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,059/1,059 PASS (`188` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `33` tệp / `2,169,604 B`, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -95,6 +95,7 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bro
 | P8.7-FIX | **10 sprite Iron Age Stardew V2 (Neo-Assyrian)** | Thay thế bản tự vẽ P8.7 bằng đúng **10 PNG + `iron_matrices.md`** đính kèm của chủ dự án (`ironStardewSpriteData.ts`, `73` màu Palette V2, `0` diff, `64` generated / `0` hand_drawn / `1` instant), ánh sáng đêm đúng 5 slot Iron (`hearth`, `workshop`, `dwelling`, `wisdom`, `council`), tên lịch sử EN/VI (`10` Iron + `2` Bronze), xóa `generate-iron-stardew.ts` & `public/assets/aistudio/` (`1,026/1,026 PASS`) | ✅🧪 |
 | P8.8 | **12 sprite Classical Age Stardew V2 (Hy Lạp–La Mã, `ART-7`)** | Tích hợp đúng **12 PNG + `classical_matrices.md`** (`classicalStardewSpriteData.ts`, `82` màu Palette V2, `0` diff, `0` quantized, giảm placeholder `42 → 30`, giữ `64/0/1`), ánh sáng đêm đúng **5 sáng / 7 tối** (Pharos `line_survey` `minLevel: 11..17` `r=20/16`, `line_council` Lv.3 chậu lửa đôi), tên lịch sử Hy–La EN/VI, xuất `728 / 1,456` PNGs (`1,047/1,047 PASS`) | ✅🧪 |
 | P8.9 | **Credits trong Cài đặt, bỏ khung Attribution ở trình phát nhạc & xóa `/CREDITS.md`** | Màn hình phụ `Credits` trong `SettingsModal.tsx` (đọc từ `musicCatalog`, nhóm tác giả/giấy phép, fallback offline + link kho nhạc/Refresh, Kenney CC0 + pixel art gốc, kiểm `https:` & thoát HTML); `MusicPlayerSheet.tsx` thay `music-credits-section` bằng nút `music-credits-open-settings-btn`; xóa `/CREDITS.md` (giữ `public/assets/sprites/CREDITS.md`); `1,448` khóa EN/VI (`1,040/1,040 PASS`) | ✅🧪 |
+| P8.10 | **Dọn dẹp & chốt trước vòng QA lớn (`Pre-QA final cleanup`)** | Header gọn `2` hàng + màu nhấn `eraAccent`, `formatCoins` hiển thị đủ `12` chữ số (không `K/M/B`), bỏ gợi ý Casual ở `TimerView`/`RewardHelpModal`, đồng bộ `SettingsModal` version (`1.0.0`) & `track.attribution` nhiều dòng an toàn HTML, kiểm toán Chặng F (`0` dân / hoàn Kho / mô phỏng Casual / cổng `eraRules` / `villager.ts:614-615`), làm mới `docs/QA_ERA_ADVANCE.md` (`Ca 1–18`), lập `docs/OPEN_ITEMS.md`, cập nhật `12` tên lịch sử Classical La Mã (`1,059/1,059 PASS`, `1,442` khóa EN/VI) | ✅🧪 |
 
 ## PHASE 9 — CỔNG BETA ⏳
 | Mã chuẩn | Nội dung |

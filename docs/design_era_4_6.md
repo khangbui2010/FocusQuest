@@ -28,8 +28,8 @@
 
 | # | `lineId` | Era mở | Tên Tiếng Việt (Band đầu) | Footprint | `lim` | `baseCost` | Thời gian đặt (`Lv.1`) | `crew` đặt | Làn hiệu ứng kích hoạt từ `Lv.1` (`*Primary` & phụ) |
 |---:|---|---|---|---|---:|---:|---:|---:|---|
-| 11 | **`line_amphitheater`** | `CLASSICAL` | *Đấu Trường Cổ / Giảng Đài* | `2×3` (`6` ô) | `1` | **`180 C`** | `180 m` | `2` | **`*COIN_BONUS`** (`+7%..+8%/lv`) + `RECRUIT_COST_DISCOUNT` (`+1%/lv`) |
-| 12 | **`line_academy`** | `CLASSICAL` | *Học Viện Cổ Điển* | `3×2` (`6` ô) | `2` | **`150 C`** | `180 m` | `2` | **`*UPGRADE_COST_DISCOUNT`** (`+1%/lv`) + `ALL_JOB_TIME_REDUCTION` (`+0.5%/lv`) + `COIN_BONUS` (`+3.5%..+4%/lv`) |
+| 11 | **`line_amphitheater`** | `CLASSICAL` | *Đấu trường* (`Amphitheatre`) | `2×3` (`6` ô) | `1` | **`180 C`** | `180 m` | `2` | **`*COIN_BONUS`** (`+7%..+8%/lv`) + `RECRUIT_COST_DISCOUNT` (`+1%/lv`) |
+| 12 | **`line_academy`** | `CLASSICAL` | *Học viện và nhà tập* (`Gymnasium & Academy`) | `3×2` (`6` ô) | `2` | **`150 C`** | `180 m` | `2` | **`*UPGRADE_COST_DISCOUNT`** (`+1%/lv`) + `ALL_JOB_TIME_REDUCTION` (`+0.5%/lv`) + `COIN_BONUS` (`+3.5%..+4%/lv`) |
 | 13 | **`line_windmill`** | `MEDIEVAL` | *Cối Xay Gió Trung Cổ* | `2×2` (`4` ô) | `2` | **`220 C`** | `240 m` | `2` | **`*COIN_BONUS`** (`+9%..+9.5%/lv`) + `BUILD_COST_DISCOUNT` (`+0.8%/lv`) + `BUILD_TIME_REDUCTION` (`+0.8%/lv`) |
 | 14 | **`line_keep`** | `MEDIEVAL` | *Thành Trì Trung Cổ* | `3×3` (`9` ô) | `1` | **`280 C`** | `240 m` | `3` | **`*ALL_JOB_TIME_REDUCTION`** (`+1.2%/lv`) + `IRON_HEAVY_UPGRADE_DISCOUNT` (`+1%/lv`) + `LAND_COST_DISCOUNT` (`+1%/lv`) + `COIN_BONUS` (`+4.5%/lv`) |
 | 15 | **`line_printing_press`** | `RENAISSANCE` | *Nhà In Phục Hưng* | `2×2` (`4` ô) | `2` | **`280 C`** | `280 m` | `2` | **`*COIN_BONUS`** (`+10%/lv`) + `RECRUIT_COST_DISCOUNT` (`+1%/lv`) + `UPGRADE_TIME_REDUCTION` (`+1%/lv`) |

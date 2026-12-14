@@ -636,18 +636,18 @@ test('P8.8 Classical Names, Zero Slate/Guild Leakage, EN/VI Parity, UI Scale & G
   assert.deepEqual(enKeys, viKeys);
 
   const expectedClassicalNames = [
-    { id: 'line_provisions', lv: 16, en: 'Classical Horreum', vi: 'Kho Ngũ Cốc Horreum' },
-    { id: 'line_dwelling', lv: 16, en: 'Classical Villa', vi: 'Biệt Thự Cổ Đại' },
-    { id: 'line_wisdom', lv: 16, en: 'Classical Great Library', vi: 'Đại Thư Viện Cổ Đại' },
-    { id: 'line_hearth', lv: 16, en: 'Classical Brazier Shrine', vi: 'Đài Lửa Thiêng Cổ Đại' },
-    { id: 'line_monument', lv: 16, en: 'Classical Victory Column', vi: 'Cột Chiến Thắng Cổ Đại' },
-    { id: 'line_survey', lv: 11, en: 'Classical Pharos Beacon', vi: 'Tháp Hải Đăng Cổ Đại' },
-    { id: 'line_workshop', lv: 11, en: 'Classical Stone & Forge Yard', vi: 'Xưởng Rèn & Đá Cổ Đại' },
-    { id: 'line_council', lv: 3, en: 'Classical Curia', vi: 'Nguyên Lão Viện Cổ Đại' },
-    { id: 'line_aqueduct', lv: 6, en: 'Classical Grand Aqueduct', vi: 'Đại Cầu Dẫn Nước Cổ Đại' },
-    { id: 'line_guildhouse', lv: 6, en: 'Classical Forum Collegium', vi: 'Đại Sảnh Diễn Đàn Cổ Đại' },
-    { id: 'line_amphitheater', lv: 1, en: 'Classical Amphitheater', vi: 'Đấu Trường Cổ' },
-    { id: 'line_academy', lv: 1, en: 'Classical Academy', vi: 'Học Viện Cổ Điển' },
+    { id: 'line_provisions', lv: 16, en: 'Horreum', vi: 'Kho thóc La Mã' },
+    { id: 'line_dwelling', lv: 16, en: 'Insula', vi: 'Nhà ở tập thể La Mã' },
+    { id: 'line_wisdom', lv: 16, en: 'Library', vi: 'Thư viện' },
+    { id: 'line_hearth', lv: 16, en: 'Bronze Tripod Brazier', vi: 'Đỉnh đồng đốt lửa' },
+    { id: 'line_monument', lv: 16, en: 'Triumphal Column', vi: 'Cột chiến thắng' },
+    { id: 'line_survey', lv: 11, en: 'Pharos Lighthouse', vi: 'Hải đăng Pharos' },
+    { id: 'line_workshop', lv: 11, en: 'Officina', vi: 'Xưởng gốm gạch La Mã' },
+    { id: 'line_council', lv: 3, en: 'Curia', vi: 'Viện nguyên lão' },
+    { id: 'line_aqueduct', lv: 6, en: 'Roman Aqueduct', vi: 'Cầu máng La Mã' },
+    { id: 'line_guildhouse', lv: 6, en: 'Basilica', vi: 'Bazilica' },
+    { id: 'line_amphitheater', lv: 1, en: 'Amphitheatre', vi: 'Đấu trường' },
+    { id: 'line_academy', lv: 1, en: 'Gymnasium & Academy', vi: 'Học viện và nhà tập' },
   ];
 
   for (const row of expectedClassicalNames) {
@@ -678,7 +678,7 @@ test('P8.8 Classical Names, Zero Slate/Guild Leakage, EN/VI Parity, UI Scale & G
   assert.ok(galleryHtml.includes('data-testid="gallery-classical-stardew-scale"'));
   assert.match(galleryHtml, /82(?:<!-- -->)? entries/);
 
-  // BuildingDetailsModal renders Classical Curia proportionally (64x72 -> scaled 32x36 in header)
+  // BuildingDetailsModal renders Curia proportionally (64x72 -> scaled 32x36 in header)
   const councilModalHtml = renderToString(
     React.createElement(
       I18nProvider,
@@ -691,10 +691,10 @@ test('P8.8 Classical Names, Zero Slate/Guild Leakage, EN/VI Parity, UI Scale & G
       })
     )
   );
-  assert.ok(councilModalHtml.includes('Classical Curia'));
+  assert.ok(councilModalHtml.includes('Curia'));
   assert.ok(councilModalHtml.includes('width="32"') && councilModalHtml.includes('height="36"'));
 
-  // FocusSceneArea renders Classical Villa (48x64) & active Classical Grand Aqueduct construction (48x56 -> 72x84 at 1.5x) cleanly
+  // FocusSceneArea renders Insula (48x64) & active Roman Aqueduct construction (48x56 -> 72x84 at 1.5x) cleanly
   const sceneHtml = renderToString(
     React.createElement(
       I18nProvider,

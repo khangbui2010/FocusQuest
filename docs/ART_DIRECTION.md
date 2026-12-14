@@ -57,18 +57,18 @@
 
 - **Ví dụ Classical Age V2 — Hy Lạp–La Mã (`classicalStardewSpriteData.ts`, `P8.8 / ART-7`):**
   - Kiến trúc Hy–La: đá vôi / cẩm thạch kem trắng (`#ece4d0`), mái ngói đất nung ấm (`#963428`, `#be4634`, `#c85438`, `#ec7850`), trán tường tam giác (pediment), hàng cột đối xứng, đài lửa đồng (`#c88a52`), mái bạt velarium đấu trường và cầu dẫn nước hai tầng.
-  - `line_provisions:CLASSICAL` (*Kho Ngũ Cốc Horreum* / *Classical Horreum*): `2×2` (`32×32`) + `overflowTop = 8` → **`32×40 px`** (tối ban đêm).
-  - `line_dwelling:CLASSICAL` (*Biệt Thự Cổ Đại* / *Classical Villa*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
-  - `line_wisdom:CLASSICAL` (*Đại Thư Viện Cổ Đại* / *Classical Great Library*): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`** (tối ban đêm).
-  - `line_hearth:CLASSICAL` (*Đài Lửa Thiêng Cổ Đại* / *Classical Brazier Shrine*): `1×1` (`16×16`) + `overflowTop = 8` → **`16×24 px`**.
-  - `line_monument:CLASSICAL` (*Cột Chiến Thắng Cổ Đại* / *Classical Victory Column*): `1×1` (`16×16`) + `overflowTop = 32` → **`16×48 px`** (tối ban đêm).
-  - `line_survey:CLASSICAL` (*Tháp Hải Đăng Cổ Đại* / *Classical Pharos Beacon*): `2×3` (`32×48`) + `overflowTop = 24` → **`32×72 px`** (ngọn hải đăng sáng rộng nhất Era 4).
-  - `line_workshop:CLASSICAL` (*Xưởng Rèn & Đá Cổ Đại* / *Classical Stone & Forge Yard*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`**.
-  - `line_council:CLASSICAL` (*Nguyên Lão Viện Cổ Đại* / *Classical Curia*): `4×3` (`64×48`) + `overflowTop = 24` → **`64×72 px`** (chậu lửa đôi trước cổng).
-  - `line_aqueduct:CLASSICAL` (*Đại Cầu Dẫn Nước Cổ Đại* / *Classical Grand Aqueduct*): `3×2` (`48×32`) + `overflowTop = 24` → **`48×56 px`** (tối ban đêm).
-  - `line_guildhouse:CLASSICAL` (*Đại Sảnh Diễn Đàn Cổ Đại* / *Classical Forum Collegium*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`** (tối ban đêm).
-  - `line_amphitheater:CLASSICAL` (*Đấu Trường Cổ* / *Classical Amphitheater*): `2×3` (`32×48`) + `overflowTop = 8` → **`32×56 px`** (tối ban đêm ở Era 4).
-  - `line_academy:CLASSICAL` (*Học Viện Cổ Điển* / *Classical Academy*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`** (tối ban đêm ở Era 4).
+  - `line_provisions:CLASSICAL` (*Kho thóc La Mã* / *Horreum*): `2×2` (`32×32`) + `overflowTop = 8` → **`32×40 px`** (tối ban đêm).
+  - `line_dwelling:CLASSICAL` (*Nhà ở tập thể La Mã* / *Insula*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`**.
+  - `line_wisdom:CLASSICAL` (*Thư viện* / *Library*): `2×2` (`32×32`) + `overflowTop = 16` → **`32×48 px`** (tối ban đêm).
+  - `line_hearth:CLASSICAL` (*Đỉnh đồng đốt lửa* / *Bronze Tripod Brazier*): `1×1` (`16×16`) + `overflowTop = 8` → **`16×24 px`**.
+  - `line_monument:CLASSICAL` (*Cột chiến thắng* / *Triumphal Column*): `1×1` (`16×16`) + `overflowTop = 32` → **`16×48 px`** (tối ban đêm).
+  - `line_survey:CLASSICAL` (*Hải đăng Pharos* / *Pharos Lighthouse*): `2×3` (`32×48`) + `overflowTop = 24` → **`32×72 px`** (ngọn hải đăng sáng rộng nhất Era 4).
+  - `line_workshop:CLASSICAL` (*Xưởng gốm gạch La Mã* / *Officina*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`**.
+  - `line_council:CLASSICAL` (*Viện nguyên lão* / *Curia*): `4×3` (`64×48`) + `overflowTop = 24` → **`64×72 px`** (chậu lửa đôi trước cổng).
+  - `line_aqueduct:CLASSICAL` (*Cầu máng La Mã* / *Roman Aqueduct*): `3×2` (`48×32`) + `overflowTop = 24` → **`48×56 px`** (tối ban đêm).
+  - `line_guildhouse:CLASSICAL` (*Bazilica* / *Basilica*): `3×3` (`48×48`) + `overflowTop = 16` → **`48×64 px`** (tối ban đêm).
+  - `line_amphitheater:CLASSICAL` (*Đấu trường* / *Amphitheatre*): `2×3` (`32×48`) + `overflowTop = 8` → **`32×56 px`** (tối ban đêm ở Era 4).
+  - `line_academy:CLASSICAL` (*Học viện và nhà tập* / *Gymnasium & Academy*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`** (tối ban đêm ở Era 4).
 
 ---
 

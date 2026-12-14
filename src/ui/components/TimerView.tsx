@@ -9,7 +9,6 @@ import {
   Award,
   Coins,
   Shield,
-  ArrowRight,
   Info,
   ChevronUp,
   ChevronDown,
@@ -678,29 +677,15 @@ export const TimerView: React.FC<TimerViewProps> = ({
     const pConfig = session.pomodoroConfig;
 
     let mainDisplayMs = 0;
-    let progressPercent = 0;
 
     if (isPomodoro && pState) {
-      const currentTargetMins =
-        pState.phaseTargetDurationMinutes > 0
-          ? pState.phaseTargetDurationMinutes
-          : pState.currentPhase === 'FOCUS'
-          ? (pConfig?.focusIntervalDurationMinutes ?? pConfig?.focusDurationMinutes ?? 25)
-          : (pState.currentPhase === 'LONG_BREAK'
-          ? (pConfig?.longBreakDurationMinutes ?? 15)
-          : (pConfig?.shortBreakDurationMinutes ?? 5));
-
       mainDisplayMs = pomodoroPhaseCalc?.remainingPhaseMs ?? 0;
-      const targetMs = currentTargetMins * 60 * 1000;
-      progressPercent = targetMs > 0 ? Math.min(100, Math.floor(((targetMs - mainDisplayMs) / targetMs) * 100)) : 0;
     } else if (isCountdown) {
       const countdownInfo = TimeCalculator.calculateCountdownRemaining(
         session.targetMinutes,
         elapsed ? elapsed.actualFocusMs : 0
       );
       mainDisplayMs = countdownInfo.remainingMs;
-      const targetMs = session.targetMinutes * 60 * 1000;
-      progressPercent = targetMs > 0 ? Math.min(100, Math.floor(((targetMs - mainDisplayMs) / targetMs) * 100)) : 0;
     } else {
       mainDisplayMs = elapsed ? elapsed.actualFocusMs : 0;
     }

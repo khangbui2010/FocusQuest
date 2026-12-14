@@ -626,16 +626,16 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
               {(
                 [
                   { id: 'line_provisions', level: 16, label: 'Horreum 32×40 (ov +8)' },
-                  { id: 'line_dwelling', level: 16, label: 'Villa 48×64 (ov +16)' },
+                  { id: 'line_dwelling', level: 16, label: 'Insula 48×64 (ov +16)' },
                   { id: 'line_wisdom', level: 16, label: 'Library 32×48 (ov +16)' },
-                  { id: 'line_hearth', level: 16, label: 'Brazier 16×24 (ov +8)' },
-                  { id: 'line_monument', level: 16, label: 'Column 16×48 (ov +32)' },
+                  { id: 'line_hearth', level: 16, label: 'Tripod Brazier 16×24 (ov +8)' },
+                  { id: 'line_monument', level: 16, label: 'Triumphal Column 16×48 (ov +32)' },
                   { id: 'line_survey', level: 11, label: 'Pharos 32×72 (ov +24)' },
-                  { id: 'line_workshop', level: 11, label: 'Forge Yard 48×40 (ov +8)' },
-                  { id: 'line_aqueduct', level: 6, label: 'Aqueduct 48×56 (ov +24)' },
-                  { id: 'line_guildhouse', level: 6, label: 'Forum Hall 48×64 (ov +16)' },
-                  { id: 'line_academy', level: 1, label: 'Academy 48×40 (ov +8)' },
-                  { id: 'line_amphitheater', level: 1, label: 'Amphitheater 32×56 (ov +8)' },
+                  { id: 'line_workshop', level: 11, label: 'Officina 48×40 (ov +8)' },
+                  { id: 'line_aqueduct', level: 6, label: 'Roman Aqueduct 48×56 (ov +24)' },
+                  { id: 'line_guildhouse', level: 6, label: 'Basilica 48×64 (ov +16)' },
+                  { id: 'line_academy', level: 1, label: 'Gymnasium & Academy 48×40 (ov +8)' },
+                  { id: 'line_amphitheater', level: 1, label: 'Amphitheatre 32×56 (ov +8)' },
                   { id: 'line_council', level: 3, label: 'Curia 64×72 (ov +24)' },
                 ] as const
               ).map((item) => {

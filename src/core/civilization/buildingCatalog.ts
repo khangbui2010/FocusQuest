@@ -1515,8 +1515,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
   {
     id: 'line_amphitheater',
     lineId: 'line_amphitheater',
-    name: 'Classical Amphitheater',
-    description: 'Tiered limestone civic arena shaded by a striped velarium awning, amplifying Focus session Coin rewards and discounting villager recruitment.',
+    name: 'Amphitheatre',
+    description: 'Tiered limestone amphitheatre shaded by a striped velarium awning, amplifying Focus session Coin rewards and discounting villager recruitment.',
     era: 'CLASSICAL',
     unlockEra: 'CLASSICAL',
     category: 'ECONOMY_EFFECT',
@@ -1619,8 +1619,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
   {
     id: 'line_academy',
     lineId: 'line_academy',
-    name: 'Classical Academy',
-    description: 'Olive-grove philosophical stoa lowering building upgrade Coin costs, accelerating all Focus jobs, and lifting Coins yield while unlocking Focus consistency analytics.',
+    name: 'Gymnasium & Academy',
+    description: 'Olive-grove philosophical gymnasium and academy lowering building upgrade Coin costs, accelerating all Focus jobs, and lifting Coins yield while unlocking Focus consistency analytics.',
     era: 'CLASSICAL',
     unlockEra: 'CLASSICAL',
     category: 'FOCUS_SUPPORT',

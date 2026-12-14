@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.8)
+# TEST INVENTORY — FOCUS QUEST (P8.10)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`184`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`184`** tệp | **`1,043`** lệnh gọi `test(...)` tĩnh (`^\s*test\s*\(`) | **`1,047`** ca kiểm thử thực thi (`1,047 / 1,047 PASS`, `0` FAIL).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`188`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`188`** tệp | **`1,055`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,059`** ca kiểm thử thực thi (`1,059 / 1,059 PASS`, `0` FAIL).
 
 ---
 
@@ -10,11 +10,11 @@
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
 | `__tests__/background/` | `40` | `260` | `264` | `+4` | `264 / 264 PASS` |
-| `__tests__/core/` | `55` | `368` | `368` | `0` | `368 / 368 PASS` |
+| `__tests__/core/` | `56` | `370` | `370` | `0` | `370 / 370 PASS` |
 | `__tests__/storage/` | `19` | `55` | `55` | `0` | `55 / 55 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `67` | `353` | `353` | `0` | `353 / 353 PASS` |
-| **Tổng toàn repo** | **`184`** | **`1,043`** | **`1,047`** | **`+4`** | **`1,047 / 1,047 PASS`** |
+| `__tests__/ui/` | `70` | `363` | `363` | `0` | `363 / 363 PASS` |
+| **Tổng toàn repo** | **`188`** | **`1,055`** | **`1,059`** | **`+4`** | **`1,059 / 1,059 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -58,13 +58,14 @@
 | **P8.7-FIX** | `178` | `1,022` | `1,026` | `1,026 PASS` | Thêm `__tests__/ui/ironStardewP87.test.ts` (`+7`: `73` Palette V2, đối chiếu SHA-256 RGBA `0` diff `iron_matrices.md` vs PNG roundtrip, `10` Iron bands Neo-Assyrian + bảo toàn legacy hash, `64/0/1` construction descriptors, đèn đêm đúng 5 slot Iron + tắt 5 slot, overflow `ov=8/16/24`, tên EN/VI, xóa `generate-iron-stardew.ts` & `public/assets/aistudio/`), mở rộng `buildingLights.test.ts` (`+1` fallback footprint center), đồng bộ `spriteExport`, `bronzeStardewP86`, `bronzeBuildingsUi5c2c1`, `eraAdvanceUi5c2c3`, `constructionGenerator` → `1,026 / 1,026 PASS` |
 | **P6.12** | `182` | `1,031` | `1,035` | `1,035 PASS` | Thêm `4` tệp (`+9` ca): `p612LifecycleAndAntiSoftlock.test.ts` (`+3` core), `p612AntiSoftlockCoordinator.test.ts` (`+2` background), `v14Migration.test.ts` (`+2` storage), `p612LifecycleUi.test.ts` (`+2` UI); đồng bộ `eraRules`, `eraLifecycle4b`, `bronzeBuildingsHardening5c2c1b`, `villagerBuffsIntegration`, `villagerMapUi`, `eraAdvanceUi5c2c3` → `1,035 / 1,035 PASS` |
 | **P8.9** | `183` | `1,036` | `1,040` | `1,040 PASS` | Thêm `__tests__/ui/creditsSettingsP89.test.ts` (`+5`: navigation/main+credits EN/VI, full 14-track grouping & SPDX attribution, empty offline fallback + archive/refresh, XSS & non-HTTPS guard, `PopupShell` integration + `/CREDITS.md` removal & `README.md` link validation); đồng bộ `lofi2MusicUi.test.ts` & `musicPlayerSheet.test.ts`; `i18nStaticGuard` `1,448` khóa EN/VI → `1,040 / 1,040 PASS` |
-| **P8.8 (Hiện tại)** | **`184`** | **`1,043`** | **`1,047`** | **`1,047 PASS`** | Thêm `__tests__/ui/classicalStardewP88.test.ts` (`+7`: `82` Palette V2, SHA-256 RGBA & `0` diff vs `classical_matrices.md` + PNGs, `12` Classical bands Hy–La & `30` placeholders + bảo toàn hash Stone/Bronze/Iron, `64/0/1` construction, đèn đêm đúng `5` sáng / `7` tối kèm `scaleWithLevel`, overflow `ov=8/16/24/32` hit-test, tên EN/VI & `SpriteGallery`/`DetailsModal`/`FocusSceneArea`); đồng bộ `bronzeStardewP86`, `ironStardewP87`, `spriteBatch1Art2`, `constructionGenerator`, `buildingLights` → **`1,047 / 1,047 PASS`** |
+| **P8.8** | `184` | `1,043` | `1,047` | `1,047 PASS` | Thêm `__tests__/ui/classicalStardewP88.test.ts` (`+7`: `82` Palette V2, SHA-256 RGBA & `0` diff vs `classical_matrices.md` + PNGs, `12` Classical bands Hy–La & `30` placeholders + bảo toàn hash Stone/Bronze/Iron, `64/0/1` construction, đèn đêm đúng `5` sáng / `7` tối kèm `scaleWithLevel`, overflow `ov=8/16/24/32` hit-test, tên EN/VI & `SpriteGallery`/`DetailsModal`/`FocusSceneArea`); đồng bộ `bronzeStardewP86`, `ironStardewP87`, `spriteBatch1Art2`, `constructionGenerator`, `buildingLights` → `1,047 / 1,047 PASS` |
+| **P8.10 (Hiện tại)** | **`188`** | **`1,055`** | **`1,059`** | **`1,059 PASS`** | Thêm `4` tệp `+12` ca (`zeroVillagerAntiSoftlockP810` [core] `2`, `eraAccentP810` [ui] `3`, `headerAndCoinsP810` [ui] `4`, `settingsAttributionP810` [ui] `3`) + đồng bộ `classicalStardewP88.test.ts` & `buildingLights.test.ts` theo tên Classical La Mã Chặng J → **`1,059 / 1,059 PASS`** |
 
 ---
 
-## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp & Tên Từng Ca Kiểm Thử (`141` Tệp / `866` Tĩnh / `870` Thực Tế)
+## 3. Bảng Kiểm Kê Chi Tiết Từng Tệp (Ảnh chụp lịch sử mốc `141` Tệp / `866` Tĩnh / `870` Thực Tế; `47` tệp thêm từ `ERA-4b → P8.10` xem tóm tắt ở Mục 2)
 
-### 3.1. `__tests__/background/` (35 tệp · 246 tĩnh · 250 thực tế)
+### 3.1. `__tests__/background/` (35 tệp · 246 tĩnh · 250 thực tế — mốc lịch sử)
 
 | # | Tệp | Tĩnh | Thực tế | Thời lượng | Trạng thái |
 |---:|---|---:|---:|---:|---|

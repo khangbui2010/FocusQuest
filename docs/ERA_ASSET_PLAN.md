@@ -90,8 +90,8 @@
 
 1. **`6` dòng công trình mới (`6` sprite gốc ngay ở Band mở khóa + `1` sprite tiến hóa mỗi Era kế tiếp):**
    - **Era 4 (`CLASSICAL` — Đá cẩm thạch Hy–La & mái ngói đất nung):**
-     - `line_amphitheater` (`2×3` / `32×48`) — *Đấu Trường Cổ / Giảng Đài*: vẽ mới 1 bộ (`CLASSICAL`), rồi tiến hóa ở `MEDIEVAL` (`Sân Đấu Kỵ Sĩ`) & `RENAISSANCE` (`Nhà Hát Lớn`).
-     - `line_academy` (`3×2` / `48×32`) — *Học Viện Cổ Điển*: vẽ mới 1 bộ (`CLASSICAL`), tiến hóa ở `MEDIEVAL` (`Tu Viện Thư Viện`) & `RENAISSANCE` (`Viện Hàn Lâm`).
+     - `line_amphitheater` (`2×3` / `32×48`) — *Đấu trường* (*Amphitheatre*, tên P8.10): vẽ mới 1 bộ (`CLASSICAL`), rồi tiến hóa ở `MEDIEVAL` (`Sân Đấu Kỵ Sĩ`) & `RENAISSANCE` (`Nhà Hát Lớn`).
+     - `line_academy` (`3×2` / `48×32`) — *Học viện và nhà tập* (*Gymnasium & Academy*, tên P8.10): vẽ mới 1 bộ (`CLASSICAL`), tiến hóa ở `MEDIEVAL` (`Tu Viện Thư Viện`) & `RENAISSANCE` (`Viện Hàn Lâm`).
    - **Era 5 (`MEDIEVAL` — Lợi thế Tái sử dụng Kenney Tiny Town 100%):**
      - `line_windmill` (`2×2` / `32×32`) — *Cối Xay Gió*: **Tái sử dụng/ghép từ bộ tile Tiny Town sẵn có** hoặc vẽ 1 sprite `2×2` cánh gỗ đồng bộ palette `26` màu, tiến hóa lên `RENAISSANCE`.
      - `line_keep` (`3×3` / `48×48`) — *Thành Trì Trung Cổ*: **Tái sử dụng/ghép từ bộ tile thành quách Tiny Town** (hoặc 1 sprite `3×3` tháp đá vòm), tiến hóa lên `RENAISSANCE` (*Pháo Đài Sao*).

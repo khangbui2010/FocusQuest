@@ -124,7 +124,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
   const duskIds = duskLights.map((l) => l.buildingId).sort();
   assert.deepEqual(duskIds, ['b-dwelling', 'b-hearth', 'b-workshop']);
 
-  // Night -> Medieval Monument (Lv.23+) turns on while Stone (Lv.1..5), Bronze (Lv.6..10), Iron (Lv.11..15), and Classical Victory Column (Lv.16..22) stay dark
+  // Night -> Medieval Monument (Lv.23+) turns on while Stone (Lv.1..5), Bronze (Lv.6..10), Iron (Lv.11..15), and Triumphal Column (Lv.16..22) stay dark
   const nightLights = resolveActiveBuildingLights({
     buildings,
     jobs,
