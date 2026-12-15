@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BlockingCoordinator, FOCUS_BLOCK_RULE_BASE_ID, BLOCKED_PAGE_PATH } from '../../src/background/blockingCoordinator.ts';
 import { MockDNRAdapter } from '../mocks/chromeMock.ts';
 import { FocusProfile } from '../../src/types/profiles.ts';
+import { SessionSnapshot } from '../../src/types/session.ts';
 
 test('BlockingCoordinator: empty allowlist creates rule blocking all external web pages', async () => {
   const dnr = new MockDNRAdapter();
@@ -272,3 +273,268 @@ test('BlockingCoordinator: Embedded content preservation guarantees', async () =
   assert.strictEqual(rule.condition.resourceTypes.includes('stylesheet' as any), false);
   assert.strictEqual(rule.condition.resourceTypes.includes('script' as any), false);
 });
+
+test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively while redirecting top-level data: URLs during active Focus blocking', async () => {
+  const dnr = new MockDNRAdapter();
+  const exemptUrls = [
+    'FILE:///Users/student/notes.pdf',
+    'ViEw-SoUrCe:https://www.youtube.com',
+    'DevTools://devtools/bundled/inspector.html',
+    'CHROME-SEARCH://local-ntp/local-ntp.html',
+    'ChRoMe://extensions',
+    'Chrome-Extension://abcdefghijklmnop/popup.html',
+    'AbOuT:blank',
+    'EDGE://settings/privacy',
+    'BlOb:https://www.youtube.com/42f8c7a0-1234',
+  ];
+
+  const initialTabs = [
+    ...exemptUrls.map((url, idx) => ({ id: idx + 1, url })),
+    { id: 50, url: 'data:text/html,<h1>distraction</h1>' },
+    { id: 51, url: '  DATA:text/html;charset=utf-8,<script>1</script>' },
+    { id: 52, url: 'data://wikipedia.org/fake-host-spoof' },
+    { id: 60, url: 'https://en.wikipedia.org/wiki/Focus' },
+    { id: 61, url: 'https://www.youtube.com/watch?v=999' },
+  ];
+
+  const capturedQueries: { url?: string | string[] }[] = [];
+  class SpyTabsAdapter extends MockTabsAdapter {
+    override async query(queryInfo: { url?: string | string[] }) {
+      capturedQueries.push(queryInfo);
+      return super.query(queryInfo);
+    }
+  }
+
+  const tabs = new SpyTabsAdapter(initialTabs);
+  const coordinator = new BlockingCoordinator(dnr, tabs);
+  const profile: FocusProfile = {
+    id: 'p-schemes',
+    name: 'Scheme Test',
+    allowedDomains: ['wikipedia.org'],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+
+  // 1. Open-tab sweep: queries all tabs (not restricted to http/https) and redirects 3 data: tabs + 1 youtube tab
+  const redirectedCount = await coordinator.redirectAlreadyOpenBlockedTabs(profile);
+  assert.strictEqual(capturedQueries.length, 1);
+  assert.strictEqual(capturedQueries[0].url, undefined, 'tabs.query must not exclude data: tabs');
+  assert.strictEqual(redirectedCount, 4);
+
+  for (let i = 0; i < exemptUrls.length; i++) {
+    assert.strictEqual(
+      tabs.tabs.find((t) => t.id === i + 1)?.url,
+      exemptUrls[i],
+      `Exempt scheme tab must remain untouched: ${exemptUrls[i]}`
+    );
+  }
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 50)?.url, BLOCKED_PAGE_PATH);
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 51)?.url, BLOCKED_PAGE_PATH);
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 52)?.url, BLOCKED_PAGE_PATH);
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 60)?.url, 'https://en.wikipedia.org/wiki/Focus');
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 61)?.url, BLOCKED_PAGE_PATH);
+
+  // 2. Dynamic handleTabUpdate during RUNNING FOCUS session
+  const focusSession: SessionSnapshot = {
+    id: 's-focus',
+    mode: 'POMODORO_COUNTDOWN',
+    profileId: profile.id,
+    status: 'RUNNING',
+    targetMinutes: 25,
+    lockedMultiplier: 1,
+    startedAt: 1000,
+    currentPauseStartedAt: null,
+    pauseCount: 0,
+    totalPauseMs: 0,
+    pauseHistory: [],
+    lastHeartbeatAt: 1000,
+    completedAt: null,
+    rewardProcessed: false,
+    pomodoroState: {
+      currentPhase: 'FOCUS',
+      currentInterval: 1,
+      currentCycle: 1,
+      completedFocusCount: 0,
+      phaseStartedAt: 1000,
+      phaseTargetDurationMinutes: 25,
+      phaseTotalPauseMs: 0,
+      totalCompletedFocusMinutes: 0,
+      accumulatedCoins: 0,
+      accumulatedXp: 0,
+    },
+  };
+
+  for (const [idx, exemptUrl] of exemptUrls.entries()) {
+    const res = await coordinator.handleTabUpdate(
+      100 + idx,
+      { status: 'loading', url: exemptUrl },
+      { id: 100 + idx, url: exemptUrl },
+      profile,
+      focusSession
+    );
+    assert.strictEqual(res, false, `handleTabUpdate must spare exempt scheme: ${exemptUrl}`);
+  }
+
+  for (const [idx, dataUrl] of [
+    'data:text/html,<h1>hello</h1>',
+    'DATA:text/plain,bypass',
+    'data://wikipedia.org/spoof',
+  ].entries()) {
+    const res = await coordinator.handleTabUpdate(
+      200 + idx,
+      { status: 'loading', url: dataUrl },
+      { id: 200 + idx, url: dataUrl },
+      profile,
+      focusSession
+    );
+    assert.strictEqual(res, true, `handleTabUpdate must redirect top-level data: URL: ${dataUrl}`);
+  }
+
+  // Allowlisted-domain blob URL is also spared
+  assert.strictEqual(
+    await coordinator.handleTabUpdate(
+      299,
+      { status: 'loading', url: 'blob:https://wikipedia.org/0000-1111' },
+      { id: 299, url: 'blob:https://wikipedia.org/0000-1111' },
+      profile,
+      focusSession
+    ),
+    false
+  );
+
+  // 3. During no session (null / IDLE), break (SHORT_BREAK / LONG_BREAK), or pause, top-level data: URL must NOT be redirected
+  assert.strictEqual(
+    await coordinator.handleTabUpdate(
+      297,
+      { status: 'loading', url: 'data:text/html,<h1>idle</h1>' },
+      { id: 297, url: 'data:text/html,<h1>idle</h1>' },
+      profile,
+      null
+    ),
+    false
+  );
+  assert.strictEqual(
+    await coordinator.handleTabUpdate(
+      298,
+      { status: 'loading', url: 'DATA:text/html,<h1>idle-status</h1>' },
+      { id: 298, url: 'DATA:text/html,<h1>idle-status</h1>' },
+      profile,
+      { ...focusSession, status: 'IDLE' }
+    ),
+    false
+  );
+
+  const breakSession: SessionSnapshot = {
+    ...focusSession,
+    pomodoroState: {
+      ...focusSession.pomodoroState!,
+      currentPhase: 'SHORT_BREAK',
+    },
+  };
+  assert.strictEqual(
+    await coordinator.handleTabUpdate(
+      300,
+      { status: 'loading', url: 'data:text/html,<h1>break</h1>' },
+      { id: 300, url: 'data:text/html,<h1>break</h1>' },
+      profile,
+      breakSession
+    ),
+    false
+  );
+
+  const longBreakSession: SessionSnapshot = {
+    ...focusSession,
+    pomodoroState: {
+      ...focusSession.pomodoroState!,
+      currentPhase: 'LONG_BREAK',
+    },
+  };
+  assert.strictEqual(
+    await coordinator.handleTabUpdate(
+      302,
+      { status: 'loading', url: 'data:text/html,<h1>long-break</h1>' },
+      { id: 302, url: 'data:text/html,<h1>long-break</h1>' },
+      profile,
+      longBreakSession
+    ),
+    false
+  );
+
+  const pausedSession = {
+    ...focusSession,
+    status: 'PAUSED' as const,
+  };
+  assert.strictEqual(
+    await coordinator.handleTabUpdate(
+      301,
+      { status: 'loading', url: 'data:text/html,<h1>paused</h1>' },
+      { id: 301, url: 'data:text/html,<h1>paused</h1>' },
+      profile,
+      pausedSession
+    ),
+    false
+  );
+
+  // 4. DNR rule structure remains strictly main_frame HTTP/HTTPS only (sub_frame untouched)
+  await coordinator.applyAllowlistRules(profile);
+  const rules = await dnr.getDynamicRules();
+  assert.strictEqual(rules.length, 1);
+  assert.strictEqual(rules[0].condition.urlFilter, '|http*');
+  assert.deepStrictEqual(rules[0].condition.resourceTypes, ['main_frame']);
+});
+
+test('BlockingCoordinator: localhost allowlist permits localhost with any port and blocks 127.0.0.1 and non-allowlisted http/https', async () => {
+  const dnr = new MockDNRAdapter();
+  const tabs = new MockTabsAdapter([
+    { id: 1, url: 'http://localhost:5173/dashboard' },
+    { id: 2, url: 'http://127.0.0.1:5173/dashboard' },
+    { id: 3, url: 'https://www.youtube.com' },
+  ]);
+  const coordinator = new BlockingCoordinator(dnr, tabs);
+  const profile: FocusProfile = {
+    id: 'p-local',
+    name: 'Local Dev',
+    allowedDomains: ['localhost'],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+
+  await coordinator.applyAllowlistRules(profile);
+  const rules = await dnr.getDynamicRules();
+  assert.deepStrictEqual(rules[0].condition.excludedRequestDomains, ['localhost']);
+
+  const count = await coordinator.redirectAlreadyOpenBlockedTabs(profile);
+  assert.strictEqual(count, 2);
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 1)?.url, 'http://localhost:5173/dashboard');
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 2)?.url, BLOCKED_PAGE_PATH);
+  assert.strictEqual(tabs.tabs.find((t) => t.id === 3)?.url, BLOCKED_PAGE_PATH);
+});
+
+test('BlockingCoordinator (B3): normalizes legacy unnormalized allowlist patterns (uppercase, scheme/port/slash, raw Unicode) into DNR excludedRequestDomains', async () => {
+  const dnr = new MockDNRAdapter();
+  const coordinator = new BlockingCoordinator(dnr, new MockTabsAdapter([]));
+  const profile: FocusProfile = {
+    id: 'p-legacy',
+    name: 'Legacy Patterns',
+    allowedDomains: [
+      'WIKIPEDIA.ORG',
+      'https://WWW.GITHUB.COM:8443/org/',
+      'münchen.de',
+      'user:pass@localhost:5173',
+    ],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+
+  await coordinator.applyAllowlistRules(profile);
+  const rules = await dnr.getDynamicRules();
+  assert.strictEqual(rules.length, 1);
+  assert.deepStrictEqual(rules[0].condition.excludedRequestDomains, [
+    'wikipedia.org',
+    'www.github.com',
+    'xn--mnchen-3ya.de',
+    'localhost',
+  ]);
+});
+
+

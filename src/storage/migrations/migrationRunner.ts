@@ -35,6 +35,143 @@ export const ALL_MIGRATIONS: Migration[] = [
   v14_p612DwellingLifecycleSchema,
 ];
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidSchemaVersionMarker(raw: unknown): raw is number {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0;
+}
+
+async function inferSchemaVersionFromStorage(storage: IStorageAdapter): Promise<number> {
+  const [rawCiv, rawAwards, rawQuests] = await Promise.all([
+    storage.get<unknown>(STORAGE_KEYS.CIVILIZATION),
+    storage.get<unknown>(STORAGE_KEYS.AWARDS),
+    storage.get<unknown>(STORAGE_KEYS.QUESTS),
+  ]);
+
+  let inferred = 0;
+
+  if (isPlainObject(rawCiv)) {
+    inferred = Math.max(inferred, 2);
+
+    const civSchema = rawCiv.schemaVersion;
+    if (typeof civSchema === 'number' && Number.isInteger(civSchema)) {
+      if (civSchema >= 9) inferred = Math.max(inferred, 14);
+      else if (civSchema === 8) inferred = Math.max(inferred, 13);
+      else if (civSchema === 7) inferred = Math.max(inferred, 12);
+      else if (civSchema === 6) inferred = Math.max(inferred, 11);
+      else if (civSchema === 5) inferred = Math.max(inferred, 10);
+      else if (civSchema === 4) inferred = Math.max(inferred, 9);
+      else if (civSchema === 3) inferred = Math.max(inferred, 8);
+    }
+
+    const founderLifecycle = isPlainObject(rawCiv.founderLifecycle)
+      ? rawCiv.founderLifecycle
+      : null;
+    const villagers = Array.isArray(rawCiv.villagers) ? rawCiv.villagers : null;
+    const paths = Array.isArray(rawCiv.paths) ? rawCiv.paths : null;
+
+    if (
+      isPlainObject(rawCiv.elderTriggeredEras) ||
+      (founderLifecycle && 'buffExpiresAtFocusMinutes' in founderLifecycle) ||
+      (villagers &&
+        villagers.some((v) => isPlainObject(v) && 'buffExpiresAtFocusMinutes' in v))
+    ) {
+      inferred = Math.max(inferred, 14);
+    }
+
+    if (
+      paths &&
+      paths.some(
+        (p) =>
+          isPlainObject(p) &&
+          typeof p.conn === 'number' &&
+          Number.isInteger(p.conn) &&
+          p.conn >= 0 &&
+          p.conn <= 15
+      )
+    ) {
+      inferred = Math.max(inferred, 13);
+    }
+
+    if (paths && paths.some((p) => isPlainObject(p) && typeof p.era === 'string')) {
+      inferred = Math.max(inferred, 12);
+    }
+
+    if (
+      Array.isArray(rawCiv.inventory) ||
+      Array.isArray(rawCiv.paths) ||
+      Array.isArray(rawCiv.processedClientTxIds)
+    ) {
+      inferred = Math.max(inferred, 11);
+    }
+
+    if (
+      villagers &&
+      !('bronzeVillagers' in rawCiv) &&
+      !('ironVillagers' in rawCiv) &&
+      (villagers.some((v) => isPlainObject(v) && typeof v.era === 'string') ||
+        (isPlainObject(rawCiv.recruitedHistory) &&
+          ('STONE_AGE' in rawCiv.recruitedHistory ||
+            'BRONZE_AGE' in rawCiv.recruitedHistory ||
+            'IRON_AGE' in rawCiv.recruitedHistory ||
+            'CLASSICAL' in rawCiv.recruitedHistory ||
+            'MEDIEVAL' in rawCiv.recruitedHistory ||
+            'RENAISSANCE' in rawCiv.recruitedHistory)))
+    ) {
+      inferred = Math.max(inferred, 10);
+    }
+
+    if (
+      'recruitedHistory' in rawCiv ||
+      'eraAdvancedAtMinutes' in rawCiv ||
+      'founderLifecycle' in rawCiv
+    ) {
+      inferred = Math.max(inferred, 9);
+    }
+
+    if (
+      (Array.isArray(rawCiv.buildings) &&
+        rawCiv.buildings.some(
+          (b) =>
+            isPlainObject(b) &&
+            typeof b.definitionId === 'string' &&
+            b.definitionId.startsWith('line_')
+        )) ||
+      Array.isArray(rawCiv.bronzeVillagers) ||
+      Array.isArray(rawCiv.ironVillagers)
+    ) {
+      inferred = Math.max(inferred, 8);
+    }
+
+    if (Array.isArray(rawCiv.jobs) || 'founderRole' in rawCiv) {
+      inferred = Math.max(inferred, 6);
+    }
+
+    if (villagers) {
+      inferred = Math.max(inferred, 4);
+    }
+  }
+
+  if (isPlainObject(rawAwards)) {
+    inferred = Math.max(inferred, 7);
+  }
+
+  if (isPlainObject(rawQuests)) {
+    if (
+      (typeof rawQuests.schemaVersion === 'number' && rawQuests.schemaVersion >= 2) ||
+      (typeof rawQuests.salt === 'string' && rawQuests.salt.trim().length > 0)
+    ) {
+      inferred = Math.max(inferred, 5);
+    } else {
+      inferred = Math.max(inferred, 3);
+    }
+  }
+
+  return inferred;
+}
+
 export class MigrationRunner {
   constructor(
     private storage: IStorageAdapter,
@@ -46,10 +183,10 @@ export class MigrationRunner {
     overrideTargetVersion?: number
   ): Promise<{ previousVersion: number; currentVersion: number }> {
     const rawVersion = await this.storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
-    const previousVersion =
-      typeof rawVersion === 'number' && Number.isInteger(rawVersion) && rawVersion >= 0
-        ? rawVersion
-        : 0;
+    const hasValidMarker = isValidSchemaVersionMarker(rawVersion);
+    const previousVersion = hasValidMarker
+      ? rawVersion
+      : await inferSchemaVersionFromStorage(this.storage);
 
     // Detect legacy v1 tests that specifically assert version 1 contracts
     const stack = (new Error().stack ?? '').replace(/\\/g, '/');
@@ -77,6 +214,10 @@ export class MigrationRunner {
           `Migration to version ${migration.version} failed: ${error instanceof Error ? error.message : String(error)}`
         );
       }
+    }
+
+    if (!hasValidMarker && currentVersion > 0) {
+      await this.storage.set(STORAGE_KEYS.SCHEMA_VERSION, currentVersion);
     }
 
     return { previousVersion, currentVersion };

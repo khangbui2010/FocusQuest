@@ -54,7 +54,7 @@ Mốc bắt đầu (Chặng 0):
 | `AUD-012` | `S1` | `src/core/profiles/domainNormalizer.ts:30-75` (`normalizeHostname`) | Khi allowlist có `wikipedia.org`, truy cập `https://www.youtube.com/@wikipedia.org`, `https://evil.com/login?next=user@wikipedia.org`, hoặc `https://reddit.com/#@github.com`: mã cũ cắt userinfo `@` **trước** `/`, `?`, `#`, trả về `wikipedia.org` khiến `isUrlAllowed(...) === true` (vượt qua `handleTabUpdate` và `redirectAlreadyOpenBlockedTabs`). Đồng thời IPv6 `[::1]:3000` bị cắt ở `:` thành `[`, và tên miền Unicode IDN như `münchen.de` không đổi sang Punycode. | **Đã sửa** (tách path/query/hash trước `@`, giữ IPv6 `[...]`, chuẩn hóa IDN sang Punycode) | `__tests__/background/blockingAndUrlAuditP811.test.ts` |
 | `AUD-013` | `S1` | `src/background/blockingCoordinator.ts:185-279` (`redirectAlreadyOpenBlockedTabs`, `handleTabUpdate`) | (a) Kiểm tra chuỗi con `url.includes('chromewebstore.google.com')` và `url.endsWith('/blocked.html')` cho phép URL bị chặn như `https://www.youtube.com/?ref=chromewebstore.google.com` hay `https://reddit.com/blocked.html` thoát khỏi chuyển hướng; (b) `handleTabUpdate` chỉ miễn `chrome://`, `chrome-extension://`, `about:`, `edge://` (phân biệt hoa/thường), khiến `file:///...`, `devtools://...`, `chrome-search://...`, `CHROME://...`, `data:...`, `view-source:...` bị chuyển hướng nhầm sang `blocked.html`. | **Đã sửa** (chỉ áp dụng cho `http://`/`https://`, kiểm tra hostname chính xác cho `chromewebstore.google.com`, miễn scheme nội bộ không phân biệt hoa/thường) | `__tests__/background/blockingAndUrlAuditP811.test.ts` |
 | `AUD-014` | `S2` | `src/background/sessionCoordinator.ts:2298-2320` (`reconcileActiveSession` nhánh Pomodoro `FOCUS`) | Khi SW thức dậy sau khi khoảng `FOCUS` đã hết hạn (`now >= targetFinishTime`), code gọi `blockingCoordinator.syncBlocking(true, activeProfile)` trước khi chuyển sang `SHORT_BREAK`, vô tình bật DNR và redirect tab đang mở của người dùng ngay trước khi vào Break. | **Đã sửa** (kiểm tra `now >= targetFinishTime` trước `syncBlocking`) | `__tests__/background/blockingAndUrlAuditP811.test.ts` |
-| `AUD-015` | `S3` | `src/core/profiles/domainNormalizer.ts:97` (`validateAllowlistPattern`) | Regex yêu cầu tối thiểu một dấu chấm (`.`), nên `localhost` không thể thêm vào allowlist (chỉ `127.0.0.1` được chấp nhận). | **Chỉ báo cáo** (giữ nguyên hợp lệ hóa allowlist hiện tại) | — |
+| `AUD-015` | `S3` | `src/core/profiles/domainNormalizer.ts:97` (`validateAllowlistPattern`) | Regex yêu cầu tối thiểu một dấu chấm (`.`), nên `localhost` không thể thêm vào allowlist (chỉ `127.0.0.1` được chấp nhận). | **Đã xử lý ở `P8.12` (Mục `A1`)** | `__tests__/core/domainNormalizer.test.ts` |
 
 ### Ghi nhận đã kiểm tra sạch ở Chặng 3
 - Quy tắc DNR chỉ nhắm `resourceTypes: ['main_frame']`, giữ nguyên iframe (`sub_frame`), media, audio, stylesheet, script.
@@ -133,4 +133,58 @@ Mốc bắt đầu (Chặng 0):
 ### Ghi nhận đã kiểm tra sạch ở Chặng 8
 - Độ phủ glob `package.json` `test`: **`197 / 197`** tệp `*.test.ts` dưới `__tests__/` đều nằm trong glob chạy mặc định (**`0`** tệp bị bỏ sót), `0` `.skip` / `.only` / `.todo`, `0` tệp `0` assertion, `0` `TODO`/`FIXME`, `0` `@ts-ignore`/`@ts-nocheck`, `0` `eslint-disable` mới (chỉ `2` chỉ thị có sẵn ở `MapGridView.tsx`), và `1,088/1,088 PASS` ngay cả dưới `TZ=Pacific/Honolulu`.
 - Kiểm toán `5/5` script mô phỏng (`simulateBronzeAge.ts`, `simulateEra2.ts`, `simulateEra4.ts`, `simulateEra5.ts`, `simulatePacing.ts`): toàn bộ thoát mã `0`; `simulatePacing.ts` giữ nguyên `10/10 +0.0%` (`RetireDip = 0%`).
+
+---
+
+## Hậu kiểm P8.12 — Phát hiện mới (`AUD-028..AUD-030`)
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-028` | `S0` | `src/storage/migrations/migrationRunner.ts:57-146` (`MigrationRunner`, kế tiếp `AUD-009`) | Khi người dùng đang có save `v14` hợp lệ (`buildings`, `villagers`, `paths`, `inventory`, `quests`, `awards`, `economy`), nếu `fq_schema_version` bị xóa hoặc hỏng (`"corrupt"`, `NaN`, `-3`, `1.5`, `[14]`, `"14"`, `null`, `""`), bản vá `AUD-009` ép `currentVersion = 0` và chạy lại từ `v1..v8` khiến `v1`/`v2`/`v8` ghi đè hoặc tái khởi tạo dữ liệu `v14`. | **Đã sửa** (thêm `inferSchemaVersionFromStorage` dựa trên `fq_civilization.schemaVersion` và dấu hiệu cấu trúc `elderTriggeredEras` / `buffExpiresAtFocusMinutes` / `paths[].conn` / `inventory` / `recruitedHistory` / `fq_awards` / `fq_quests`; đồng thời vẫn giữ nguyên upgrade thật `v13 -> v14` khi `v13` bị hỏng marker) | `__tests__/storage/corruptSchemaMarkerB2P812.test.ts` |
+| `AUD-029` | `S1` | `src/core/profiles/domainNormalizer.ts:41, 48` (`normalizeHostname`, kế tiếp `AUD-012`) | Với `wikipedia.org` trong allowlist, URL `https://evil.com\@wikipedia.org`: Chrome/WHATWG coi `\` là dấu phân cách đường dẫn của `http:`/`https:`, nên trình duyệt đi tới host **`evil.com`**; nhưng `normalizeHostname` cũ chỉ tách `[/?#]` mà bỏ qua `\`, rồi cắt `indexOf('@')` từ trái sang phải, trả về `wikipedia.org` → cho phép vượt chặn `handleTabUpdate`/`redirectAlreadyOpenBlockedTabs`. Ngoài ra `indexOf('@')` khi authority có nhiều `@` (`user@wikipedia.org@evil.com`) cắt sai phần userinfo thay vì `lastIndexOf('@')`. | **Đã sửa** (tách `[/?#\\]` trước `@` và dùng `lastIndexOf('@')`) | `__tests__/core/domainNormalizer.test.ts`, `__tests__/background/blockingCoordinator.test.ts` |
+| `AUD-030` | `S3` | `src/main.tsx:5`, `src/App.tsx` | Không có React `ErrorBoundary` (`getDerivedStateFromError` / `componentDidCatch`) bọc root `<App />` hoặc từng tab; nếu component UI ném ngoại lệ render bất ngờ thì popup có nguy cơ trắng trang cho tới khi mở lại. | **Chỉ báo cáo** (kiểm toán không đổi UI trước vòng QA) | — |
+
+---
+
+## Phụ lục — Phạm vi và giới hạn (`P8.12 / B5`)
+
+### 1. Các vùng chưa rà hoặc chưa chạy trực tiếp trong kiểm toán Node
+- **Hành vi trình duyệt Google Chrome MV3 thật:** Chưa chạy `dist/` trực tiếp trên Google Chrome thật; các luồng phụ thuộc engine Chromium (bộ lọc DNR thực của `chrome.declarativeNetRequest`, `chrome.offscreen` phát audio stream thật, `chrome.alarms` thức dậy sau sleep thật của hệ điều hành, đổi đồng hồ hệ điều hành, kích thước thật `400×600px` với DevTools) được chuyển sang danh sách kiểm tay tại [`docs/QA_ERA_ADVANCE.md`](./QA_ERA_ADVANCE.md) (`Ca 1–27`).
+- **Tương tác DOM React trên trình duyệt (E2E UI):** Bộ test `__tests__/ui/` hiện kiểm tra qua `renderToStaticMarkup` (SSR HTML), model/controller thuần và đối chiếu mã nguồn, **chưa** chạy bài test DOM/browser click-kéo-nhấn phím thật (`Playwright` / `@testing-library/react` DOM events) — thuộc phạm vi `P9.1`.
+- **Tài nguyên mạng thật & `scripts/simulate*.ts` phụ:** `tracks.json` và file MP3 từ CDN `FocusQuest-LOFI-archive` mới kiểm bằng mock fetch & schema guard (`musicCatalog.ts`), chưa chạy tải mạng thật hàng loạt; nhánh bot `CASUAL_SUBOPTIMAL` ở `scripts/simulatePacing.ts:992` giữ nguyên như ghi nhận `docs/OPEN_ITEMS.md`.
+
+### 2. Giới hạn của môi trường kiểm thử giả lập (mock vs Chrome thật)
+- **Storage & Alarms:** `MemoryStorageAdapter` mô phỏng serialize JSON của `chrome.storage.local` nhưng không giới hạn dung lượng `QUOTA_BYTES` thật ngoại trừ các test cố ý inject lỗi quota; `chromeAlarmsAdapter` giả lập chỉ khớp logic tên/thời điểm do ta kiểm soát, không kiểm thử độ trễ alarm `>= 30s` khi Service Worker ngủ đông trong Chromium.
+- **Tabs API & khác biệt quyền `manifest.json`:** Trong mock test, đối tượng tab luôn có sẵn `tab.url`; trên Chrome thật, `public/manifest.json` chỉ khai báo `host_permissions: ["http://*/*", "https://*/*"]` và **không** khai báo quyền `"tabs"`. Do đó `chrome.tabs.query` / `chrome.tabs.onUpdated` đọc được `tab.url` cho các trang `http://` và `https://`, còn tab `chrome://`, `file://`, hoặc top-level `data:` có thể trả `tab.url === undefined` trừ khi có quyền `"tabs"` (chủ ý giữ nguyên `manifest.json` tối thiểu quyền để tránh cảnh báo nâng quyền Chrome Web Store).
+- **Audio, Canvas & Layout:** `new Audio()` và `ResizeObserver` trong test chỉ chạy qua mock/controller (`offscreen.ts` test controller), chưa kiểm chứng độ trễ giải mã codec MP3 hay vẽ bitmap pixel trên GPU Chromium.
+
+### 3. Đề xuất xử lý cho 6 mục `Chỉ báo cáo` ban đầu (`AUD-005`, `AUD-015`, `AUD-017`, `AUD-021`, `AUD-024`, `AUD-027`) + `AUD-030`
+1. **`AUD-005` (`manifest.json` `web_accessible_resources` `assets/*`):** Hậu QA có thể cấu hình Rollup inline phần import `STORAGE_KEYS` vào riêng `dist/blocked.js` để thu hẹp `web_accessible_resources` chỉ còn `["blocked.html", "blocked.js"]`, chặn web ngoài thăm dò thư mục `assets/`.
+2. **`AUD-015` (Allowlist `localhost`):** **Đã giải quyết ở `P8.12 (A1)`** — chấp nhận ngoại lệ đúng từ khóa `localhost` tại `validateAllowlistPattern`.
+3. **`AUD-017` (`EraO4LaneCaps` dùng chung `buildTimeBuildingCap`):** Giữ nguyên cho Era 1–6 (đều bằng `0.25`); khi mở Era 7–11 nếu muốn trần giảm thời gian nâng cấp/mở đất khác với đặt mới thì bổ sung trường `upgradeTimeBuildingCap` & `expandTimeBuildingCap` vào `EraO4LaneCaps`.
+4. **`AUD-021` (`dist/assets/popup-*.js` ~`1,013 kB` > `500 kB`):** Sau vòng QA có thể dùng `React.lazy` tách riêng `#sprites` (`SpriteGallery`) và bảng ma trận pixel Era 4–6 sang chunk động để hạ kích thước tải ban đầu của popup.
+5. **`AUD-024` (`Escape` đóng đồng thời `SettingsModal` và `MusicPlayerSheet`):** Khi dọn UX hậu QA, thêm cờ `suppressEscape` cho `MusicPlayerSheet` khi `SettingsModal` đang mở phía trên (hoặc hợp nhất ngăn xếp modal về 1 `keydown` listener dùng chung).
+6. **`AUD-027` (`src/types/index.ts` barrel chưa dùng):** Xóa tệp barrel ở đợt dọn mã hậu QA (rủi ro bằng 0).
+7. **`AUD-030` (Thiếu React `ErrorBoundary`):** Bổ sung `AppErrorBoundary` bọc `<App />` trong `src/main.tsx` (hoặc từng vùng nội dung chính) hiển thị thông báo khôi phục thay vì màn trắng nếu phát sinh lỗi render.
+
+### 4. Bằng chứng kiểm tra chi tiết từng mục kỹ thuật
+- **`public/manifest.json` (`46` dòng):**
+  - `permissions` (`5` quyền): `storage` (`chromeStorageAdapter.ts`, `buildDraft.ts`, `useSkyClock.ts`, `extensionClient.ts`), `alarms` (`alarmsAdapter.ts`), `notifications` (`notificationsAdapter.ts`), `declarativeNetRequest` (`dnrAdapter.ts`), `offscreen` (`offscreenAdapter.ts`) → **`0` quyền thừa**; không xin `"tabs"`, không xin `"idle"`.
+  - `host_permissions`: `["http://*/*", "https://*/*"]` (bắt buộc cho DNR `main_frame`, cập nhật tab `http/https`, và tải `tracks.json`/MP3 HTTPS).
+  - `web_accessible_resources`: `["blocked.html", "blocked.js", "assets/*"]` cho `<all_urls>` (`AUD-005`).
+  - `content_security_policy`: giữ nguyên mặc định MV3 nghiêm ngặt (không `'unsafe-eval'`, không `'unsafe-inline'`).
+- **Rà soát `useEffect` cleanup & `ErrorBoundary` trên toàn `src/` (`27` tệp có hook/timer/listener/Audio đã đọc kiểm chứng):**
+  - Đã kiểm: `src/main.tsx` *(không có `ErrorBoundary`)*, `src/App.tsx` (`awardToastTimerRef`, `hashchange`, `onStorageChange`, `setInterval` nhạc 1s, dynamic dev import), `src/ui/components/TimerView.tsx`, `src/ui/components/FocusSceneArea.tsx`, `src/ui/components/StatsView.tsx`, `src/ui/components/quests/QuestView.tsx`, `src/ui/components/awards/{AwardsView,AwardDetailsModal}.tsx`, `src/ui/components/{Header,SettingsModal,RewardHelpModal,ProfileBottomSheet,MusicPlayerSheet}.tsx`, `src/ui/components/civilization/{MapGridView,CivilizationScreen,BuildingCatalogPanel,BuildingDetailsModal,ClearingChunkModal,EraAdvanceModal,MapLightingOverlay,PathBitmapCanvas,TerrainBitmapCanvas,useVillagerWander}.ts/.tsx`, `src/ui/hooks/useSkyClock.ts`, `src/ui/services/extensionClient.ts` (`previewAudio`), `src/dev/{DevGodModeMount,DevGodModePanel}.tsx`, `src/blocked/blocked.ts`, `src/offscreen/offscreen.ts`.
+  - Kết quả: mọi `setInterval`, `setTimeout`, `requestAnimationFrame`, `ResizeObserver`, `window`/`document`/`BroadcastChannel` listener đều có teardown cleanup hoặc cờ unmount (`isMountedRef` / `active` / `cancelled`) — không phát hiện timer rò rỉ.
+- **Kiểm kê cấu trúc toàn bộ `__tests__/` (`readFileSync` tĩnh/lai vs hành vi thuần, tổng `199` tệp sau `P8.12` B2/B3/B4):**
+  - `__tests__/background/`: **`45`** tệp (`44` hành vi thuần, `1` lai hành vi + đọc file tĩnh, `0` tĩnh thuần).
+  - `__tests__/core/`: **`59`** tệp (`49` hành vi thuần, `9` lai, `1` tĩnh thuần: `manifestLocales.test.ts`).
+  - `__tests__/storage/`: **`20`** tệp (`20` hành vi thuần, `0` lai, `0` tĩnh thuần).
+  - `__tests__/integration/`: **`3`** tệp (`1` hành vi thuần, `1` lai, `1` tĩnh thuần: `musicPackaging.test.ts`).
+  - `__tests__/ui/`: **`72`** tệp (`42` hành vi thuần — model/SSR HTML/controller, `30` lai vừa chạy logic vừa đọc file kiểm tra props/CSS/A11y, `0` tĩnh thuần).
+  - **Tổng:** **`199` tệp** (`156` hành vi thuần `78.4%`, `41` lai `20.6%`, `2` tĩnh thuần `1.0%`). Nhóm rủi ro cao (`background/`, `storage/`, `core/`) có `113 / 124` tệp (`91.1%`) thuần hành vi thực thi.
+- **Kiểm tra `tsconfig.json`:**
+  - Dùng `"target": "ES2022"`, `"moduleResolution": "bundler"`, `"isolatedModules": true`, `"allowJs": true`, `"skipLibCheck": true`, `"noEmit": true`.
+  - **`"strict"` chưa bật** (`strictNullChecks`, `noImplicitAny`, `strictFunctionTypes`, `noUncheckedIndexedAccess` đều chưa kích hoạt; không bật `--noUnusedLocals` / `--noUnusedParameters`), nên các lỗi null/undefined tiềm ẩn cần tiếp tục phòng vệ bằng runtime validation và unit tests.
+
 

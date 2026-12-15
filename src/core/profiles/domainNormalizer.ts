@@ -35,16 +35,16 @@ export class DomainNormalizer {
     // Remove protocol (scheme://)
     clean = clean.replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
 
-    // Strip path, query, and hash BEFORE userinfo '@' so URLs like
-    // 'youtube.com/@wikipedia.org' or 'evil.com?next=user@wikipedia.org'
-    // cannot spoof an allowlisted hostname.
-    const firstDelimiterIndex = clean.search(/[/?#]/);
+    // Strip path, query, backslash, and hash BEFORE userinfo '@' so URLs like
+    // 'youtube.com/@wikipedia.org', 'evil.com\\@wikipedia.org', or
+    // 'evil.com?next=user@wikipedia.org' cannot spoof an allowlisted hostname.
+    const firstDelimiterIndex = clean.search(/[/?#\\]/);
     if (firstDelimiterIndex !== -1) {
       clean = clean.slice(0, firstDelimiterIndex);
     }
 
     // Remove userinfo within authority (e.g. user:pass@host)
-    const atIndex = clean.indexOf('@');
+    const atIndex = clean.lastIndexOf('@');
     if (atIndex !== -1) {
       clean = clean.slice(atIndex + 1);
     }
@@ -109,8 +109,9 @@ export class DomainNormalizer {
     // Check valid domain characters (letters, numbers, hyphens, dots, optional leading '*.' or '*.')
     const patternRegex = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
-    // Also support exact match without subdomain wildcard
-    if (!patternRegex.test(normalized)) {
+    // Allow exact 'localhost' as a single explicit exception to the dot requirement;
+    // all other dotless names remain rejected.
+    if (normalized !== 'localhost' && !patternRegex.test(normalized)) {
       return {
         isValid: false,
         normalizedDomain: normalized,

@@ -6,6 +6,17 @@ import { DomainNormalizer } from '../core/profiles/domainNormalizer.ts';
 
 export const FOCUS_BLOCK_RULE_BASE_ID = 20000;
 export const BLOCKED_PAGE_PATH = '/blocked.html';
+export const EXEMPT_URL_SCHEMES = [
+  'file:',
+  'view-source:',
+  'devtools:',
+  'chrome-search:',
+  'chrome:',
+  'chrome-extension:',
+  'about:',
+  'edge:',
+  'blob:',
+] as const;
 
 /**
  * Background session state is the single source of truth for whether Focus
@@ -182,24 +193,27 @@ export class BlockingCoordinator {
     }
   }
 
+  private isTopLevelDataUrl(url: string): boolean {
+    return url.trim().toLowerCase().startsWith('data:');
+  }
+
   private isProtectedOrInternalUrl(url: string): boolean {
     const trimmed = url.trim();
     const lower = trimmed.toLowerCase();
     if (
       trimmed === BLOCKED_PAGE_PATH ||
-      lower.startsWith('chrome://') ||
-      lower.startsWith('chrome-extension://') ||
-      lower.startsWith('about:') ||
-      lower.startsWith('edge://') ||
-      lower.startsWith('devtools://') ||
-      lower.startsWith('chrome-search://') ||
-      lower.startsWith('view-source:')
+      EXEMPT_URL_SCHEMES.some((scheme) => lower.startsWith(scheme))
     ) {
       return true;
     }
 
-    // Only external HTTP/HTTPS pages are subject to web blocking.
-    // Non-web schemes (file://, data:, blob:, brave://, etc.) must remain untouched.
+    // Top-level data: URLs must be redirected while Focus blocking is active.
+    if (this.isTopLevelDataUrl(trimmed)) {
+      return false;
+    }
+
+    // Only external HTTP/HTTPS pages (and top-level data: URLs handled above) are subject to tab blocking.
+    // Other non-web schemes (e.g. brave://, mailto:, etc.) remain untouched.
     if (!lower.startsWith('http://') && !lower.startsWith('https://')) {
       return true;
     }
@@ -214,13 +228,14 @@ export class BlockingCoordinator {
 
   /**
    * Redirect any currently open tabs that are not in the profile's allowlist to blocked.html.
-   * Strictly preserves internal Chrome pages (chrome://, about:, etc.) and allowlisted tabs.
+   * Strictly preserves exempt internal/local schemes (chrome:, about:, file:, blob:, etc.) and allowlisted tabs,
+   * while redirecting top-level data: tabs during active blocking.
    * Safe against API absence or errors.
    */
   async redirectAlreadyOpenBlockedTabs(profile: FocusProfile, intentVersion?: number): Promise<number> {
     if (!this.tabs) return 0;
     try {
-      const openTabs = await this.tabs.query({ url: ['http://*/*', 'https://*/*'] });
+      const openTabs = await this.tabs.query({});
       let redirectedCount = 0;
       const targetBlockedUrl =
         typeof chrome !== 'undefined' && chrome.runtime?.getURL
@@ -238,12 +253,14 @@ export class BlockingCoordinator {
 
         if (!tab.id || !tab.url) continue;
 
-        // Never touch Chrome internal pages, non-HTTP schemes, or Chrome Web Store
+        // Never touch exempt schemes or Chrome Web Store
         if (this.isProtectedOrInternalUrl(tab.url)) {
           continue;
         }
 
-        const isAllowed = DomainNormalizer.isUrlAllowed(tab.url, profile.allowedDomains);
+        const isAllowed =
+          !this.isTopLevelDataUrl(tab.url) &&
+          DomainNormalizer.isUrlAllowed(tab.url, profile.allowedDomains);
         if (!isAllowed) {
           await this.tabs.update(tab.id, { url: targetBlockedUrl });
           redirectedCount++;
@@ -258,8 +275,8 @@ export class BlockingCoordinator {
 
   /**
    * Evaluate a tab update event during an active session.
-   * If the tab navigates to a domain not in the allowlist, redirects to blocked.html.
-   * Strictly preserves internal Chrome/browser pages and allowlisted domains.
+   * If the tab navigates to a top-level data: URL or a domain not in the allowlist, redirects to blocked.html.
+   * Strictly preserves exempt internal/local schemes and allowlisted domains.
    */
   async handleTabUpdate(
     tabId: number,
@@ -275,12 +292,14 @@ export class BlockingCoordinator {
     const url = changeInfo.url || tab.url;
     if (!url) return false;
 
-    // Never touch internal browser pages, extension resources, non-HTTP schemes, or Chrome Web Store
+    // Never touch exempt internal/local schemes or Chrome Web Store
     if (this.isProtectedOrInternalUrl(url)) {
       return false;
     }
 
-    const isAllowed = DomainNormalizer.isUrlAllowed(url, activeProfile.allowedDomains);
+    const isAllowed =
+      !this.isTopLevelDataUrl(url) &&
+      DomainNormalizer.isUrlAllowed(url, activeProfile.allowedDomains);
     if (!isAllowed) {
       const targetBlockedUrl =
         typeof chrome !== 'undefined' && chrome.runtime?.getURL

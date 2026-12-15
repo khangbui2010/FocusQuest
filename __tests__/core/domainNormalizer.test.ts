@@ -137,3 +137,137 @@ test('DomainNormalizer: isUrlAllowed allows whitelisted domains and blocks other
   assert.strictEqual(DomainNormalizer.isUrlAllowed('https://reddit.com', allowlist), false);
   assert.strictEqual(DomainNormalizer.isUrlAllowed('https://notwikipedia.org', allowlist), false);
 });
+
+test('DomainNormalizer: validateAllowlistPattern accepts exact localhost exception and rejects other dotless hostnames', () => {
+  for (const validInput of [
+    'localhost',
+    'LocalHost',
+    'LOCALHOST',
+    'http://localhost:5173',
+    'https://localhost:3000/app?tab=1#top',
+    'localhost:8080',
+    'localhost.',
+  ]) {
+    const res = DomainNormalizer.validateAllowlistPattern(validInput);
+    assert.strictEqual(res.isValid, true, `Expected '${validInput}' to be valid`);
+    assert.strictEqual(res.normalizedDomain, 'localhost');
+  }
+
+  for (const invalidDotless of [
+    'intranet',
+    'myhost',
+    'dev',
+    'local',
+    'localhost2',
+    'my-localhost',
+    'evil-localhost',
+    'server',
+  ]) {
+    const res = DomainNormalizer.validateAllowlistPattern(invalidDotless);
+    assert.strictEqual(res.isValid, false, `Expected dotless '${invalidDotless}' to be rejected`);
+    assert.strictEqual(res.errorCode, 'DOMAIN_INVALID_FORMAT');
+  }
+});
+
+test('DomainNormalizer: localhost pattern ignores ports and does NOT cross-match 127.0.0.1 or lookalikes', () => {
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://localhost:5173', ['localhost']), true);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://localhost:5173', ['LocalHost']), true);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('https://localhost:3000/api', ['localhost']), true);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://localhost/health', ['localhost']), true);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://app.localhost:5173', ['localhost']), true);
+
+  // Must NOT cross-match loopback IP or IPv6 or lookalikes
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://127.0.0.1:5173', ['localhost']), false);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://127.0.0.1', ['localhost']), false);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://[::1]:5173', ['localhost']), false);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('http://localhost:5173', ['127.0.0.1']), false);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('https://localhost.evil.com', ['localhost']), false);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('https://evil-localhost', ['localhost']), false);
+  assert.strictEqual(DomainNormalizer.isUrlAllowed('https://mylocalhost.com', ['localhost']), false);
+});
+
+test('B3 (AUD-012): matches legacy unnormalized allowlist patterns (uppercase, www., trailing /, port, raw Unicode, userinfo) without over-matching', () => {
+  // Uppercase, scheme, port, trailing slash, FQDN dot, userinfo in stored allowlist patterns
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://www.wikipedia.org:8080/foo', ['WIKIPEDIA.ORG']),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://en.wikipedia.org/wiki', ['https://WIKIPEDIA.ORG:8080/wiki/']),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://wikipedia.org/page', ['user:pass@wikipedia.org./']),
+    true
+  );
+
+  // Explicit www. stored pattern stays scoped to www subdomain (does not widen to unrelated subdomains)
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://www.wikipedia.org:8080/foo', ['www.wikipedia.org']),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://en.wikipedia.org/foo', ['www.wikipedia.org']),
+    false
+  );
+
+  // Legacy raw Unicode pattern stored in profile matches Punycode & Unicode URLs
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://xn--mnchen-3ya.de/rathaus', ['münchen.de']),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://münchen.de/rathaus', ['münchen.de']),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://sub.xn--mnchen-3ya.de/', ['münchen.de']),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://münchen.de.evil.com/', ['münchen.de']),
+    false
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://xn--mnchen-3ya.de.evil.com/', ['münchen.de']),
+    false
+  );
+});
+
+test('B3 (AUD-012 + AUD-029): rejects all path/query/hash/backslash/@ userinfo spoof vectors while allowing valid authority userinfo', () => {
+  const allowlist = ['wikipedia.org'];
+
+  // Reject spoof / bypass vectors
+  for (const evilUrl of [
+    'https://evil.com/x?u=@wikipedia.org',
+    'https://evil.com/@wikipedia.org',
+    'https://wikipedia.org.evil.com/',
+    'https://evil.com#@wikipedia.org',
+    'https://evil.com\\@wikipedia.org',
+    'https://evil.com\\?next=@wikipedia.org',
+    'https://wikipedia.org@evil.com/',
+    'https://user@wikipedia.org@evil.com/',
+  ]) {
+    assert.strictEqual(
+      DomainNormalizer.isUrlAllowed(evilUrl, allowlist),
+      false,
+      `Expected malicious URL '${evilUrl}' to be blocked`
+    );
+  }
+
+  // Legitimate userinfo in authority & normal URLs still work
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://user:pass@wikipedia.org/', allowlist),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://user@evil.com@wikipedia.org/', allowlist),
+    true
+  );
+  assert.strictEqual(
+    DomainNormalizer.isUrlAllowed('https://www.wikipedia.org:8080/foo', allowlist),
+    true
+  );
+});
+
+

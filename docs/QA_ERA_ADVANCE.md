@@ -1,6 +1,6 @@
 # Checklist QA Toàn Diện Trên Google Chrome MV3 — Focus Quest
 
-> **Mục đích:** Tài liệu kiểm thử thủ công đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker) trước vòng QA lớn sau `P8.10`.
+> **Mục đích:** Tài liệu kiểm thử thủ công đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker) trước vòng QA lớn sau `P8.12`.
 > **Hiện trạng code áp dụng:** `v1.0.0` · Schema `v14 / fq_civilization v9` · Era 1–6 `implemented: true` (`STONE_AGE` → `RENAISSANCE`), Era 7–11 `implemented: false` · `30` skin placeholder còn lại (Medieval `14`, Renaissance `16`) · `ERA_ADVANCE_ENABLED=false` (mặc định production).
 > **Quy ước ghi biên bản:** Mọi ca đều có `Mục tiêu`, `Bước thực hiện`, `Kỳ vọng`, và dòng điền `Kết quả` / `Ghi chú`. Khi kiểm thử xong một ca, đánh dấu `[x] PASS`, `[x] FAIL`, hoặc `[x] SKIP` kèm mô tả nếu có lỗi/bỏ qua.
 
@@ -294,3 +294,115 @@
   - Khi Offline chưa có cache: hiện thông báo chưa tải danh sách kèm liên kết kho nhạc và nút `Tải lại danh sách`; bật mạng lại và bấm nút đó tải ngay danh sách đầy đủ.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
+
+---
+
+## Phần 8 — Kiểm Chứng Bảo Mật, Đồng Hồ, Chặn Trang & Chống Hỏng Dữ Liệu (`P8.11` + `P8.12`)
+
+> **Công cụ cần dùng thêm cho Phần 8:** Chrome DevTools **Service Worker Console** (`chrome://extensions` → liên kết `service worker`), bảng chỉnh giờ/múi giờ hệ điều hành (OS Date & Time), và một tab web ngoài (ví dụ `http://localhost:5173`, `https://www.youtube.com`, `data:text/html,<h1>test</h1>`).
+
+### Ca 19: Tạm dừng (`PAUSED`) ở Stopwatch & Countdown không cộng gian thời gian nghỉ (`AUD-006`, `AUD-007`)
+- **Mục tiêu:** Đảm bảo bấm Finish khi Stopwatch đang `PAUSED` không cộng phút tạm dừng và Countdown đang `PAUSED` không thể tự hoàn thành sớm khi nhận alarm trễ.
+- **Bước thực hiện:**
+  1. *(Cần DevTools SW Console để rút ngắn thời gian chờ nếu không chờ thật)* Bắt đầu một phiên **Stopwatch**, tập trung `>= 5` phút (hoặc đặt `startedAt` lùi `5` phút bằng SW Console khi test nhanh), bấm **Pause** rồi chờ tiếp `>= 3` phút (hoặc đặt `pausedAt` lùi), sau đó bấm **Finish** ngay trong lúc đang `PAUSED`.
+  2. Bắt đầu một phiên **Countdown `25` phút**, bấm **Pause**. Mở SW DevTools Console và kiểm tra xem alarm `COUNTDOWN_FINISH` đã được gỡ chưa; thử gọi giả lập alarm hoàn thành hoặc chờ quá mốc `targetFinishTime` ban đầu khi vẫn đang `PAUSED`.
+- **Kỳ vọng:**
+  - Phiên Stopwatch trả đúng số phút thực tập (`~5m`, **không** cộng `3m` lúc `PAUSED` vào Coins/XP/DailyStats).
+  - Phiên Countdown đang `PAUSED` tuyệt đối không chuyển sang `COMPLETED` hay cộng thưởng; sau `5` phút tự auto-resume và chỉ hoàn thành sau khi chạy đủ thời gian còn lại.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 20: Nhảy đồng hồ OS, Lùi/Tiến giờ, Rollover Nửa Đêm & Ngủ máy / Ngủ SW (`AUD-008` + `B4`)
+- **Mục tiêu:** Kiểm chứng phản ứng của Countdown, Stopwatch và Pomodoro khi đồng hồ hệ thống bị lùi/tiến, qua nửa đêm `23:55 → 00:05`, hoặc laptop ngủ / Service Worker tắt lâu khi trình duyệt vẫn mở.
+- **Bước thực hiện:**
+  1. *(Cần chỉnh giờ OS hoặc chỉnh timestamp `fq_current_session` qua SW Console)* Đang chạy **Stopwatch `10m`**, lùi đồng hồ OS `-30` phút rồi bấm Pause/chờ `5` phút, sau đó chỉnh lại đúng giờ thực (`+30` phút) rồi Finish.
+  2. Thử cho laptop Sleep thật `2` giờ (hoặc kéo đồng hồ OS tiến `+2` giờ trong lúc Chrome vẫn mở) với: (a) **Countdown `25m`**, (b) **Pomodoro `FOCUS`** đang chạy dở. Kiểm tra danh sách ngày ghi nhận khi bắt đầu lúc `23:55` và kết thúc lúc `00:05` hôm sau.
+- **Kỳ vọng:**
+  - Lùi rồi phục hồi đồng hồ **không** gây cộng trùng gấp đôi thời gian (`10m` vẫn giữ `~10m`, không nhảy thành `40m`) và không xuất hiện số âm trên bộ đếm.
+  - Sau Sleep `2h` với Chrome đang mở: Countdown hoàn thành đúng `25m` (`37.5C / 125XP`), Pomodoro `FOCUS` chỉ chuyển **đúng 1 bước** sang `SHORT_BREAK` và gỡ chặn web (không nhảy cóc nhiều vòng); lưu ý thiết kế hiện hành: **Stopwatch không tự giới hạn trần khi ngủ máy** nên sẽ tính theo wall-clock từ lúc bắt đầu tới lúc bấm Finish.
+  - Phiên bắt đầu `23:55` và kết thúc `00:05`: toàn bộ phút tập trung, Coins/XP, chuỗi ngày và tiến độ Daily/Weekly Quest được cộng vào **ngày kết thúc (`00:05`)**.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 21: Hỏng hoặc Xóa Khóa `fq_schema_version` trên Save `v14` Đầy Đủ (`AUD-009` + `AUD-028`)
+- **Mục tiêu:** Đảm bảo mọi giá trị lỗi ở `fq_schema_version` không bao giờ làm migration `v1..v8` chạy đè và xóa mất dữ liệu `v14`.
+- **Bước thực hiện:**
+  1. *(Cần SW DevTools Console)* Đảm bảo tài khoản đang ở save `v14` có công trình, dân làng, Đường ray, Coins, Quest và Thành tựu.
+  2. Đóng popup, vào SW Console chạy: `await chrome.storage.local.set({ fq_schema_version: "corrupt" })` rồi bấm **Reload** Service Worker tại `chrome://extensions` và mở lại popup.
+  3. Lặp lại với `await chrome.storage.local.remove("fq_schema_version")`, reload SW và mở popup.
+- **Kỳ vọng:**
+  - Popup mở bình thường không crash; chạy `await chrome.storage.local.get(null)` thấy `fq_schema_version` tự phục hồi về `14`.
+  - `100%` `fq_civilization` (công trình, dân, Đường ray, kho), `fq_economy`, `fq_quests`, `fq_awards`, `fq_profiles`, và `fq_daily_stats` giữ nguyên không mất 1 trường.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 22: Bảo vệ Rollback Khi Khởi Tạo Phiên (`AUD-010`)
+- **Mục tiêu:** Xác nhận luồng `START_SESSION` không để lại phiên `RUNNING` mồ côi gây softlock nếu bước phụ (alarm/DNR) lỗi giữa chừng.
+- **Bước thực hiện:**
+  1. Bắt đầu lần lượt Countdown, Stopwatch và Pomodoro từ Popup; kiểm tra ngay trong SW Console không có lỗi unhandled rejection và `fq_current_session.status === 'RUNNING'`.
+  2. *(Kiểm tra nâng cao với SW Console)* Tạm spy/ném lỗi giả trên `chrome.alarms.create` (trong session debug SW Console) trước khi bấm **Start Focus**, sau đó khôi phục `chrome.alarms.create` và thử bấm Start lại.
+- **Kỳ vọng:**
+  - Khi bước tạo alarm/DNR ném lỗi, Popup báo lỗi thân thiện thay vì treo UI, `fq_current_session` trong `chrome.storage.local` được rollback sạch (`null`), nút **Start Focus** vẫn bấm lại bình thường sau khi khôi phục.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 23: Allowlist `localhost`, Không Khớp Chéo Loopback & Chống Bypass `@` / `\` (`AUD-012`, `AUD-029`, `A1`)
+- **Mục tiêu:** Kiểm tra ngoại lệ `localhost` hoạt động đúng khi dev/làm việc cục bộ và mọi biến thể URL đánh lừa `@` / `\` đều bị chặn.
+- **Bước thực hiện:**
+  1. Khi `IDLE`, mở bảng Allowlist (`ProfileBottomSheet`), thử thêm các mẫu: `localhost`, `LocalHost` (xác nhận tự chuẩn hóa), `intranet` (không có dấu chấm, không phải `localhost`), `wikipedia.org`.
+  2. Bật phiên Focus ở profile vừa chỉnh (`localhost`, `wikipedia.org`), thử mở lần lượt trong các tab:
+     - `http://localhost:5173/dashboard` và `http://localhost:3000/`
+     - `http://127.0.0.1:5173/` và `http://[::1]:5173/`
+     - `https://localhost.evil.com/` (nếu có host giả) hoặc kiểm tra bằng rule/hosts
+     - `https://www.youtube.com/@wikipedia.org`, `https://evil.com/login?next=user@wikipedia.org`, `https://evil.com\@wikipedia.org`
+- **Kỳ vọng:**
+  - Mẫu `localhost` được chấp nhận; các tên không dấu chấm khác như `intranet` bị từ chối với lỗi hợp lệ hóa.
+  - `http://localhost:5173` và `http://localhost:3000` được **cho phép** (bỏ qua cổng); `127.0.0.1`, `[::1]`, và subdomain giả `localhost.evil.com` vẫn **bị chặn** (không khớp chéo).
+  - Mọi URL giả mạo `@` hoặc `\@` (`https://www.youtube.com/@wikipedia.org`, `https://evil.com\@wikipedia.org`) đều **bị chuyển hướng sang `/blocked.html`**, tuyệt đối không lọt allowlist `wikipedia.org`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 24: Giữ Miễn Scheme Nội Bộ, Top-Level `data:`, URL Giả Mạo & Giữ Nguyên Iframe (`AUD-013`, `A2`)
+- **Mục tiêu:** Xác nhận chính sách chặn chuẩn xác cho `http`/`https`, `data:`, các scheme nội bộ và không phá vỡ nội dung nhúng `iframe` (`sub_frame`).
+- **Bước thực hiện:**
+  1. Thêm `wikipedia.org` vào allowlist và mở sẵn các tab: `chrome://extensions`, `about:blank`, một tab `file:///...` (hoặc trang PDF nội bộ), và một tab top-level `data:text/html,<h1>DataTab</h1>` + trang chứa `<iframe src="https://example.com">` trong trang được phép.
+  2. Bắt đầu phiên Focus `RUNNING`, kiểm tra xem các tab nội bộ có bị chuyển hướng không; thử mở `https://www.youtube.com/?ref=chromewebstore.google.com` và `https://www.youtube.com/blocked.html`; kiểm tra tab `data:text/html,...` (khi điều hướng hoặc khi SW đọc được `tab.url`).
+  3. Bấm **Pause** (hoặc chờ sang **Short Break** / **Give Up**) và kiểm tra lại tab `data:text/html,...` + trang web thường.
+- **Kỳ vọng:**
+  - Mọi scheme nội bộ (`chrome://`, `chrome-extension://`, `about:`, `edge://`, `file:`, `view-source:`, `devtools:`, `chrome-search:`, `blob:`) giữ nguyên 100% ở mọi trạng thái.
+  - Hai URL giả mạo `?ref=chromewebstore.google.com` và `/blocked.html` vẫn **bị chặn**; `iframe` (`sub_frame`) nhúng trên trang allowlisted không bị chặn bởi DNR.
+  - Ở `PAUSED`, `SHORT_BREAK`, `LONG_BREAK`, và `IDLE`, tab `data:` và web ngoài **không** bị chặn. *(Ghi chú DevTools Chrome thật: `manifest.json` chỉ xin `host_permissions` `http`/`https` và không xin quyền `"tabs"`, nên Chrome có thể ẩn `tab.url` của tab `data:` trừ khi truy cập qua API cấp URL).*
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 25: Pomodoro `FOCUS` Hết Hạn Khi SW Thức Dậy Vào Thẳng `SHORT_BREAK` (`AUD-014`)
+- **Mục tiêu:** Xác nhận khi khoảng `FOCUS` của Pomodoro đã trôi qua trong lúc SW ngủ, việc đánh thức SW / mở popup không vô tình redirect tab của người dùng trước khi vào Break.
+- **Bước thực hiện:**
+  1. Bắt đầu **Pomodoro** với allowlist hạn chế, mở sẵn một tab bị chặn (ví dụ `https://www.youtube.com`) ở nền (hoặc mở sau khi Pause → chỉnh timestamp trong SW Console).
+  2. *(Dùng SW Console)* Đặt `targetFinishTime` của phiên Pomodoro `FOCUS` đang chạy lùi về quá khứ (`Date.now() - 5000`), sau đó bấm mở Popup (hoặc kích hoạt `reconcileActiveSession` khi SW thức dậy).
+- **Kỳ vọng:**
+  - Hệ thống chuyển thẳng sang `SHORT_BREAK`, gỡ toàn bộ quy tắc DNR và **không** redirect tab `https://www.youtube.com` sang `blocked.html`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 26: Chịu Lỗi Dữ Liệu Bất Thường (`NaN` / `Infinity` / `<= 0`) Trong Thưởng Phiên (`AUD-016`)
+- **Mục tiêu:** Xác nhận Popup và Service Worker không bao giờ hiển thị `NaN`, `Infinity` hay tự nhảy lên trần `×2.5` nếu bản ghi phiên tạm bị sai lệch kiểu/giá trị.
+- **Bước thực hiện:**
+  1. *(Cần SW DevTools Console)* Khi đang có phiên tạm hoặc kiểm tra màn tổng kết / preview, thử kiểm trên một bản sao test hoặc bơm `lockedMultiplier: -1` / `targetMinutes: 0` tạm thời vào `fq_current_session` rồi mở Popup. *(Khôi phục save sạch sau bước này).*
+- **Kỳ vọng:**
+  - Giao diện `TimerView` và `RewardHelpModal` không hiển thị `NaN` hay `Infinity`; hệ số mặc định rơi về `×1.0` an toàn (không nhảy `×2.5`), và SW không cộng `NaN` làm hỏng số dư `fq_economy.focusCoins`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 27: Hồi Quy `senderGuard` — Luồng Popup / Offscreen / `blocked.html` & Chặn Trang Web Ngoài (`AUD-003`)
+- **Mục tiêu:** Xác nhận bộ lọc nguồn gửi `isTrustedExtensionSender` không làm hỏng bất kỳ tương tác hợp lệ nào của người dùng đồng thời chặn message từ nguồn ngoài extension.
+- **Bước thực hiện:**
+  1. Thực hiện đầy đủ chu trình từ Popup: Start phiên Focus → mở `MusicPlayerSheet` bấm **Play / Pause / Next / Chỉnh âm lượng** (xác nhận nhạc Lofi phát thật từ Offscreen Document) → Pause / Resume / Give Up hoặc Finish phiên.
+  2. Truy cập một trang web bị chặn để điều hướng tới `blocked.html`, rồi bấm nút **Quay lại / Return** (và nút mở cài đặt/quay về nếu có) trên `blocked.html`.
+  3. Mở **DevTools Console** trên một trang web bất kỳ (`https://example.com`), thử kiểm tra sự tồn tại / gửi message tới ID extension (`chrome.runtime?.sendMessage?.('<extension-id>', { action: 'GET_SESSION_STATE' })`).
+- **Kỳ vọng:**
+  - Phát/dừng/chuyển bài nhạc trong Offscreen Document, điều khiển Start/Pause/End từ Popup và thao tác trên `blocked.html` hoạt động `100%` trơn tru, `0` lỗi `UNAUTHORIZED_SENDER` ở SW Console.
+  - Extension không chấp nhận thông điệp điều khiển phiên/nhạc từ tab web ngoài không phải nguồn `chrome-extension://<id>`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+

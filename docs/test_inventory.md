@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.11)
+# TEST INVENTORY — FOCUS QUEST (P8.12)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`197`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`197`** tệp | **`1,084`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,088`** ca kiểm thử thực thi (`1,088 / 1,088 PASS`, `0` FAIL).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`199`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`199`** tệp | **`1,099`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,103`** ca kiểm thử thực thi (`1,103 / 1,103 PASS`, `0` FAIL).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `44` | `275` | `279` | `+4` | `279 / 279 PASS` |
-| `__tests__/core/` | `59` | `378` | `378` | `0` | `378 / 378 PASS` |
-| `__tests__/storage/` | `19` | `55` | `55` | `0` | `55 / 55 PASS` |
+| `__tests__/background/` | `45` | `284` | `288` | `+4` | `288 / 288 PASS` |
+| `__tests__/core/` | `59` | `382` | `382` | `0` | `382 / 382 PASS` |
+| `__tests__/storage/` | `20` | `57` | `57` | `0` | `57 / 57 PASS` |
 | `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
 | `__tests__/ui/` | `72` | `369` | `369` | `0` | `369 / 369 PASS` |
-| **Tổng toàn repo** | **`197`** | **`1,084`** | **`1,088`** | **`+4`** | **`1,088 / 1,088 PASS`** |
+| **Tổng toàn repo** | **`199`** | **`1,099`** | **`1,103`** | **`+4`** | **`1,103 / 1,103 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -60,7 +60,8 @@
 | **P8.9** | `183` | `1,036` | `1,040` | `1,040 PASS` | Thêm `__tests__/ui/creditsSettingsP89.test.ts` (`+5`: navigation/main+credits EN/VI, full 14-track grouping & SPDX attribution, empty offline fallback + archive/refresh, XSS & non-HTTPS guard, `PopupShell` integration + `/CREDITS.md` removal & `README.md` link validation); đồng bộ `lofi2MusicUi.test.ts` & `musicPlayerSheet.test.ts`; `i18nStaticGuard` `1,448` khóa EN/VI → `1,040 / 1,040 PASS` |
 | **P8.8** | `184` | `1,043` | `1,047` | `1,047 PASS` | Thêm `__tests__/ui/classicalStardewP88.test.ts` (`+7`: `82` Palette V2, SHA-256 RGBA & `0` diff vs `classical_matrices.md` + PNGs, `12` Classical bands Hy–La & `30` placeholders + bảo toàn hash Stone/Bronze/Iron, `64/0/1` construction, đèn đêm đúng `5` sáng / `7` tối kèm `scaleWithLevel`, overflow `ov=8/16/24/32` hit-test, tên EN/VI & `SpriteGallery`/`DetailsModal`/`FocusSceneArea`); đồng bộ `bronzeStardewP86`, `ironStardewP87`, `spriteBatch1Art2`, `constructionGenerator`, `buildingLights` → `1,047 / 1,047 PASS` |
 | **P8.10** | `188` | `1,055` | `1,059` | `1,059 PASS` | Thêm `4` tệp `+12` ca (`zeroVillagerAntiSoftlockP810` [core] `2`, `eraAccentP810` [ui] `3`, `headerAndCoinsP810` [ui] `4`, `settingsAttributionP810` [ui] `3`) + đồng bộ `classicalStardewP88.test.ts` & `buildingLights.test.ts` theo tên Classical La Mã Chặng J → `1,059 / 1,059 PASS` |
-| **P8.11 (Hiện tại)** | **`197`** | **`1,084`** | **`1,088`** | **`1,088 PASS`** | Thêm `9` tệp `+29` ca hồi quy (`securityAndInputAuditP811` `4`, `lifecycleTimeConcurrencyAuditP811` `6`, `blockingAndUrlAuditP811` `5`, `musicAndCreditsAuditP811` `3`, `economyAndRewardAuditP811` `3`, `economyInvariantsFuzzP811` `3`, `dateKeyTimezoneAuditP811` `2`, `civMapAndVillagersAuditP811` `1`, `uiA11yAndSessionActionsAuditP811` `2`), ghim đồng hồ `questCoordinator.test.ts`, chuẩn hóa `getLocalDateKey()` ở 10 test suites & JIT warmup `< 20ms` ở `pathUiAndPerf.test.ts` → **`1,088 / 1,088 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.11** | `197` | `1,084` | `1,088` | `1,088 PASS` | Thêm `9` tệp `+29` ca hồi quy (`securityAndInputAuditP811` `4`, `lifecycleTimeConcurrencyAuditP811` `6`, `blockingAndUrlAuditP811` `5`, `musicAndCreditsAuditP811` `3`, `economyAndRewardAuditP811` `3`, `economyInvariantsFuzzP811` `3`, `dateKeyTimezoneAuditP811` `2`, `civMapAndVillagersAuditP811` `1`, `uiA11yAndSessionActionsAuditP811` `2`), ghim đồng hồ `questCoordinator.test.ts`, chuẩn hóa `getLocalDateKey()` ở 10 test suites & JIT warmup `< 20ms` ở `pathUiAndPerf.test.ts` → **`1,088 / 1,088 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.12 (Hiện tại)** | **`199`** | **`1,099`** | **`1,103`** | **`1,103 PASS`** | Thêm `2` tệp mới (`corruptSchemaMarkerB2P812` `2`, `clockJumpAndSleepB4P812` `6`) và `+7` ca hồi quy trên `domainNormalizer` (`+4`: `localhost` A1 & legacy/`\`/`@` B3) và `blockingCoordinator` (`+3`: 9 exempt schemes/`data:` A2, `localhost` DNR, B3 legacy patterns) → **`1,103 / 1,103 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
 
 ---
 

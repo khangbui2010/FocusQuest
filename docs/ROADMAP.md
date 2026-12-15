@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,088/1,088 PASS (`197` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `34` tệp / `2,175,205 B`, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,103/1,103 PASS (`199` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `34` tệp / `2,177,324 B`, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -97,6 +97,7 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bro
 | P8.9 | **Credits trong Cài đặt, bỏ khung Attribution ở trình phát nhạc & xóa `/CREDITS.md`** | Màn hình phụ `Credits` trong `SettingsModal.tsx` (đọc từ `musicCatalog`, nhóm tác giả/giấy phép, fallback offline + link kho nhạc/Refresh, Kenney CC0 + pixel art gốc, kiểm `https:` & thoát HTML); `MusicPlayerSheet.tsx` thay `music-credits-section` bằng nút `music-credits-open-settings-btn`; xóa `/CREDITS.md` (giữ `public/assets/sprites/CREDITS.md`); `1,448` khóa EN/VI (`1,040/1,040 PASS`) | ✅🧪 |
 | P8.10 | **Dọn dẹp & chốt trước vòng QA lớn (`Pre-QA final cleanup`)** | Header gọn `2` hàng + màu nhấn `eraAccent`, `formatCoins` hiển thị đủ `12` chữ số (không `K/M/B`), bỏ gợi ý Casual ở `TimerView`/`RewardHelpModal`, đồng bộ `SettingsModal` version (`1.0.0`) & `track.attribution` nhiều dòng an toàn HTML, kiểm toán Chặng F (`0` dân / hoàn Kho / mô phỏng Casual / cổng `eraRules` / `villager.ts:614-615`), làm mới `docs/QA_ERA_ADVANCE.md` (`Ca 1–18`), lập `docs/OPEN_ITEMS.md`, cập nhật `12` tên lịch sử Classical La Mã (`1,059/1,059 PASS`, `1,442` khóa EN/VI) | ✅🧪 |
 | P8.11 | **Kiểm toán toàn bộ repo & sửa ngay lỗi tìm được (`Full repo audit & fix`)** | Kiểm toán 9 chặng (`docs/AUDIT_P8_11.md`): phát hiện `27` mục `AUD-001..AUD-027` (**`21` Đã sửa + test hồi quy**, **`6` Chỉ báo cáo `S3`**) gồm bảo mật `senderGuard`, bypass URL `@`/scheme/IDN, SW Pause/Restart/Rollback/Migration, chặn `NaN`/`Infinity` + 1.800 fuzz/invariant, Era 6 villager entry/exit, React UI action-lock/`Escape`, race `AbortError` offscreen/music, timezone `getLocalDateKey()` (`1,088/1,088 PASS`, `197` tệp, `0` đổi kinh tế/schema) | ✅🧪 |
+| P8.12 | **Hậu kiểm P8.11: allowlist `localhost`, top-level `data:` & 6 xác minh (`Audit follow-up`)** | Cho phép `localhost` trong allowlist (bỏ qua cổng, không khớp `127.0.0.1`/`[::1]`/subdomain giả), giữ miễn `9` scheme bảo vệ không phân biệt hoa/thường & redirect top-level `data:` khi đang chặn, giải trình `senderGuard-*.js` (`236 B`), vá `AUD-028` (`inferSchemaVersionFromStorage` bảo toàn save `v14` khi `fq_schema_version` hỏng/thiếu) & `AUD-029` (bypass `\`/`lastIndexOf('@')` trong `normalizeHostname`), kiểm chứng 6 kịch bản sleep/clock jump (`B4`), ghi nhận `AUD-030` (thiếu `ErrorBoundary`) & Phụ lục `docs/AUDIT_P8_11.md`, thêm `Ca 19–27` vào `docs/QA_ERA_ADVANCE.md` (`1,103/1,103 PASS`, `199` tệp) | ✅🧪 |
 
 ## PHASE 9 — CỔNG BETA ⏳
 | Mã chuẩn | Nội dung |
