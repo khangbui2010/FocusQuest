@@ -37,7 +37,7 @@ export class MultiplierRules {
    * Focus times of 200, 240, 300+ minutes receive 2.5x on ALL actual minutes.
    */
   static getSessionMultiplier(focusMinutes: number): number {
-    if (focusMinutes < 30) {
+    if (typeof focusMinutes !== 'number' || !Number.isFinite(focusMinutes) || focusMinutes < 30) {
       return 1.0;
     }
     if (focusMinutes < 60) {
@@ -94,7 +94,13 @@ export class MultiplierRules {
     lockedMultiplier?: number;
   }): number {
     if (this.isCountdownMode(params.mode)) {
-      return params.lockedMultiplier ?? this.getCountdownMultiplier(params.targetMinutes);
+      const safeLocked =
+        typeof params.lockedMultiplier === 'number' &&
+        Number.isFinite(params.lockedMultiplier) &&
+        params.lockedMultiplier > 0
+          ? params.lockedMultiplier
+          : undefined;
+      return safeLocked ?? this.getCountdownMultiplier(params.targetMinutes);
     }
     return this.getStopwatchMultiplier(params.actualFocusMinutes);
   }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   X,
   HelpCircle,
@@ -83,6 +83,17 @@ const MULTIPLIER_TIER_ROWS = [
 export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClose }) => {
   const { t } = useTranslation();
 
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const cdCoinsRate = DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute.toFixed(1);
@@ -96,9 +107,13 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
       role="dialog"
       aria-modal="true"
       aria-labelledby="help-modal-title"
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 animate-fade-in"
     >
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-[350px] max-h-[520px] shadow-2xl flex flex-col overflow-hidden text-left">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-[350px] max-h-[520px] shadow-2xl flex flex-col overflow-hidden text-left"
+      >
         {/* Header */}
         <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-slate-900/50">
           <div className="flex items-center gap-2">

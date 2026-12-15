@@ -122,16 +122,14 @@ import {
   ActiveVillagerEntry,
   MAX_CONCURRENT_VILLAGER_ENTRIES,
   MapCameraViewportState,
-  computeVillagerCaveEntryPlan,
-  computeVillagerIronHallEntryPlan,
-  computeVillagerLonghouseEntryPlan,
-  isBuildingVisibleInViewport,
   isCaveVisibleInViewport,
+  resolveVillagerEntryPlan,
 } from './villagerEntryAnimation.ts';
 import {
   ActiveVillagerExit,
   MAX_CONCURRENT_VILLAGER_EXITS,
   computeVillagerExitPlan,
+  resolveVillagerExitStartCell,
 } from './villagerExitAnimation.ts';
 import { getLocalizedVillagerRoleName } from '../../utils/buildingI18n.ts';
 import { useTranslation } from '../../../i18n/I18nContext.tsx';
@@ -306,113 +304,22 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
 
       const cam = mapCameraStateRef.current;
       const gridMap = GridMap.fromSnapshot(nextCivState.grid);
-      let plan = null;
-
       const roleEra = getVillagerRoleEra(villager.role);
-      if (roleEra === 'BRONZE_AGE') {
-        const longhouse = findDwellingForEra(nextCivState.buildings, 'BRONZE_AGE', nextCivState.jobs);
-        if (!longhouse) return;
-        if (
-          cam &&
-          !isBuildingVisibleInViewport({
-            building: longhouse,
-            footprint:
-              longhouse.definitionId === VILLAGE_DWELLING_DEFINITION_ID
-                ? { width: 3, height: 3 }
-                : { width: 4, height: 2 },
-            ...cam,
-          })
-        ) {
-          return;
-        }
-        plan = computeVillagerLonghouseEntryPlan({
-          longhouse,
-          buildings: nextCivState.buildings,
-          gridMap,
-        });
-      } else if (roleEra === 'IRON_AGE') {
-        const ironHall = findDwellingForEra(nextCivState.buildings, 'IRON_AGE', nextCivState.jobs);
-        if (!ironHall) return;
-        if (
-          cam &&
-          !isBuildingVisibleInViewport({
-            building: ironHall,
-            footprint:
-              ironHall.definitionId === VILLAGE_DWELLING_DEFINITION_ID
-                ? { width: 3, height: 3 }
-                : { width: 4, height: 2 },
-            ...cam,
-          })
-        ) {
-          return;
-        }
-        plan = computeVillagerIronHallEntryPlan({
-          ironHall,
-          buildings: nextCivState.buildings,
-          gridMap,
-        });
-      } else if (roleEra === 'CLASSICAL') {
-        const classicalHall = findDwellingForEra(
-          nextCivState.buildings,
-          'CLASSICAL',
-          nextCivState.jobs
-        );
-        if (!classicalHall) return;
-        if (
-          cam &&
-          !isBuildingVisibleInViewport({
-            building: classicalHall,
-            footprint:
-              classicalHall.definitionId === VILLAGE_DWELLING_DEFINITION_ID
-                ? { width: 3, height: 3 }
-                : { width: 4, height: 2 },
-            ...cam,
-          })
-        ) {
-          return;
-        }
-        plan = computeVillagerIronHallEntryPlan({
-          ironHall: classicalHall,
-          buildings: nextCivState.buildings,
-          gridMap,
-        });
-      } else if (roleEra === 'MEDIEVAL') {
-        const medievalHall = findDwellingForEra(
-          nextCivState.buildings,
-          'MEDIEVAL',
-          nextCivState.jobs
-        );
-        if (!medievalHall) return;
-        if (
-          cam &&
-          !isBuildingVisibleInViewport({
-            building: medievalHall,
-            footprint:
-              medievalHall.definitionId === VILLAGE_DWELLING_DEFINITION_ID
-                ? { width: 3, height: 3 }
-                : { width: 4, height: 2 },
-            ...cam,
-          })
-        ) {
-          return;
-        }
-        plan = computeVillagerIronHallEntryPlan({
-          ironHall: medievalHall,
-          buildings: nextCivState.buildings,
-          gridMap,
-        });
-      } else {
+      if (roleEra === 'STONE_AGE') {
         const cave = findDwellingForEra(nextCivState.buildings, 'STONE_AGE', nextCivState.jobs);
         if (!cave) return;
         if (cam && !isCaveVisibleInViewport({ cave, ...cam })) {
           return;
         }
-        plan = computeVillagerCaveEntryPlan({
-          cave,
-          buildings: nextCivState.buildings,
-          gridMap,
-        });
       }
+
+      const plan = resolveVillagerEntryPlan({
+        roleEra,
+        buildings: nextCivState.buildings,
+        jobs: nextCivState.jobs,
+        gridMap,
+        camera: cam,
+      });
 
       if (!plan) return;
 
@@ -463,15 +370,11 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
       if (typeof document !== 'undefined' && document.hidden) return;
 
       const gridMap = GridMap.fromSnapshot(nextCivState.grid);
-      const dwelling =
-        findDwellingForEra(nextCivState.buildings, 'MEDIEVAL', nextCivState.jobs) ??
-        findDwellingForEra(nextCivState.buildings, 'CLASSICAL', nextCivState.jobs) ??
-        findDwellingForEra(nextCivState.buildings, 'IRON_AGE', nextCivState.jobs) ??
-        findDwellingForEra(nextCivState.buildings, 'BRONZE_AGE', nextCivState.jobs) ??
-        findDwellingForEra(nextCivState.buildings, 'STONE_AGE', nextCivState.jobs);
-      const preferredStart = dwelling
-        ? { x: dwelling.position.x + 1, y: dwelling.position.y + 3 }
-        : null;
+      const preferredStart = resolveVillagerExitStartCell(
+        nextCivState.buildings,
+        nextCivState.jobs,
+        record.role
+      );
       const plan = computeVillagerExitPlan({
         record,
         startCell: preferredStart,

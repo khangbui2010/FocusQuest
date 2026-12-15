@@ -112,8 +112,8 @@ export const v4_villagersSchema: Migration = {
   version: 4,
   description: 'Add villagers state, upgrade Meditation Cave to 3x3, and enforce 1-Cave cap',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 4) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 4) {
       return;
     }
 

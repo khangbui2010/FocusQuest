@@ -1,15 +1,23 @@
-import { BuildingInstance } from '../../../core/civilization/buildingTypes.ts';
+import {
+  BuildingInstance,
+  CivilizationEra,
+} from '../../../core/civilization/buildingTypes.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
+import { ConstructionJob } from '../../../core/civilization/jobs.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
 import {
   FOUNDER_VILLAGER_ID,
   RetiredVillagerRecord,
+  VILLAGE_DWELLING_DEFINITION_ID,
+  findDwellingForEra,
 } from '../../../core/civilization/villager.ts';
 import { collectWalkableCells, coordKey } from '../../../core/civilization/villagerWander.ts';
 import {
+  AnyVillagerRole,
   VillagerAnimationName,
   VillagerDirection,
   getVillagerAnimationForDirection,
+  getVillagerRoleEra,
 } from './spriteRegistry.ts';
 import { getVillagerEntryDirection } from './villagerEntryAnimation.ts';
 
@@ -105,6 +113,47 @@ function reconstructPath(
     cursor = visited.get(cursor.parentKey);
   }
   return reversed.reverse();
+}
+
+const EXIT_DWELLING_ERA_ORDER: readonly CivilizationEra[] = Object.freeze([
+  'RENAISSANCE',
+  'MEDIEVAL',
+  'CLASSICAL',
+  'IRON_AGE',
+  'BRONZE_AGE',
+  'STONE_AGE',
+]);
+
+export function resolveVillagerExitDwelling(
+  buildings: readonly BuildingInstance[],
+  jobs?: readonly ConstructionJob[] | null,
+  preferredRole?: AnyVillagerRole | string | null
+): BuildingInstance | undefined {
+  if (preferredRole) {
+    const roleEra = getVillagerRoleEra(preferredRole);
+    if (roleEra) {
+      const matched = findDwellingForEra(buildings, roleEra, jobs);
+      if (matched) return matched;
+    }
+  }
+  for (const era of EXIT_DWELLING_ERA_ORDER) {
+    const found = findDwellingForEra(buildings, era, jobs);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export function resolveVillagerExitStartCell(
+  buildings: readonly BuildingInstance[],
+  jobs?: readonly ConstructionJob[] | null,
+  preferredRole?: AnyVillagerRole | string | null
+): GridCoordinate | null {
+  const dwelling = resolveVillagerExitDwelling(buildings, jobs, preferredRole);
+  if (!dwelling) return null;
+  const is3x3 =
+    dwelling.definitionId === VILLAGE_DWELLING_DEFINITION_ID ||
+    dwelling.definitionId === 'stone_age_study_cave';
+  return { x: dwelling.position.x + 1, y: dwelling.position.y + (is3x3 ? 3 : 2) };
 }
 
 export interface ComputeVillagerExitInput {

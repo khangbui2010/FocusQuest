@@ -1,6 +1,7 @@
 import { AwardCategory, AwardUnit, AwardViewModel } from '../../../types/awards.ts';
 import { SupportedLocale, TranslationKey, TranslationParams } from '../../../i18n/types.ts';
 import { formatRewardAmount } from '../../utils/formatters.ts';
+import { getLocalDateKey } from '../../../core/utils/dateUtils.ts';
 
 type TranslateFn = (key: TranslationKey, params?: TranslationParams) => string;
 
@@ -58,7 +59,7 @@ export function formatAwardUnlockDate(timestampMs: number, locale: SupportedLoca
       day: 'numeric',
     }).format(new Date(timestampMs));
   } catch {
-    return new Date(timestampMs).toISOString().slice(0, 10);
+    return getLocalDateKey(timestampMs);
   }
 }
 

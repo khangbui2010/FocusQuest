@@ -25,8 +25,8 @@ export const v6_constructionJobsSchema: Migration = {
   version: 6,
   description: 'Initialize construction jobs queue and founderRole on fq_civilization',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 6) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 6) {
       return;
     }
 

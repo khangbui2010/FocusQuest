@@ -12,6 +12,7 @@ import {
 import { BlockingCoordinator } from '../../src/background/blockingCoordinator.ts';
 import { SessionCoordinator, ALARM_NAMES } from '../../src/background/sessionCoordinator.ts';
 import { MessageHandler } from '../../src/background/messageHandler.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 
 function createIntegrationHarness() {
   const adapter = new MemoryStorageAdapter();
@@ -126,7 +127,7 @@ test('Integration: Concurrent completion requests guarantee exactly-once reward 
   assert.strictEqual(economy.totalXP, 125, 'XP must not be credited twice');
 
   // Daily stats must record exactly 1 completed session
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = getLocalDateKey();
   const stats = await h.storage.getDailyStats();
   assert.strictEqual(stats[todayKey].completedSessions, 1);
 });

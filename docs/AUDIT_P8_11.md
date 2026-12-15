@@ -1,0 +1,136 @@
+# AUDIT P8.11 — Full Repo Audit Ledger
+
+Mốc bắt đầu (Chặng 0):
+- `npm run lint`: 0 lỗi
+- `npm test` (lần 1 lúc 23:54 UTC): 1.058 pass / 1 fail (`AUD-001`); (lần 2 lúc 00:05 UTC): 1.059 / 1.059 pass trên 188 tệp
+- `VITE_ERA_ADVANCE=true npm run build`: PASS
+- `npm run clean && npm run build`: PASS (`33` tệp / `2.169.604 B`, `ERA_ADVANCE_ENABLED=false`)
+- `npx tsx scripts/simulatePacing.ts`: PASS (`10/10` chuyển Era `+0.0%`, `RetireDip=0%`)
+- i18n EN/VI: `1.442 / 1.442` khóa | `ErrorCode`: `166` | Schema: `v14 / fq_civilization v9`
+- Dependency audit (`bun audit` + `npm audit --prefix /tmp`): `0` lỗ hổng trên `145` gói.
+
+---
+
+## Chặng 0 & Chặng 1 — Đóng gói, Manifest, Bảo mật & Đầu vào
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-001` | `S2` | `__tests__/background/questCoordinator.test.ts:825-923` (`Stage 2b ExtensionClient Simulator`) | Chạy `npm test` trong khoảng 23:25–23:59 giờ địa phương/UTC: `simStartClock = Date.now()` cộng `+35m` vượt qua 00:00 làm `GET_QUEST_STATE` rollover sang ngày mới, khiến `daily[slotBDef.id]` thành `undefined` ở dòng 916. | **Đã sửa** | `__tests__/background/questCoordinator.test.ts` (ghim đồng hồ giả giữa trưa theo `dailyDateKey`) |
+| `AUD-002` | `S2` | `src/background/messageHandler.ts` (`START_SESSION`, `SWITCH_PROFILE`, `CREATE_PROFILE`, `RENAME_PROFILE`, `DELETE_PROFILE`, `ADD_DOMAIN`, `REMOVE_DOMAIN`, `MUSIC_PLAY`), `src/core/profiles/profileManager.ts:37-105` | Gửi `CREATE_PROFILE` với `name: 123` hoặc `initialDomains: "github.com"`, hoặc `RENAME_PROFILE` với `newName: 456` gây `TypeError: name.trim is not a function` (`ACTION_FAILED`) thay vì mã lỗi hợp lệ; hoặc gửi `profileId`/`domainPattern`/`trackId` không phải `string`. | **Đã sửa** | `__tests__/background/securityAndInputAuditP811.test.ts` |
+| `AUD-003` | `S2` | `src/background/index.ts:194`, `src/offscreen/offscreen.ts:323` | `chrome.runtime.onMessage.addListener` dùng `_sender` và không kiểm tra `sender.id` / `sender.origin` / `sender.url` khớp `chrome.runtime.id`. | **Đã sửa** (`src/chrome/senderGuard.ts`) | `__tests__/background/securityAndInputAuditP811.test.ts` |
+| `AUD-004` | `S3` | `index.html:10,14` | Popup HTML còn sót thẻ `<meta property="og:image">` và `<meta name="twitter:image">` trỏ tới URL mẫu bên ngoài `https://bolt.new/static/og_default.png`. | **Đã sửa** | Kiểm tra build `dist/index.html` không còn URL `bolt.new` |
+| `AUD-005` | `S3` | `public/manifest.json:39-44` | `web_accessible_resources` mở `assets/*` cho `<all_urls>` do `dist/blocked.js` import chunk chia sẻ `./assets/storageKeys-*.js` (và được khóa bởi `__tests__/core/manifestLocales.test.ts:36`), có thể cho phép trang web phát hiện asset của extension. | **Chỉ báo cáo** | `__tests__/core/manifestLocales.test.ts` |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 1
+- Không có rò rỉ `GOD_MODE`, `DEV_SET_ERA`, `__FQ_ERA_ADVANCE`, `art_src`, `exports/sprites`, hay `.map` trong `dist/`.
+- Không có `eval(`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `document.write`, `window.open`, hay secret trong `.env.example` / `metadata.json` / `src/`.
+- Mọi `<a target="_blank">` trong `src/ui/components/SettingsModal.tsx` đều dùng `isValidHttpsUrl(...)` + `rel="noopener noreferrer"`.
+- Không tìm thấy lỗ hổng phụ thuộc (`bun audit`: 0 vulnerabilities / 145 packages).
+
+---
+
+## Chặng 2 — Service Worker, Thời gian, Lưu trữ, Migration & Đồng thời
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-006` | `S1` | `src/background/sessionCoordinator.ts:1163-1171` (`finishStopwatch` nhánh `STOPWATCH`) | Bắt đầu Stopwatch, tập trung `1m` (`< 5m`), bấm Pause rồi chờ `4m`, bấm Finish khi đang `PAUSED`. Dòng 1166 cộng `now - lastCheckpointAt` vào `accumulatedFocusMs` mà không trừ `currentPauseDurationMs`, tính nhầm thành `5m` và thưởng Coin/XP cho thời gian pause. | **Đã sửa** | `__tests__/background/lifecycleTimeConcurrencyAuditP811.test.ts` |
+| `AUD-007` | `S0` | `src/background/sessionCoordinator.ts:1280` (`completeCountdown`) | Gọi `completeCountdown()` khi Countdown đang `PAUSED` (`rewardProcessed === false`). Chỉ kiểm tra `rewardProcessed || status === 'COMPLETED'`, khiến phiên đang tạm dừng bị hoàn thành sớm và cộng thưởng đầy đủ. | **Đã sửa** (`status !== 'RUNNING'`) | `__tests__/background/lifecycleTimeConcurrencyAuditP811.test.ts` |
+| `AUD-008` | `S1` | `src/background/sessionCoordinator.ts:668-669, 763-764, 2339, 2377, 2396-2397, 2416-2417, 2451, 2458-2459, 2490-2491` | Khi đồng hồ hệ thống lùi tạm thời (`now < lastCheckpointAt`), `processHeartbeat` / `updateHeartbeat` / `pauseSession` ghi lùi `lastCheckpointAt = now`; khi đồng hồ phục hồi, khoảng `[now, oldLastCheckpoint]` bị cộng trùng vào `accumulatedFocusMs`. | **Đã sửa** (giữ `lastCheckpointAt` / `lastHeartbeatAt` đơn điệu tăng qua `Math.max`) | `__tests__/background/lifecycleTimeConcurrencyAuditP811.test.ts` |
+| `AUD-009` | `S0` | `src/storage/migrations/migrationRunner.ts:48-52`, `v1_initialSchema.ts:82-84` .. `v8_unifiedBuildingsSchema.ts:157-159` | Nếu `fq_schema_version` bị hỏng (`"corrupt"`, `NaN`, `-3`, `1.5`, `[14]`), `MigrationRunner` bỏ qua toàn bộ migration (`m.version > NaN` là `false`) hoặc ép kiểu JS (`[14] >= 1` là `true`), bỏ lọt schema mới. | **Đã sửa** (chuẩn hóa integer `>= 0` ở `MigrationRunner` và `v1..v8`, vẫn giữ nguyên future version `> 14`) | `__tests__/background/lifecycleTimeConcurrencyAuditP811.test.ts` |
+| `AUD-010` | `S1` | `src/background/sessionCoordinator.ts:513-635` (`startSession`) | Nếu `alarms.create` hoặc `blockingCoordinator.syncBlocking` ném lỗi sau khi đã ghi `CURRENT_SESSION`, `SESSION_LIFECYCLE_MARKER`, và `ACTIVE_PROFILE_ID`, phiên `RUNNING` mồ côi bị kẹt trong storage gây softlock không thể start phiên mới. | **Đã sửa** (rollback snapshot, marker, profile, alarm, blocking & badge trong `catch`) | `__tests__/background/lifecycleTimeConcurrencyAuditP811.test.ts` |
+| `AUD-011` | `S2` | `src/storage/storageManager.ts:260-325`, `src/background/sessionCoordinator.ts:930, 1940, 1983, 2020, 2574, 2654, 2737, 2828` | (a) `commitSessionOutcomeInternal` không chặn `economyDelta`/`dailyStatDelta` chứa `NaN`/`Infinity`; (b) một số nhánh abandon/recovery gọi `getTodayDateKey()` không truyền `now`, có thể lệch ngày giữa `completedAt` và `dailyStatDelta.date` qua nửa đêm. | **Đã sửa** | `__tests__/background/lifecycleTimeConcurrencyAuditP811.test.ts` |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 2
+- Không đổi bất kỳ số kinh tế hay phiên bản schema lưu trữ (`CURRENT_SCHEMA_VERSION = 14`, `fq_civilization v9`).
+- Khi storage ném lỗi `QUOTA_BYTES`, `commitSessionOutcomeInternal` không ghi phần nào vào `fq_economy`, `fq_daily_stats`, hay `fq_current_session` (`setMultiple` nguyên tử).
+- Chuỗi migration `v1 -> v14` từ save cũ bảo toàn 100% Economy, Profiles, DailyStats và khởi tạo đủ kho v14.
+
+---
+
+## Chặng 3 — Chặn trang web (`BlockingCoordinator`, DNR, Tabs, URL)
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-012` | `S1` | `src/core/profiles/domainNormalizer.ts:30-75` (`normalizeHostname`) | Khi allowlist có `wikipedia.org`, truy cập `https://www.youtube.com/@wikipedia.org`, `https://evil.com/login?next=user@wikipedia.org`, hoặc `https://reddit.com/#@github.com`: mã cũ cắt userinfo `@` **trước** `/`, `?`, `#`, trả về `wikipedia.org` khiến `isUrlAllowed(...) === true` (vượt qua `handleTabUpdate` và `redirectAlreadyOpenBlockedTabs`). Đồng thời IPv6 `[::1]:3000` bị cắt ở `:` thành `[`, và tên miền Unicode IDN như `münchen.de` không đổi sang Punycode. | **Đã sửa** (tách path/query/hash trước `@`, giữ IPv6 `[...]`, chuẩn hóa IDN sang Punycode) | `__tests__/background/blockingAndUrlAuditP811.test.ts` |
+| `AUD-013` | `S1` | `src/background/blockingCoordinator.ts:185-279` (`redirectAlreadyOpenBlockedTabs`, `handleTabUpdate`) | (a) Kiểm tra chuỗi con `url.includes('chromewebstore.google.com')` và `url.endsWith('/blocked.html')` cho phép URL bị chặn như `https://www.youtube.com/?ref=chromewebstore.google.com` hay `https://reddit.com/blocked.html` thoát khỏi chuyển hướng; (b) `handleTabUpdate` chỉ miễn `chrome://`, `chrome-extension://`, `about:`, `edge://` (phân biệt hoa/thường), khiến `file:///...`, `devtools://...`, `chrome-search://...`, `CHROME://...`, `data:...`, `view-source:...` bị chuyển hướng nhầm sang `blocked.html`. | **Đã sửa** (chỉ áp dụng cho `http://`/`https://`, kiểm tra hostname chính xác cho `chromewebstore.google.com`, miễn scheme nội bộ không phân biệt hoa/thường) | `__tests__/background/blockingAndUrlAuditP811.test.ts` |
+| `AUD-014` | `S2` | `src/background/sessionCoordinator.ts:2298-2320` (`reconcileActiveSession` nhánh Pomodoro `FOCUS`) | Khi SW thức dậy sau khi khoảng `FOCUS` đã hết hạn (`now >= targetFinishTime`), code gọi `blockingCoordinator.syncBlocking(true, activeProfile)` trước khi chuyển sang `SHORT_BREAK`, vô tình bật DNR và redirect tab đang mở của người dùng ngay trước khi vào Break. | **Đã sửa** (kiểm tra `now >= targetFinishTime` trước `syncBlocking`) | `__tests__/background/blockingAndUrlAuditP811.test.ts` |
+| `AUD-015` | `S3` | `src/core/profiles/domainNormalizer.ts:97` (`validateAllowlistPattern`) | Regex yêu cầu tối thiểu một dấu chấm (`.`), nên `localhost` không thể thêm vào allowlist (chỉ `127.0.0.1` được chấp nhận). | **Chỉ báo cáo** (giữ nguyên hợp lệ hóa allowlist hiện tại) | — |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 3
+- Quy tắc DNR chỉ nhắm `resourceTypes: ['main_frame']`, giữ nguyên iframe (`sub_frame`), media, audio, stylesheet, script.
+- Mọi trạng thái nghỉ (`SHORT_BREAK`, `LONG_BREAK`), tạm dừng (`PAUSED`), kết thúc (`COMPLETED`, `ABANDONED`, `INTERRUPTED`, `RESET`) và trường hợp race condition giữa `syncBlocking(true)` và `syncBlocking(false)` đều gỡ sạch rule DNR.
+- `ProfileManager` khóa sửa đổi profile/allowlist (`assertNoActiveSession` trong `runExclusive`) xuyên suốt khi phiên đang hoạt động.
+
+---
+
+## Chặng 4 — Kinh tế lõi, Thưởng, Quest, Awards, Giao dịch Văn minh & Fuzz Invariants
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-016` | `S1` | `src/core/reward/multiplierRules.ts:39-101`, `src/core/reward/rewardEngine.ts:22-292`, `src/core/reward/rewardPreview.ts:47-395` | (a) `MultiplierRules.getSessionMultiplier(NaN)` trả về `2.5` (mức trần cao nhất) thay vì `1.0` do `NaN < 30..180` đều là `false`; (b) `RewardEngine.calculateReward` (Stopwatch `NaN < 5` là `false`, Countdown `0 >= 0` tự hoàn thành khi `RUNNING`), `calculatePomodoroCumulativeReward`, `calculatePomodoroIntervalReward`, `calculateInterruptedStopwatchReward` không chặn `NaN`/`Infinity`/số âm/`targetMinutes <= 0`, tạo ra `coinsEarned: NaN`/`Infinity`; (c) `getSessionRewardPreview` dùng `lockedMultiplier > 0` và `pomodoroState.accumulatedCoins/totalCompletedFocusMinutes` chưa kiểm `Number.isFinite` (bị phát hiện thêm ở trial 20 của seeded fuzz khi `lockedMultiplier = Infinity`). | **Đã sửa** (chuẩn hóa hữu hạn & `> 0`, giữ nguyên độ chính xác IEEE-754 với mọi đầu vào hợp lệ) | `__tests__/core/economyAndRewardAuditP811.test.ts` & `__tests__/core/economyInvariantsFuzzP811.test.ts` |
+| `AUD-017` | `S3` | `src/core/civilization/civilizationBonusHelper.ts:382-384` | `upTimeBuildingCap` và `expTimeBuildingCap` đều đọc fallback `o4Caps?.buildTimeBuildingCap` vì `EraO4LaneCaps` (`constants.ts:168-183`) chỉ khai báo một trường `buildTimeBuildingCap`; hiện cả ba trần gốc (`BUILDING_BUILD_TIME_REDUCTION_CAP`, `BUILDING_UPGRADE_TIME_REDUCTION_CAP`, `BUILDING_EXPAND_TIME_REDUCTION_CAP`) đều bằng `0.25` nên kết quả số giống hệt nhau. | **Chỉ báo cáo** (không đổi số kinh tế hay công thức O4) | — |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 4
+- **Seeded Property-Based Fuzz (`__tests__/core/economyInvariantsFuzzP811.test.ts`):**
+  - `1.500` phép thử ngẫu nhiên có seed (`mulberry32`) qua `RewardEngine`, `MultiplierRules`, `getSessionRewardPreview`, `LevelSystem` (500 mẫu đơn điệu), và `QuestEngine` (120 bước ngày/tuần): mọi kết quả hữu hạn, không âm, cấp độ đơn điệu, claim idempotent.
+  - `300` giao dịch tuần tự ngẫu nhiên trên `CivilizationCoordinator` (`allowEraAdvance: true`, gồm mua, rải công trình/đường, gỡ đường, nâng cấp 1 cấp & nhiều cấp, hủy job, tháo công trình, mở rộng đất, tuyển dân, chuyển Era và cộng phút tập trung): sau MỌI thao tác (kể cả khi `AppError` từ chối), `economy.focusCoins >= 0`, đối soát bảo toàn Coin sai số `< 1e-6`, `level === calculatePlayerLevel(totalXP)`, `validateCivilizationState(civ).isValid === true`, không có `NaN`/`Infinity`.
+- `npx tsx scripts/simulatePacing.ts`: giữ nguyên `10/10` chuyển Era `+0.0%`, `Dip=0%`.
+
+---
+
+## Chặng 5 — Bản đồ Văn minh, Đường kiểu Ray, Vòng đời Dân làng (P6.12) & Ngày/Đêm
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-018` | `S2` | `src/ui/components/civilization/CivilizationScreen.tsx:307-415, 458-475` (`enqueueVillagerCaveEntry`, `enqueueVillagerExit`), trích xuất sang `villagerEntryAnimation.ts:449-517` & `villagerExitAnimation.ts:118-155` | (a) Khi tuyển dân Era 6 (`RENAISSANCE`: `humanist`, `banker`, `inventor`), `enqueueVillagerCaveEntry` chỉ rẽ nhánh `BRONZE_AGE`, `IRON_AGE`, `CLASSICAL`, `MEDIEVAL` rồi rơi vào nhánh `else` (`STONE_AGE` Hang Đá), khiến dân Phục Hưng đi nhầm vào Hang Đá thay vì Nhà Phục Hưng (`line_dwelling` Lv.31–39); (b) khi dân nghỉ hưu (`enqueueVillagerExit`), danh sách tìm nhà bỏ sót `RENAISSANCE` và bỏ qua `roleEra` của chính dân đó, khiến dân Era 6 xuất phát từ nhà Medieval/cấp thấp hoặc dân Era thấp không ưu tiên nhà cùng Era. | **Đã sửa** (`resolveVillagerEntryPlan`, `resolveVillagerExitDwelling`, `resolveVillagerExitStartCell`; vẫn giữ guard `isCaveVisibleInViewport` cho `STONE_AGE`) | `__tests__/ui/civMapAndVillagersAuditP811.test.ts` |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 5
+- `MapGridView.tsx`: Y-sort `zIndex`, `hitTestBuildingAtMapPixel` (pixel-accurate), chế độ Đường (`Shift` thẳng hàng, nội suy Manhattan, `computeEffectiveRailPathsForPreview`, cut/link edge, `MapLightingOverlay` + `.fq-light-flicker`).
+- `GridMap`: mở rộng chunk âm Tây `(-4,0)` & Bắc `(0,-4)` và rollback nguyên tử khi đặt công trình lỗi.
+- `pathRules.ts`: tách biệt hai nét rải song song, cut/link bit `blocked`, xóa ô kề hoàn nguyên `blocked`, đối xứng bit khi commit.
+- `villagerWander.ts`: 0 va chạm và 0 hoán đổi trực diện qua 200+ tick; `buildingLights.ts` tắt ánh sáng khi công trình đang xây mới.
+
+---
+
+## Chặng 6 — React UI, Kích thước Bundle, A11y, i18n & Popup `400×600px`
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-019` | `S2` | `src/App.tsx:755-825`, `src/ui/services/sessionActions.ts:18-48`, `src/ui/components/TimerView.tsx:485-498, 1197-1230` | (a) `handlePauseSession`, `handleResumeSession`, `handleGiveUpSession`, `handleFinishStopwatch` không kiểm tra `!res.success` nên nuốt lỗi từ service worker, khiến `TimerView.actionError` không bao giờ hiện khi điều khiển phiên thất bại; (b) các thao tác Pause/Resume/GiveUp/Finish/SkipBreak thiếu khóa chống double-click và `isLoading`; (c) 3 nút tab chế độ ở `TimerView.tsx` thiếu `type="button"`. | **Đã sửa** (`executeSessionControlAction`, `runLockedSessionControl`, `actionLockRef`, `type="button"`) | `__tests__/ui/uiA11yAndSessionActionsAuditP811.test.ts` |
+| `AUD-020` | `S2` | `src/ui/components/SettingsModal.tsx:87-96`, `src/ui/components/RewardHelpModal.tsx:85-103` | Hai modal `role="dialog" aria-modal="true"` ở cấp `PopupShell` không đóng khi nhấn phím `Escape` (`RewardHelpModal` cũng chưa đóng khi bấm nền mờ), khác với `ProfileBottomSheet`, `MusicPlayerSheet`, `AwardDetailsModal`, `EraAdvanceModal`. | **Đã sửa** (gắn `keydown` `Escape` khi `isOpen`; cho phép đóng `RewardHelpModal` khi bấm backdrop) | `__tests__/ui/uiA11yAndSessionActionsAuditP811.test.ts` |
+| `AUD-021` | `S3` | `dist/assets/popup-*.js` (kết quả `npm run build`: `1,012.96 kB │ gzip: 235.10 kB`) | Vite cảnh báo chunk `popup-*.js` vượt `500 kB` chưa nén vì dữ liệu sprite pixel-art các Era được bundle trực tiếp vào entrypoint popup. | **Chỉ báo cáo** (giữ nguyên đồng bộ tải sprite hiện tại trước QA) | — |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 6
+- i18n EN/VI: khớp tuyệt đối `1.442 / 1.442` khóa, 0 khóa rỗng, 0 lệch tham số `{param}`, 0 chuỗi lọt kiểm tra tĩnh (`i18nStaticGuard.test.ts`), `formatCoins` hiển thị số đầy đủ theo locale `en`/`vi`.
+- Mọi `<button>` trong `src/**/*.tsx` đều khai báo `type` tường minh; mọi `role="dialog"` có `aria-modal="true"` và `aria-label`/`aria-labelledby` đầy đủ; cấu trúc modal trong `CivilizationScreen` dùng `resolveBuildKeyAction` xử lý `Escape` theo thứ tự ưu tiên chuẩn.
+- `PopupShell` khóa khung `w-[400px] min-h-[580px] max-h-[600px]`, khóa tab `focus` xuyên suốt phiên (`RUNNING`/`PAUSED`/Break/Terminal) và mở đủ 5 tab khi `IDLE`.
+
+---
+
+## Chặng 7 — Offscreen Audio, Nhạc Lofi, Catalog & Ghi công (Credits)
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-022` | `S2` | `src/offscreen/offscreen.ts:97-249` (`createOffscreenAudioController`) | (a) Khi `MUSIC_PLAY` đang chờ `await audio.play()` mà nhận `MUSIC_STOP` hoặc `MUSIC_PLAY` bài khác, Chromium hủy lời gọi cũ bằng `AbortError`; khối `catch (playErr)` vẫn phát `MUSIC_ERROR` với `trackId: currentTrackId` (khiến bài mới hoặc trạng thái `STOPPED` bị đẩy sang `ERROR`); (b) khi phát lại cùng nguồn từ `startAtSec = 0` trên track ngắn (`duration <= 1.5s`) đã `ended` (`paused: true`), điều kiện `Math.abs(currentTime - safePos) > 1.5 \|\| !audio.paused` bỏ qua việc đưa `audio.currentTime` về `0`. | **Đã sửa** (thêm bộ đếm `commandGeneration` chặn `AbortError`/lệnh cũ; luôn đặt `currentTime = 0` khi `safePos === 0 && currentTime > 0`) | `__tests__/background/musicAndCreditsAuditP811.test.ts` |
+| `AUD-023` | `S2` | `src/background/musicCoordinator.ts:429-450, 634-650, 991-1008` | (a) Trong `ensureInitialized()`, `this.ensureCatalogLoaded(false)` tải xong catalog và ghi `catalogUpdatedAt` / `catalogSkippedCount` vào `this.state`, nhưng dòng kế tiếp gọi `this.normalizeStateAgainstCatalog(persisted, ...)` dùng bản `persisted` cũ khiến `catalogUpdatedAt`/`catalogSkippedCount` bị xóa về `null`/`0` ở lần khởi tạo đầu; (b) `getState()` đồng bộ `status` từ `MUSIC_GET_STATUS` (`PLAYING` → `PAUSED`) nhưng quên cập nhật `musicEnabled`; (c) `handleOffscreenEvent('MUSIC_ERROR')` không kiểm tra `event.trackId` hay trạng thái `STOPPED`/`IDLE`, nên lỗi trễ của bài cũ ghi đè trạng thái đang phát/đã dừng. | **Đã sửa** (giữ nguyên metadata catalog qua `ensureInitialized()`, đồng bộ `musicEnabled: nextStatus === 'PLAYING'` trong `getState()`, chặn `MUSIC_ERROR` sai track hoặc khi `STOPPED`/`IDLE`) | `__tests__/background/musicAndCreditsAuditP811.test.ts` |
+| `AUD-024` | `S3` | `src/App.tsx:413-473`, `src/ui/components/MusicPlayerSheet.tsx:118-127`, `src/ui/components/SettingsModal.tsx:87-96` | Khi mở `SettingsModal` (mục Credits) từ footer của `MusicPlayerSheet` đang mở, cả hai component đều lắng nghe `window` `keydown` (`Escape`), nên nhấn `Escape` sẽ đóng cả `SettingsModal` lẫn `MusicPlayerSheet` cùng lúc thay vì chỉ đóng lớp trên cùng. | **Chỉ báo cáo** (mô hình modal độc lập, mức nhẹ, không làm mất dữ liệu) | — |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 7
+- `src/data/musicCatalog.ts`: giữ nguyên chặt chẽ `ALLOWED_REMOTE_LICENSES` (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-3.0`, `CC-BY-3.0`, `CC-BY-SA-4.0`), `isValidHttpsUrl`, `isSafeRemoteTrackFilename`, `sanitizeRemoteAttribution`, không nới quy tắc kiểm duyệt, `public/` không chứa tệp âm thanh nội bộ.
+- `src/chrome/offscreenAdapter.ts`: single-flight `creatingPromise` ngăn tạo trùng Offscreen Document; `public/offscreen.html` + `src/offscreen/offscreen.ts` dùng `isTrustedExtensionSender`.
+- `src/ui/components/SettingsModal.tsx` & `src/ui/components/MusicPlayerSheet.tsx`: thoát hiểm XSS React text bình thường, `isValidHttpsUrl` cho `sourceUrl`/`licenseUrl`, hỗ trợ cả `attribution` từ remote lẫn fallback, và `npm run lint` + `38/38` test Chặng 7 PASS.
+
+---
+
+## Chặng 8 — Chất lượng Kiểm thử, Scripts Mô phỏng, Công cụ & Mã Chết
+
+| ID | Mức | Vị trí & Bằng chứng | Cách tái hiện | Trạng thái | Kiểm thử hồi quy |
+|---|---|---|---|---|---|
+| `AUD-025` | `S2` | `src/ui/components/civilization/BuildingDetailsModal.tsx:316`, `src/ui/components/awards/awardFormatting.ts:61`, và `10` tệp test (`sessionCoordinator`, `pomodoroStopwatchCountdown`, `phase3Integration`, `economyBonusIntegration`, `civilizationMessages`, `civilizationConcurrency`, `civilizationBonusIntegration`, `civilizationTransactionAudit`, `constructionJobsIntegration`, `sessionJobAssignment5e2`) | Khi ngày giờ địa phương lệch với ngày UTC (tái hiện trực tiếp với `TZ=Pacific/Honolulu` khi đồng hồ là `23:20` ngày `13/12` địa phương nhưng `09:20` ngày `14/12` UTC): code sản xuất (`SessionCoordinator`, `StatsAggregator`) lưu `dailyStats` theo `getLocalDateKey()`, trong khi `10` tệp test tra bằng `new Date().toISOString().slice(0, 10)` khiến **`6` ca kiểm thử gãy `TypeError: Cannot read properties of undefined`**. Đồng thời `BuildingDetailsModal.tsx:316` hiển thị `placedDate` theo ngày UTC thay vì ngày địa phương. | **Đã sửa** (chuyển toàn bộ sang `getLocalDateKey`) | `__tests__/core/dateKeyTimezoneAuditP811.test.ts` + toàn bộ `10/10` tệp test PASS dưới `TZ=Pacific/Honolulu` |
+| `AUD-026` | `S3` | `__tests__/ui/pathUiAndPerf.test.ts:532-555` | Lần lặp đầu tiên (`count = 250`) chạy `buildPathBitmapPlan` + `renderPathBitmapIfNeeded` khi V8 chưa warmup JIT giữa lúc `npm test` chạy song song nhiều tiến trình, gây dao động thời gian cold-start (`~23.76ms` > ngưỡng `< 20ms`). | **Đã sửa** (thêm 16-tile JIT warmup trước vòng đo thời gian, **giữ nguyên ngưỡng `< 20ms`**; đo lại `2.515ms` / `5.218ms`) | `__tests__/ui/pathUiAndPerf.test.ts` |
+| `AUD-027` | `S3` | `src/types/index.ts:1-8` | Tệp barrel re-export `session.ts..awards.ts` không được module nào trong `src/` hay `__tests__/` import trực tiếp. | **Chỉ báo cáo** (giữ nguyên trước vòng QA để tránh xáo trộn import không cần thiết) | — |
+
+### Ghi nhận đã kiểm tra sạch ở Chặng 8
+- Độ phủ glob `package.json` `test`: **`197 / 197`** tệp `*.test.ts` dưới `__tests__/` đều nằm trong glob chạy mặc định (**`0`** tệp bị bỏ sót), `0` `.skip` / `.only` / `.todo`, `0` tệp `0` assertion, `0` `TODO`/`FIXME`, `0` `@ts-ignore`/`@ts-nocheck`, `0` `eslint-disable` mới (chỉ `2` chỉ thị có sẵn ở `MapGridView.tsx`), và `1,088/1,088 PASS` ngay cả dưới `TZ=Pacific/Honolulu`.
+- Kiểm toán `5/5` script mô phỏng (`simulateBronzeAge.ts`, `simulateEra2.ts`, `simulateEra4.ts`, `simulateEra5.ts`, `simulatePacing.ts`): toàn bộ thoát mã `0`; `simulatePacing.ts` giữ nguyên `10/10 +0.0%` (`RetireDip = 0%`).
+

@@ -19,6 +19,18 @@ export const DEFAULT_REWARD_CONFIG: RewardConfig = {
   stopwatchMinMinutesThreshold: 5, // Minimum 5 minutes required for rewards
 };
 
+function sanitizeNonNegativeMinutes(minutes: number): number {
+  return typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+}
+
+function sanitizeLockedMultiplier(lockedMultiplier?: number): number | undefined {
+  return typeof lockedMultiplier === 'number' &&
+    Number.isFinite(lockedMultiplier) &&
+    lockedMultiplier > 0
+    ? lockedMultiplier
+    : undefined;
+}
+
 export class RewardEngine {
   constructor(private config: RewardConfig = DEFAULT_REWARD_CONFIG) {}
 
@@ -34,19 +46,24 @@ export class RewardEngine {
     coinBonuses?: readonly CoinBonus[];
   }): RewardCalculationResult {
     const { mode, status, targetMinutes, actualFocusMinutes, lockedMultiplier, coinBonuses } = params;
+    const safeTargetMinutes = sanitizeNonNegativeMinutes(targetMinutes);
+    const safeActualMinutes = sanitizeNonNegativeMinutes(actualFocusMinutes);
+    const safeLockedMultiplier = sanitizeLockedMultiplier(lockedMultiplier);
     // Civilization bonuses are additive and applied exactly once, on the base rate.
     const coinBonusMultiplier = getCoinBonusMultiplier(coinBonuses);
 
     // 1. Countdown Mode
     if (mode === 'COUNTDOWN') {
-      const multiplier = lockedMultiplier ?? MultiplierRules.getCountdownMultiplier(targetMinutes);
+      const multiplier = safeLockedMultiplier ?? MultiplierRules.getCountdownMultiplier(safeTargetMinutes);
 
-      // If user gave up, was interrupted, or did not complete 100% of target
-      const isCompleted = status === 'COMPLETED' || actualFocusMinutes >= targetMinutes;
+      // If user gave up, was interrupted, has invalid target, or did not complete 100% of target
+      const isCompleted =
+        safeTargetMinutes > 0 &&
+        (status === 'COMPLETED' || safeActualMinutes >= safeTargetMinutes);
       if (!isCompleted || status === 'ABANDONED' || status === 'INTERRUPTED') {
         return {
           eligibleMinutes: 0,
-          actualFocusMinutes,
+          actualFocusMinutes: safeActualMinutes,
           multiplier,
           coinBonusMultiplier,
           rawCoinsEarned: 0,
@@ -59,14 +76,14 @@ export class RewardEngine {
       }
 
       // Completed 100% Countdown: maintain full floating-point precision (no Math.floor/rounding before storage)
-      const eligibleMinutes = targetMinutes;
+      const eligibleMinutes = safeTargetMinutes;
       const coinsEarned =
         this.config.countdownBaseCoinPerMinute * eligibleMinutes * multiplier * coinBonusMultiplier;
       const xpEarned = this.config.countdownBaseXpPerMinute * eligibleMinutes * multiplier;
 
       return {
         eligibleMinutes,
-        actualFocusMinutes,
+        actualFocusMinutes: safeActualMinutes,
         multiplier,
         coinBonusMultiplier,
         rawCoinsEarned: coinsEarned,
@@ -79,13 +96,13 @@ export class RewardEngine {
     }
 
     // 2. Stopwatch Mode
-    const multiplier = lockedMultiplier ?? MultiplierRules.getStopwatchMultiplier(actualFocusMinutes);
+    const multiplier = safeLockedMultiplier ?? MultiplierRules.getStopwatchMultiplier(safeActualMinutes);
 
     // Below 5-minute threshold rule
-    if (actualFocusMinutes < this.config.stopwatchMinMinutesThreshold) {
+    if (safeActualMinutes < this.config.stopwatchMinMinutesThreshold) {
       return {
         eligibleMinutes: 0,
-        actualFocusMinutes,
+        actualFocusMinutes: safeActualMinutes,
         multiplier,
         coinBonusMultiplier,
         rawCoinsEarned: 0,
@@ -98,14 +115,14 @@ export class RewardEngine {
     }
 
     // At or above 5-minute threshold: reward for ALL valid focus minutes without capping or flooring
-    const eligibleMinutes = actualFocusMinutes;
+    const eligibleMinutes = safeActualMinutes;
     const coinsEarned =
       this.config.stopwatchBaseCoinPerMinute * eligibleMinutes * multiplier * coinBonusMultiplier;
     const xpEarned = this.config.stopwatchBaseXpPerMinute * eligibleMinutes * multiplier;
 
     return {
       eligibleMinutes,
-      actualFocusMinutes,
+      actualFocusMinutes: safeActualMinutes,
       multiplier,
       coinBonusMultiplier,
       rawCoinsEarned: coinsEarned,
@@ -133,7 +150,7 @@ export class RewardEngine {
         reward: {
           eligibleMinutes: 0,
           actualFocusMinutes: 0,
-          multiplier: session.lockedMultiplier,
+          multiplier: sanitizeLockedMultiplier(session.lockedMultiplier) ?? 1.0,
           coinBonusMultiplier: getCoinBonusMultiplier(coinBonuses),
           rawCoinsEarned: 0,
           coinsEarned: 0,
@@ -173,10 +190,11 @@ export class RewardEngine {
    * Session is INTERRUPTED, and reward = 0 (Coins = 0, XP = 0).
    */
   calculateInterruptedStopwatchReward(lastValidFocusMinutes: number): RewardCalculationResult {
-    const multiplier = MultiplierRules.getStopwatchMultiplier(lastValidFocusMinutes);
+    const safeMinutes = sanitizeNonNegativeMinutes(lastValidFocusMinutes);
+    const multiplier = MultiplierRules.getStopwatchMultiplier(safeMinutes);
     return {
       eligibleMinutes: 0,
-      actualFocusMinutes: lastValidFocusMinutes,
+      actualFocusMinutes: safeMinutes,
       multiplier,
       rawCoinsEarned: 0,
       coinsEarned: 0,
@@ -207,6 +225,7 @@ export class RewardEngine {
     coinBonusMultiplier: number;
   } {
     const { mode, totalCompletedFocusMinutes, coinBonuses } = params;
+    const safeCompletedMinutes = sanitizeNonNegativeMinutes(totalCompletedFocusMinutes);
     const baseCoinsPerMinute =
       mode === 'POMODORO_COUNTDOWN'
         ? this.config.countdownBaseCoinPerMinute
@@ -216,11 +235,11 @@ export class RewardEngine {
         ? this.config.countdownBaseXpPerMinute
         : this.config.stopwatchBaseXpPerMinute;
 
-    const multiplier = MultiplierRules.getSessionMultiplier(totalCompletedFocusMinutes);
+    const multiplier = MultiplierRules.getSessionMultiplier(safeCompletedMinutes);
     const coinBonusMultiplier = getCoinBonusMultiplier(coinBonuses);
     // XP has no civilization bonus until one is explicitly declared for XP.
-    const totalCoins = totalCompletedFocusMinutes * baseCoinsPerMinute * multiplier * coinBonusMultiplier;
-    const totalXp = totalCompletedFocusMinutes * baseXpPerMinute * multiplier;
+    const totalCoins = safeCompletedMinutes * baseCoinsPerMinute * multiplier * coinBonusMultiplier;
+    const totalXp = safeCompletedMinutes * baseXpPerMinute * multiplier;
 
     return {
       totalCoins,
@@ -247,11 +266,14 @@ export class RewardEngine {
     isCompleted: boolean;
   } {
     const { mode, focusMinutes, targetMinutes, lockedMultiplier, coinBonuses } = params;
+    const safeFocusMinutes = sanitizeNonNegativeMinutes(focusMinutes);
+    const safeTargetMinutes = sanitizeNonNegativeMinutes(targetMinutes);
+    const safeLockedMultiplier = sanitizeLockedMultiplier(lockedMultiplier);
     const coinBonusMultiplier = getCoinBonusMultiplier(coinBonuses);
 
     if (mode === 'POMODORO_COUNTDOWN') {
-      const multiplier = lockedMultiplier ?? MultiplierRules.getCountdownMultiplier(targetMinutes);
-      if (focusMinutes < targetMinutes) {
+      const multiplier = safeLockedMultiplier ?? MultiplierRules.getCountdownMultiplier(safeTargetMinutes);
+      if (safeTargetMinutes <= 0 || safeFocusMinutes < safeTargetMinutes) {
         return {
           coinsEarned: 0,
           xpEarned: 0,
@@ -260,8 +282,8 @@ export class RewardEngine {
         };
       }
       const rawCoins =
-        this.config.countdownBaseCoinPerMinute * targetMinutes * multiplier * coinBonusMultiplier;
-      const rawXp = this.config.countdownBaseXpPerMinute * targetMinutes * multiplier;
+        this.config.countdownBaseCoinPerMinute * safeTargetMinutes * multiplier * coinBonusMultiplier;
+      const rawXp = this.config.countdownBaseXpPerMinute * safeTargetMinutes * multiplier;
       return {
         coinsEarned: rawCoins,
         xpEarned: rawXp,
@@ -271,8 +293,8 @@ export class RewardEngine {
     }
 
     // POMODORO_STOPWATCH: rewards based on actual focus minutes achieved
-    const multiplier = lockedMultiplier ?? MultiplierRules.getStopwatchMultiplier(focusMinutes);
-    if (focusMinutes <= 0) {
+    const multiplier = safeLockedMultiplier ?? MultiplierRules.getStopwatchMultiplier(safeFocusMinutes);
+    if (safeFocusMinutes <= 0) {
       return {
         coinsEarned: 0,
         xpEarned: 0,
@@ -281,8 +303,8 @@ export class RewardEngine {
       };
     }
     const rawCoins =
-      this.config.stopwatchBaseCoinPerMinute * focusMinutes * multiplier * coinBonusMultiplier;
-    const rawXp = this.config.stopwatchBaseXpPerMinute * focusMinutes * multiplier;
+      this.config.stopwatchBaseCoinPerMinute * safeFocusMinutes * multiplier * coinBonusMultiplier;
+    const rawXp = this.config.stopwatchBaseXpPerMinute * safeFocusMinutes * multiplier;
     return {
       coinsEarned: rawCoins,
       xpEarned: rawXp,

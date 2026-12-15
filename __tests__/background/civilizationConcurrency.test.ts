@@ -19,6 +19,7 @@ import {
   createInitialCivilizationState,
 } from '../../src/core/civilization/civilizationState.ts';
 import { STORAGE_KEYS } from '../../src/storage/storageKeys.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 
 const EPSILON = 1e-9;
 
@@ -68,7 +69,7 @@ function createHarness(initialCoins = 500, initialLevel = 3, initialMinutes = 30
       totalXP: level === 3 ? 500 : Math.max(500, minXpForLevel),
       level,
     });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateKey();
     await storage.setDailyStats({
       [today]: {
         date: today,

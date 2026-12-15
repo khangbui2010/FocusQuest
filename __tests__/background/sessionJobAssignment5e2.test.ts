@@ -20,6 +20,7 @@ import { QuestCoordinator } from '../../src/background/questCoordinator.ts';
 import { MessageHandler } from '../../src/background/messageHandler.ts';
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
 import { createInitialQuestState } from '../../src/core/quests/questEngine.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 import {
   PlaceBuildingResponseData,
   UpgradeBuildingResponseData,
@@ -62,7 +63,7 @@ function createSessionJobHarness() {
 
   async function seed() {
     await storage.setEconomy({ focusCoins: 2000, totalXP: 5000, level: 8 });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateKey();
     await storage.setDailyStats({
       [today]: {
         date: today,

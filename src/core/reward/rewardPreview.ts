@@ -44,6 +44,14 @@ function normalizeBonusRate(rawRate?: number): number {
   return rawRate;
 }
 
+function sanitizeFiniteNonNegative(raw: unknown): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+function sanitizeFinitePositive(raw: unknown): number | undefined {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : undefined;
+}
+
 function resolvePomodoroMetrics(config?: Partial<PomodoroConfig> | null): {
   intervalDuration: number;
   intervalsPerCycle: number;
@@ -169,9 +177,8 @@ export function getSessionRewardPreview(
   if (status === 'RUNNING' || status === 'PAUSED') {
     if (input.mode === 'COUNTDOWN') {
       const multiplier =
-        input.lockedMultiplier && input.lockedMultiplier > 0
-          ? input.lockedMultiplier
-          : MultiplierRules.getCountdownMultiplier(safeTargetMinutes);
+        sanitizeFinitePositive(input.lockedMultiplier) ??
+        MultiplierRules.getCountdownMultiplier(safeTargetMinutes);
       return {
         coins:
           DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute *
@@ -213,9 +220,8 @@ export function getSessionRewardPreview(
     if (input.mode === 'POMODORO_COUNTDOWN') {
       const { plannedFocusMinutes } = resolvePomodoroMetrics(input.pomodoroConfig);
       const multiplier =
-        input.lockedMultiplier && input.lockedMultiplier > 0
-          ? input.lockedMultiplier
-          : MultiplierRules.getCountdownMultiplier(plannedFocusMinutes);
+        sanitizeFinitePositive(input.lockedMultiplier) ??
+        MultiplierRules.getCountdownMultiplier(plannedFocusMinutes);
       // SessionCoordinator settles at 100% completion using live CoinBonusProvider().
       return {
         coins:
@@ -234,8 +240,8 @@ export function getSessionRewardPreview(
     }
 
     // POMODORO_STOPWATCH: settled cumulative completed intervals evaluated with live CoinBonus on finish/advance
-    const completedCount = input.pomodoroState?.completedFocusCount ?? 0;
-    const completedMins = Math.max(0, input.pomodoroState?.totalCompletedFocusMinutes ?? 0);
+    const completedCount = sanitizeFiniteNonNegative(input.pomodoroState?.completedFocusCount);
+    const completedMins = sanitizeFiniteNonNegative(input.pomodoroState?.totalCompletedFocusMinutes);
     const hasCompletedInterval = completedCount > 0 && completedMins > 0;
     const multiplier = hasCompletedInterval
       ? MultiplierRules.getSessionMultiplier(completedMins)
@@ -270,7 +276,7 @@ export function getSessionRewardPreview(
       return {
         coins: 0,
         xp: 0,
-        multiplier: input.lockedMultiplier || 1.0,
+        multiplier: sanitizeFinitePositive(input.lockedMultiplier) ?? 1.0,
         bonusRate,
         eligibleMinutes: 0,
         isEligible: false,
@@ -280,21 +286,20 @@ export function getSessionRewardPreview(
     }
     const { plannedFocusMinutes } = resolvePomodoroMetrics(input.pomodoroConfig);
     const multiplier =
-      input.lockedMultiplier && input.lockedMultiplier > 0
-        ? input.lockedMultiplier
-        : MultiplierRules.getCountdownMultiplier(plannedFocusMinutes);
+      sanitizeFinitePositive(input.lockedMultiplier) ??
+      MultiplierRules.getCountdownMultiplier(plannedFocusMinutes);
     const settledCoins = input.pomodoroState?.accumulatedCoins;
     const settledXp = input.pomodoroState?.accumulatedXp;
     return {
       coins:
-        typeof settledCoins === 'number' && Number.isFinite(settledCoins)
+        typeof settledCoins === 'number' && Number.isFinite(settledCoins) && settledCoins >= 0
           ? settledCoins
           : DEFAULT_REWARD_CONFIG.countdownBaseCoinPerMinute *
             plannedFocusMinutes *
             multiplier *
             bonusFactor,
       xp:
-        typeof settledXp === 'number' && Number.isFinite(settledXp)
+        typeof settledXp === 'number' && Number.isFinite(settledXp) && settledXp >= 0
           ? settledXp
           : DEFAULT_REWARD_CONFIG.countdownBaseXpPerMinute * plannedFocusMinutes * multiplier,
       multiplier,
@@ -315,7 +320,7 @@ export function getSessionRewardPreview(
       return {
         coins: 0,
         xp: 0,
-        multiplier: input.lockedMultiplier && input.lockedMultiplier > 0 ? input.lockedMultiplier : 1.0,
+        multiplier: sanitizeFinitePositive(input.lockedMultiplier) ?? 1.0,
         bonusRate,
         eligibleMinutes: 0,
         isEligible: false,
@@ -323,13 +328,12 @@ export function getSessionRewardPreview(
         isAllOrNothing: false,
       };
     }
-    const settledCoins = input.pomodoroState?.accumulatedCoins ?? 0;
-    const settledXp = input.pomodoroState?.accumulatedXp ?? 0;
-    const completedMins = Math.max(0, input.pomodoroState?.totalCompletedFocusMinutes ?? 0);
+    const settledCoins = sanitizeFiniteNonNegative(input.pomodoroState?.accumulatedCoins);
+    const settledXp = sanitizeFiniteNonNegative(input.pomodoroState?.accumulatedXp);
+    const completedMins = sanitizeFiniteNonNegative(input.pomodoroState?.totalCompletedFocusMinutes);
     const multiplier =
-      input.lockedMultiplier && input.lockedMultiplier > 0
-        ? input.lockedMultiplier
-        : MultiplierRules.getSessionMultiplier(completedMins);
+      sanitizeFinitePositive(input.lockedMultiplier) ??
+      MultiplierRules.getSessionMultiplier(completedMins);
     return {
       coins: settledCoins,
       xp: settledXp,
@@ -344,9 +348,8 @@ export function getSessionRewardPreview(
 
   if (input.mode === 'COUNTDOWN') {
     const multiplier =
-      input.lockedMultiplier && input.lockedMultiplier > 0
-        ? input.lockedMultiplier
-        : MultiplierRules.getCountdownMultiplier(safeTargetMinutes);
+      sanitizeFinitePositive(input.lockedMultiplier) ??
+      MultiplierRules.getCountdownMultiplier(safeTargetMinutes);
     if (!isCompleted) {
       return {
         coins: 0,
@@ -379,9 +382,8 @@ export function getSessionRewardPreview(
   const isStopwatchEligible =
     isCompleted && safeActualMinutes >= DEFAULT_REWARD_CONFIG.stopwatchMinMinutesThreshold;
   const swMultiplier =
-    input.lockedMultiplier && input.lockedMultiplier > 0
-      ? input.lockedMultiplier
-      : MultiplierRules.getStopwatchMultiplier(safeActualMinutes);
+    sanitizeFinitePositive(input.lockedMultiplier) ??
+    MultiplierRules.getStopwatchMultiplier(safeActualMinutes);
   return {
     coins: isStopwatchEligible
       ? DEFAULT_REWARD_CONFIG.stopwatchBaseCoinPerMinute *

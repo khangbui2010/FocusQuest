@@ -529,6 +529,18 @@ test('P7.9 Path Bitmap Render Performance: 250 & 500 path tiles render < 20ms wi
     return out;
   };
 
+  // Warm up V8 JIT on buildPathBitmapPlan + renderPathBitmapIfNeeded before timed runs
+  const warmupPlan = buildPathBitmapPlan({
+    minX: 0,
+    minY: 0,
+    cols: 24,
+    rows: 24,
+    placedPaths: makeTiles(16),
+    draftPaths: [],
+    currentEra: 'MEDIEVAL',
+  });
+  renderPathBitmapIfNeeded(mockCtx, warmupPlan, null);
+
   for (const count of [250, 500] as const) {
     const tiles = makeTiles(count);
     fillRectCalls = 0;

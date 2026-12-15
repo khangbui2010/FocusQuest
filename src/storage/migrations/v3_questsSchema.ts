@@ -24,8 +24,8 @@ export const v3_questsSchema: Migration = {
   version: 3,
   description: 'Add Daily & Weekly Quest state (fq_quests) for Milestone 5B.5 Stage 2a',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 3) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 3) {
       return;
     }
 

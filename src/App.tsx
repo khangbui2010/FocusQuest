@@ -20,7 +20,10 @@ import {
   getQuestStateClient,
   getAwardsStateClient,
 } from './ui/services/extensionClient.ts';
-import { skipPomodoroBreakAction } from './ui/services/sessionActions.ts';
+import {
+  executeSessionControlAction,
+  skipPomodoroBreakAction,
+} from './ui/services/sessionActions.ts';
 import {
   isInFocusSession,
   resolveEffectiveTab,
@@ -496,6 +499,7 @@ export const App: React.FC<AppProps> = ({
     () => typeof document === 'undefined' || initialSession !== undefined
   );
   const isResettingRef = useRef(false);
+  const sessionActionLockRef = useRef(false);
   const [economy, setEconomy] = useState<PlayerEconomy>(DEFAULT_ECONOMY);
   const [activeProfile, setActiveProfile] = useState<FocusProfile | null>(DEFAULT_PROFILE);
   const [profiles, setProfiles] = useState<FocusProfile[]>([DEFAULT_PROFILE]);
@@ -754,28 +758,64 @@ export const App: React.FC<AppProps> = ({
     }
   };
 
+  const runLockedSessionControl = async (fn: () => Promise<void>) => {
+    if (sessionActionLockRef.current) return;
+    sessionActionLockRef.current = true;
+    setIsLoading(true);
+    try {
+      await fn();
+    } finally {
+      sessionActionLockRef.current = false;
+      setIsLoading(false);
+    }
+  };
+
   const handlePauseSession = async () => {
-    await sendExtensionMessage({ action: 'PAUSE_SESSION' });
-    await refreshState();
+    await runLockedSessionControl(() =>
+      executeSessionControlAction(
+        'PAUSE_SESSION',
+        refreshState,
+        'ACTION_FAILED',
+        'Failed to pause session.'
+      )
+    );
   };
 
   const handleResumeSession = async () => {
-    await sendExtensionMessage({ action: 'RESUME_SESSION' });
-    await refreshState();
+    await runLockedSessionControl(() =>
+      executeSessionControlAction(
+        'RESUME_SESSION',
+        refreshState,
+        'ACTION_FAILED',
+        'Failed to resume session.'
+      )
+    );
   };
 
   const handleGiveUpSession = async () => {
-    await sendExtensionMessage({ action: 'GIVE_UP_SESSION' });
-    await refreshState();
+    await runLockedSessionControl(() =>
+      executeSessionControlAction(
+        'GIVE_UP_SESSION',
+        refreshState,
+        'ACTION_FAILED',
+        'Failed to end session.'
+      )
+    );
   };
 
   const handleFinishStopwatch = async () => {
-    await sendExtensionMessage({ action: 'FINISH_STOPWATCH' });
-    await refreshState();
+    await runLockedSessionControl(() =>
+      executeSessionControlAction(
+        'FINISH_STOPWATCH',
+        refreshState,
+        'ACTION_FAILED',
+        'Failed to finish stopwatch session.'
+      )
+    );
   };
 
   const handleSkipBreak = async () => {
-    await skipPomodoroBreakAction(refreshState);
+    await runLockedSessionControl(() => skipPomodoroBreakAction(refreshState));
   };
 
   const handleResetSession = async () => {

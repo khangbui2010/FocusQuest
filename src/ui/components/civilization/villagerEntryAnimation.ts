@@ -1,7 +1,15 @@
-import { BuildingInstance } from '../../../core/civilization/buildingTypes.ts';
+import {
+  BuildingInstance,
+  CivilizationEra,
+} from '../../../core/civilization/buildingTypes.ts';
 import { GridMap } from '../../../core/civilization/gridMap.ts';
+import { ConstructionJob } from '../../../core/civilization/jobs.ts';
 import { GridCoordinate } from '../../../core/civilization/types.ts';
-import { AnyVillager } from '../../../core/civilization/villager.ts';
+import {
+  AnyVillager,
+  VILLAGE_DWELLING_DEFINITION_ID,
+  findDwellingForEra,
+} from '../../../core/civilization/villager.ts';
 import { collectWalkableCells, coordKey } from '../../../core/civilization/villagerWander.ts';
 import {
   VillagerAnimationName,
@@ -422,6 +430,87 @@ export function computeVillagerIronHallEntryPlan({
   return computeDoorwayEntryPlan({
     doorwayCell: { x: ironHall.position.x + 1, y: ironHall.position.y + (isUnified3x3 ? 2 : 1) },
     entranceCell: { x: ironHall.position.x + 1, y: ironHall.position.y + (isUnified3x3 ? 3 : 2) },
+    buildings,
+    gridMap,
+  });
+}
+
+export interface ResolveVillagerEntryPlanInput {
+  readonly roleEra: CivilizationEra | null;
+  readonly buildings: readonly BuildingInstance[];
+  readonly jobs?: readonly ConstructionJob[] | null;
+  readonly gridMap: GridMap;
+  readonly camera?: MapCameraViewportState | null;
+}
+
+/**
+ * Resolves the target dwelling and entry path for a newly recruited villager of `roleEra`.
+ */
+export function resolveVillagerEntryPlan({
+  roleEra,
+  buildings,
+  jobs,
+  gridMap,
+  camera,
+}: ResolveVillagerEntryPlanInput): VillagerEntryPlan | null {
+  if (roleEra === 'BRONZE_AGE') {
+    const longhouse = findDwellingForEra(buildings, 'BRONZE_AGE', jobs);
+    if (!longhouse) return null;
+    if (
+      camera &&
+      !isBuildingVisibleInViewport({
+        building: longhouse,
+        footprint:
+          longhouse.definitionId === VILLAGE_DWELLING_DEFINITION_ID
+            ? { width: 3, height: 3 }
+            : { width: 4, height: 2 },
+        ...camera,
+      })
+    ) {
+      return null;
+    }
+    return computeVillagerLonghouseEntryPlan({
+      longhouse,
+      buildings,
+      gridMap,
+    });
+  }
+
+  if (
+    roleEra === 'IRON_AGE' ||
+    roleEra === 'CLASSICAL' ||
+    roleEra === 'MEDIEVAL' ||
+    roleEra === 'RENAISSANCE'
+  ) {
+    const hall = findDwellingForEra(buildings, roleEra, jobs);
+    if (!hall) return null;
+    if (
+      camera &&
+      !isBuildingVisibleInViewport({
+        building: hall,
+        footprint:
+          hall.definitionId === VILLAGE_DWELLING_DEFINITION_ID
+            ? { width: 3, height: 3 }
+            : { width: 4, height: 2 },
+        ...camera,
+      })
+    ) {
+      return null;
+    }
+    return computeVillagerIronHallEntryPlan({
+      ironHall: hall,
+      buildings,
+      gridMap,
+    });
+  }
+
+  const cave = findDwellingForEra(buildings, 'STONE_AGE', jobs);
+  if (!cave) return null;
+  if (camera && !isCaveVisibleInViewport({ cave, ...camera })) {
+    return null;
+  }
+  return computeVillagerCaveEntryPlan({
+    cave,
     buildings,
     gridMap,
   });

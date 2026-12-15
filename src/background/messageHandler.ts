@@ -96,11 +96,29 @@ export class MessageHandler {
         }
 
         case 'START_SESSION': {
-          if (!msg.payload || !msg.payload.mode || !msg.payload.profileId) {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.mode !== 'string' ||
+            typeof msg.payload.profileId !== 'string' ||
+            !msg.payload.profileId.trim()
+          ) {
             return {
               success: false,
               error: 'START_SESSION requires mode and profileId.',
               errorCode: 'MISSING_START_SESSION_FIELDS',
+            };
+          }
+          if (
+            msg.payload.pomodoroConfig !== undefined &&
+            (typeof msg.payload.pomodoroConfig !== 'object' ||
+              msg.payload.pomodoroConfig === null ||
+              Array.isArray(msg.payload.pomodoroConfig))
+          ) {
+            return {
+              success: false,
+              error: 'Invalid message format: pomodoroConfig must be an object.',
+              errorCode: 'INVALID_MESSAGE_FORMAT',
             };
           }
           const validModes = ['COUNTDOWN', 'STOPWATCH', 'POMODORO_COUNTDOWN', 'POMODORO_STOPWATCH'];
@@ -284,7 +302,12 @@ export class MessageHandler {
             'ACTIVE_SESSION_LOCK_PROFILE_SWITCH',
             'Cannot switch active profile during a focus session. Finish your session first.'
           );
-          if (!msg.payload?.profileId) {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.profileId !== 'string' ||
+            !msg.payload.profileId.trim()
+          ) {
             return {
               success: false,
               error: 'SWITCH_PROFILE requires profileId.',
@@ -301,11 +324,27 @@ export class MessageHandler {
             'ACTIVE_SESSION_LOCK_PROFILE_CREATE',
             'Cannot create profile during a focus session. Finish your session first.'
           );
-          if (!msg.payload?.name) {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.name !== 'string' ||
+            !msg.payload.name.trim()
+          ) {
             return {
               success: false,
               error: 'CREATE_PROFILE requires name.',
               errorCode: 'MISSING_CREATE_PROFILE_NAME',
+            };
+          }
+          if (
+            msg.payload.initialDomains !== undefined &&
+            (!Array.isArray(msg.payload.initialDomains) ||
+              msg.payload.initialDomains.some((d) => typeof d !== 'string'))
+          ) {
+            return {
+              success: false,
+              error: 'Cannot create profile: initialDomains must be an array of domain strings.',
+              errorCode: 'PROFILE_CREATE_INVALID_DOMAIN',
             };
           }
           const created = await this.profileManager.createProfile(
@@ -320,7 +359,14 @@ export class MessageHandler {
             'ACTIVE_SESSION_LOCK_PROFILE_RENAME',
             'Cannot rename profile during a focus session. Finish your session first.'
           );
-          if (!msg.payload?.profileId || !msg.payload?.newName) {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.profileId !== 'string' ||
+            !msg.payload.profileId.trim() ||
+            typeof msg.payload.newName !== 'string' ||
+            !msg.payload.newName.trim()
+          ) {
             return {
               success: false,
               error: 'RENAME_PROFILE requires profileId and newName.',
@@ -339,11 +385,27 @@ export class MessageHandler {
             'ACTIVE_SESSION_LOCK_PROFILE_DELETE',
             'Cannot delete profile during a focus session. Finish your session first.'
           );
-          if (!msg.payload?.profileId) {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.profileId !== 'string' ||
+            !msg.payload.profileId.trim()
+          ) {
             return {
               success: false,
               error: 'DELETE_PROFILE requires profileId.',
               errorCode: 'MISSING_PROFILE_ID',
+            };
+          }
+          if (
+            msg.payload.replacementActiveProfileId !== undefined &&
+            (typeof msg.payload.replacementActiveProfileId !== 'string' ||
+              !msg.payload.replacementActiveProfileId.trim())
+          ) {
+            return {
+              success: false,
+              error: 'Replacement active profile ID must be a non-empty string.',
+              errorCode: 'PROFILE_REPLACEMENT_NOT_FOUND',
             };
           }
           const result = await this.profileManager.deleteProfile(
@@ -358,7 +420,14 @@ export class MessageHandler {
             'ACTIVE_SESSION_LOCK_ALLOWLIST',
             'Allowlist cannot be modified during a focus session. Finish your session first.'
           );
-          if (!msg.payload?.profileId || !msg.payload?.domainPattern) {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.profileId !== 'string' ||
+            !msg.payload.profileId.trim() ||
+            typeof msg.payload.domainPattern !== 'string' ||
+            !msg.payload.domainPattern.trim()
+          ) {
             return {
               success: false,
               error: 'ADD_DOMAIN requires profileId and domainPattern.',
@@ -377,7 +446,14 @@ export class MessageHandler {
             'ACTIVE_SESSION_LOCK_ALLOWLIST',
             'Allowlist cannot be modified during a focus session. Finish your session first.'
           );
-          if (!msg.payload?.profileId || !msg.payload?.domainPattern) {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.profileId !== 'string' ||
+            !msg.payload.profileId.trim() ||
+            typeof msg.payload.domainPattern !== 'string' ||
+            !msg.payload.domainPattern.trim()
+          ) {
             return {
               success: false,
               error: 'REMOVE_DOMAIN requires profileId and domainPattern.',
@@ -855,6 +931,19 @@ export class MessageHandler {
         }
 
         case 'MUSIC_PLAY': {
+          if (
+            msg.payload !== undefined &&
+            (typeof msg.payload !== 'object' ||
+              msg.payload === null ||
+              Array.isArray(msg.payload) ||
+              (msg.payload.trackId !== undefined && typeof msg.payload.trackId !== 'string'))
+          ) {
+            return {
+              success: false,
+              error: 'Invalid message format: MUSIC_PLAY trackId must be a string.',
+              errorCode: 'INVALID_MESSAGE_FORMAT',
+            };
+          }
           const mc = this.getMusicCoordinator();
           const state = await mc.playTrack(msg.payload?.trackId);
           return { success: true, data: { state, catalog: mc.getCatalog() } };

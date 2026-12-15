@@ -22,6 +22,7 @@ import { createInitialCivilizationState } from '../../src/core/civilization/civi
 import { createInitialQuestState } from '../../src/core/quests/questEngine.ts';
 import { aggregateCoinBonus } from '../../src/core/economy/coinBonus.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 import {
   CancelConstructionJobResponseData,
   ExpandLandResponseData,
@@ -76,7 +77,7 @@ function createJobsHarness() {
     const xp = options?.xp ?? 5000;
     const focusMinutes = options?.focusMinutes ?? 600;
     await storage.setEconomy({ focusCoins: coins, totalXP: xp, level });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateKey();
     await storage.setDailyStats({
       [today]: {
         date: today,

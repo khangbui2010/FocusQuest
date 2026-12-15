@@ -35,7 +35,10 @@ export class ProfileManager {
    * Validate profile name: non-empty, trimmed, within reasonable bounds (1-50 chars).
    */
   private validateName(name: string): string {
-    const trimmed = (name || '').trim();
+    if (typeof name !== 'string') {
+      throw new AppError('PROFILE_NAME_EMPTY', 'Profile name cannot be empty or whitespace.');
+    }
+    const trimmed = name.trim();
     if (!trimmed) {
       throw new AppError('PROFILE_NAME_EMPTY', 'Profile name cannot be empty or whitespace.');
     }
@@ -94,6 +97,13 @@ export class ProfileManager {
       const validName = this.validateName(name);
       const profiles = await this.storage.getProfiles();
       this.ensureUniqueName(validName, profiles);
+
+      if (!Array.isArray(initialDomains)) {
+        throw new AppError(
+          'PROFILE_CREATE_INVALID_DOMAIN',
+          'Cannot create profile: initialDomains must be an array.'
+        );
+      }
 
       // Validate and normalize initial domains if provided
       const normalizedDomains: string[] = [];

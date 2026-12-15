@@ -32,37 +32,50 @@ export class DomainNormalizer {
 
     let clean = rawInput.trim().toLowerCase();
 
-    // Remove protocol
-    clean = clean.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, '');
+    // Remove protocol (scheme://)
+    clean = clean.replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
 
-    // Remove userinfo (e.g. user:pass@)
+    // Strip path, query, and hash BEFORE userinfo '@' so URLs like
+    // 'youtube.com/@wikipedia.org' or 'evil.com?next=user@wikipedia.org'
+    // cannot spoof an allowlisted hostname.
+    const firstDelimiterIndex = clean.search(/[/?#]/);
+    if (firstDelimiterIndex !== -1) {
+      clean = clean.slice(0, firstDelimiterIndex);
+    }
+
+    // Remove userinfo within authority (e.g. user:pass@host)
     const atIndex = clean.indexOf('@');
     if (atIndex !== -1) {
       clean = clean.slice(atIndex + 1);
     }
 
-    // Remove path, query, hash
-    const slashIndex = clean.indexOf('/');
-    if (slashIndex !== -1) {
-      clean = clean.slice(0, slashIndex);
-    }
-    const queryIndex = clean.indexOf('?');
-    if (queryIndex !== -1) {
-      clean = clean.slice(0, queryIndex);
-    }
-    const hashIndex = clean.indexOf('#');
-    if (hashIndex !== -1) {
-      clean = clean.slice(0, hashIndex);
-    }
-
-    // Remove port if present
-    const colonIndex = clean.indexOf(':');
-    if (colonIndex !== -1) {
-      clean = clean.slice(0, colonIndex);
+    // Strip port safely (preserving IPv6 bracketed literals like [::1])
+    if (clean.startsWith('[')) {
+      const closeBracket = clean.indexOf(']');
+      if (closeBracket !== -1) {
+        clean = clean.slice(0, closeBracket + 1);
+      }
+    } else {
+      const colonIndex = clean.indexOf(':');
+      if (colonIndex !== -1) {
+        clean = clean.slice(0, colonIndex);
+      }
     }
 
-    // Strip trailing dots
+    // Strip trailing FQDN dots
     clean = clean.replace(/\.+$/, '');
+
+    // Normalize non-ASCII Unicode IDN hostnames to ASCII Punycode
+    if (/[^\x00-\x7f]/.test(clean)) {
+      const hasWildcard = clean.startsWith('*.');
+      const candidate = hasWildcard ? clean.slice(2) : clean;
+      try {
+        const asciiHost = new URL(`http://${candidate}`).hostname.toLowerCase();
+        clean = hasWildcard ? `*.${asciiHost}` : asciiHost;
+      } catch {
+        // Retain cleaned string if URL conversion fails
+      }
+    }
 
     return clean;
   }

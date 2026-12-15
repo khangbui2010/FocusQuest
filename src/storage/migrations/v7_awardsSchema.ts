@@ -31,8 +31,8 @@ export const v7_awardsSchema: Migration = {
   version: 7,
   description: 'Initialize fq_awards and backfill earned tiers as seen from existing history',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 7) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 7) {
       return;
     }
 

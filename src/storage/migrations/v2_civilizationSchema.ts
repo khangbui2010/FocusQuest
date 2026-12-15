@@ -23,8 +23,8 @@ export const v2_civilizationSchema: Migration = {
   version: 2,
   description: 'Add Civilization state and initial 8x8 Map Grid for Phase 5B',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 2) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 2) {
       return; // Already migrated or newer
     }
 

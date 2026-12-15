@@ -429,7 +429,24 @@ export class MusicCoordinator {
       const persisted = await this.storage.getMusicState();
 
       const catalogResult = await this.ensureCatalogLoaded(false);
-      this.state = this.normalizeStateAgainstCatalog(persisted, persisted === null);
+      const loadedCatalogUpdatedAt = this.state.catalogUpdatedAt ?? null;
+      const loadedCatalogSkippedCount = this.state.catalogSkippedCount ?? 0;
+      const persistedWithCatalogMeta = persisted
+        ? {
+            ...persisted,
+            catalogUpdatedAt: loadedCatalogUpdatedAt ?? persisted.catalogUpdatedAt ?? null,
+            catalogSkippedCount:
+              catalogResult.fetched || !persisted.catalogUpdatedAt
+                ? loadedCatalogSkippedCount
+                : persisted.catalogSkippedCount,
+          }
+        : loadedCatalogUpdatedAt || loadedCatalogSkippedCount > 0
+        ? {
+            catalogUpdatedAt: loadedCatalogUpdatedAt,
+            catalogSkippedCount: loadedCatalogSkippedCount,
+          }
+        : null;
+      this.state = this.normalizeStateAgainstCatalog(persistedWithCatalogMeta, persisted === null);
 
       if (catalogResult.error && this.catalog.length === 0) {
         this.state = await this.persistState({
@@ -635,15 +652,17 @@ export class MusicCoordinator {
               action: 'MUSIC_GET_STATUS',
             });
             if (snap && snap.trackId === this.state.currentTrackId) {
+              const nextStatus = snap.isPlaying
+                ? 'PLAYING'
+                : this.state.status === 'PLAYING'
+                ? 'PAUSED'
+                : this.state.status;
               this.state = await this.persistState({
                 ...this.state,
                 positionSec: snap.currentTime,
                 durationSec: snap.duration ?? this.state.durationSec,
-                status: snap.isPlaying
-                  ? 'PLAYING'
-                  : this.state.status === 'PLAYING'
-                  ? 'PAUSED'
-                  : this.state.status,
+                status: nextStatus,
+                musicEnabled: nextStatus === 'PLAYING',
               });
             }
           } catch {
@@ -994,6 +1013,12 @@ export class MusicCoordinator {
         }
 
         case 'MUSIC_ERROR': {
+          if (event.trackId && event.trackId !== this.state.currentTrackId) {
+            return { ...this.state };
+          }
+          if (this.state.status === 'STOPPED' || this.state.status === 'IDLE') {
+            return { ...this.state };
+          }
           return this.persistState({
             ...this.state,
             status: 'ERROR',

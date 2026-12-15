@@ -17,6 +17,7 @@ import {
 } from '../../src/background/sessionCoordinator.ts';
 import { TimeCalculator } from '../../src/core/timer/timeCalculator.ts';
 import { MultiplierRules } from '../../src/core/reward/multiplierRules.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 
 function createTestHarness() {
   const adapter = new MemoryStorageAdapter();
@@ -259,7 +260,7 @@ test('Pomodoro Stopwatch: Manual finish at any time awards rewards strictly base
   assert.strictEqual(economy.focusCoins, 60);
   assert.strictEqual(economy.totalXP, 180);
 
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = getLocalDateKey();
   const dailyStats = await h.storage.getDailyStats();
   assert.strictEqual(dailyStats[todayKey].totalFocusMinutes, 50);
   assert.strictEqual(dailyStats[todayKey].completedSessions, 1);

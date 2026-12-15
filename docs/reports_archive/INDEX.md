@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **90 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **91 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 90 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 91 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -99,16 +99,17 @@
 | 88 | *(xoay vòng từ `docs/reports/`)* | `report_p7_9b_path_corner.md` | Milestone P7.9b / PATH-CORNER (`2026-12-09`) | `989` tests — đã hủy ở `P7.9c-DESIGN`, đã gỡ sạch ở `P7.9d` Chặng 0 |
 | 89 | *(xoay vòng từ `docs/reports/`)* | `report_p7_9c_design.md` | Milestone P7.9c-DESIGN (`2026-12-09`) | Thiết kế Đường kiểu ray (`6` điểm Phương án A), kiểm toán đĩa khôi phục (`985/989`) |
 | 90 | *(xoay vòng từ `docs/reports/`)* | `report_p8_5_overflow.md` | Milestone P8.5 / ART-4 (`2026-12-10`) | Sprite nhô lên `OVERFLOW` (`<= 32px`), `BUILDING_PALETTE_V2` (`64` màu), `5` Stone Stardew (`996/997`) |
+| 91 | *(xoay vòng từ `docs/reports/`)* | `report_p7_9d_rail.md` | Milestone P7.9d / RAIL-CODE (`2026-12-10`) | Đường kiểu ray `64×64` `8px`, `Cắt/Nối`, `v13 / civ v8`, gỡ `P7.9b`, `1,001` tests |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.8`):**
-  1. [`docs/reports/report_p7_9d_rail.md`](../reports/report_p7_9d_rail.md) (`P7.9d / RAIL-CODE` — Đường kiểu ray `64×64` `8px`, `Cắt/Nối`, `v13 / civ v8`, `1,001` tests)
-  2. [`docs/reports/report_p7_6_era6.md`](../reports/report_p7_6_era6.md) (`P7.6 / ERA-5c-3` — Era 6 Renaissance `RENAISSANCE`, `16` dòng / `30` công trình, `1,011` tests)
-  3. [`docs/reports/report_p8_6_bronze.md`](../reports/report_p8_6_bronze.md) (`P8.6 / ART-5` — 8 sprite Bronze Age Stardew V2, `67` màu, `1,018` tests)
-  4. [`docs/reports/report_p6_12_lifecycle.md`](../reports/report_p6_12_lifecycle.md) (`P6.12` — Vòng đời dân gắn Dwelling, `crew = 1`, `BASE_VILLAGER_CAPACITY = 1`, Luật B.3, retune Era 5–10, `v14 / civ v9`, `1,035` tests)
-  5. [`docs/reports/report_p8_9_credits.md`](../reports/report_p8_9_credits.md) (`P8.9` — Credits trong `SettingsModal`, bỏ khung Attribution ở `MusicPlayerSheet`, xóa `/CREDITS.md`, `1,040` tests)
-  6. [`docs/reports/report_p8_8_classical.md`](../reports/report_p8_8_classical.md) (`P8.8 / ART-7` — 12 sprite Classical Age Hy–La Stardew V2, `82` màu, `5` sáng / `7` tối, `1,047` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.11`):**
+  1. [`docs/reports/report_p7_6_era6.md`](../reports/report_p7_6_era6.md) (`P7.6 / ERA-5c-3` — Era 6 Renaissance `RENAISSANCE`, `16` dòng / `30` công trình, `1,011` tests)
+  2. [`docs/reports/report_p8_6_bronze.md`](../reports/report_p8_6_bronze.md) (`P8.6 / ART-5` — 8 sprite Bronze Age Stardew V2, `67` màu, `1,018` tests)
+  3. [`docs/reports/report_p6_12_lifecycle.md`](../reports/report_p6_12_lifecycle.md) (`P6.12` — Vòng đời dân gắn Dwelling, `crew = 1`, `BASE_VILLAGER_CAPACITY = 1`, Luật B.3, retune Era 5–10, `v14 / civ v9`, `1,035` tests)
+  4. [`docs/reports/report_p8_9_credits.md`](../reports/report_p8_9_credits.md) (`P8.9` — Credits trong `SettingsModal`, bỏ khung Attribution ở `MusicPlayerSheet`, xóa `/CREDITS.md`, `1,040` tests)
+  5. [`docs/reports/report_p8_8_classical.md`](../reports/report_p8_8_classical.md) (`P8.8 / ART-7` — 12 sprite Classical Age Hy–La Stardew V2, `82` màu, `5` sáng / `7` tối, `1,047` tests)
+  6. [`docs/reports/report_p8_10_pre_qa.md`](../reports/report_p8_10_pre_qa.md) (`P8.10` — Dọn gọn Pre-QA, `12` tên Classical La Mã, Header 2 hàng, `formatCoins` 12 chữ số, `QA_ERA_ADVANCE.md`, `1,059` tests)

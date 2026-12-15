@@ -20,6 +20,7 @@ import {
 } from '../../src/core/civilization/civilizationState.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
 import { PlayerEconomy } from '../../src/types/economy.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 
 function createCivilizationTestHarness(initialCoins = 200, initialLevel = 2) {
   const adapter = new MemoryStorageAdapter();
@@ -71,7 +72,7 @@ function createCivilizationTestHarness(initialCoins = 200, initialLevel = 2) {
       });
     },
     async seedFocusMinutes(minutes: number) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateKey();
       await storage.setDailyStats({
         [today]: {
           date: today,

@@ -182,6 +182,36 @@ export class BlockingCoordinator {
     }
   }
 
+  private isProtectedOrInternalUrl(url: string): boolean {
+    const trimmed = url.trim();
+    const lower = trimmed.toLowerCase();
+    if (
+      trimmed === BLOCKED_PAGE_PATH ||
+      lower.startsWith('chrome://') ||
+      lower.startsWith('chrome-extension://') ||
+      lower.startsWith('about:') ||
+      lower.startsWith('edge://') ||
+      lower.startsWith('devtools://') ||
+      lower.startsWith('chrome-search://') ||
+      lower.startsWith('view-source:')
+    ) {
+      return true;
+    }
+
+    // Only external HTTP/HTTPS pages are subject to web blocking.
+    // Non-web schemes (file://, data:, blob:, brave://, etc.) must remain untouched.
+    if (!lower.startsWith('http://') && !lower.startsWith('https://')) {
+      return true;
+    }
+
+    const host = DomainNormalizer.normalizeHostname(trimmed);
+    if (host === 'chromewebstore.google.com' || host.endsWith('.chromewebstore.google.com')) {
+      return true;
+    }
+
+    return false;
+  }
+
   /**
    * Redirect any currently open tabs that are not in the profile's allowlist to blocked.html.
    * Strictly preserves internal Chrome pages (chrome://, about:, etc.) and allowlisted tabs.
@@ -208,14 +238,8 @@ export class BlockingCoordinator {
 
         if (!tab.id || !tab.url) continue;
 
-        // Never touch Chrome internal pages or extension resources
-        if (
-          tab.url.startsWith('chrome://') ||
-          tab.url.startsWith('chrome-extension://') ||
-          tab.url.startsWith('about:') ||
-          tab.url.startsWith('edge://') ||
-          tab.url.includes('chromewebstore.google.com')
-        ) {
+        // Never touch Chrome internal pages, non-HTTP schemes, or Chrome Web Store
+        if (this.isProtectedOrInternalUrl(tab.url)) {
           continue;
         }
 
@@ -247,20 +271,12 @@ export class BlockingCoordinator {
     // When the caller supplies the authoritative session, enforce the phase
     // gate here as well so breaks can never redirect navigations.
     if (session !== undefined && !isWebsiteBlockingActive(session)) return false;
-    if (!this.tabs || !activeProfile) return false;
+    if (!this.tabs || !activeProfile || tabId < 0) return false;
     const url = changeInfo.url || tab.url;
     if (!url) return false;
 
-    // Never touch internal browser pages, extension resources, or already blocked pages
-    if (
-      url.startsWith('chrome://') ||
-      url.startsWith('chrome-extension://') ||
-      url.startsWith('about:') ||
-      url.startsWith('edge://') ||
-      url === BLOCKED_PAGE_PATH ||
-      url.endsWith('/blocked.html') ||
-      url.includes('chromewebstore.google.com')
-    ) {
+    // Never touch internal browser pages, extension resources, non-HTTP schemes, or Chrome Web Store
+    if (this.isProtectedOrInternalUrl(url)) {
       return false;
     }
 

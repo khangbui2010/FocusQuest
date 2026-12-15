@@ -4,6 +4,7 @@ import {
   OffscreenMusicCommand,
   OffscreenMusicEvent,
 } from '../types/music.ts';
+import { isTrustedExtensionSender } from '../chrome/senderGuard.ts';
 
 export interface OffscreenAudioElementLike {
   src: string;
@@ -97,6 +98,7 @@ export function createOffscreenAudioController(
   let lastEmittedPositionAt = 0;
   let isIntentionalStop = false;
   let pendingStartAtSec: number | null = null;
+  let commandGeneration = 0;
 
   const emitPosition = (force = false) => {
     if (!currentTrackId) return;
@@ -175,6 +177,7 @@ export function createOffscreenAudioController(
     try {
       switch (command.action) {
         case 'MUSIC_PLAY': {
+          const playGen = ++commandGeneration;
           isIntentionalStop = false;
           const { url, volume, startAtSec, trackId, muted } = command;
           const nextTrackId = trackId ?? url;
@@ -205,14 +208,24 @@ export function createOffscreenAudioController(
             }
           } else {
             pendingStartAtSec = null;
-            if (Math.abs((audio.currentTime || 0) - safePos) > 1.5 || !audio.paused) {
+            if (
+              Math.abs((audio.currentTime || 0) - safePos) > 1.5 ||
+              !audio.paused ||
+              (safePos === 0 && (audio.currentTime || 0) > 0)
+            ) {
               audio.currentTime = safePos;
             }
           }
 
           try {
             await audio.play();
+            if (playGen !== commandGeneration || isIntentionalStop) {
+              return { success: true, data: getStatus() };
+            }
           } catch (playErr) {
+            if (playGen !== commandGeneration || isIntentionalStop) {
+              return { success: true, data: getStatus() };
+            }
             const code = classifyPlayError(playErr);
             const message = playErr instanceof Error ? playErr.message : String(playErr);
             emitEvent({
@@ -236,6 +249,7 @@ export function createOffscreenAudioController(
         }
 
         case 'MUSIC_STOP': {
+          commandGeneration++;
           isIntentionalStop = true;
           pendingStartAtSec = null;
           audio.pause();
@@ -320,7 +334,10 @@ function initOffscreenRuntime(): void {
     emitEvent
   );
 
-  chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+    if (!isTrustedExtensionSender(sender, chrome.runtime?.id)) {
+      return false;
+    }
     if (
       !message ||
       typeof message !== 'object' ||

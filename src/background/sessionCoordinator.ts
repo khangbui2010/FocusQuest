@@ -510,7 +510,8 @@ export class SessionCoordinator {
         }
       }
 
-      await this.storage.setActiveProfileId(profileId);
+      const prevActiveProfileId = await this.storage.getActiveProfileId();
+      const prevLifecycleMarker = await this.storage.getSessionLifecycleMarker();
 
       const now = Date.now();
       const isPomodoro = mode === 'POMODORO_COUNTDOWN' || mode === 'POMODORO_STOPWATCH';
@@ -586,38 +587,54 @@ export class SessionCoordinator {
           : {}),
       };
 
-      await this.storage.setCurrentSession(created);
-      await this.storage.setSessionLifecycleMarker(created.id);
+      try {
+        await this.storage.setActiveProfileId(profileId);
+        await this.storage.setCurrentSession(created);
+        await this.storage.setSessionLifecycleMarker(created.id);
 
-      // Schedule alarms and set badge
-      if (mode === 'COUNTDOWN') {
-        const finishTime = now + targetMinutes * 60 * 1000;
-        await this.alarms.create(ALARM_NAMES.COUNTDOWN_FINISH, { when: finishTime });
-        await this.badge.setBadgeText(`${targetMinutes}m`);
-        await this.badge.setBadgeBackgroundColor('#10B981'); // Emerald green
-      } else if (isPomodoro && validatedPomoConfig) {
-        const intervalDuration =
-          validatedPomoConfig.focusIntervalDurationMinutes ?? validatedPomoConfig.focusDurationMinutes;
-        const finishTime = now + intervalDuration * 60 * 1000;
-        const alarmName = buildPomodoroStageAlarmName(created.id, 1, 'FOCUS', now);
-        await this.alarms.create(alarmName, { when: finishTime });
-        console.log(`[POMODORO] Stage alarm scheduled: name=${alarmName}, when=${finishTime}`);
+        // Schedule alarms and set badge
+        if (mode === 'COUNTDOWN') {
+          const finishTime = now + targetMinutes * 60 * 1000;
+          await this.alarms.create(ALARM_NAMES.COUNTDOWN_FINISH, { when: finishTime });
+          await this.badge.setBadgeText(`${targetMinutes}m`);
+          await this.badge.setBadgeBackgroundColor('#10B981'); // Emerald green
+        } else if (isPomodoro && validatedPomoConfig) {
+          const intervalDuration =
+            validatedPomoConfig.focusIntervalDurationMinutes ?? validatedPomoConfig.focusDurationMinutes;
+          const finishTime = now + intervalDuration * 60 * 1000;
+          const alarmName = buildPomodoroStageAlarmName(created.id, 1, 'FOCUS', now);
+          await this.alarms.create(alarmName, { when: finishTime });
+          console.log(`[POMODORO] Stage alarm scheduled: name=${alarmName}, when=${finishTime}`);
 
-        await this.badge.setBadgeText(`${intervalDuration}m`);
-        await this.badge.setBadgeBackgroundColor('#10B981'); // Emerald green
-      } else {
-        await this.badge.setBadgeText('RUN');
-        await this.badge.setBadgeBackgroundColor('#3B82F6'); // Blue
+          await this.badge.setBadgeText(`${intervalDuration}m`);
+          await this.badge.setBadgeBackgroundColor('#10B981'); // Emerald green
+        } else {
+          await this.badge.setBadgeText('RUN');
+          await this.badge.setBadgeBackgroundColor('#3B82F6'); // Blue
+        }
+
+        // Schedule periodic heartbeat alarm (1 minute) for lifecycle tracking and checkpointing
+        await this.alarms.create(ALARM_NAMES.HEARTBEAT, { periodInMinutes: 1 });
+
+        // Activate declarativeNetRequest blocking and redirect any already-open blocked tabs
+        await this.blockingCoordinator.syncBlocking(isWebsiteBlockingActive(created), profile);
+
+        this.lastProcessedStartupSessionId = null;
+        return created;
+      } catch (err) {
+        // AUD-010: Roll back partial state & Chrome infrastructure on any startSession failure
+        await Promise.allSettled([
+          this.storage.setCurrentSession(current),
+          prevLifecycleMarker
+            ? this.storage.setSessionLifecycleMarker(prevLifecycleMarker)
+            : this.storage.clearSessionLifecycleMarker(),
+          this.storage.setActiveProfileId(prevActiveProfileId),
+          this.alarms.clearAll(),
+          this.blockingCoordinator.syncBlocking(false, null),
+          this.badge.clearBadge(),
+        ]);
+        throw err;
       }
-
-      // Schedule periodic heartbeat alarm (1 minute) for lifecycle tracking and checkpointing
-      await this.alarms.create(ALARM_NAMES.HEARTBEAT, { periodInMinutes: 1 });
-
-      // Activate declarativeNetRequest blocking and redirect any already-open blocked tabs
-      await this.blockingCoordinator.syncBlocking(isWebsiteBlockingActive(created), profile);
-
-      this.lastProcessedStartupSessionId = null;
-      return created;
     });
 
     await this.triggerSessionSyncHookInternal(newSession, 'STARTED');
@@ -667,8 +684,8 @@ export class SessionCoordinator {
         currentPauseStartedAt: now,
         pauseExpiresAt,
         pauseCount: session.pauseCount + 1,
-        lastHeartbeatAt: now,
-        lastCheckpointAt: now,
+        lastHeartbeatAt: Math.max(session.lastHeartbeatAt ?? 0, now),
+        lastCheckpointAt: Math.max(session.lastCheckpointAt ?? 0, now),
         accumulatedFocusMs: newAccumulated,
       };
 
@@ -763,8 +780,8 @@ export class SessionCoordinator {
         pauseExpiresAt: null,
         totalPauseMs,
         pauseHistory,
-        lastHeartbeatAt: now,
-        lastCheckpointAt: now,
+        lastHeartbeatAt: Math.max(session.lastHeartbeatAt ?? 0, now),
+        lastCheckpointAt: Math.max(session.lastCheckpointAt ?? 0, now),
         pomodoroState: updatedPomodoroState,
       };
 
@@ -931,7 +948,7 @@ export class SessionCoordinator {
         dailyStatDelta:
           focusMinutesToRecord > 0
             ? {
-                date: this.getTodayDateKey(),
+                date: this.getTodayDateKey(now),
                 focusMinutes: focusMinutesToRecord,
                 completedFocusMinutes: 0,
                 isCompleted: false,
@@ -1168,7 +1185,7 @@ export class SessionCoordinator {
         session.accumulatedFocusMs !== undefined
           ? Math.floor(
               (session.accumulatedFocusMs +
-                Math.max(0, now - (session.lastCheckpointAt ?? session.startedAt))) /
+                Math.max(0, now - (session.lastCheckpointAt ?? session.startedAt) - currentPauseDurationMs)) /
                 60000
             )
           : 0
@@ -1282,8 +1299,8 @@ export class SessionCoordinator {
         return { session: null, didTransition: false };
       }
 
-      // Idempotency check: already processed
-      if (session.rewardProcessed || session.status === 'COMPLETED') {
+      // Idempotency & state check: only active RUNNING countdown sessions can complete
+      if (session.rewardProcessed || session.status !== 'RUNNING') {
         return { session, didTransition: false };
       }
 
@@ -1944,7 +1961,7 @@ export class SessionCoordinator {
           dailyStatDelta:
             validMinutes > 0
               ? {
-                  date: this.getTodayDateKey(),
+                  date: this.getTodayDateKey(now),
                   focusMinutes: validMinutes,
                   completedFocusMinutes: 0,
                   isCompleted: false,
@@ -1988,7 +2005,7 @@ export class SessionCoordinator {
           dailyStatDelta:
             validMinutes > 0
               ? {
-                  date: this.getTodayDateKey(),
+                  date: this.getTodayDateKey(now),
                   focusMinutes: validMinutes,
                   completedFocusMinutes: 0,
                   isCompleted: false,
@@ -2026,7 +2043,7 @@ export class SessionCoordinator {
           dailyStatDelta:
             validMinutes > 0
               ? {
-                  date: this.getTodayDateKey(),
+                  date: this.getTodayDateKey(now),
                   focusMinutes: validMinutes,
                   completedFocusMinutes: 0,
                   isCompleted: false,
@@ -2279,8 +2296,6 @@ export class SessionCoordinator {
       if (!pState || !pConfig) return session;
 
       if (pState.currentPhase === 'FOCUS') {
-        await this.blockingCoordinator.syncBlocking(true, activeProfile);
-
         const intervalDuration =
           pConfig.focusIntervalDurationMinutes ?? pConfig.focusDurationMinutes;
         const targetFinishTime =
@@ -2297,6 +2312,9 @@ export class SessionCoordinator {
           const advanced = await this.advancePomodoroStage(expectedFocusAlarmName);
           return advanced ?? session;
         }
+
+        // Still inside active FOCUS interval -> ensure blocking & alarm are armed
+        await this.blockingCoordinator.syncBlocking(true, activeProfile);
 
         // Re-schedule alarm
         await this.alarms.create(expectedFocusAlarmName, { when: targetFinishTime });
@@ -2343,9 +2361,10 @@ export class SessionCoordinator {
       if (!session || !TimerStateMachine.isActive(session.status)) {
         return session;
       }
+      const now = Date.now();
       return {
         ...session,
-        lastHeartbeatAt: Date.now(),
+        lastHeartbeatAt: Math.max(session.lastHeartbeatAt ?? 0, now),
       };
     });
   }
@@ -2383,8 +2402,10 @@ export class SessionCoordinator {
         await this.resumeSession(true);
         return;
       }
-      // During pause, no focus time accumulates. Just keep heartbeat fresh.
-      await this.storage.updateCurrentSession((s) => (s ? { ...s, lastHeartbeatAt: now } : s));
+      // During pause, no focus time accumulates. Just keep heartbeat monotonically fresh.
+      await this.storage.updateCurrentSession((s) =>
+        s ? { ...s, lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now) } : s
+      );
       return;
     }
 
@@ -2405,8 +2426,8 @@ export class SessionCoordinator {
           const newAccumulated = (s.accumulatedFocusMs ?? 0) + deltaMs;
           return {
             ...s,
-            lastHeartbeatAt: now,
-            lastCheckpointAt: now,
+            lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+            lastCheckpointAt: Math.max(lastCheckpoint, now),
             accumulatedFocusMs: newAccumulated,
           };
         });
@@ -2426,8 +2447,8 @@ export class SessionCoordinator {
           const newAccumulated = (s.accumulatedFocusMs ?? 0) + deltaMs;
           return {
             ...s,
-            lastHeartbeatAt: now,
-            lastCheckpointAt: now,
+            lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+            lastCheckpointAt: Math.max(lastCheckpoint, now),
             accumulatedFocusMs: newAccumulated,
           };
         });
@@ -2462,15 +2483,15 @@ export class SessionCoordinator {
 
           const updatedPomoFocus = await this.storage.updateCurrentSession((s) => {
             if (!s || s.status !== 'RUNNING' || s.pomodoroState?.currentPhase !== 'FOCUS') {
-              return s ? { ...s, lastHeartbeatAt: now } : s;
+              return s ? { ...s, lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now) } : s;
             }
             const lastCheckpoint = s.lastCheckpointAt ?? s.pomodoroState.phaseStartedAt;
             const deltaMs = Math.max(0, now - lastCheckpoint);
             const newAccumulated = (s.accumulatedFocusMs ?? 0) + deltaMs;
             return {
               ...s,
-              lastHeartbeatAt: now,
-              lastCheckpointAt: now,
+              lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+              lastCheckpointAt: Math.max(lastCheckpoint, now),
               accumulatedFocusMs: newAccumulated,
             };
           });
@@ -2503,8 +2524,8 @@ export class SessionCoordinator {
           s
             ? {
                 ...s,
-                lastHeartbeatAt: now,
-                lastCheckpointAt: now,
+                lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+                lastCheckpointAt: Math.max(s.lastCheckpointAt ?? 0, now),
               }
             : s
         );
@@ -2588,7 +2609,7 @@ export class SessionCoordinator {
             dailyStatDelta:
               validMinutes > 0
                 ? {
-                    date: this.getTodayDateKey(),
+                    date: this.getTodayDateKey(now),
                     focusMinutes: validMinutes,
                     completedFocusMinutes: 0,
                     isCompleted: false,
@@ -2669,7 +2690,7 @@ export class SessionCoordinator {
           dailyStatDelta:
             validMinutes > 0
               ? {
-                  date: this.getTodayDateKey(),
+                  date: this.getTodayDateKey(now),
                   focusMinutes: validMinutes,
                   completedFocusMinutes: 0,
                   isCompleted: false,
@@ -2753,7 +2774,7 @@ export class SessionCoordinator {
           dailyStatDelta:
             totalActualMinutes > 0
               ? {
-                  date: this.getTodayDateKey(),
+                  date: this.getTodayDateKey(now),
                   focusMinutes: totalActualMinutes,
                   completedFocusMinutes: completedCount > 0 ? completedMinutes : 0,
                   isCompleted: completedCount > 0,
@@ -2845,7 +2866,7 @@ export class SessionCoordinator {
             dailyStatDelta:
               totalActualMinutes > 0
                 ? {
-                    date: this.getTodayDateKey(),
+                    date: this.getTodayDateKey(now),
                     focusMinutes: totalActualMinutes,
                     completedFocusMinutes: 0,
                     isCompleted: false, // Never mark as completed if interrupted!

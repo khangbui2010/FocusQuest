@@ -79,8 +79,8 @@ export const v1_initialSchema: Migration = {
   version: 1,
   description: 'Initial schema setup for Focus Quest MVP v1.0',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 1) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 1) {
       return; // Already initialized or newer
     }
 

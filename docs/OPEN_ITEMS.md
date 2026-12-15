@@ -1,6 +1,6 @@
-# FOCUS QUEST — DANH SÁCH HẠNG MỤC CÒN MỞ (`OPEN ITEMS`, SAU `P8.10`)
+# FOCUS QUEST — DANH SÁCH HẠNG MỤC CÒN MỞ (`OPEN ITEMS`, SAU `P8.11`)
 
-> **Mốc cập nhật:** Sau **P8.10 (`Pre-QA final cleanup`)** · `schema v14 / fq_civilization v9` · `ERA_ADVANCE_ENABLED = false` trong production `dist/`.
+> **Mốc cập nhật:** Sau **P8.11 (`Full repo audit & fix`)** · `schema v14 / fq_civilization v9` · `ERA_ADVANCE_ENABLED = false` trong production `dist/`.
 > **Quy tắc:** Chỉ ghi nhận các hạng mục thật đã kiểm chứng trên mã nguồn hiện tại; không tự ý sửa kinh tế, sprite, vòng đời dân `P6.12`, Era 7–11, hay schema lưu trữ.
 
 ---
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **`30` Sprite Công Trình Placeholder (`Medieval` & `Renaissance`)** | **`P8.3`** | **`35/35`** slot Era 1–4 (`Stone 5`, `Bronze 8`, `Iron 10`, `Classical 12`) đã dùng Stardew V2; còn **`30` placeholder** (`MEDIEVAL: 14`, `RENAISSANCE: 16`) trên tổng `65` Band Slots (`64 generated / 0 hand_drawn / 1 instant`). | Đặt vẽ & tích hợp **`14` sprite Medieval + `16` sprite Renaissance** theo [`docs/ART_DIRECTION.md`](./ART_DIRECTION.md) (`BUILDING_PALETTE_V2`, neo đáy `0 <= overflowTop <= 32`, `0` pixel lượng tử hóa). |
 | **Nền Bản Đồ Theo Era & Tile Đường Kiểu Ray `64×64`** | **`P8.4`** | Bản đồ vẫn dùng nền cỏ cơ sở Tiny Town; Đường ray dùng renderer thủ tục `pathSprites.ts` (`64×64`, thân `8px` `[4..11]`, `16` biến thể `0..15`, không có Row 4) kèm hook `PATH_ERA_SPRITESHEET_HOOKS`. | Vẽ bộ nền địa hình theo Era (`ERA_GROUND_REGISTRY` Era 1–6 + khung 7–11, hài hòa lớp rừng tối `0.44` & ngày/đêm) và bộ PNG Đường **`64×64 px`** (`4×4` biến thể `conn 0..15`, thân `8px`, `TINY_TOWN_PALETTE`). |
-| **Vòng QA Lớn & Kiểm Tay Chrome Unpacked (`>= 116`)** | **`P9.1–P9.4`** | Bộ test Node SSR (`1,059/1,059 PASS`), `tsc --noEmit` (`0` lỗi), `simulatePacing` (`10/10 +0.0%`), và checklist [`docs/QA_ERA_ADVANCE.md`](./QA_ERA_ADVANCE.md) (`Ca 1–18`) đã sẵn sàng. | Chạy QA E2E & kiểm tay trên Chrome thật với `VITE_ERA_ADVANCE=true npm run build` (Ca 1–18), gom/sửa lỗi phát sinh nếu có, rồi bật `ERA_ADVANCE_ENABLED = true` phát hành Beta (`P9.4`). |
+| **Vòng QA Lớn & Kiểm Tay Chrome Unpacked (`>= 116`)** | **`P9.1–P9.4`** | Bộ test Node SSR (**`1,088/1,088 PASS`**), `tsc --noEmit` (`0` lỗi), `simulatePacing` (`10/10 +0.0%`), và checklist [`docs/QA_ERA_ADVANCE.md`](./QA_ERA_ADVANCE.md) (`Ca 1–18`) đã sẵn sàng. | Chạy QA E2E & kiểm tay trên Chrome thật với `VITE_ERA_ADVANCE=true npm run build` (Ca 1–18), gom/sửa lỗi phát sinh nếu có, rồi bật `ERA_ADVANCE_ENABLED = true` phát hành Beta (`P9.4`). |
 | **Nội Dung Era 7–11 (`INDUSTRIAL` → `INTERPLANETARY`)** | **`P10`** | `ERA_CONFIG_TABLE` đã có dữ liệu nhịp `PACE-2b / P6.12` cho `10` chặng (`ELECTRIC` thay `EARLY_MODERN`), nhưng Era 7–11 đang giữ **`implemented: false`** (`ERA_TARGET_INVALID`). | Thiết kế → mô phỏng → cài đặt công trình, dân làng, awards, mở khóa Era 7–11 và tách thông điệp Endgame `INTERPLANETARY` khỏi màn "Coming soon". |
 | **Ứng Dụng Chặn App/Game trên Windows** | **`P11`** | Chưa khởi tạo (dự kiến sau `Phase 9` và sau khi chốt Tauri/Rust, "Focus Chặt", native messaging). | Bắt đầu từ `K0` spike sau khi hoàn thành `Phase 9`. |
 
@@ -28,4 +28,6 @@
 3. **`unifiedModel` di sản trong `docs/design_numbers.json`:**
    - Phần `ERA_ADVANCE_FEE_DATA` và các nhánh hiện đại trong `docs/design_numbers.json` khớp chuẩn `P6.12` / `P7.6`; riêng khối tóm tắt `unifiedModel` cũ cho Bronze/Iron vẫn được giữ nguyên để không làm gãy test tương thích `__tests__/core/designNumbersSync5c2c1c.test.ts`.
 4. **Cảnh báo biên dịch phụ khi bật `--noUnusedLocals --noUnusedParameters` ở các tệp ngoài `TimerView.tsx`:**
-   - `TimerView.tsx` đã được dọn sạch (`ArrowRight` và `progressPercent` dư sau Chặng C đã được gỡ). Một vài biến/import không dùng từ các mốc cũ vẫn tồn tại không gây lỗi dưới cấu hình chuẩn (`BuildingDetailsModal.tsx:28,45`, `MapGridView.tsx:37`, `extensionClient.ts:114` và một số file `__tests__/` / `scripts/`), để dành dọn riêng nếu dự án siết `tsconfig` sau `P8.10`.
+   - `TimerView.tsx` đã được dọn sạch (`ArrowRight` và `progressPercent` dư sau Chặng C đã được gỡ). Một vài biến/import không dùng từ các mốc cũ vẫn tồn tại không gây lỗi dưới cấu hình chuẩn (`BuildingDetailsModal.tsx:28,45`, `MapGridView.tsx:37`, `extensionClient.ts:114` và một số file `__tests__/` / `scripts/`), để dành dọn riêng nếu dự án siết `tsconfig` sau `P8.11`.
+5. **`6` mục mức nhẹ (`S3`) chỉ báo cáo ở kiểm toán `P8.11` (`docs/AUDIT_P8_11.md`):**
+   - `AUD-005` (`manifest.json` `web_accessible_resources` `assets/*`), `AUD-015` (allowlist `localhost` chưa khớp regex có dấu chấm), `AUD-017` (`EraO4LaneCaps` dùng chung fallback `buildTimeBuildingCap`), `AUD-021` (chunk `popup-*.js` ~`1,013.69 kB`), `AUD-024` (`Escape` khi `SettingsModal` mở chồng lên `MusicPlayerSheet`), `AUD-027` (`src/types/index.ts` không được import). Tất cả đều giữ nguyên để bảo toàn ổn định trước QA.

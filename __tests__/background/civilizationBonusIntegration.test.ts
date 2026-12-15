@@ -15,6 +15,7 @@ import { CivilizationCoordinator } from '../../src/background/civilizationCoordi
 import { MessageHandler } from '../../src/background/messageHandler.ts';
 import { createInitialCivilizationState } from '../../src/core/civilization/civilizationState.ts';
 import { GridMap } from '../../src/core/civilization/gridMap.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 
 const EPSILON = 1e-9;
 
@@ -71,7 +72,7 @@ function createCivilizationBonusHarness() {
         totalXP: initialXP,
         level,
       });
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateKey();
       await storage.setDailyStats({
         [today]: {
           date: today,

@@ -258,12 +258,22 @@ export class StorageManager {
     };
 
     let finalEconomy: PlayerEconomy;
+    if (params.economyDelta) {
+      if (
+        !Number.isFinite(params.economyDelta.coins) ||
+        !Number.isFinite(params.economyDelta.xp)
+      ) {
+        throw new Error('Invalid economy delta: coins and xp must be finite numbers');
+      }
+    }
     if (params.economyDelta && (params.economyDelta.coins !== 0 || params.economyDelta.xp !== 0)) {
       const currentEconomy = await this.getEconomy();
-      const newTotalXP = Math.max(0, currentEconomy.totalXP + params.economyDelta.xp);
+      const safeCoins = Number.isFinite(currentEconomy.focusCoins) ? currentEconomy.focusCoins : 0;
+      const safeXp = Number.isFinite(currentEconomy.totalXP) ? currentEconomy.totalXP : 0;
+      const newTotalXP = Math.max(0, safeXp + params.economyDelta.xp);
       finalEconomy = {
         ...currentEconomy,
-        focusCoins: Math.max(0, currentEconomy.focusCoins + params.economyDelta.coins),
+        focusCoins: Math.max(0, safeCoins + params.economyDelta.coins),
         totalXP: newTotalXP,
         level: calculatePlayerLevel(newTotalXP),
       };
@@ -284,6 +294,13 @@ export class StorageManager {
         coins,
         xp,
       } = params.dailyStatDelta;
+      if (
+        !Number.isFinite(focusMinutes) ||
+        !Number.isFinite(coins) ||
+        !Number.isFinite(xp)
+      ) {
+        throw new Error('Invalid daily stat delta: numeric fields must be finite');
+      }
       const existing = allStats[date] ?? {
         date,
         totalFocusMinutes: 0,

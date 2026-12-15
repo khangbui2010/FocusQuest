@@ -12,6 +12,7 @@ import {
 import { BlockingCoordinator } from '../../src/background/blockingCoordinator.ts';
 import { SessionCoordinator } from '../../src/background/sessionCoordinator.ts';
 import { CoinBonus } from '../../src/types/economy.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 
 const EPSILON = 1e-9;
 
@@ -57,7 +58,7 @@ test('Economy bonus integration: Countdown settlement applies additive bonuses e
   assert.strictEqual(economy.totalXP, 125);
 
   const stats = await h.storage.getDailyStats();
-  const today = stats[new Date().toISOString().slice(0, 10)];
+  const today = stats[getLocalDateKey()];
   assert.ok(Math.abs(today.coinsEarned - 43.125) < EPSILON);
   assert.strictEqual(today.xpEarned, 125);
 });

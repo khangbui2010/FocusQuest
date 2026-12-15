@@ -11,6 +11,7 @@ import {
 } from '../mocks/chromeMock.ts';
 import { BlockingCoordinator } from '../../src/background/blockingCoordinator.ts';
 import { SessionCoordinator, ALARM_NAMES, buildPauseAlarmName } from '../../src/background/sessionCoordinator.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 
 function createTestHarness() {
   const adapter = new MemoryStorageAdapter();
@@ -78,7 +79,7 @@ test('SessionCoordinator: completes full Countdown lifecycle with alarms, reward
   assert.strictEqual(economy.totalXP, 125);
 
   // Verify daily stats
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = getLocalDateKey();
   const dailyStats = await h.storage.getDailyStats();
   assert.strictEqual(dailyStats[todayKey].totalFocusMinutes, 25);
   assert.strictEqual(dailyStats[todayKey].completedSessions, 1);
@@ -154,7 +155,7 @@ test('SessionCoordinator: Countdown Give Up awards 0 Coins/XP but records actual
   assert.strictEqual(economy.totalXP, 0);
 
   // Daily stats must record 15 focus minutes
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = getLocalDateKey();
   const dailyStats = await h.storage.getDailyStats();
   assert.strictEqual(dailyStats[todayKey].totalFocusMinutes, 15);
   assert.strictEqual(dailyStats[todayKey].abandonedSessions, 1);
@@ -180,7 +181,7 @@ test('SessionCoordinator: Stopwatch below 5 minutes awards 0 coins, but Stopwatc
   assert.strictEqual(finishShort.xpEarned, 0);
 
   let dailyStats = await h.storage.getDailyStats();
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = getLocalDateKey();
   assert.strictEqual(dailyStats[todayKey].totalFocusMinutes, 4);
 
   // Case B: Stopwatch at 30 minutes (30-59m tier -> 1.2x)

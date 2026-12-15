@@ -46,8 +46,8 @@ export const v5_questPoolSchema: Migration = {
   version: 5,
   description: 'Upgrade fq_quests to Quest Pool v2 (slot selection, salt, daily minutes)',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 5) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 5) {
       return;
     }
 

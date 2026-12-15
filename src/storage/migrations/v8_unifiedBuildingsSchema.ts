@@ -154,8 +154,8 @@ export const v8_unifiedBuildingsSchema: Migration = {
   version: 8,
   description: 'Migrate legacy building definitions to 10 unified building lines (ERA-3a / civ v3)',
   async up(storage: IStorageAdapter): Promise<void> {
-    const existingVersion = await storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    if (existingVersion !== undefined && existingVersion >= 8) {
+    const existingVersion = await storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    if (typeof existingVersion === 'number' && Number.isInteger(existingVersion) && existingVersion >= 8) {
       return;
     }
 

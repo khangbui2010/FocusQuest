@@ -23,6 +23,7 @@ import {
   evaluateBuildingUpgrade,
 } from '../../../core/civilization/buildingUpgrade.ts';
 import { createInitialCivilizationState } from '../../../core/civilization/civilizationState.ts';
+import { getLocalDateKey } from '../../../core/utils/dateUtils.ts';
 import { evaluateMultiLevelUpgradePlan } from '../../../core/civilization/multiLevelUpgrade.ts';
 import {
   BRONZE_LONGHOUSE_SLOTS_PER_LEVEL,
@@ -313,7 +314,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
   const activeSkinBand = def ? getBuildingSkinBand(def, building.level) : undefined;
   const maxLevel = def ? getEffectiveMaxLevel(def, currentEra) : 1;
   const footprintLabel = def ? `${def.footprint.width}×${def.footprint.height}` : '1×1';
-  const placedDate = new Date(building.placedAt).toISOString().slice(0, 10);
+  const placedDate = getLocalDateKey(building.placedAt);
 
   const coinLineEffect = def?.lineEffects?.find((e) => e.lane === 'COIN_BONUS');
   const coinBonusEffect = def?.effects.find((e) => e.type === 'COIN_BONUS');

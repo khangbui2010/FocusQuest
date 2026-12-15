@@ -1,25 +1,25 @@
 # FOCUS QUEST — PROJECT STATUS (SNAPSHOT)
 
-- **Cập nhật lần cuối:** `2026-12-13`
+- **Cập nhật lần cuối:** `2026-12-14`
 - **Mốc hiện tại & Trạng thái duyệt:**
-  - **`P8.10` (`Pre-QA final cleanup`) ✅🧪:** Dọn và chốt toàn bộ trước vòng QA lớn: Header gọn `2` hàng (bỏ `FOCUS QUEST`, bỏ nút đổi ngôn ngữ top-bar, bỏ `header.xpLabel`, thêm màu nhấn `eraAccent` cho Era 1–6 & trung tính Era 7–11), hiển thị đủ `12` chữ số Coins (`formatCoins`, không `K/M/B`), bỏ hoàn toàn gợi ý hiệu quả Casual (`duration-efficiency-hint` ở `TimerView` & `RewardHelpModal`), đồng bộ phiên bản `SettingsModal` (`manifest.version`), hiển thị an toàn `track.attribution` nhiều dòng + fallback offline, cập nhật `12` cặp tên/mô tả lịch sử La Mã Classical (`Horreum`, `Insula`, `Library`, `Bronze Tripod Brazier`, `Triumphal Column`, `Pharos Lighthouse`, `Officina`, `Curia`, `Roman Aqueduct`, `Basilica`, `Amphitheatre`, `Gymnasium & Academy`), kiểm toán Chặng F (anti-softlock `0` dân, hoàn 100% Inventory khi `0` dân, căn nguyên nhánh Casual mô phỏng, khớp cổng `eraRules.ts`, ghi nhận `villager.ts:614-615`), làm mới `docs/QA_ERA_ADVANCE.md` (`Ca 1–18`) và lập [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md).
-  - **Các mốc kế cận đã hoàn tất:** **`P8.8` (`ART-7` — `12` Sprite Classical Stardew V2, `BUILDING_PALETTE_V2` `82` màu)**, **`P8.9` (`Credits trong Cài đặt`)**, **`P6.12` (`Vòng đời dân gắn Dwelling`)**, **`P8.7-FIX` (`Iron Neo-Assyrian`)**, **`P8.6` (`ART-5`)**, **`P7.6` (`ERA-5c-3`)**, **`P7.9d` (`RAIL-CODE`)**, **`P8.5` (`ART-4`)**, **`P7.9` (`PATH-1`)**, **`P7.8b / FIX / FIX2` (`BUILD-BAR`)**, **`P6.11` (`PACE-2b`)**.
-  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = false`** trong `dist/` production (`33` tệp / **`2,169,604 B`**, build QA `VITE_ERA_ADVANCE=true` cũng `PASS`); `exports/sprites/` **`728` entries / `1,456` PNGs / `0` zero-pixel / `30` placeholders** (`MEDIEVAL: 14`, `RENAISSANCE: 16`).
-  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.10`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p7_9d_rail`, `p7_6_era6`, `p8_6_bronze`, `p6_12_lifecycle`, `p8_9_credits`, `p8_8_classical`) + **`90` báo cáo** lưu trữ tại `docs/reports_archive/`.
+  - **`P8.11` (`Full repo audit & fix`) ✅🧪:** Hoàn tất kiểm toán toàn bộ repo qua `Chặng 0–9` ([`docs/AUDIT_P8_11.md`](./docs/AUDIT_P8_11.md)): ghi nhận `27` phát hiện `AUD-001..AUD-027` (**`21` Đã sửa kèm test hồi quy**, **`6` Chỉ báo cáo `S3`**; `0` thay đổi kinh tế, sprite, vòng đời dân, Era 7–11 hay schema `v14 / civ v9`). Sửa bảo mật sender/input (`senderGuard.ts`, validation handler), vòng đời SW & migration (`PAUSED` completion, `Math.max` monotonicity, rollback, schema guard), DNR/URL (`@` userinfo, IPv6/IDN Punycode, scheme filter, break wakeup), chặn `NaN`/`Infinity` + 1.800 fuzz/tx invariants, Era 6 villager entry/exit, React UI action lock & `Escape`, race `AbortError` offscreen/music, và timezone `getLocalDateKey()` ở 10 test suites + `BuildingDetailsModal` (`TZ=Pacific/Honolulu` xanh `100%`).
+  - **Các mốc kế cận đã hoàn tất:** **`P8.10` (`Pre-QA final cleanup`)**, **`P8.8` (`ART-7` — `12` Sprite Classical Stardew V2, `BUILDING_PALETTE_V2` `82` màu)**, **`P8.9` (`Credits trong Cài đặt`)**, **`P6.12` (`Vòng đời dân gắn Dwelling`)**, **`P8.7-FIX` (`Iron Neo-Assyrian`)**, **`P8.6` (`ART-5`)**, **`P7.6` (`ERA-5c-3`)**, **`P7.9d` (`RAIL-CODE`)**, **`P8.5` (`ART-4`)**, **`P7.9` (`PATH-1`)**, **`P7.8b / FIX / FIX2` (`BUILD-BAR`)**, **`P6.11` (`PACE-2b`)**.
+  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = false`** trong `dist/` production (`34` tệp / **`2,175,205 B`**, build QA `VITE_ERA_ADVANCE=true` cũng `PASS`); `exports/sprites/` **`728` entries / `1,456` PNGs / `0` zero-pixel / `30` placeholders** (`MEDIEVAL: 14`, `RENAISSANCE: 16`).
+  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.11`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p7_6_era6`, `p8_6_bronze`, `p6_12_lifecycle`, `p8_9_credits`, `p8_8_classical`, `p8_10_pre_qa`) + **`91` báo cáo** lưu trữ tại `docs/reports_archive/`.
 
 ---
 
 ## 1. KẾT QUẢ KIỂM ĐỊNH THỰC ĐO TRÊN ĐĨA HIỆN TẠI
 
-| Hạng mục | Thực tế đo sau P8.10 | Ghi chú |
+| Hạng mục | Thực tế đo sau P8.11 | Ghi chú |
 |---|---|---|
-| **Automated Tests (`npm test`)** | **`1,059 / 1,059 PASS` (`0 FAIL`)** trên **`188`** tệp | `1,055` `test(` tĩnh + `+4` `lifecycleRecovery`; thêm `4` tệp `P8.10` (`+12`: `zeroVillagerAntiSoftlockP810`, `eraAccentP810`, `headerAndCoinsP810`, `settingsAttributionP810`) + cập nhật `classicalStardewP88`, `buildingLights`, và làm sạch biến dư trong `TimerView.tsx`. |
+| **Automated Tests (`npm test`)** | **`1,088 / 1,088 PASS` (`0 FAIL`)** trên **`197`** tệp | `1,084` `test(` tĩnh + `+4` `lifecycleRecovery`; thêm **`9` tệp `P8.11` (`+29` ca)** gồm hồi quy bảo mật, lifecycle, DNR, kinh tế/1.800 fuzz, Civ Era 6, React UI/A11y, Offscreen/Music & timezone `getLocalDateKey` (xanh cả dưới `TZ=Pacific/Honolulu`). |
 | **Typecheck & Lint (`npm run lint`)** | **`PASS` (`0` lỗi `tsc --noEmit`)** | Toàn repo + `scripts/` + `tools/` + `__tests__/` đều xanh. |
-| **Production Build (`npm run build`)** | **`33` tệp / `2,169,604 B`** | **`ERA_ADVANCE_ENABLED = false`**, `0 B` dev code / `art_src/` / `exports/`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
+| **Production Build (`npm run build`)** | **`34` tệp / `2,175,205 B`** | **`ERA_ADVANCE_ENABLED = false`**, `0 B` dev code / `art_src/` / `exports/` / `bolt.new`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
 | **Pacing (`scripts/simulatePacing.ts`)** | **`EXIT 0` (`10/10` Era `+0.0%`)** | `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` (`357d` tổng, **`RetireDip = 0%`** toàn bộ 10 chặng). |
-| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` thay đổi schema ở `P8.10` (`v14_p612LifecycleSchema.ts` giữ nguyên). |
-| **Bản địa hóa & Lỗi** | **`1,442` khóa EN/VI · `166` `ErrorCode`s** | `i18nStaticGuard`, `fullBilingual` & `errorCodesAndTranslator` **100% PASS** (`12` cặp `name`/`desc` Classical La Mã EN/VI đồng bộ sạch `100%`). |
-| **Chrome Unpacked (`>= 116`)** | **Đã duyệt tới `5B.5 / UX-6 / UX-5.1 / LOFI-2`** | Chuỗi `Stage 5C-1 → P8.5 → P7.9d → P7.6 → P8.6 → P8.7-FIX → P6.12 → P8.9 → P8.8 → P8.10` sẵn sàng kiểm tay trên Chrome thật theo [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (`Ca 1–18`). |
+| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` thay đổi schema ở `P8.11` (`v14_p612LifecycleSchema.ts` giữ nguyên). |
+| **Bản địa hóa & Lỗi** | **`1,442` khóa EN/VI · `166` `ErrorCode`s** | `i18nStaticGuard`, `fullBilingual` & `errorCodesAndTranslator` **100% PASS**. |
+| **Chrome Unpacked (`>= 116`)** | **Sẵn sàng vòng QA lớn (`P9.1–P9.4`)** | Chuỗi `P8.5 → P7.9d → P7.6 → P8.6 → P8.7-FIX → P6.12 → P8.9 → P8.8 → P8.10 → P8.11` sẵn sàng kiểm tay trên Chrome thật theo [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (`Ca 1–18`). |
 
 ---
 
@@ -64,15 +64,16 @@
 | [`docs/design_path_rail.md`](./docs/design_path_rail.md) | **Đặc tả Đường kiểu "ray" (`P7.9c-DESIGN` → đã cài ở `P7.9d`, `6` Điểm quyết Phương án A)** |
 | [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md) | **Hướng dẫn Nghệ thuật V2 (`P8.5` + `P8.6` + `P8.7-FIX` + `P8.8` Classical Hy–La `82` màu + `P7.9d` Rail `64×64` `8px`)** |
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | **Roadmap chuẩn `P1..P11`** (nguồn sự thật thứ tự phát triển, trạng thái, số test/schema) |
-| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.10 — Pre-QA final cleanup`** |
-| [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) | **Danh sách hạng mục còn mở (`P8.3`, `P8.4`, `P9–P11`) & ghi nhận kiểm toán Chặng F** |
+| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.11 — Full repo audit & fix`** |
+| [`docs/AUDIT_P8_11.md`](./docs/AUDIT_P8_11.md) | **Nhật ký kiểm toán toàn repo `P8.11` (`AUD-001..AUD-027`, Chặng 0–8)** |
+| [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) | **Danh sách hạng mục còn mở (`P8.3`, `P8.4`, `P9–P11`) & ghi nhận kiểm toán (`P8.10`, `P8.11`)** |
 | [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) | **Checklist QA toàn diện trên Chrome MV3 thật (`Ca 1–18`)** |
 | [`docs/design_pacing_v2.md`](./docs/design_pacing_v2.md) | **Đặc tả nhịp Era 1–11 (`P6.10 / P6.11 / P6.12`)** & [`scripts/simulatePacing.ts`](./scripts/simulatePacing.ts) |
 | [`docs/design_shop_inventory_build.md`](./docs/design_shop_inventory_build.md) | **Đặc tả Shop / Kho / Build Bar / Đường & Nền (`P7.7..P7.9d`)** |
 | [`docs/design_day_night.md`](./docs/design_day_night.md) | **Đặc tả Chu kỳ Ngày Đêm `HH:MM` & Nguồn sáng (`P8.1 / P8.1b`)** |
-| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định & hằng số chốt từ Phase 1 → **`P8.10`** |
+| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định & hằng số chốt từ Phase 1 → **`P8.11`** |
 | [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) | Quy ước quản lý `respond.md`, `docs/reports/` (`6` bản gần nhất), `docs/reports_archive/` & digest |
-| [`docs/reports/`](./docs/reports/) | `6` báo cáo gần nhất (`p7_9d_rail`, `p7_6_era6`, `p8_6_bronze`, `p6_12_lifecycle`, `p8_9_credits`, `p8_8_classical`) |
-| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ `90` báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
+| [`docs/reports/`](./docs/reports/) | `6` báo cáo gần nhất (`p7_6_era6`, `p8_6_bronze`, `p6_12_lifecycle`, `p8_9_credits`, `p8_8_classical`, `p8_10_pre_qa`) |
+| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ `91` báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
 | [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) & [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Đặc tả sản phẩm, kiến trúc Chrome MV3, Schema **`v14`**, Message Protocol |
 | [`docs/design_numbers.json`](./docs/design_numbers.json) & [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md) | Nguồn chân lý số liệu hiện hành & kế hoạch sprite |

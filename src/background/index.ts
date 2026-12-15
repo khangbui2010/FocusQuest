@@ -19,6 +19,7 @@ import { AwardsCoordinator } from './awardsCoordinator.ts';
 import { LifecycleReason } from '../types/lifecycle.ts';
 import { OffscreenMusicEvent } from '../types/music.ts';
 import { extractCodedError } from '../types/errors.ts';
+import { isTrustedExtensionSender } from '../chrome/senderGuard.ts';
 
 // 1. Initialize Adapters & Core Services
 const storageAdapter = new ChromeStorageAdapter('local');
@@ -191,7 +192,11 @@ alarmsAdapter.onAlarm(async (alarm) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!isTrustedExtensionSender(sender, chrome.runtime?.id)) {
+    return false;
+  }
+
   if (
     message &&
     typeof message === 'object' &&

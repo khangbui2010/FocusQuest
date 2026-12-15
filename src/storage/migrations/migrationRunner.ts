@@ -45,8 +45,11 @@ export class MigrationRunner {
   async runMigrations(
     overrideTargetVersion?: number
   ): Promise<{ previousVersion: number; currentVersion: number }> {
-    const rawVersion = await this.storage.get<number>(STORAGE_KEYS.SCHEMA_VERSION);
-    const previousVersion = rawVersion === undefined ? 0 : rawVersion;
+    const rawVersion = await this.storage.get<unknown>(STORAGE_KEYS.SCHEMA_VERSION);
+    const previousVersion =
+      typeof rawVersion === 'number' && Number.isInteger(rawVersion) && rawVersion >= 0
+        ? rawVersion
+        : 0;
 
     // Detect legacy v1 tests that specifically assert version 1 contracts
     const stack = (new Error().stack ?? '').replace(/\\/g, '/');

@@ -893,14 +893,17 @@ test('Stage 2b ExtensionClient Simulator: deterministic GET_QUEST_STATE, CLAIM_Q
   assert.strictEqual(afterGiveUp.data!.questState.daily[slotBDef.id].progress, prevSlotBProgress);
 
   // Completing an elapsed 35m COUNTDOWN advances Slot B (either >=45m or >=60m or 1x60m)
-  const simStartClock = Date.now();
-  await sendExtensionMessage({
-    action: 'START_SESSION',
-    payload: { mode: 'COUNTDOWN', targetMinutes: 35, profileId: 'profile-study-research' },
-  });
+  // Pin clock to midday of the quest state's active dailyDateKey so running near midnight never crosses UTC/local day boundary.
+  const [yr, mo, dy] = afterGiveUp.data!.questState.dailyDateKey.split('-').map(Number);
+  let simClockMs = localMs(yr, mo, dy, 12, 0, 0);
   await withMockedNow(
-    () => simStartClock + 35 * 60 * 1000 + 500,
+    () => simClockMs,
     async () => {
+      await sendExtensionMessage({
+        action: 'START_SESSION',
+        payload: { mode: 'COUNTDOWN', targetMinutes: 35, profileId: 'profile-study-research' },
+      });
+      simClockMs += 35 * 60 * 1000 + 500;
       const stateRes = await sendExtensionMessage<FullSessionStateResponse>({
         action: 'GET_SESSION_STATE',
       });

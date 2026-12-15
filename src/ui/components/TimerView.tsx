@@ -327,6 +327,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   );
   const [isExiting, setIsExiting] = useState<boolean>(false);
   const exitingRef = useRef<boolean>(false);
+  const actionLockRef = useRef<boolean>(false);
 
   useEffect(() => {
     setActionError(initialActionError ? { message: initialActionError } : null);
@@ -484,11 +485,15 @@ export const TimerView: React.FC<TimerViewProps> = ({
   };
 
   const handleAction = async (fn: () => Promise<void>) => {
+    if (actionLockRef.current) return;
+    actionLockRef.current = true;
     setActionError(null);
     try {
       await fn();
     } catch (err) {
       setActionError(toUiErrorPayload(err));
+    } finally {
+      actionLockRef.current = false;
     }
   };
 
@@ -1198,6 +1203,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
         <div className="flex items-center gap-1.5">
           <div className="flex-1 grid grid-cols-3 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-center">
             <button
+              type="button"
               onClick={() => setSelectedPrimaryTab('COUNTDOWN')}
               className={`py-1.5 px-2 text-xs font-medium rounded-md transition-all ${
                 selectedPrimaryTab === 'COUNTDOWN'
@@ -1208,6 +1214,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               {t('timer.tabs.countdown')}
             </button>
             <button
+              type="button"
               onClick={() => setSelectedPrimaryTab('STOPWATCH')}
               className={`py-1.5 px-2 text-xs font-medium rounded-md transition-all ${
                 selectedPrimaryTab === 'STOPWATCH'
@@ -1218,6 +1225,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               {t('timer.tabs.stopwatch')}
             </button>
             <button
+              type="button"
               onClick={() => setSelectedPrimaryTab('POMODORO')}
               className={`py-1.5 px-2 text-xs font-medium rounded-md transition-all ${
                 selectedPrimaryTab === 'POMODORO'
