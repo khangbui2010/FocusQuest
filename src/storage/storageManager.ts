@@ -50,13 +50,17 @@ import {
   reconcileSkyClockRecord,
   sanitizeSkyClockRecord,
 } from '../core/visuals/skyClock.ts';
+import { isValidThemeMode } from '../core/theme/themeMode.ts';
 
 function sanitizeStoredSettings(raw: UserSettings | null | undefined): UserSettings {
   if (!raw || typeof raw !== 'object') {
     return { soundEnabled: false, notificationsEnabled: true }; // soundEnabled deprecated/ignored; chimeEnabled undefined means enabled
   }
-  const { skyMode: _legacySkyMode, ...rest } = raw as UserSettings & { skyMode?: unknown };
+  const { skyMode: _legacySkyMode, themeMode, ...rest } = raw as UserSettings & { skyMode?: unknown };
   void _legacySkyMode;
+  if (isValidThemeMode(themeMode)) {
+    return { ...rest, themeMode };
+  }
   return rest;
 }
 

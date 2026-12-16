@@ -1680,6 +1680,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
         }
       }}
       onWheel={handleWheel}
+      data-tutorial-target="map-grid-canvas"
       className={`relative flex-1 min-h-0 w-full overflow-hidden touch-none select-none bg-slate-100 dark:bg-slate-950 flex items-center justify-center ${
         cameraLocked
           ? 'cursor-default'
@@ -1919,7 +1920,12 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
         })}
 
         {/* Placed Buildings (bottom-anchored overflow & unified Y-sort inside map-shake-layer) */}
-        {buildingRenderEntries.map(({ inst, def, footprint, sprite, placeJob, nextUpgrade, rect, zIndex }) => {
+        {buildingRenderEntries.map(({ inst, def, footprint, sprite, placeJob, nextUpgrade, rect, zIndex }, entryIndex) => {
+          const firstCampfireId = buildingRenderEntries.find(
+            (entry) => entry.inst.definitionId === 'line_hearth'
+          )?.inst.id;
+          const isFirstCampfire = firstCampfireId !== undefined && inst.id === firstCampfireId;
+          const isFallbackFirstBuilding = firstCampfireId === undefined && entryIndex === 0;
           const widthCells = footprint.width;
           const width = rect.footprintWidthPx;
           const height = rect.footprintHeightPx;
@@ -1973,6 +1979,14 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               key={inst.id}
               type="button"
               data-building-id={inst.id}
+              data-building-def={inst.definitionId}
+              data-tutorial-target={
+                isFirstCampfire
+                  ? 'map-building-campfire'
+                  : isFallbackFirstBuilding
+                  ? 'map-placed-building'
+                  : undefined
+              }
               data-building-construction={placeJob ? placeJob.status : undefined}
               data-building-upgrade-job={nextUpgrade ? nextUpgrade.status : undefined}
               tabIndex={isBuildOrToolPassThrough ? -1 : 0}

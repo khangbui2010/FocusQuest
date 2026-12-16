@@ -297,9 +297,9 @@
 
 ---
 
-## Phần 8 — Kiểm Chứng Bảo Mật, Đồng Hồ, Chặn Trang & Chống Hỏng Dữ Liệu (`P8.11` + `P8.12`)
+## Phần 8 — Kiểm Chứng Bảo Mật, Đồng Hồ, Chặn Trang, Sleep Mode & Chống Lỗi UI (`P8.11`–`P8.13`)
 
-> **Công cụ cần dùng thêm cho Phần 8:** Chrome DevTools **Service Worker Console** (`chrome://extensions` → liên kết `service worker`), bảng chỉnh giờ/múi giờ hệ điều hành (OS Date & Time), và một tab web ngoài (ví dụ `http://localhost:5173`, `https://www.youtube.com`, `data:text/html,<h1>test</h1>`).
+> **Công cụ cần dùng thêm cho Phần 8:** Chrome DevTools **Service Worker Console** (`chrome://extensions` → liên kết `service worker`), Popup DevTools Console (kiểm ErrorBoundary), bảng chỉnh giờ/múi giờ hệ điều hành (OS Date & Time), và một tab web ngoài (ví dụ `http://localhost:5173`, `https://www.youtube.com`, `data:text/html,<h1>test</h1>`).
 
 ### Ca 19: Tạm dừng (`PAUSED`) ở Stopwatch & Countdown không cộng gian thời gian nghỉ (`AUD-006`, `AUD-007`)
 - **Mục tiêu:** Đảm bảo bấm Finish khi Stopwatch đang `PAUSED` không cộng phút tạm dừng và Countdown đang `PAUSED` không thể tự hoàn thành sớm khi nhận alarm trễ.
@@ -312,14 +312,14 @@
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
-### Ca 20: Nhảy đồng hồ OS, Lùi/Tiến giờ, Rollover Nửa Đêm & Ngủ máy / Ngủ SW (`AUD-008` + `B4`)
+### Ca 20: Nhảy đồng hồ OS, Lùi/Tiến giờ, Rollover Nửa Đêm & Ngủ máy / Ngủ SW (`AUD-008` + `B4` + `P8.13`)
 - **Mục tiêu:** Kiểm chứng phản ứng của Countdown, Stopwatch và Pomodoro khi đồng hồ hệ thống bị lùi/tiến, qua nửa đêm `23:55 → 00:05`, hoặc laptop ngủ / Service Worker tắt lâu khi trình duyệt vẫn mở.
 - **Bước thực hiện:**
   1. *(Cần chỉnh giờ OS hoặc chỉnh timestamp `fq_current_session` qua SW Console)* Đang chạy **Stopwatch `10m`**, lùi đồng hồ OS `-30` phút rồi bấm Pause/chờ `5` phút, sau đó chỉnh lại đúng giờ thực (`+30` phút) rồi Finish.
-  2. Thử cho laptop Sleep thật `2` giờ (hoặc kéo đồng hồ OS tiến `+2` giờ trong lúc Chrome vẫn mở) với: (a) **Countdown `25m`**, (b) **Pomodoro `FOCUS`** đang chạy dở. Kiểm tra danh sách ngày ghi nhận khi bắt đầu lúc `23:55` và kết thúc lúc `00:05` hôm sau.
+  2. Thử cho laptop Sleep thật đúng `<= 120` phút (hoặc kéo đồng hồ OS tiến `+2` giờ đúng với Stopwatch có `lastHeartbeatAt` ở mốc hiện tại, sau đó kiểm thêm `> 120` phút ở **Ca 28**) và kiểm với: (a) **Countdown `25m`**, (b) **Pomodoro `FOCUS`** đang chạy dở. Kiểm tra danh sách ngày ghi nhận khi bắt đầu lúc `23:55` và kết thúc lúc `00:05` hôm sau.
 - **Kỳ vọng:**
   - Lùi rồi phục hồi đồng hồ **không** gây cộng trùng gấp đôi thời gian (`10m` vẫn giữ `~10m`, không nhảy thành `40m`) và không xuất hiện số âm trên bộ đếm.
-  - Sau Sleep `2h` với Chrome đang mở: Countdown hoàn thành đúng `25m` (`37.5C / 125XP`), Pomodoro `FOCUS` chỉ chuyển **đúng 1 bước** sang `SHORT_BREAK` và gỡ chặn web (không nhảy cóc nhiều vòng); lưu ý thiết kế hiện hành: **Stopwatch không tự giới hạn trần khi ngủ máy** nên sẽ tính theo wall-clock từ lúc bắt đầu tới lúc bấm Finish.
+  - Sau Sleep đúng `<= 120m` với Chrome đang mở: Countdown hoàn thành đúng `25m` (`37.5C / 125XP`); Pomodoro `FOCUS` chỉ chuyển **đúng 1 bước** sang `SHORT_BREAK` và gỡ chặn web; **Stopwatch** trong ngưỡng `<= 120m` giữ nguyên `RUNNING` và tính đủ `130m` (`10m + 120m`) khi Finish — còn khi vắng mặt **`> 120m`** (ví dụ `+121m` hay `+9h`), Stopwatch kích hoạt **Sleep Mode (`Ca 28`)** tự dừng tại `anchor + 120m` thay vì cộng vô hạn.
   - Phiên bắt đầu `23:55` và kết thúc `00:05`: toàn bộ phút tập trung, Coins/XP, chuỗi ngày và tiến độ Daily/Weekly Quest được cộng vào **ngày kết thúc (`00:05`)**.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
@@ -405,4 +405,127 @@
   - Extension không chấp nhận thông điệp điều khiển phiên/nhạc từ tab web ngoài không phải nguồn `chrome-extension://<id>`.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
+
+### Ca 28: Stopwatch "Sleep Mode" — Dung Sai 120 Phút, Tự Pause + Banner EN/VI (`P8.13`, `AUD-031`)
+- **Mục tiêu:** Xác nhận Stopwatch cho phép làm việc liên tục hoặc rời máy `<= 120` phút mà không hiện thông báo thừa, nhưng tự động chuyển sang `PAUSED` (`SLEEP_GAP`) khi vắng mặt `> 120` phút, giữ nguyên trạng thái qua đóng/mở popup và hỗ trợ Tiếp tục hoặc Kết thúc ngay.
+- **Bước thực hiện:**
+  1. Bắt đầu phiên **Stopwatch** với một allowlist hạn chế (ví dụ `wikipedia.org`). Mở **SW DevTools Console** xác nhận có alarm `FQ_ALARM_HEARTBEAT` (`periodInMinutes: 1`).
+  2. *(Kiểm nhanh qua SW Console hoặc Sleep thật)* Chỉnh `startedAt` và `lastHeartbeatAt` lùi `90` phút (`<= 120m`) trong `fq_current_session`, đóng mở Popup hoặc gọi heartbeat: xác nhận phiên vẫn `RUNNING`, DNR vẫn chặn trang ngoài, **không** hiện banner `stopwatch-sleep-pause-banner`.
+  3. Chỉnh `lastHeartbeatAt` & `lastCheckpointAt` lùi `121` phút (hoặc `540` phút = 9h ngủ qua đêm) rồi mở Popup (hoặc đợi alarm `FQ_ALARM_HEARTBEAT` kế tiếp):
+     - Kiểm tra UI Stopwatch (cả EN & VI), tab bị chặn (`https://www.youtube.com`), và đóng Popup rồi mở lại sau `10` phút.
+     - Kiểm tra mở `RewardHelpModal` (`?`) Mục 5 đọc quy tắc `120` phút ở EN & VI.
+     - Thử cả 2 nhánh hành động từ banner: **(a)** bấm **Tiếp tục tập trung (`Resume`)**, kiểm tra DNR bật lại và `pauseCount` không bị tăng oan; **(b)** ở lượt test thứ 2, bấm **Kết thúc ngay (`Finish`)** trực tiếp từ banner và kiểm tra Coins/XP/DailyStats/Quests/Civilization.
+- **Kỳ vọng:**
+  - Ngưỡng `<= 120m` (kể cả vừa khớp `120m` hoặc ngồi học liên tục `3h` với heartbeat `1m`) không kích hoạt Sleep Mode và giữ nguyên thưởng tuyến tính (`×2.5` từ `180m+`).
+  - Vượt `120m` (`121m` / `9h`): phiên tự chuyển `PAUSED` (`autoPause.reason = 'SLEEP_GAP'`), đồng hồ đóng băng ở mức đã cộng dung sai (`+120m`), **không** hiện banner đếm ngược `5` phút auto-resume, DNR tắt ngay (`https://www.youtube.com` mở lại được), đóng/mở popup vẫn giữ nguyên banner `SLEEP_GAP`.
+  - Khi bấm **Kết thúc ngay**, Coins/XP, `DailyStats`, `Quests` và `Civilization` chỉ nhận đúng số phút trước khi Sleep dừng (tối đa `+120m` dung sai, tuyệt đối không tính `9h` ngủ vào thưởng hay tiến độ).
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 29: `ErrorBoundary` Cô Lập Lỗi Tab Bản Đồ & Dự Phòng Toàn Popup (`P8.13`, `AUD-030`)
+- **Mục tiêu:** Xác nhận khi một component bên trong tab Bản đồ (`CivilizationScreen`) hoặc cấp gốc `<App />` gặp ngoại lệ render bất ngờ, `ErrorBoundary` hiển thị khung lỗi EN/VI thân thiện thay vì trắng trang, đồng thời giữ `Header` và `Navbar` vẫn bấm chuyển tab được khi lỗi xảy ra ở Bản đồ.
+- **Bước thực hiện:**
+  1. *(Có thể thử trên bản `npm run dev` hoặc giả lập lỗi component trong DevTools/test branch)* Gây lỗi render thử trong một component con của `CivilizationScreen` khi đang ở tab Bản đồ.
+  2. Kiểm tra khung fallback `error-boundary-section` hiện đúng tiếng Anh / tiếng Việt theo ngôn ngữ đang chọn, bấm các tab `Focus` / `Quests` / `Stats` trên `Navbar` và nút `Cài đặt` / `?` trên `Header`, sau đó bấm nút **Thử tải lại mục này** (`error-boundary-reset-section`).
+  3. Kiểm tra cấp gốc `<ErrorBoundary scope="app">` ở `src/main.tsx` hiển thị `error-boundary-app` kèm nút **Tải lại giao diện** (`error-boundary-reset-app`).
+- **Kỳ vọng:**
+  - Không bị trắng popup khi lỗi xảy ra; `Header` và `Navbar` vẫn hoạt động bình thường để chuyển sang tab khác khi `CivilizationScreen` lỗi.
+  - Nút khôi phục/tải lại đưa giao diện hoạt động bình thường trở lại khi nguyên nhân lỗi đã hết, không ghi đè dữ liệu storage và không mở liên kết ngoài.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+---
+
+## Phần 9 — Hướng Dẫn Tương Tác (`P8.14` — Phương án A)
+
+### Ca 30: Luồng Tân Thủ Hoàn Chỉnh từ Save Trắng (`5m` Focus → `Campfire 6C` → `Standing Stone 25m` / `Rock Shelter 50m` → `Lv.1→2 = 7C`)
+- **Mục tiêu:** Xác nhận luồng Guided Tutorial 18 bước tự mở trên profile trắng, khớp 100% giá & yêu cầu thật của Phương án A, và tuyệt đối không tặng Coin/XP/công trình miễn phí.
+- **Bước thực hiện:**
+  1. Cài bản build sạch trên một Chrome profile mới (`0` Coins, `0` XP, `0` phút Focus, `0` công trình) và mở popup. (Hoặc dùng SW Console xóa sạch storage rồi mở lại).
+  2. Đi qua **Phần 1** (`c1_welcome` → `c1_header_stats` → `c1_shop_preview` → `c1_nav_focus`) bằng nút Tiếp và bấm thẻ **Focus** ở thanh đáy; kiểm tra nếu chọn Vai trò Nhà sáng lập (`FounderPickerModal`) thì overlay tự nhường trước rồi mới hiện.
+  3. Tại **Phần 2 (`c2_focus_setup`)**, xác nhận bộ chọn thời gian gợi ý sẵn **`00:05`** (`Countdown`, `+7.5 Coins`, `+25 XP`) nhưng vẫn bấm `+`/`-` đổi thử được; bấm **Start Focus**, kiểm tra bước running (`c2_running_overview`), hoàn thành phiên `5` phút (hoặc tua test nhanh ở SW Console trên profile QA) rồi bấm **Exit & Return to Map** (`c2_finish_session` → `c2_map_coins`) để xác nhận ví có **`7.5 Coins`**.
+  4. Sang **Phần 3**: mở **Mua Công Trình** (`c3_reopen_shop`), mua **Lửa trại / Campfire** (`6 Coins`, `0s` xây, còn lại `1.5 Coins`), bấm **Đặt ngay!** hoặc mở **Xây dựng** (`HorizontalBuildBar`), chọn Lửa trại, chạm một ô cỏ trống và bấm **Xác nhận** (`c3_buy_campfire` → `c3_repeat_loop`).
+  5. Kiểm tra **`c3_next_goals`** nêu đúng **Đá dựng (`25` phút Focus)** và **Hang đá (`50` phút Focus)**; chạm lại **Lửa trại** vừa đặt trên bản đồ (`c3_select_campfire` → `c3_building_actions` → `c3_upgrade_cost`), xác nhận bước 16 ghi đúng chi phí nâng cấp **`Lv.1 → Lv.2 = 7 Coins`**.
+  6. Đi hết **Phần 4** (`c4_quests` → `c4_awards_settings` → **Hoàn tất**). Đóng mở lại popup và xác nhận tutorial không tự mở lại (`fq_tutorial.status === 'done'`).
+- **Kỳ vọng:**
+  - Spotlight khoét đúng vùng bấm (`pointer-events` lọt xuống nút thật bên dưới), thẻ tooltip luôn gọn trong khung `400×600` không che mất mục tiêu và không tràn ngang.
+  - Không phát sinh Coin/XP/nhà miễn phí trước hoặc trong tutorial; toàn bộ số liệu (`7.5C`, `6C`, `0s`, `25m`, `50m`, `7C`) khớp 100% game thật.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 31: Give Up Giữa Phiên Khi Đang Học Tutorial & Edge Case Thiếu Coin
+- **Mục tiêu:** Xác nhận khi người chơi bấm **Bỏ qua / Give Up** giữa phiên Focus đầu tiên, tutorial tự lùi lại `c2_focus_setup` với thông báo khích lệ; và khi ví không đủ `6 Coins`, hướng dẫn dẫn người chơi quay lại Focus kiếm thêm.
+- **Bước thực hiện:**
+  1. Ở bước `c2_running_overview` hoặc `c2_finish_session` trong lúc phiên Focus đang chạy, bấm **Give Up / Bỏ cuộc** và xác nhận kết thúc sớm (`0 Coins / 0 XP`).
+  2. Thử quay về Bản đồ khi đang ở bước `c3_reopen_shop` hoặc `c3_buy_campfire` với `< 6 Coins` trong ví (ví dụ vừa bắt đầu lại từ bước mua hoặc tiêu bớt sang trang trí khác).
+- **Kỳ vọng:**
+  - Sau Give Up: tutorial lùi đúng về `c2_focus_setup` kèm nội dung `bodyGiveUpRetry` nhắc phiên vừa rồi chưa nhận Coin và gợi ý chọn thời lượng vừa sức để thử lại; không kẹt ở `c2_running_overview`.
+  - Khi `< 6 Coins` và chưa có Lửa trại: tooltip hiển thị cảnh báo thiếu `6 Coins` kèm nút quay nhanh sang thẻ Focus.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 32: Để Sau (`Later` / Resume), Bỏ Qua (`Skip` + Confirm), Xem Lại (`Replay`) & Không Có Nút Reset Data
+- **Mục tiêu:** Kiểm tra đầy đủ cơ chế tạm ẩn, bỏ qua có xác nhận, mở lại từ Cài đặt, và đảm bảo không có nút xóa toàn bộ dữ liệu.
+- **Bước thực hiện:**
+  1. Khi tutorial đang mở, bấm **Để sau (`Later`)**, đóng mở lại popup và kiểm tra tutorial không tự bung lại; sau đó mở **Cài đặt (`SettingsModal`)**.
+  2. Kiểm tra mục **Hướng dẫn tương tác (`settings-tutorial-section`)**: xác nhận có nút **Tiếp tục hướng dẫn (`Resume`)** và **Xem lại hướng dẫn (`Replay`)**, đồng thời kiểm tra kỹ **không có bất kỳ nút Reset / Xóa toàn bộ dữ liệu nào**.
+  3. Bấm **Xem lại (`Replay`)** khi đang ở save đã chơi sẵn, rồi bấm **Bỏ qua (`Skip`)** trên tooltip (hoặc nhấn `Esc`) để kiểm tra khung xác nhận 2 bước trước khi đặt `status = 'skipped'`. Thử bấm **Xem lại** một lần nữa và đi tới bước `c3_buy_campfire` / `c3_select_campfire` để xác nhận chế độ Replay cho phép bấm Tiếp qua mượt mà ngay cả khi đã/chưa đặt Lửa trại.
+- **Kỳ vọng:**
+  - Nút `Later` giữ tiến độ bước hiện tại và mở lại đúng bước đó khi bấm `Resume` trong Cài đặt.
+  - Tài khoản cũ đang có công trình/Coins sẵn khi mở extension không tự bật tutorial (`auto done`), nhưng bấm `Replay` luôn chạy mượt và không mất dữ liệu chơi thật.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 33: Đổi Ngôn Ngữ EN/VI Trực Tiếp & Đồng Bộ Offline / Mở Lại Popup
+- **Mục tiêu:** Đảm bảo 100% chuỗi hướng dẫn đổi ngữ tức thì giữa EN và VI không vỡ layout `400×600`, và trạng thái bước hiện tại bền vững qua đóng/mở popup offline.
+- **Bước thực hiện:**
+  1. Mở Cài đặt khi tutorial đang tạm dừng hoặc đang chạy, chuyển đổi qua lại **English ↔ Tiếng Việt**, bật lại **Hướng dẫn** và đi qua vài bước (đặc biệt bước `c2_focus_setup`, `c3_buy_campfire`, `c3_next_goals`, `c3_upgrade_cost`).
+  2. Ở một bước bất kỳ (ví dụ `c2_map_coins` hoặc `c3_repeat_loop`), tắt mạng (Offline), đóng hẳn popup rồi mở lại sau vài giây.
+- **Kỳ vọng:**
+  - Cả EN & VI hiển thị chuẩn dấu, đúng thuật ngữ thật trên UI (`Purchase Buildings`/`Mua Công Trình`, `Campfire`/`Lửa trại`, `Standing Stone`/`Đá dựng`, `Rock Shelter`/`Hang đá`), không cắt chữ hay lệch mũi tên spotlight.
+  - Popup mở lại khi offline vẫn khôi phục chính xác bước đang dở từ `chrome.storage.local` (`fq_tutorial`).
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+---
+
+## Phần 10 — Hoàn Thiện Tutorial (`19` Bước) & Chế Độ Giao Diện (`P8.15`)
+
+### Ca 34: Tự Cuộn Vào Vùng Nhìn, Né Spotlight & Khóa Cứng `7` Bước Bắt Buộc (`P8.15` Phần A1 & A3)
+- **Mục tiêu:** Xác nhận khi phần tử mục tiêu nằm ngoài khung nhìn (hoặc có danh sách dài như Shop / Quests / Build Bar), tutorial tự cuộn vào vùng thấy được và thẻ hướng dẫn không che đè spotlight; đồng thời các bước bắt buộc khóa cứng nút `Tiếp / Next` tới khi người chơi thao tác thật.
+- **Bước thực hiện:**
+  1. Ở bước `3/19` (`c1_shop_preview`), thử bấm **Next / Tiếp** khi chưa mở Cửa hàng, rồi bấm nút **Purchase Buildings / Mua Công Trình** thật và đóng Cửa hàng lại.
+  2. Ở bước `4/19` (`c1_nav_focus`), thử bấm **Next / Tiếp** trước khi bấm tab **Focus** ở `Navbar`.
+  3. Mở Shop / Quests có vùng cuộn dọc khi đang đi các bước spotlight phần tử nằm thấp hoặc cao trong khung `400×600`, quan sát chuyển động tự cuộn và vị trí thẻ hướng dẫn.
+- **Kỳ vọng:**
+  - Tại `c1_shop_preview`, nút `Tiếp` hiển thị mờ (`disabled`) kèm dòng gợi ý thao tác thật; ngay khi mở Shop nút `Tiếp` mở khóa, và khi đóng Shop tự chuyển sang `c1_nav_focus`.
+  - Tất cả `7` bước bắt buộc (`c1_shop_preview`, `c1_nav_focus`, `c2_start_focus`, `c2_finish_session`, `c3_reopen_shop`, `c3_buy_campfire`, `c3_select_campfire`) đều khóa `Next` tới khi thao tác xong; phần tử mục tiêu luôn tự cuộn vào vùng nhìn và thẻ hướng dẫn nằm trên/dưới rõ ràng, không đè lên viền sáng spotlight.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 35: Bước `6/19` Hồ Sơ Tập Trung (`c2_active_profiles`) & Tương Tác `ProfileBottomSheet` (`P8.15` Phần A2)
+- **Mục tiêu:** Xác nhận bước `6/19` (`c2_active_profiles`, ngay trước `c2_start_focus`) tự mở `ProfileBottomSheet` thu gọn `390px` vừa khít khung `400×600`, cho phép bấm trực tiếp trên sheet mà không bị màn tối chặn, và không mở lặp nếu người dùng tự đóng `X`.
+- **Bước thực hiện:**
+  1. Từ bước `5/19` (`c2_focus_setup`), bấm **Tiếp / Next** sang bước `6/19` (`c2_active_profiles`).
+  2. Thử cuộn bên trong `ProfileBottomSheet`, bấm chuyển hoặc tạo thử profile / xem allowlist, rồi bấm nút **X** đóng `ProfileBottomSheet`.
+  3. Quan sát spotlight fallback sang nút **Edit Profiles / Sửa Hồ Sơ** trên `TimerView`, sau đó bấm **Next / Tiếp** sang `7/19` (`c2_start_focus`).
+- **Kỳ vọng:**
+  - `ProfileBottomSheet` cao tối đa `390px` nằm dưới, thẻ hướng dẫn nằm hoàn toàn phía trên không che nút `X` đóng sheet; bấm mọi nút trong `ProfileBottomSheet` hoạt động bình thường.
+  - Khi bấm `X` đóng sheet, tutorial không bật mở lại vòng lặp mà chuyển spotlight sang `focus-edit-profiles-btn`; bấm `Back` / `Next` / `Later` / `Skip` đóng sheet gọn gàng.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 36: Chế Độ Giao Diện `Theo Hệ Thống | Sáng | Tối` Trên Popup & `blocked.html` (`P8.15` Phần B)
+- **Mục tiêu:** Xác nhận chọn giao diện hoạt động tức thì trên Popup, không nháy sáng/tối khi mở mới (MV3 CSP), đồng bộ live sang trang chặn `blocked.html`, và giữ nguyên hoàn toàn màu bản đồ & chu kỳ ngày/đêm `skyClock`.
+- **Bước thực hiện:**
+  1. Mở **Cài đặt (`SettingsModal`)** → mục **Giao diện (`Theme`)**, kiểm tra mặc định là **Theo hệ thống (`System`)**; thử chuyển giữa **Sáng (`Light`)**, **Tối (`Dark`)**, rồi đóng mở lại popup nhiều lần.
+  2. Đặt chế độ **Theo hệ thống (`System`)**, rồi đổi theme Sáng/Tối ở hệ điều hành Windows/Chrome khi Popup hoặc `blocked.html` đang mở.
+  3. Bắt đầu 1 phiên Focus ở chế độ **Tối (`Dark`)** rồi truy cập 1 trang bị chặn để kiểm tra `blocked.html`; đổi chế độ trong Popup khi `blocked.html` đang mở; cuối cùng mở tab **Bản đồ** & khung **Cảnh Focus**.
+- **Kỳ vọng:**
+  - Không có chớp nháy trắng khi mở Popup/trang chặn ở chế độ Tối (`assets/theme-init.js` chạy đồng bộ trước mount, 0 lỗi CSP trên DevTools Console).
+  - `blocked.html` hiển thị nền/chữ tương phản rõ ràng ở cả Sáng và Tối, cập nhật trực tiếp theo `chrome.storage.onChanged` lẫn `matchMedia` hệ điều hành.
+  - Bảng màu pixel art bản đồ và bầu trời Ngày/Đêm (`FocusSceneArea` + `skyClock`) giữ nguyên tự nhiên, không bị biến màu theo UI Sáng/Tối.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
 

@@ -7,12 +7,18 @@ import {
   ChevronRight,
   ExternalLink,
   Globe,
+  Monitor,
+  Moon,
   Music,
   Palette,
   RefreshCw,
+  RotateCcw,
   SlidersHorizontal,
+  Sun,
   X,
 } from 'lucide-react';
+import { ThemeMode } from '../../core/theme/themeMode.ts';
+import { TutorialStatus } from '../../core/tutorial/tutorialTypes.ts';
 import { SupportedLocale } from '../../i18n/types.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { MusicTrack } from '../../types/music.ts';
@@ -51,9 +57,14 @@ export interface SettingsModalProps {
   readonly chimeEnabled: boolean;
   readonly onToggleChime: (enabled: boolean) => void | Promise<void>;
   readonly onChangeLanguage?: (locale: SupportedLocale) => void | Promise<void>;
+  readonly themeMode?: ThemeMode;
+  readonly onChangeThemeMode?: (mode: ThemeMode) => void | Promise<void>;
   readonly musicCatalog?: readonly MusicTrack[];
   readonly onRefreshCatalog?: () => Promise<void> | void;
   readonly initialSection?: SettingsModalSection;
+  readonly tutorialStatus?: TutorialStatus;
+  readonly onReplayTutorial?: () => void;
+  readonly onResumeTutorial?: () => void;
 }
 
 interface MusicCreditGroup {
@@ -70,9 +81,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   chimeEnabled,
   onToggleChime,
   onChangeLanguage,
+  themeMode = 'system',
+  onChangeThemeMode,
   musicCatalog = [],
   onRefreshCatalog,
   initialSection = 'main',
+  tutorialStatus,
+  onReplayTutorial,
+  onResumeTutorial,
 }) => {
   const { locale, setLocale, t } = useTranslation();
   const [section, setSection] = useState<SettingsModalSection>(initialSection);
@@ -238,6 +254,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             </section>
 
+            {/* Theme Mode */}
+            <section
+              data-testid="settings-theme-section"
+              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    {themeMode === 'dark' ? (
+                      <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    ) : themeMode === 'light' ? (
+                      <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    ) : (
+                      <Monitor className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    )}
+                    <span>{t('settings.modal.themeHeading')}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {t('settings.modal.themeDesc')}
+                  </p>
+                </div>
+              </div>
+              <div
+                role="group"
+                aria-label={t('settings.modal.themeHeading')}
+                className="grid grid-cols-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 gap-0.5"
+              >
+                <button
+                  type="button"
+                  data-testid="settings-theme-system-btn"
+                  aria-pressed={themeMode === 'system'}
+                  onClick={() => void onChangeThemeMode?.('system')}
+                  className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    themeMode === 'system'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                  }`}
+                >
+                  <Monitor className="w-3 h-3 shrink-0" />
+                  <span>{t('settings.modal.themeSystem')}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="settings-theme-light-btn"
+                  aria-pressed={themeMode === 'light'}
+                  onClick={() => void onChangeThemeMode?.('light')}
+                  className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    themeMode === 'light'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                  }`}
+                >
+                  <Sun className="w-3 h-3 shrink-0" />
+                  <span>{t('settings.modal.themeLight')}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="settings-theme-dark-btn"
+                  aria-pressed={themeMode === 'dark'}
+                  onClick={() => void onChangeThemeMode?.('dark')}
+                  className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                    themeMode === 'dark'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                  }`}
+                >
+                  <Moon className="w-3 h-3 shrink-0" />
+                  <span>{t('settings.modal.themeDark')}</span>
+                </button>
+              </div>
+            </section>
+
             {/* Language */}
             <section className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
               <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -295,6 +383,58 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
               </button>
             </section>
+
+            {/* Guided Tutorial Replay / Resume */}
+            {onReplayTutorial && (
+              <section
+                data-testid="settings-tutorial-section"
+                className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                      <RotateCcw className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                      <span>{t('settings.tutorial.heading')}</span>
+                      {tutorialStatus === 'deferred' && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-[9px] font-semibold text-amber-800 dark:text-amber-300">
+                          {t('settings.tutorial.statusDeferred')}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {t('settings.tutorial.desc')}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {tutorialStatus === 'deferred' && onResumeTutorial && (
+                    <button
+                      type="button"
+                      data-testid="settings-resume-tutorial-btn"
+                      onClick={() => {
+                        onClose();
+                        onResumeTutorial();
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                    >
+                      <span>{t('settings.tutorial.resumeBtn')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="settings-replay-tutorial-btn"
+                    onClick={() => {
+                      onClose();
+                      onReplayTutorial();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3 shrink-0" />
+                    <span>{t('settings.tutorial.replayBtn')}</span>
+                  </button>
+                </div>
+              </section>
+            )}
 
             {/* Version footer */}
             <footer

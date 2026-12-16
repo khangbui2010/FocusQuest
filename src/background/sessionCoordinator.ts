@@ -1333,6 +1333,8 @@ export class SessionCoordinator {
         completedAt: now,
         finalFocusMinutes: actualFocusMinutes,
         accumulatedFocusMs: checkpointedFocusMs ?? elapsed.actualFocusMs,
+        lastHeartbeatAt: Math.max(session.lastHeartbeatAt ?? 0, now),
+        lastCheckpointAt: now,
         coinBonusRateApplied: rewardResult.isThresholdMet ? appliedBonusRate : 0,
         rewardProcessed: true,
         lockedMultiplier: rewardResult.multiplier,

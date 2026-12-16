@@ -82,6 +82,7 @@ import { FocusProfile } from '../../types/profiles.ts';
 import { SessionSnapshot } from '../../types/session.ts';
 import { PlayerEconomy } from '../../types/economy.ts';
 import { DailyStatRecord, UserSettings } from '../../types/storageSchema.ts';
+import { isValidThemeMode, writeCachedThemeMode } from '../../core/theme/themeMode.ts';
 import { MultiplierRules } from '../../core/reward/multiplierRules.ts';
 import { evaluateRunningStopwatchGap } from '../../core/timer/stopwatchSleep.ts';
 import {
@@ -1810,6 +1811,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       let lockedMultiplier = 1.0;
       let updatedPomodoroState = s.pomodoroState;
       let actualFocusMins = 0;
+      let swAccumulatedFocusMs = s.accumulatedFocusMs;
 
       if (s.mode === 'POMODORO_STOPWATCH' && s.pomodoroState && s.pomodoroConfig) {
         let pState = s.pomodoroState;
@@ -1886,6 +1888,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           currentPauseStartedAt: null,
           totalCompletedPauseMs: totalPauseMs,
         });
+        swAccumulatedFocusMs = checkpointedFocusMs ?? elapsed.actualFocusMs;
         actualFocusMins =
           checkpointedFocusMs !== undefined
             ? Math.max(elapsed.actualFocusMinutes, Math.floor(checkpointedFocusMs / 60000))
@@ -1928,6 +1931,9 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         pauseHistory,
         completedAt: now,
         finalFocusMinutes: actualFocusMins,
+        accumulatedFocusMs: swAccumulatedFocusMs,
+        lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+        lastCheckpointAt: now,
         coinBonusRateApplied: isCompletedSession ? appliedBonusRate : 0,
         rewardProcessed: true,
         lockedMultiplier,
@@ -4677,6 +4683,26 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         chimeEnabled: payload.enabled,
       };
       mockState.settings = nextSettings;
+      return { success: true, data: { ...nextSettings } as unknown as T };
+    }
+
+    case 'SET_THEME_MODE': {
+      const payload = (message as { payload?: { themeMode?: unknown } }).payload;
+      if (!payload || !isValidThemeMode(payload.themeMode)) {
+        return {
+          success: false,
+          error: "SET_THEME_MODE requires valid themeMode ('system' | 'light' | 'dark').",
+          errorCode: 'INVALID_THEME_MODE',
+        };
+      }
+      const nextSettings: UserSettings = {
+        soundEnabled: false,
+        notificationsEnabled: true,
+        ...(mockState.settings ?? {}),
+        themeMode: payload.themeMode,
+      };
+      mockState.settings = nextSettings;
+      writeCachedThemeMode(payload.themeMode);
       return { success: true, data: { ...nextSettings } as unknown as T };
     }
 

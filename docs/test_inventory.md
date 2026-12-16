@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.12)
+# TEST INVENTORY — FOCUS QUEST (P8.15)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`199`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`199`** tệp | **`1,099`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,103`** ca kiểm thử thực thi (`1,103 / 1,103 PASS`, `0` FAIL).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`207`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`207`** tệp | **`1,131`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,135`** ca kiểm thử thực thi (`1,135 / 1,135 PASS`, `0` FAIL).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `45` | `284` | `288` | `+4` | `288 / 288 PASS` |
-| `__tests__/core/` | `59` | `382` | `382` | `0` | `382 / 382 PASS` |
+| `__tests__/background/` | `46` | `291` | `295` | `+4` | `295 / 295 PASS` |
+| `__tests__/core/` | `61` | `391` | `391` | `0` | `391 / 391 PASS` |
 | `__tests__/storage/` | `20` | `57` | `57` | `0` | `57 / 57 PASS` |
-| `__tests__/integration/` | `3` | `7` | `7` | `0` | `7 / 7 PASS` |
-| `__tests__/ui/` | `72` | `369` | `369` | `0` | `369 / 369 PASS` |
-| **Tổng toàn repo** | **`199`** | **`1,099`** | **`1,103`** | **`+4`** | **`1,103 / 1,103 PASS`** |
+| `__tests__/integration/` | `4` | `8` | `8` | `0` | `8 / 8 PASS` |
+| `__tests__/ui/` | `76` | `384` | `384` | `0` | `384 / 384 PASS` |
+| **Tổng toàn repo** | **`207`** | **`1,131`** | **`1,135`** | **`+4`** | **`1,135 / 1,135 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -22,7 +22,7 @@
 
 ---
 
-## 2. Đối Soát Lịch Sử Giữa Các Milestone (`5G → 5C-2b → 5C-2a → ... → P6.11/P7.8a/P8.1b/FOCUS-PRESET-1`)
+## 2. Đối Soát Lịch Sử Giữa Các Milestone (`5G → 5C-2b → 5C-2a → ... → P8.13`)
 
 | Milestone | Số tệp | Tĩnh (`^\s*test\(`) | Thực tế (`node:test`) | Báo cáo cũ đã ghi | Giải thích |
 |---|---:|---:|---:|---:|---|
@@ -61,7 +61,10 @@
 | **P8.8** | `184` | `1,043` | `1,047` | `1,047 PASS` | Thêm `__tests__/ui/classicalStardewP88.test.ts` (`+7`: `82` Palette V2, SHA-256 RGBA & `0` diff vs `classical_matrices.md` + PNGs, `12` Classical bands Hy–La & `30` placeholders + bảo toàn hash Stone/Bronze/Iron, `64/0/1` construction, đèn đêm đúng `5` sáng / `7` tối kèm `scaleWithLevel`, overflow `ov=8/16/24/32` hit-test, tên EN/VI & `SpriteGallery`/`DetailsModal`/`FocusSceneArea`); đồng bộ `bronzeStardewP86`, `ironStardewP87`, `spriteBatch1Art2`, `constructionGenerator`, `buildingLights` → `1,047 / 1,047 PASS` |
 | **P8.10** | `188` | `1,055` | `1,059` | `1,059 PASS` | Thêm `4` tệp `+12` ca (`zeroVillagerAntiSoftlockP810` [core] `2`, `eraAccentP810` [ui] `3`, `headerAndCoinsP810` [ui] `4`, `settingsAttributionP810` [ui] `3`) + đồng bộ `classicalStardewP88.test.ts` & `buildingLights.test.ts` theo tên Classical La Mã Chặng J → `1,059 / 1,059 PASS` |
 | **P8.11** | `197` | `1,084` | `1,088` | `1,088 PASS` | Thêm `9` tệp `+29` ca hồi quy (`securityAndInputAuditP811` `4`, `lifecycleTimeConcurrencyAuditP811` `6`, `blockingAndUrlAuditP811` `5`, `musicAndCreditsAuditP811` `3`, `economyAndRewardAuditP811` `3`, `economyInvariantsFuzzP811` `3`, `dateKeyTimezoneAuditP811` `2`, `civMapAndVillagersAuditP811` `1`, `uiA11yAndSessionActionsAuditP811` `2`), ghim đồng hồ `questCoordinator.test.ts`, chuẩn hóa `getLocalDateKey()` ở 10 test suites & JIT warmup `< 20ms` ở `pathUiAndPerf.test.ts` → **`1,088 / 1,088 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
-| **P8.12 (Hiện tại)** | **`199`** | **`1,099`** | **`1,103`** | **`1,103 PASS`** | Thêm `2` tệp mới (`corruptSchemaMarkerB2P812` `2`, `clockJumpAndSleepB4P812` `6`) và `+7` ca hồi quy trên `domainNormalizer` (`+4`: `localhost` A1 & legacy/`\`/`@` B3) và `blockingCoordinator` (`+3`: 9 exempt schemes/`data:` A2, `localhost` DNR, B3 legacy patterns) → **`1,103 / 1,103 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.12** | `199` | `1,099` | `1,103` | `1,103 PASS` | Thêm `2` tệp mới (`corruptSchemaMarkerB2P812` `2`, `clockJumpAndSleepB4P812` `6`) và `+7` ca hồi quy trên `domainNormalizer` (`+4`: `localhost` A1 & legacy/`\`/`@` B3) và `blockingCoordinator` (`+3`: 9 exempt schemes/`data:` A2, `localhost` DNR, B3 legacy patterns) → **`1,103 / 1,103 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.13** | `201` | `1,110` | `1,114` | `1,114 PASS` | Thêm `2` tệp mới `+11` ca (`stopwatchSleepModeP813.test.ts` [bg] `7` ca + kiểm toán `toQuestOutcomeDelta`/`dailyStats`/`lifetimeFocusMinutes`, `sleepModeAndErrorBoundaryP813.test.ts` [ui] `4` ca: banner `SLEEP_GAP` EN/VI + frozen clock, `RewardHelpModal`, `ErrorBoundary` fallback/cô lập/recovery, clean guard không `any`/`chrome.idle`), đồng bộ `clockJumpAndSleepB4P812.test.ts` cho ngưỡng `120m` (`+2h` chạy `130m`, `+9h` & `+1d` auto-pause tại `120m`) → **`1,114 / 1,114 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.14** | `204` | `1,119` | `1,123` | `1,123 PASS` | Thêm `3` tệp mới `+9` ca (`tutorialStateMachineP814.test.ts` [core] `4` ca, `tutorialOverlayP814.test.ts` [ui] `4` ca SSR + EN/VI + `SettingsModal`/`TimerView` + quality guard, `tutorialOnboardingFlowP814.test.ts` [integration] `1` ca tích hợp luồng Phương án A: `5m` → `7.5C/25XP` → `Campfire 6C 0s` → `Lv.1→2 = 7C`), giữ nguyên `100%` các suite hiện hữu → **`1,123 / 1,123 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.15 (Hiện tại)** | **`207`** | **`1,131`** | **`1,135`** | **`1,135 PASS`** | Thêm `3` tệp mới `+12` ca (`themeModeP815.test.ts` [core] `5` ca: mặc định `'system'`, `sanitizeThemeMode`, `StorageManager` không tăng schema, `SET_THEME_MODE` / `INVALID_THEME_MODE` parity, `initBlockedPage` + `matchMedia` live + MV3 CSP; `tutorialPolishP815.test.ts` [ui] `4` ca: tự cuộn + né spotlight `400×600`, bước `6/19` `c2_active_profiles` `390px`, `7` bước bắt buộc vs `12` thông tin + Replay an toàn + quality guard; `themeModeUiP815.test.ts` [ui] `3` ca: `SettingsModal` 3 nút, `@custom-variant dark` + `ErrorBoundary`, độc lập map/skyClock), đồng bộ 3 tệp test P8.14 sang `19` bước → **`1,135 / 1,135 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
 
 ---
 

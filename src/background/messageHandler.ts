@@ -26,6 +26,7 @@ import {
 } from './questCoordinator.ts';
 import { AwardsCoordinator } from './awardsCoordinator.ts';
 import { AppError, ErrorCode, extractCodedError } from '../types/errors.ts';
+import { isValidThemeMode } from '../core/theme/themeMode.ts';
 
 export class MessageHandler {
   private civilizationCoordinator: CivilizationCoordinator;
@@ -919,6 +920,18 @@ export class MessageHandler {
             };
           }
           const updated = await this.storage.updateSettings({ musicPlayerExpanded: msg.payload.expanded });
+          return { success: true, data: updated };
+        }
+
+        case 'SET_THEME_MODE': {
+          if (!msg.payload || typeof msg.payload !== 'object' || !isValidThemeMode(msg.payload.themeMode)) {
+            return {
+              success: false,
+              error: "SET_THEME_MODE requires valid themeMode ('system' | 'light' | 'dark').",
+              errorCode: 'INVALID_THEME_MODE',
+            };
+          }
+          const updated = await this.storage.updateSettings({ themeMode: msg.payload.themeMode });
           return { success: true, data: updated };
         }
 

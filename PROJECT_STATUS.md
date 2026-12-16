@@ -1,25 +1,25 @@
 # FOCUS QUEST — PROJECT STATUS (SNAPSHOT)
 
-- **Cập nhật lần cuối:** `2026-12-15`
+- **Cập nhật lần cuối:** `2026-12-16`
 - **Mốc hiện tại & Trạng thái duyệt:**
-  - **`P8.12` (`Audit follow-up`) ✅🧪:** Hoàn tất hậu kiểm `P8.11` gồm `A1–A2` (cho phép `localhost` trong allowlist bỏ qua cổng, không khớp `127.0.0.1`/`[::1]`/subdomain giả; chuyển hướng top-level `data:` khi đang chặn và giữ miễn `9` scheme bảo vệ không phân biệt hoa/thường) và `B1–B6` (giải trình chunk `senderGuard-*.js` `236 B`; vá `AUD-028` [S0] suy luận phiên bản bảo toàn 100% save `v14` khi `fq_schema_version` hỏng/thiếu; vá `AUD-029` [S1] chặn bypass `\`/`@` trong `normalizeHostname`; kiểm chứng `6` kịch bản sleep/clock jump `B4`; bổ sung Phụ lục kiểm toán & `AUD-030` [S3] thiếu `ErrorBoundary` vào `docs/AUDIT_P8_11.md`; bổ sung `Ca 19–27` vào `docs/QA_ERA_ADVANCE.md`). **`0`** thay đổi kinh tế, sprite, vòng đời dân, Era 7–11, hay schema `v14 / civ v9`.
-  - **Các mốc kế cận đã hoàn tất:** **`P8.11` (`Full repo audit & fix`)**, **`P8.10` (`Pre-QA final cleanup`)**, **`P8.8` (`ART-7` — `12` Sprite Classical Stardew V2, `BUILDING_PALETTE_V2` `82` màu)**, **`P8.9` (`Credits trong Cài đặt`)**, **`P6.12` (`Vòng đời dân gắn Dwelling`)**, **`P8.7-FIX` (`Iron Neo-Assyrian`)**, **`P8.6` (`ART-5`)**, **`P7.6` (`ERA-5c-3`)**, **`P7.9d` (`RAIL-CODE`)**, **`P8.5` (`ART-4`)**.
-  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = false`** trong `dist/` production (`34` tệp / **`2,177,324 B`**, build QA `VITE_ERA_ADVANCE=true` cũng `PASS`); `exports/sprites/` **`728` entries / `1,456` PNGs / `0` zero-pixel / `30` placeholders** (`MEDIEVAL: 14`, `RENAISSANCE: 16`).
-  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.12`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p8_6_bronze`, `p6_12_lifecycle`, `p8_9_credits`, `p8_8_classical`, `p8_10_pre_qa`, `p8_11_audit`) + **`92` báo cáo** lưu trữ tại `docs/reports_archive/`.
+  - **`P8.15` (`Tutorial Polish & Theme Mode`) ✅🧪:** Hoàn thiện **Guided Tutorial (`19` bước)** với tự cuộn thông minh (`tutorialScroll.ts`) + đo chiều cao tooltip tránh chồng spotlight trong `400×600px`, bổ sung bước **`c2_active_profiles` (`6/19`)** tự mở `ProfileBottomSheet` thu gọn `390px` ở `z-[60]/z-[61]` không scrim chặn, và khóa cứng nút **Tiếp** (`disabled` + gợi ý) trên đúng **`7` bước hành động thật**; đồng thời bổ sung **Chế độ giao diện Sáng / Tối / Theo hệ thống (`'system' | 'light' | 'dark'`)** trong `SettingsModal` (`SET_THEME_MODE`), `fq_theme_mode` + `assets/theme-init.js` chuẩn MV3 CSP cho Popup và `blocked.html` (`100%` độc lập với map/bầu trời `skyClock`).
+  - **Các mốc kế cận đã hoàn tất:** **`P8.14` (`Guided Tutorial 18 bước — Phương án A`)**, **`P8.13` (`Stopwatch Sleep Mode 120m & ErrorBoundary`)**, **`P8.12` (`Audit follow-up`)**, **`P8.11` (`Full repo audit & fix`)**, **`P8.10` (`Pre-QA final cleanup`)**, **`P8.8` (`ART-7`)**, **`P8.9` (`Credits trong Cài đặt`)**, **`P6.12` (`Vòng đời dân gắn Dwelling`)**, **`P8.7-FIX` (`Iron Neo-Assyrian`)**, **`P8.6` (`ART-5`)**, **`P7.6` (`ERA-5c-3`)**, **`P7.9d` (`RAIL-CODE`)**, **`P8.5` (`ART-4`)**.
+  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = false`** trong `dist/` production (`35` tệp / **`2,261,709 B`**, `+theme-init.js`, build QA `VITE_ERA_ADVANCE=true` cũng `PASS`); `exports/sprites/` **`728` entries / `1,456` PNGs / `0` zero-pixel / `30` placeholders** (`MEDIEVAL: 14`, `RENAISSANCE: 16`).
+  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.15`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p8_8_classical`, `p8_10_pre_qa`, `p8_11_audit`, `p8_12_audit_followup`, `p8_13_sleep_errorboundary`, `p8_14_tutorial`) + **`95` báo cáo** lưu trữ tại `docs/reports_archive/`.
 
 ---
 
 ## 1. KẾT QUẢ KIỂM ĐỊNH THỰC ĐO TRÊN ĐĨA HIỆN TẠI
 
-| Hạng mục | Thực tế đo sau P8.12 | Ghi chú |
+| Hạng mục | Thực tế đo sau P8.15 | Ghi chú |
 |---|---|---|
-| **Automated Tests (`npm test`)** | **`1,103 / 1,103 PASS` (`0 FAIL`)** trên **`199`** tệp | `1,099` `test(` tĩnh + `+4` `lifecycleRecovery`; thêm **`+15` ca `P8.12`** (`+2` tệp mới `corruptSchemaMarkerB2P812` & `clockJumpAndSleepB4P812`, mở rộng `domainNormalizer` & `blockingCoordinator`); xanh cả dưới `TZ=Pacific/Honolulu`. |
+| **Automated Tests (`npm test`)** | **`1,135 / 1,135 PASS` (`0 FAIL`)** trên **`207`** tệp | `1,131` `test(` tĩnh + `+4` `lifecycleRecovery`; thêm **`+12` ca `P8.15`** (`+3` tệp mới `themeModeP815` [5], `tutorialPolishP815` [4], `themeModeUiP815` [3] + cập nhật suite P8.14 sang `19` bước); xanh cả dưới `TZ=Pacific/Honolulu`. |
 | **Typecheck & Lint (`npm run lint`)** | **`PASS` (`0` lỗi `tsc --noEmit`)** | Toàn repo + `scripts/` + `tools/` + `__tests__/` đều xanh. |
-| **Production Build (`npm run build`)** | **`34` tệp / `2,177,324 B`** | **`ERA_ADVANCE_ENABLED = false`**, `0 B` dev code / `art_src/` / `exports/` / `bolt.new`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
+| **Production Build (`npm run build`)** | **`35` tệp / `2,261,709 B`** | **`ERA_ADVANCE_ENABLED = false`**, `+assets/theme-init.js`, `0 B` dev code / `art_src/` / `exports/` / `bolt.new`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
 | **Pacing (`scripts/simulatePacing.ts`)** | **`EXIT 0` (`10/10` Era `+0.0%`)** | `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` (`357d` tổng, **`RetireDip = 0%`** toàn bộ 10 chặng). |
-| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` thay đổi schema ở `P8.12` (`CURRENT_SCHEMA_VERSION = 14` giữ nguyên). |
-| **Bản địa hóa & Lỗi** | **`1,442` khóa EN/VI · `166` `ErrorCode`s** | `i18nStaticGuard`, `fullBilingual` & `errorCodesAndTranslator` **100% PASS**. |
-| **Chrome Unpacked (`>= 116`)** | **Sẵn sàng vòng QA lớn (`P9.1–P9.4`)** | Chuỗi `P8.5 → P7.9d → P7.6 → P8.6 → P8.7-FIX → P6.12 → P8.9 → P8.8 → P8.10 → P8.11 → P8.12` sẵn sàng kiểm tay trên Chrome thật theo [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (`Ca 1–27`). |
+| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` thay đổi schema chính (`themeMode` tùy chọn trên `fq_settings`, cache `fq_theme_mode`, `fq_tutorial` tách biệt). |
+| **Bản địa hóa & Lỗi** | **`1,533` khóa EN/VI · `167` `ErrorCode`s** | `+8` khóa EN/VI (`settings.modal.theme*`, `tutorial.common.completeActionHint`, `tutorial.step.c2_active_profiles.*`) & `+1` code (`INVALID_THEME_MODE`); `i18nStaticGuard`, `fullBilingual` & `errorCodesAndTranslator` **100% PASS**. |
+| **Chrome Unpacked (`>= 116`)** | **Sẵn sàng vòng QA lớn (`P9.1–P9.4`)** | Chuỗi `P8.5 → P7.9d → P7.6 → P8.6 → P8.7-FIX → P6.12 → P8.9 → P8.8 → P8.10 → P8.11 → P8.12 → P8.13 → P8.14 → P8.15` sẵn sàng kiểm tay trên Chrome thật theo [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (`Ca 1–36`). |
 
 ---
 
@@ -44,7 +44,7 @@
 
 ## 4. VIỆC CHỦ DỰ ÁN CẦN LÀM TAY
 
-1. **Nghiệm thu Chrome Unpacked (`>= 116`) & `#sprites`:** Kiểm tra toàn bộ `Ca 1–27` trong [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (Header 2 hàng + số đủ 12 chữ số, Đường ray `P7.9d`, `OVERFLOW` `P8.5`, Era 6 `RENAISSANCE` `P7.6`, Bronze `P8.6`, Iron `P8.7-FIX`, vòng đời dân `P6.12`, Credits/attribution `P8.9/P8.10`, 12 công trình Classical `P8.8/P8.10` với bản `VITE_ERA_ADVANCE=true`, và nhóm bảo mật/chặn trang `localhost`/`data:`/clock jump/corrupt schema `P8.11–P8.12`).
+1. **Nghiệm thu Chrome Unpacked (`>= 116`) & `#sprites`:** Kiểm tra toàn bộ `Ca 1–36` trong [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (Header 2 hàng + số đủ 12 chữ số, Đường ray `P7.9d`, `OVERFLOW` `P8.5`, Era 6 `RENAISSANCE` `P7.6`, Bronze `P8.6`, Iron `P8.7-FIX`, vòng đời dân `P6.12`, Credits/attribution `P8.9/P8.10`, 12 công trình Classical `P8.8/P8.10` với bản `VITE_ERA_ADVANCE=true`, nhóm bảo mật/chặn trang `localhost`/`data:`/clock jump/corrupt schema `P8.11–P8.12`, Stopwatch Sleep Mode 120m + `ErrorBoundary` `P8.13`, Guided Tutorial `19` bước + tự cuộn + `c2_active_profiles` + khóa cứng `7` bước `P8.14–P8.15`, và **Chế độ giao diện Sáng / Tối / Theo hệ thống `P8.15`**).
 2. **Đặt vẽ đợt art tiếp theo (`P8.3` & `P8.4`):** Xem chi tiết tại [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) — đặt vẽ **`30` placeholder công trình còn lại** (`Medieval: 14`, `Renaissance: 16`) theo `docs/ART_DIRECTION.md` (Palette V2 `82` entries) và bộ PNG Đường **`64×64 px`** (`4×4` biến thể `conn 0..15`, thân mảnh `8px` `[4..11]`, không dùng Row 4).
 
 ---
@@ -64,16 +64,16 @@
 | [`docs/design_path_rail.md`](./docs/design_path_rail.md) | **Đặc tả Đường kiểu "ray" (`P7.9c-DESIGN` → đã cài ở `P7.9d`, `6` Điểm quyết Phương án A)** |
 | [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md) | **Hướng dẫn Nghệ thuật V2 (`P8.5` + `P8.6` + `P8.7-FIX` + `P8.8` Classical Hy–La `82` màu + `P7.9d` Rail `64×64` `8px`)** |
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | **Roadmap chuẩn `P1..P11`** (nguồn sự thật thứ tự phát triển, trạng thái, số test/schema) |
-| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.12 — Audit follow-up`** |
-| [`docs/AUDIT_P8_11.md`](./docs/AUDIT_P8_11.md) | **Nhật ký kiểm toán toàn repo `P8.11–P8.12` (`AUD-001..AUD-030`, Chặng 0–8 + Phụ lục phạm vi)** |
-| [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) | **Danh sách hạng mục còn mở (`P8.3`, `P8.4`, `P9–P11`) & ghi nhận kiểm toán (`P8.10–P8.12`)** |
-| [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) | **Checklist QA toàn diện trên Chrome MV3 thật (`Ca 1–27`)** |
+| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.15 — Tutorial Polish & Theme Mode`** |
+| [`docs/AUDIT_P8_11.md`](./docs/AUDIT_P8_11.md) | **Nhật ký kiểm toán toàn repo `P8.11–P8.13` (`AUD-001..AUD-031`, Chặng 0–8 + Phụ lục phạm vi)** |
+| [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) | **Danh sách hạng mục còn mở (`P8.3`, `P8.4`, `P9–P11`) & ghi nhận kiểm toán (`P8.10–P8.15`)** |
+| [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) | **Checklist QA toàn diện trên Chrome MV3 thật (`Ca 1–36`)** |
 | [`docs/design_pacing_v2.md`](./docs/design_pacing_v2.md) | **Đặc tả nhịp Era 1–11 (`P6.10 / P6.11 / P6.12`)** & [`scripts/simulatePacing.ts`](./scripts/simulatePacing.ts) |
 | [`docs/design_shop_inventory_build.md`](./docs/design_shop_inventory_build.md) | **Đặc tả Shop / Kho / Build Bar / Đường & Nền (`P7.7..P7.9d`)** |
 | [`docs/design_day_night.md`](./docs/design_day_night.md) | **Đặc tả Chu kỳ Ngày Đêm `HH:MM` & Nguồn sáng (`P8.1 / P8.1b`)** |
-| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định & hằng số chốt từ Phase 1 → **`P8.12`** |
+| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định & hằng số chốt từ Phase 1 → **`P8.15`** |
 | [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) | Quy ước quản lý `respond.md`, `docs/reports/` (`6` bản gần nhất), `docs/reports_archive/` & digest |
-| [`docs/reports/`](./docs/reports/) | `6` báo cáo gần nhất (`p8_6_bronze`, `p6_12_lifecycle`, `p8_9_credits`, `p8_8_classical`, `p8_10_pre_qa`, `p8_11_audit`) |
-| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ `92` báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
+| [`docs/reports/`](./docs/reports/) | `6` báo cáo gần nhất (`p8_8_classical`, `p8_10_pre_qa`, `p8_11_audit`, `p8_12_audit_followup`, `p8_13_sleep_errorboundary`, `p8_14_tutorial`) |
+| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ `95` báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
 | [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) & [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Đặc tả sản phẩm, kiến trúc Chrome MV3, Schema **`v14`**, Message Protocol |
 | [`docs/design_numbers.json`](./docs/design_numbers.json) & [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md) | Nguồn chân lý số liệu hiện hành & kế hoạch sprite |

@@ -5,6 +5,7 @@ import { CivilizationState } from '../core/civilization/civilizationState.ts';
 import { SupportedLocale } from '../i18n/types.ts';
 import { QuestState } from './quests.ts';
 import { AwardState } from './awards.ts';
+import { ThemeMode } from '../core/theme/themeMode.ts';
 
 export interface DailyStatRecord {
   date: string;               // ISO date string 'YYYY-MM-DD'
@@ -24,6 +25,7 @@ export interface UserSettings {
   chimeEnabled?: boolean;           // Web Audio phase transition chimes (undefined means enabled)
   musicEnabled?: boolean;           // Legacy field ignored at runtime; playback state lives in MUSIC_STATE
   musicPlayerExpanded?: boolean;    // Persist MusicPlayerSheet expanded/collapsed state (default false)
+  themeMode?: ThemeMode;            // UI theme mode ('system' | 'light' | 'dark'), default 'system'
 }
 
 export interface StorageSchema {

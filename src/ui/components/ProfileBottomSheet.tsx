@@ -28,6 +28,7 @@ export interface ProfileBottomSheetProps {
   isSessionActive: boolean;
   isLoading?: boolean;
   initialError?: string | null;
+  compactForTutorial?: boolean;
   onSwitchProfile: (profileId: string) => Promise<void>;
   onCreateProfile: (name: string) => Promise<void>;
   onRenameProfile: (profileId: string, newName: string) => Promise<void>;
@@ -44,6 +45,7 @@ export const ProfileBottomSheet: React.FC<ProfileBottomSheetProps> = ({
   isSessionActive,
   isLoading = false,
   initialError = null,
+  compactForTutorial = false,
   onSwitchProfile,
   onCreateProfile,
   onRenameProfile,
@@ -227,15 +229,18 @@ export const ProfileBottomSheet: React.FC<ProfileBottomSheetProps> = ({
     <div
       data-testid="profile-sheet-backdrop"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs"
+      className="absolute inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t('profiles.sheetTitle')}
         data-testid="profile-bottom-sheet"
+        data-tutorial-target="profile-sheet-overview"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[400px] h-[85%] max-h-[510px] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden"
+        className={`w-full max-w-[400px] ${
+          compactForTutorial ? 'h-[390px] max-h-[390px]' : 'h-[85%] max-h-[510px]'
+        } bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 rounded-t-2xl shadow-2xl flex flex-col overflow-hidden`}
       >
         {/* Sheet Header */}
         <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">

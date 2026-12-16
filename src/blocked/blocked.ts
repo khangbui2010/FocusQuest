@@ -2,6 +2,14 @@ import { STORAGE_KEYS } from '../storage/storageKeys.ts';
 import { resolveLocale, translate } from '../i18n/translator.ts';
 import { SupportedLocale } from '../i18n/types.ts';
 import { UserSettings } from '../types/storageSchema.ts';
+import {
+  ThemeMode,
+  applyThemeToDocument,
+  readCachedThemeMode,
+  sanitizeThemeMode,
+  subscribeSystemDarkPreference,
+  writeCachedThemeMode,
+} from '../core/theme/themeMode.ts';
 
 const READY_FALLBACK_DELAY_MS = 80;
 
@@ -59,6 +67,9 @@ export function initBlockedPage(
 ): () => void {
   if (!doc) return () => {};
 
+  let currentThemeMode: ThemeMode = readCachedThemeMode();
+  applyThemeToDocument(currentThemeMode, doc);
+
   const fallbackTimer = setTimeout(() => {
     revealBlockedCard(doc);
   }, READY_FALLBACK_DELAY_MS);
@@ -66,6 +77,9 @@ export function initBlockedPage(
   const applyFromSettings = (settingsRaw: unknown) => {
     const settings = settingsRaw as Partial<UserSettings> | undefined;
     const locale = resolveLocale(settings?.language);
+    currentThemeMode = sanitizeThemeMode(settings?.themeMode);
+    writeCachedThemeMode(currentThemeMode);
+    applyThemeToDocument(currentThemeMode, doc);
     applyBlockedTranslations(locale, doc);
     revealBlockedCard(doc);
     clearTimeout(fallbackTimer);
@@ -111,8 +125,15 @@ export function initBlockedPage(
     storageApi.onChanged.addListener(handleStorageChange);
   }
 
+  const unsubscribeSystemTheme = subscribeSystemDarkPreference((prefersDark) => {
+    if (currentThemeMode === 'system') {
+      applyThemeToDocument('system', doc, prefersDark);
+    }
+  });
+
   return () => {
     clearTimeout(fallbackTimer);
+    unsubscribeSystemTheme();
     if (storageApi?.onChanged?.removeListener) {
       storageApi.onChanged.removeListener(handleStorageChange);
     }

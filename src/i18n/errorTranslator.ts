@@ -183,6 +183,7 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'INVALID_LANGUAGE',
   'INVALID_CHIME_FLAG',
   'INVALID_MUSIC_PLAYER_EXPANDED_FLAG',
+  'INVALID_THEME_MODE',
   'MUSIC_COORDINATOR_NOT_INITIALIZED',
   'MUSIC_INVALID_SEEK_POSITION',
   'MUSIC_INVALID_VOLUME',
@@ -384,6 +385,8 @@ const EXACT_VI_ERROR_MAP: Record<string, string> = {
   "SET_LANGUAGE requires valid language ('en' | 'vi').": "Ngôn ngữ không hợp lệ (chỉ hỗ trợ 'en' hoặc 'vi').",
   'SET_CHIME_ENABLED requires boolean enabled flag.': 'Cấu hình chuông báo không hợp lệ.',
   'SET_MUSIC_PLAYER_EXPANDED requires boolean expanded flag.': 'Trạng thái thu phóng trình phát nhạc không hợp lệ.',
+  "SET_THEME_MODE requires valid themeMode ('system' | 'light' | 'dark').":
+    "Chế độ giao diện không hợp lệ (chỉ hỗ trợ 'system', 'light' hoặc 'dark').",
   'Failed to exit session.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Could not exit the session. Please try again.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Background worker unreachable.': 'Không thể kết nối tiến trình nền. Vui lòng thử lại.',
@@ -1353,6 +1356,10 @@ function translateByErrorCode(
       return isVi
         ? 'Trạng thái thu phóng trình phát nhạc không hợp lệ.'
         : 'SET_MUSIC_PLAYER_EXPANDED requires boolean expanded flag.';
+    case 'INVALID_THEME_MODE':
+      return isVi
+        ? "Chế độ giao diện không hợp lệ (chỉ hỗ trợ 'system', 'light' hoặc 'dark')."
+        : "SET_THEME_MODE requires valid themeMode ('system' | 'light' | 'dark').";
     case 'MUSIC_COORDINATOR_NOT_INITIALIZED':
       return isVi ? 'Trình điều phối nhạc chưa được khởi tạo.' : 'Music coordinator is not initialized.';
     case 'MUSIC_INVALID_SEEK_POSITION':

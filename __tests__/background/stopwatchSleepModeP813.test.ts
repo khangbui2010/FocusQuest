@@ -13,6 +13,9 @@ import {
   STOPWATCH_HEARTBEAT_PERIOD_MIN,
 } from '../../src/core/timer/stopwatchSleep.ts';
 import { TimeCalculator } from '../../src/core/timer/timeCalculator.ts';
+import { toQuestOutcomeDelta } from '../../src/core/quests/questEngine.ts';
+import { calculateCompletedLifetimeFocusMinutes } from '../../src/core/stats/statsAggregator.ts';
+import { getLocalDateKey } from '../../src/core/utils/dateUtils.ts';
 import { extractActiveSessionIntervals, sumIntervalsDuration } from '../../src/core/visuals/skyClock.ts';
 import { computeLiveSessionElapsedFocusSeconds } from '../../src/ui/components/civilization/jobProjection.ts';
 import {
@@ -204,10 +207,19 @@ test('P8.13 A1-A2: Stopwatch <=120m away gap stays RUNNING and credits full gap;
     assert.equal(stillPaused?.autoPause?.reason, 'SLEEP_GAP');
 
     // Finish directly while in SLEEP_GAP -> credits exactly 130m (10m + 120m tolerance), uncapped sleep pause excluded
-    const res = await withMockedNow(t0 + 251 * 60_000, () => sc.finishStopwatch());
+    const finishMs = t0 + 251 * 60_000;
+    const res = await withMockedNow(finishMs, () => sc.finishStopwatch());
     assert.equal(res.session.finalFocusMinutes, 130);
     assert.equal(res.coinsEarned, 234);
     assert.equal(res.xpEarned, 702);
+
+    const todayKey = getLocalDateKey(finishMs);
+    assert.equal(toQuestOutcomeDelta(res.session, todayKey)?.completedFocusMinutes, 130);
+    const allDailyStats = await storage.getDailyStats();
+    const dailyStats = allDailyStats[todayKey];
+    assert.equal(dailyStats?.totalFocusMinutes, 130);
+    assert.equal(dailyStats?.completedFocusMinutes, 130);
+    assert.equal(calculateCompletedLifetimeFocusMinutes(allDailyStats), 130);
   }
 
   // 4. 9h overnight sleep from start -> auto-paused on getFullState / wake / pauseSession -> credits 120m (216C / 648XP)
@@ -221,11 +233,16 @@ test('P8.13 A1-A2: Stopwatch <=120m away gap stays RUNNING and credits full gap;
     assert.equal(state.isBlockingActive, false);
     assert.equal((await dnr.getDynamicRules()).length, 0);
 
-    const res = await withMockedNow(t0 + 10 * 60 * 60_000, () => sc.finishStopwatch());
+    const finishMs = t0 + 10 * 60 * 60_000;
+    const res = await withMockedNow(finishMs, () => sc.finishStopwatch());
     assert.equal(res.session.finalFocusMinutes, 120);
     assert.equal(res.coinsEarned, 216);
     assert.equal(res.xpEarned, 648);
     assert.equal((await storage.getEconomy()).focusCoins, 216);
+
+    const todayKey = getLocalDateKey(finishMs);
+    assert.equal(toQuestOutcomeDelta(res.session, todayKey)?.completedFocusMinutes, 120);
+    assert.equal(calculateCompletedLifetimeFocusMinutes(await storage.getDailyStats()), 120);
   }
 });
 

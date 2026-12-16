@@ -73,6 +73,7 @@ export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
             <button
               type="button"
               data-testid="civ-era-badge-btn"
+              data-tutorial-target="civ-era-badge-btn"
               onClick={onOpenEraModal}
               aria-label={t('civ.header.eraBadgeAria', { era: eraLabel })}
               title={t('civ.header.eraBadgeTitle')}
@@ -169,6 +170,8 @@ export const CivilizationHeader: React.FC<CivilizationHeaderProps> = ({
 
           <button
             type="button"
+            data-testid="civ-shop-btn"
+            data-tutorial-target="civ-shop-btn"
             disabled={isExpansionLocked}
             onClick={isExpansionLocked ? undefined : onOpenCatalog}
             title={t('civ.header.openShopTitle')}

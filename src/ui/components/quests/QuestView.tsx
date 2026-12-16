@@ -443,6 +443,7 @@ export const QuestView: React.FC<QuestViewProps> = ({
   return (
     <section
       data-testid="quest-view"
+      data-tutorial-target="quests-view-root"
       className="flex-1 flex flex-col p-3.5 space-y-3.5"
     >
       {/* Top header */}

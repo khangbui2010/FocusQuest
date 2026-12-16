@@ -883,6 +883,8 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
 
           <button
             type="button"
+            data-testid="building-details-close-btn"
+            data-tutorial-target="building-details-close"
             aria-label={t('civ.details.closeAria')}
             onClick={onClose}
             className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
@@ -892,7 +894,10 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 space-y-3 text-xs overflow-y-auto flex-1 min-h-0">
+        <div
+          data-tutorial-target="building-details-actions"
+          className="p-4 space-y-3 text-xs overflow-y-auto flex-1 min-h-0"
+        >
           {description && (
             <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
               {description}
@@ -3725,6 +3730,7 @@ export const BuildingDetailsModal: React.FC<BuildingDetailsModalProps> = ({
           {/* Upgrade Section (Milestone 5C-1 + 5E-1 Queue/Crew) */}
           <div
             data-testid="building-upgrade-section"
+            data-tutorial-target="building-details-upgrade"
             className={`p-2.5 rounded-xl border space-y-2 ${
               showUpgradeSuccess
                 ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'

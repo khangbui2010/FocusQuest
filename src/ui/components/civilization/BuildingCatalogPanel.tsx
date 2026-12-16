@@ -117,6 +117,7 @@ export interface BuildingCatalogPanelProps {
   onPlaceFromInventory?: (def: BuildingDefinition) => void;
   onPlacePathFromInventory?: () => void;
   isPurchasing?: boolean;
+  onPurchaseBannerVisibleChange?: (visible: boolean) => void;
 }
 
 type CategoryFilter = 'ALL' | BuildingCategory;
@@ -287,6 +288,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   onPlaceFromInventory,
   onPlacePathFromInventory,
   isPurchasing = false,
+  onPurchaseBannerVisibleChange,
 }) => {
   const { locale, t } = useTranslation();
   const isShopMode = typeof onPurchaseBuilding === 'function' || typeof onPurchasePath === 'function';
@@ -328,6 +330,10 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
       setQuantitiesByDef({});
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    onPurchaseBannerVisibleChange?.(Boolean(isOpen && purchaseBanner));
+  }, [isOpen, purchaseBanner, onPurchaseBannerVisibleChange]);
 
   useEffect(() => {
     if (!isBronzeUnlocked) {
@@ -472,6 +478,8 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
 
           <button
             type="button"
+            data-testid="shop-close-btn"
+            data-tutorial-target="shop-close-btn"
             aria-label={t('civ.catalog.closeAria')}
             onClick={onClose}
             className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
@@ -586,6 +594,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                 <button
                   type="button"
                   data-testid="shop-banner-place-now-btn"
+                  data-tutorial-target="shop-banner-place-now-btn"
                   onClick={() => {
                     const currentBanner = purchaseBanner;
                     setPurchaseBanner(null);
@@ -950,6 +959,11 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
               <div
                 key={def.id}
                 data-testid={`catalog-card-${def.id}`}
+                data-tutorial-target={
+                  def.id === 'line_monument' || def.id === 'line_dwelling'
+                    ? `shop-card-${def.id}`
+                    : undefined
+                }
                 className={`p-3 rounded-xl border transition-colors ${
                   isLocked
                     ? 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800'
@@ -1289,6 +1303,11 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                         <button
                           type="button"
                           data-testid={isShopMode ? `shop-buy-${def.id}` : undefined}
+                          data-tutorial-target={
+                            isShopMode && def.id === 'line_hearth'
+                              ? 'shop-buy-line_hearth'
+                              : undefined
+                          }
                           disabled={!canBuild}
                           onClick={async () => {
                             if (isShopMode && onPurchaseBuilding) {

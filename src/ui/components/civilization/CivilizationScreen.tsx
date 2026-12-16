@@ -139,6 +139,17 @@ import {
   UiErrorPayload,
 } from '../../../i18n/errorTranslator.ts';
 
+export interface CivilizationTutorialSignals {
+  readonly isCatalogOpen: boolean;
+  readonly isShopBannerPlaceNowVisible: boolean;
+  readonly isBuildBarOpen: boolean;
+  readonly buildBarSelectedItemKey: string | null;
+  readonly buildBarDraftCount: number;
+  readonly inspectedBuildingDefId: string | null;
+  readonly isFounderModalOpen: boolean;
+  readonly isEraModalOpen: boolean;
+}
+
 export interface CivilizationScreenProps {
   lifetimeFocusMinutes?: number;
   session?: SessionSnapshot | null;
@@ -148,6 +159,8 @@ export interface CivilizationScreenProps {
   refreshTrigger?: number;
   onStateMutated?: () => void | Promise<void>;
   skyState?: SkyState;
+  onTutorialSignalsChange?: (signals: CivilizationTutorialSignals) => void;
+  closeModalsSignal?: number;
 }
 
 const DEFAULT_ECONOMY: PlayerEconomy = {
@@ -165,6 +178,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   refreshTrigger = 0,
   onStateMutated,
   skyState,
+  onTutorialSignalsChange,
+  closeModalsSignal = 0,
 }) => {
   const { locale, t } = useTranslation();
   const [civState, setCivState] = useState<CivilizationState | null>(initialCivState ?? null);
@@ -224,6 +239,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   const [retirementBannerRecords, setRetirementBannerRecords] = useState<
     readonly RetiredVillagerRecord[]
   >([]);
+  const [isShopBannerPlaceNowVisible, setIsShopBannerPlaceNowVisible] = useState<boolean>(false);
 
   const isMountedRef = useRef<boolean>(true);
   const flowStateRef = useRef<ExpansionFlowState>('NORMAL');
@@ -947,6 +963,46 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
     }
     return maxCrew;
   }, [civState, draftGhosts]);
+
+  const isFounderModalOpen = Boolean(!isLoading && civState && !civState.founderRole);
+
+  useEffect(() => {
+    onTutorialSignalsChange?.({
+      isCatalogOpen,
+      isShopBannerPlaceNowVisible,
+      isBuildBarOpen: Boolean(isBuildBarOpen && !isLoading && civState && !isExpansionMode),
+      buildBarSelectedItemKey: selectedBuildItemKey,
+      buildBarDraftCount: totalDraftCount,
+      inspectedBuildingDefId: liveInspectedBuilding?.definitionId ?? null,
+      isFounderModalOpen,
+      isEraModalOpen,
+    });
+  }, [
+    onTutorialSignalsChange,
+    isCatalogOpen,
+    isShopBannerPlaceNowVisible,
+    isBuildBarOpen,
+    isLoading,
+    civState,
+    isExpansionMode,
+    selectedBuildItemKey,
+    totalDraftCount,
+    liveInspectedBuilding?.definitionId,
+    isFounderModalOpen,
+    isEraModalOpen,
+  ]);
+
+  const prevCloseModalsSignalRef = useRef<number>(closeModalsSignal);
+  useEffect(() => {
+    if (closeModalsSignal !== prevCloseModalsSignalRef.current) {
+      prevCloseModalsSignalRef.current = closeModalsSignal;
+      setIsCatalogOpen(false);
+      setInspectedBuilding(null);
+      setInspectedClearingJobId(null);
+      setIsBuildBarOpen(false);
+      setIsEraModalOpen(false);
+    }
+  }, [closeModalsSignal]);
 
   const handleOpenCatalog = () => {
     if (isManualCameraLocked(flowStateRef.current) || isSubmitting) return;
@@ -2515,6 +2571,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         <button
           type="button"
           data-testid="open-build-bar-btn"
+          data-tutorial-target="open-build-bar-btn"
           title={t('civ.buildBar.openBtnTitle')}
           onClick={() => handleOpenBuildBar()}
           className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-lg border border-indigo-400/60 transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
@@ -2590,6 +2647,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
         onPlaceFromInventory={handlePlaceFromInventory}
         onPlacePathFromInventory={handlePlacePathFromInventory}
         isPurchasing={isPurchasing}
+        onPurchaseBannerVisibleChange={setIsShopBannerPlaceNowVisible}
       />
 
       <BuildingDetailsModal

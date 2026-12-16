@@ -83,6 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* 1. Quests */}
         <button
           type="button"
+          data-tutorial-target="nav-quests"
           data-testid="nav-tab-quests"
           data-active={activeTab === 'quests' ? 'true' : 'false'}
           aria-current={activeTab === 'quests' ? 'page' : undefined}
@@ -113,6 +114,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* 2. Focus */}
         <button
           type="button"
+          data-tutorial-target="nav-focus"
           data-testid="nav-tab-focus"
           data-active={activeTab === 'focus' ? 'true' : 'false'}
           aria-current={activeTab === 'focus' ? 'page' : undefined}
@@ -148,6 +150,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* 3. Map (Default, Centered & Widest 1.6fr) */}
         <button
           type="button"
+          data-tutorial-target="nav-map"
           data-testid="nav-tab-map"
           data-active={activeTab === 'map' ? 'true' : 'false'}
           aria-current={activeTab === 'map' ? 'page' : undefined}
@@ -163,6 +166,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* 4. Awards */}
         <button
           type="button"
+          data-tutorial-target="nav-awards"
           data-testid="nav-tab-awards"
           data-active={activeTab === 'awards' ? 'true' : 'false'}
           aria-current={activeTab === 'awards' ? 'page' : undefined}

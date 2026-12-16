@@ -11,7 +11,7 @@ Focus Quest transforms daily study and deep focus sessions into a historical civ
 - **Strict Allowlist Protection:** Automatically redirects non-allowlisted `main_frame` navigation to `blocked.html` during active focus sessions, then clears 100% of dynamic DNR rules upon session completion, abandonment, or exit.
 - **Dual Focus Modes & Custom `HH:MM` Duration:**
   - **Countdown (Target / Pomodoro):** Freeform `HH:MM` duration input (`5–180m`, zero legacy quick-preset chips or Casual efficiency hint boxes) locking a duration multiplier upfront (`×1.0` to `×2.5`), rewarding `1.5 Coins/min` and `5.0 XP/min` upon 100% completion (**All-or-Nothing**; Give Up yields `0` Coins, `0` XP, `0` construction progress, and `0` lifetime `completedFocusMinutes`).
-  - **Stopwatch (Open Flow):** Freeform mode requiring at least 5 minutes for rewards (`1.0 Coin/min` and `3.0 XP/min`) with dynamic duration multiplier.
+  - **Stopwatch (Open Flow + 120m Sleep Mode):** Freeform mode requiring at least 5 minutes for rewards (`1.0 Coin/min` and `3.0 XP/min`) with dynamic duration multiplier (`×1.0` to `×2.5`). Away/sleep gaps up to **120 minutes** stay active without interruption; gaps **over 120 minutes** auto-pause cleanly (`SLEEP_GAP`) at the 120m cap, lift DNR blocking, freeze displayed elapsed time, and prompt to resume or finish.
 - **Civilization Engine Across 6 Implemented Eras (`STONE_AGE` → `RENAISSANCE`, Framework up to Era 11):**
   - **Zero Passive Income:** Coins, XP, construction seconds, and villager focus timers progress strictly via real-world completed Focus sessions.
   - **16 Unified Building Lines (`30` Buildings / `148` Cells Max at Era 6):** Buildings placed at era-matched `startLevel` (`band.minLevel`) under `12` effect lanes (`O4`, CoinBonus caps `+150% → +800%`) with multi-level `+N` upgrades (`UPGRADE_BUILDING_TO_LEVEL`), 50% demolish refund, and dynamic job concurrency (`4 → 9` slots via `line_council`).
@@ -20,7 +20,9 @@ Focus Quest transforms daily study and deep focus sessions into a historical civ
   - **Era 1–4 Stardew V2 Art & 24h Day/Night Lighting:** **`35/35`** Stone, Bronze, Iron (Neo-Assyrian), and Classical (Greco-Roman) sprites rendered bottom-anchored with `overflowTop <= 32px`, unified Y-sorting with animated `64×64` villagers, pixel-accurate hit-testing (`BUILDING_PALETTE_V2`, `82` colors), and `1s = 1m` `HH:MM` Day/Night sky cycle (`fq_sky_clock` v2, `popup ∪ session`) with building night lights (`30` remaining placeholder skins in `MEDIEVAL`/`RENAISSANCE` slated for `P8.3`).
 - **Compact 2-Row Header & Full-Precision Numbers (`P8.10`):** Space-efficient 2-row popup header (`400×600px`) with subtle era accent themes (`Era 1–6` distinct hues, `Era 7–11` neutral), XP progress bar, and full comma/dot formatted Coins up to `999,999,999,999+` (never abbreviated `K/M/B`).
 - **Focus Music Player & Settings Credits (`LOFI-1/2`, `P8.9`, `P8.10`):** Streams tracks from `FocusQuest-LOFI-archive` via Chrome Offscreen (`>= 116`) with session-scoped mini-player, full-page `Credits` view in `SettingsModal` rendering sanitized multiline `track.attribution` & offline fallback, and manifest-synced version footer (`1.0.0`).
-- **Daily/Weekly Quest Pool, Leveled Awards & Full EN/VI Parity:** 19-quest deterministic pool (Daily cap `40C · 100XP`, Weekly cap `150C · 370XP`), 24 era-gated Awards (`0` passive rewards), **`1,442`** verified EN/VI i18n keys, **`166`** structured `ErrorCode`s, and schema **`v14 / fq_civilization v9`**.
+- **Interactive Guided Tutorial (`P8.14`–`P8.15` — Option A):** Action/state-driven **19-step** spotlight tour across 4 chapters auto-starting for fresh profiles (auto-skipped for veteran saves) with zero freebies: smart auto-scroll & non-overlapping tooltip inside `400×600px`, interactive `Active Profiles` sheet step (`6/19`), strict `Next` gating on **7 mandatory action steps**, suggested `5m` focus session (`+7.5C / +25XP`), buying & placing instant `Campfire` (`6C`, `0s` build), previewing `Standing Stone` (`25m`) and `Rock Shelter` (`50m`) unlock goals, inspecting `Campfire` Lv.1→Lv.2 upgrade cost (`7C`), Give-Up rollback recovery, Defer/Resume, Skip confirmation, and Settings **Replay Tutorial**.
+- **System / Light / Dark Theme Mode (`P8.15`):** MV3-CSP-safe early boot (`assets/theme-init.js` + `fq_theme_mode` cache), Tailwind v4 `@custom-variant dark`, Settings 3-way selector (`System | Light | Dark`), live OS `matchMedia` tracking, and synced dark/light styling on `blocked.html`—kept completely independent of pixel-art map rendering and the 24h `skyClock`.
+- **Daily/Weekly Quest Pool, Leveled Awards & Full EN/VI Parity:** 19-quest deterministic pool (Daily cap `40C · 100XP`, Weekly cap `150C · 370XP`), 24 era-gated Awards (`0` passive rewards), **`1,533`** verified EN/VI i18n keys, **`167`** structured `ErrorCode`s, React `ErrorBoundary` isolation (`app` & `CivilizationScreen`), and schema **`v14 / fq_civilization v9`** (tutorial stored separately in `fq_tutorial`).
 
 ---
 
@@ -66,14 +68,14 @@ npm run clean && VITE_ERA_ADVANCE=true npm run build
 # Typecheck codebase (0 TypeScript errors)
 npm run lint
 
-# Run full automated test suite (requires dist/ on disk — 1,059/1,059 PASS across 188 files)
+# Run full automated test suite (requires dist/ on disk — 1,135/1,135 PASS across 207 files)
 npm test
 
 # Verify 11-Era economy pacing model (EXIT 0, 10/10 transitions +0.0%)
 npx tsx scripts/simulatePacing.ts
 ```
 
-> **Verification Scope:** Automated suites run under Node.js (`tsx --test`) with React SSR (`renderToString`), mock Canvas 2D contexts, and mock Chrome adapters. Real Chrome Unpacked (`>= 116`) pre-Beta E2E checks are tracked in [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (`Ca 1–18`), and remaining backlog items (`P8.3`, `P8.4`, `Phase 9–11`) in [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md).
+> **Verification Scope:** Automated suites run under Node.js (`tsx --test`) with React SSR (`renderToString`), mock Canvas 2D contexts, and mock Chrome adapters. Real Chrome Unpacked (`>= 116`) pre-Beta E2E checks are tracked in [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) (`Ca 1–36`), and remaining backlog items (`P8.3`, `P8.4`, `Phase 9–11`) in [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md).
 
 ---
 
@@ -88,13 +90,13 @@ npx tsx scripts/simulatePacing.ts
 
 ## 📚 Project Documentation
 
-- [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) — Current milestone snapshot (`P8.10`), test/build metrics, and invariants.
+- [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) — Current milestone snapshot (`P8.15`), test/build metrics, and invariants.
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — Chrome MV3 architecture, schema `v14 / civ v9`, message protocol, and UI/rendering internals.
 - [`docs/ROADMAP.md`](./docs/ROADMAP.md) — Canonical development phases (`P1`–`P11`).
 - [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) — Verified remaining items (`P8.3`, `P8.4`, `P9–P11`) and pre-QA audit notes.
-- [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) — Manual E2E Chrome MV3 checklist (`Ca 1–18`).
+- [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) — Manual E2E Chrome MV3 checklist (`Ca 1–36`).
 - [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md) — Stardew V2 sprite & `82`-color `BUILDING_PALETTE_V2` specification.
-- [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) — Chronological decision history (`P1` → `P8.10`).
+- [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) — Chronological decision history (`P1` → `P8.15`).
 
 ---
 

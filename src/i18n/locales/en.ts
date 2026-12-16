@@ -1457,7 +1457,7 @@ export const EN_MESSAGES = {
   'preview.loadUnpacked': 'Install in Chrome (Load unpacked dist/)',
 
   'header.settingsAria': 'Open settings',
-  'header.settingsTitle': 'Settings (Language, Chime, Credits)',
+  'header.settingsTitle': 'Settings (Theme, Language, Chime, Credits)',
 
   'sky.phase.morning': 'Morning',
   'sky.phase.afternoon': 'Afternoon',
@@ -1469,6 +1469,11 @@ export const EN_MESSAGES = {
 
   'settings.modal.title': 'Settings',
   'settings.modal.closeAria': 'Close settings',
+  'settings.modal.themeHeading': 'Theme Mode',
+  'settings.modal.themeDesc': 'Choose Light, Dark, or follow your operating system.',
+  'settings.modal.themeSystem': 'System',
+  'settings.modal.themeLight': 'Light',
+  'settings.modal.themeDark': 'Dark',
   'settings.modal.languageHeading': 'Language',
   'settings.modal.chimeHeading': 'Session Phase Chime',
   'settings.modal.chimeDesc': 'Play a gentle bell sound when Focus or Break phases end.',
@@ -1512,4 +1517,99 @@ export const EN_MESSAGES = {
   'errorBoundary.sectionBody': 'This tab ran into a display error. Try again or switch to another tab.',
   'errorBoundary.retryBtn': 'Try Again',
   'errorBoundary.reloadBtn': 'Reload Extension',
+
+  'settings.tutorial.heading': 'Guided Tutorial',
+  'settings.tutorial.desc': 'Walk through Focus sessions, Campfire building, and upgrades.',
+  'settings.tutorial.replayBtn': 'Replay Tutorial',
+  'settings.tutorial.resumeBtn': 'Resume Tutorial',
+  'settings.tutorial.statusDeferred': 'Paused',
+
+  'tutorial.common.stepCounter': 'Step {order}/{total}',
+  'tutorial.common.chapter1': 'Ch.1 · Welcome',
+  'tutorial.common.chapter2': 'Ch.2 · First Focus',
+  'tutorial.common.chapter3': 'Ch.3 · Build & Upgrade',
+  'tutorial.common.chapter4': 'Ch.4 · Quests & Settings',
+  'tutorial.common.startBtn': 'Start Tour',
+  'tutorial.common.nextBtn': 'Next',
+  'tutorial.common.backBtn': 'Back',
+  'tutorial.common.laterBtn': 'Later',
+  'tutorial.common.skipBtn': 'Skip',
+  'tutorial.common.finishBtn': 'Finish',
+  'tutorial.common.goToFocusBtn': 'Go to Focus',
+  'tutorial.common.skipConfirmTitle': 'Skip the guided tour?',
+  'tutorial.common.skipConfirmDesc': 'You can replay it anytime from Settings.',
+  'tutorial.common.skipConfirmYes': 'Yes, Skip',
+  'tutorial.common.skipConfirmNo': 'Continue Tour',
+  'tutorial.common.completeActionHint': 'Complete the highlighted action to continue',
+  'tutorial.common.dialogAria': 'Guided Tutorial',
+
+  'tutorial.step.c1_welcome.title': 'Welcome to Focus Quest!',
+  'tutorial.step.c1_welcome.body': 'Grow your Stone Age settlement through real focus—zero passive income while idle. Ready for a quick guided tour?',
+
+  'tutorial.step.c1_header_stats.title': 'Your Coins, Level & XP',
+  'tutorial.step.c1_header_stats.body': 'Your Coins, Level, and XP progress live here. Every Coin you spend on buildings comes from completed focus sessions or quests.',
+
+  'tutorial.step.c1_shop_preview.title': 'Preview the Building Shop',
+  'tutorial.step.c1_shop_preview.body': 'Tap Purchase Buildings to browse structures, Coin costs, and focus-minute unlock goals before your first session.',
+  'tutorial.step.c1_shop_preview.bodyShopOpen': 'Here is the Shop! Campfire costs {cost} Coins (0m build), while Standing Stone unlocks at {standingStoneMinutes}m Focus. Close Shop or tap Next to continue.',
+
+  'tutorial.step.c1_nav_focus.title': 'Open the Focus Tab',
+  'tutorial.step.c1_nav_focus.body': 'Tap Focus in the bottom bar to configure your first real focus session.',
+
+  'tutorial.step.c2_focus_setup.title': 'Pick Mode & Duration',
+  'tutorial.step.c2_focus_setup.body': 'Choose Countdown, Stopwatch, or Pomodoro. We pre-set a {minutes}m Countdown (+{coins} Coins, +{xp} XP), and you can still adjust it anytime.',
+  'tutorial.step.c2_focus_setup.bodyGiveUpRetry': 'Session ended early—no Coins earned. Pick a comfortable duration (like {minutes}m) and try starting again!',
+
+  'tutorial.step.c2_active_profiles.title': 'Active Profiles & Allowed Sites',
+  'tutorial.step.c2_active_profiles.body': 'During Focus, only sites on your active Focus Profile allowlist stay accessible—all other websites are blocked! Switch profiles or edit allowed domains here anytime between sessions.',
+
+  'tutorial.step.c2_start_focus.title': 'Start Your First Focus',
+  'tutorial.step.c2_start_focus.body': 'Tap Start Focus Session! Distracting sites are blocked automatically until the session finishes.',
+
+  'tutorial.step.c2_running_overview.title': 'Focus Session Active',
+  'tutorial.step.c2_running_overview.body': 'Your timer, Pause limit, and duration Multiplier appear here. Note: Giving up early forfeits Coins and XP. Tap Next to continue.',
+
+  'tutorial.step.c2_finish_session.title': 'Complete & Claim Rewards',
+  'tutorial.step.c2_finish_session.bodyRunning': 'Finish your session (or complete the countdown) to claim your Coins and XP!',
+  'tutorial.step.c2_finish_session.bodyCompleted': 'Well done! Tap Exit & Return to Map to bring your new Coins back to your village.',
+
+  'tutorial.step.c2_map_coins.title': 'Coins Earned From Real Focus',
+  'tutorial.step.c2_map_coins.body': 'You now have {coins} Coins! Focus Quest rewards real focus only—buildings never generate idle Coins while you are away.',
+
+  'tutorial.step.c3_reopen_shop.title': 'Open Purchase Buildings',
+  'tutorial.step.c3_reopen_shop.body': 'Tap Purchase Buildings to buy your very first structure: Campfire ({cost} Coins).',
+  'tutorial.step.c3_reopen_shop.bodyMissingCoins': 'You need {cost} Coins to buy Campfire. Return to the Focus tab for a quick session, or skip for now.',
+
+  'tutorial.step.c3_buy_campfire.title': 'Buy & Place Campfire',
+  'tutorial.step.c3_buy_campfire.bodyBuy': 'Tap Buy ({cost} Coins) on Campfire—it builds instantly in 0s and lowers future building costs!',
+  'tutorial.step.c3_buy_campfire.bodyBannerPlace': 'Purchased! Tap Place Now! on the green banner to open the map Build Bar.',
+  'tutorial.step.c3_buy_campfire.bodyOpenBuildBar': 'Tap Build at the bottom of the map to place your Campfire from inventory.',
+  'tutorial.step.c3_buy_campfire.bodySelectCard': 'Select Campfire in the Build Bar below.',
+  'tutorial.step.c3_buy_campfire.bodyTapMap': 'Tap any open grass tile on the map to place a Campfire preview.',
+  'tutorial.step.c3_buy_campfire.bodyConfirm': 'Tap Confirm in the Build Bar to finish placing your Campfire!',
+  'tutorial.step.c3_buy_campfire.bodyMissingCoins': 'You do not have enough Coins ({cost} needed) for Campfire yet. Focus more to earn Coins, or continue.',
+  'tutorial.step.c3_buy_campfire.bodyReplay': 'Campfire costs {cost} Coins and places in 0s. Tap Next to continue the replay.',
+
+  'tutorial.step.c3_repeat_loop.title': 'The Core Focus Loop',
+  'tutorial.step.c3_repeat_loop.body': 'Your loop is set: Focus -> earn Coins & minutes -> Build & Upgrade -> unlock bonuses and expand your settlement!',
+
+  'tutorial.step.c3_next_goals.title': 'Next Unlock Milestones',
+  'tutorial.step.c3_next_goals.body': 'Keep building Focus minutes to unlock Standing Stone ({standingStoneMinutes}m Focus) and Rock Shelter ({rockShelterMinutes}m Focus, houses villagers)!',
+
+  'tutorial.step.c3_select_campfire.title': 'Inspect Your Campfire',
+  'tutorial.step.c3_select_campfire.body': 'Tap your placed Campfire on the map to open its details and upgrade options.',
+  'tutorial.step.c3_select_campfire.bodyReplayEmpty': 'No Campfire is placed on the map right now. Tap Next to continue reviewing the rest of the guide.',
+
+  'tutorial.step.c3_building_actions.title': 'Building Details & Actions',
+  'tutorial.step.c3_building_actions.body': 'Here you can check current level, active bonuses, upgrade options, or demolish for a partial Coin refund.',
+  'tutorial.step.c3_building_actions.bodyReopen': 'Tap your Campfire on the map to reopen its details window.',
+
+  'tutorial.step.c3_upgrade_cost.title': 'Upgrades Fuel More Focus',
+  'tutorial.step.c3_upgrade_cost.body': 'Upgrading Campfire from Lv.1 to Lv.2 costs {upgradeCost} Coins (plus Lv.2 player level) and boosts its build discounts—giving you a real reason to start your next session!',
+
+  'tutorial.step.c4_quests.title': 'Daily & Milestone Quests',
+  'tutorial.step.c4_quests.body': 'Tap Quests to claim extra Coins and XP from daily goals and progression milestones.',
+
+  'tutorial.step.c4_awards_settings.title': 'Awards & Tutorial Replay',
+  'tutorial.step.c4_awards_settings.body': 'Track trophies in Awards, and open Settings (top right) anytime to switch EN/VI, toggle chimes, or replay this guide!',
 } as const;

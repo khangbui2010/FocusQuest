@@ -140,6 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Coins */}
           <div
             data-testid="header-coin-chip"
+            data-tutorial-target="header-coin-chip"
             className="flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded text-[11px] font-semibold text-amber-900 dark:text-amber-200 tabular-nums whitespace-nowrap shrink-0"
           >
             <Coins className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -165,6 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               data-testid="settings-btn"
+              data-tutorial-target="header-settings-btn"
               aria-label={t('header.settingsAria')}
               onClick={onOpenSettings}
               title={t('header.settingsTitle')}
@@ -177,7 +179,10 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Row 2: Level badge + XP progress bar + cur/next */}
-      <div className="mt-1 flex items-center gap-1.5 h-[18px] text-[10px] leading-none">
+      <div
+        data-tutorial-target="header-stats-row"
+        className="mt-1 flex items-center gap-1.5 h-[18px] text-[10px] leading-none"
+      >
         <div
           data-testid="header-level-badge"
           className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border rounded text-[10px] font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${eraAccent.levelBadgeClass}`}

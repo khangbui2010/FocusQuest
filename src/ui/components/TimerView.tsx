@@ -175,6 +175,7 @@ interface TimerViewProps {
   chimeEnabled?: boolean;
   onToggleChime?: (enabled: boolean) => Promise<void> | void;
   skyState?: SkyState;
+  suggestedTargetMinutes?: number | null;
 }
 
 export const TimerView: React.FC<TimerViewProps> = ({
@@ -200,6 +201,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   chimeEnabled: propChimeEnabled,
   onToggleChime,
   skyState,
+  suggestedTargetMinutes = null,
 }) => {
   const { locale, t } = useTranslation();
   const [localChimeEnabled, setLocalChimeEnabled] = useState<boolean>(
@@ -232,7 +234,30 @@ export const TimerView: React.FC<TimerViewProps> = ({
   // Mode selection state: Countdown | Stopwatch | Pomodoro
   const [selectedPrimaryTab, setSelectedPrimaryTab] = useState<'COUNTDOWN' | 'STOPWATCH' | 'POMODORO'>('COUNTDOWN');
   const [pomodoroSubMode, setPomodoroSubMode] = useState<'POMODORO_COUNTDOWN' | 'POMODORO_STOPWATCH'>('POMODORO_COUNTDOWN');
-  const [targetMinutes, setTargetMinutes] = useState<number>(25);
+  const [targetMinutes, setTargetMinutes] = useState<number>(() =>
+    typeof suggestedTargetMinutes === 'number' && suggestedTargetMinutes >= 5
+      ? suggestedTargetMinutes
+      : 25
+  );
+  const appliedSuggestedMinutesRef = useRef<number | null>(
+    typeof suggestedTargetMinutes === 'number' && suggestedTargetMinutes >= 5
+      ? suggestedTargetMinutes
+      : null
+  );
+
+  useEffect(() => {
+    if (
+      typeof suggestedTargetMinutes === 'number' &&
+      suggestedTargetMinutes >= 5 &&
+      appliedSuggestedMinutesRef.current !== suggestedTargetMinutes
+    ) {
+      appliedSuggestedMinutesRef.current = suggestedTargetMinutes;
+      setSelectedPrimaryTab('COUNTDOWN');
+      setTargetMinutes(suggestedTargetMinutes);
+    } else if (suggestedTargetMinutes === null) {
+      appliedSuggestedMinutesRef.current = null;
+    }
+  }, [suggestedTargetMinutes]);
 
   // Civilization CoinBonus + dynamic scene state for Timer
   const [internalBonusRate, setInternalBonusRate] = useState<number | null>(
@@ -664,6 +689,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
         <button
           type="button"
           data-testid="outcome-exit-btn"
+          data-tutorial-target="focus-outcome-exit-btn"
           onClick={() => void handleExitClick()}
           disabled={isLoading || isExiting}
           className="w-full max-w-[280px] py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-medium rounded-lg transition-colors shadow-sm disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
@@ -840,6 +866,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
         {/* Compact 3-Row Control Card */}
         <div
           data-testid="running-control-card"
+          data-tutorial-target="focus-running-timer"
           className="shrink-0 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2.5 space-y-2"
         >
           {/* Row 1: Mode Line */}
@@ -1327,7 +1354,10 @@ export const TimerView: React.FC<TimerViewProps> = ({
             </div>
 
             {/* Dual Cluster HH : MM Duration Picker */}
-            <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl p-4 flex flex-col items-center">
+            <div
+              data-tutorial-target="focus-duration-picker"
+              className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl p-4 flex flex-col items-center"
+            >
               <div className="grid grid-cols-[auto_auto_auto] items-center justify-center gap-x-4 sm:gap-x-6 gap-y-1.5">
                 {/* Row 1: Centered Up Arrows */}
                 <div className="flex justify-center">
@@ -1749,6 +1779,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
             <button
               type="button"
               data-testid="edit-profiles-btn"
+              data-tutorial-target="focus-edit-profiles-btn"
               onClick={onOpenProfiles}
               className="text-indigo-600 dark:text-indigo-400 hover:underline text-[11px] font-medium cursor-pointer"
             >
@@ -1782,6 +1813,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
       <button
         type="button"
         data-testid="start-focus-session-btn"
+        data-tutorial-target="focus-start-btn"
         onClick={() => {
           const jobAssignment = !autoAssignJobs
             ? {

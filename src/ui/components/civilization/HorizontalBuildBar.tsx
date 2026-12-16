@@ -193,6 +193,7 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
           <button
             type="button"
             data-testid="build-bar-confirm-btn"
+            data-tutorial-target="build-bar-confirm-btn"
             disabled={!canConfirm}
             onClick={onConfirm}
             className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:text-slate-500 dark:disabled:text-slate-400 shadow-2xs cursor-pointer disabled:cursor-not-allowed whitespace-nowrap tabular-nums"
@@ -382,6 +383,9 @@ export const HorizontalBuildBar: React.FC<HorizontalBuildBarProps> = ({
                   key={item.definition.id}
                   type="button"
                   data-testid={`build-bar-item-${item.definition.id}`}
+                  data-tutorial-target={
+                    item.definition.id === 'line_hearth' ? 'build-bar-item-line_hearth' : undefined
+                  }
                   data-crew-locked={isCrewLocked ? 'true' : undefined}
                   aria-pressed={isSelected}
                   aria-label={ariaLabel}

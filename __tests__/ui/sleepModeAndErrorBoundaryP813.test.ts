@@ -148,11 +148,11 @@ test('P8.13 A3: RewardHelpModal documents the 120m Stopwatch Sleep Mode rule dyn
     )
   );
 
-  const expectedEn = EN_MESSAGES['help.settlementStopwatchSleepRule'].replace(
+  const expectedEn = EN_MESSAGES['help.settlementStopwatchSleepRule'].replaceAll(
     '{tolerance}',
     String(STOPWATCH_AWAY_TOLERANCE_MIN)
   );
-  const expectedVi = VI_MESSAGES['help.settlementStopwatchSleepRule'].replace(
+  const expectedVi = VI_MESSAGES['help.settlementStopwatchSleepRule'].replaceAll(
     '{tolerance}',
     String(STOPWATCH_AWAY_TOLERANCE_MIN)
   );
@@ -223,8 +223,19 @@ test('P8.13 Part B: ErrorBoundary renders children cleanly, catches crashes with
   }
 
   // 3. Isolation check: Header + Navbar stay intact when section ErrorBoundary catches Map crash
+  let brokenMapRendered = false;
   const BrokenMap = () => {
+    brokenMapRendered = true;
     throw new Error('Map exploded');
+  };
+  const CrashedSectionBoundary = () => {
+    const eb = new ErrorBoundary({
+      scope: 'section',
+      locale: 'en',
+      children: React.createElement(BrokenMap),
+    });
+    eb.state = ErrorBoundary.getDerivedStateFromError(new Error('Map exploded'));
+    return eb.render() as React.ReactElement;
   };
   const shellWithBrokenSection = renderToString(
     React.createElement(
@@ -240,11 +251,7 @@ test('P8.13 Part B: ErrorBoundary renders children cleanly, catches crashes with
           onOpenHelp: () => {},
           isBlockingActive: false,
         }),
-        React.createElement(
-          ErrorBoundary,
-          { scope: 'section', locale: 'en' },
-          React.createElement(BrokenMap)
-        ),
+        React.createElement(CrashedSectionBoundary),
         React.createElement(Navbar, {
           activeTab: 'map',
           onChangeTab: () => {},
@@ -253,6 +260,7 @@ test('P8.13 Part B: ErrorBoundary renders children cleanly, catches crashes with
       )
     )
   );
+  assert.equal(brokenMapRendered, false, 'Crashed ErrorBoundary must bypass failing child');
   assert.ok(shellWithBrokenSection.includes('data-testid="help-btn"'), 'Header must survive section error');
   assert.ok(shellWithBrokenSection.includes('data-testid="error-boundary-section"'), 'Section fallback must appear');
   assert.ok(shellWithBrokenSection.includes('data-testid="nav-tab-map"'), 'Navbar must survive section error');

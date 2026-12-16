@@ -1459,7 +1459,7 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'preview.loadUnpacked': 'Cài vào Chrome (Load unpacked dist/)',
 
   'header.settingsAria': 'Mở cài đặt',
-  'header.settingsTitle': 'Cài đặt (Ngôn ngữ, Chuông báo, Ghi công)',
+  'header.settingsTitle': 'Cài đặt (Giao diện, Ngôn ngữ, Chuông báo, Ghi công)',
 
   'sky.phase.morning': 'Buổi sáng',
   'sky.phase.afternoon': 'Buổi chiều',
@@ -1471,6 +1471,11 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
 
   'settings.modal.title': 'Cài đặt',
   'settings.modal.closeAria': 'Đóng cài đặt',
+  'settings.modal.themeHeading': 'Chế độ giao diện',
+  'settings.modal.themeDesc': 'Chọn Sáng, Tối hoặc tự động theo hệ điều hành.',
+  'settings.modal.themeSystem': 'Theo hệ thống',
+  'settings.modal.themeLight': 'Sáng',
+  'settings.modal.themeDark': 'Tối',
   'settings.modal.languageHeading': 'Ngôn ngữ',
   'settings.modal.chimeHeading': 'Chuông chuyển pha',
   'settings.modal.chimeDesc': 'Phát tiếng chuông dịu nhẹ khi kết thúc pha Tập trung hoặc Nghỉ.',
@@ -1514,4 +1519,99 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'errorBoundary.sectionBody': 'Thẻ này gặp lỗi hiển thị. Hãy thử lại hoặc chuyển sang thẻ khác.',
   'errorBoundary.retryBtn': 'Thử lại',
   'errorBoundary.reloadBtn': 'Tải lại',
+
+  'settings.tutorial.heading': 'Hướng dẫn tương tác',
+  'settings.tutorial.desc': 'Xem lại cách bắt đầu phiên Focus, xây Lửa trại và nâng cấp công trình.',
+  'settings.tutorial.replayBtn': 'Xem lại hướng dẫn',
+  'settings.tutorial.resumeBtn': 'Tiếp tục hướng dẫn',
+  'settings.tutorial.statusDeferred': 'Đang tạm dừng',
+
+  'tutorial.common.stepCounter': 'Bước {order}/{total}',
+  'tutorial.common.chapter1': 'Phần 1 · Làm quen',
+  'tutorial.common.chapter2': 'Phần 2 · Phiên Focus đầu',
+  'tutorial.common.chapter3': 'Phần 3 · Xây & Nâng cấp',
+  'tutorial.common.chapter4': 'Phần 4 · Nhiệm vụ & Cài đặt',
+  'tutorial.common.startBtn': 'Bắt đầu',
+  'tutorial.common.nextBtn': 'Tiếp',
+  'tutorial.common.backBtn': 'Quay lại',
+  'tutorial.common.laterBtn': 'Để sau',
+  'tutorial.common.skipBtn': 'Bỏ qua',
+  'tutorial.common.finishBtn': 'Hoàn tất',
+  'tutorial.common.goToFocusBtn': 'Sang thẻ Focus',
+  'tutorial.common.skipConfirmTitle': 'Bỏ qua hướng dẫn?',
+  'tutorial.common.skipConfirmDesc': 'Bạn có thể mở lại bất cứ lúc nào trong Cài đặt.',
+  'tutorial.common.skipConfirmYes': 'Bỏ qua luôn',
+  'tutorial.common.skipConfirmNo': 'Học tiếp',
+  'tutorial.common.completeActionHint': 'Hãy thực hiện thao tác được đánh dấu để tiếp tục',
+  'tutorial.common.dialogAria': 'Hướng dẫn tương tác',
+
+  'tutorial.step.c1_welcome.title': 'Chào mừng đến Focus Quest!',
+  'tutorial.step.c1_welcome.body': 'Nền văn minh của bạn chỉ lớn mạnh nhờ thời gian tập trung thật — hoàn toàn không có thu nhập thụ động. Cùng đi một vòng nhanh nhé!',
+
+  'tutorial.step.c1_header_stats.title': 'Coin, Cấp độ & XP',
+  'tutorial.step.c1_header_stats.body': 'Đây là nơi theo dõi Coin, Cấp độ và thanh XP. Mọi Coin để xây dựng đều đến từ phiên Focus hoặc hoàn thành nhiệm vụ.',
+
+  'tutorial.step.c1_shop_preview.title': 'Xem trước Cửa hàng công trình',
+  'tutorial.step.c1_shop_preview.body': 'Bấm Mua Công Trình để xem trước giá Coin và mốc phút Focus mở khóa công trình trước khi bắt đầu phiên đầu tiên.',
+  'tutorial.step.c1_shop_preview.bodyShopOpen': 'Đây là Cửa hàng! Lửa trại giá {cost} Coin (xây 0 giây), Đá dựng mở ở {standingStoneMinutes} phút Focus. Đóng cửa hàng hoặc bấm Tiếp để đi tiếp.',
+
+  'tutorial.step.c1_nav_focus.title': 'Mở thẻ Focus',
+  'tutorial.step.c1_nav_focus.body': 'Bấm thẻ Focus ở thanh dưới cùng để thiết lập phiên tập trung đầu tiên của bạn.',
+
+  'tutorial.step.c2_focus_setup.title': 'Chọn chế độ & thời lượng',
+  'tutorial.step.c2_focus_setup.body': 'Chọn Đếm ngược, Bấm giờ hoặc Pomodoro. Game gợi ý sẵn {minutes} phút (+{coins} Coin, +{xp} XP), bạn vẫn có thể tự đổi thời gian bất kỳ lúc nào.',
+  'tutorial.step.c2_focus_setup.bodyGiveUpRetry': 'Phiên vừa rồi bị hủy sớm nên chưa có Coin. Hãy chọn thời lượng vừa sức (như {minutes} phút) và thử bắt đầu lại nhé!',
+
+  'tutorial.step.c2_active_profiles.title': 'Hồ sơ & Trang web cho phép',
+  'tutorial.step.c2_active_profiles.body': 'Trong phiên Focus, chỉ những trang nằm trong danh sách cho phép của hồ sơ đang dùng mới mở được — mọi trang khác sẽ bị chặn! Bạn có thể đổi hồ sơ hoặc thêm trang web ngoài giờ tập trung.',
+
+  'tutorial.step.c2_start_focus.title': 'Bắt đầu phiên Focus đầu tiên',
+  'tutorial.step.c2_start_focus.body': 'Bấm Bắt đầu Phiên Tập trung! Các trang gây xao nhãng sẽ bị chặn đến khi phiên hoàn tất.',
+
+  'tutorial.step.c2_running_overview.title': 'Phiên Focus đang chạy',
+  'tutorial.step.c2_running_overview.body': 'Tại đây có đồng hồ, số lượt Tạm dừng và hệ số nhân thưởng. Lưu ý: Bỏ cuộc sớm sẽ mất toàn bộ Coin & XP phiên này. Bấm Tiếp để xem bước kế.',
+
+  'tutorial.step.c2_finish_session.title': 'Hoàn thành & Nhận thưởng',
+  'tutorial.step.c2_finish_session.bodyRunning': 'Hãy hoàn thành phiên (hoặc chạy hết giờ đếm ngược) để nhận Coin và XP nhé!',
+  'tutorial.step.c2_finish_session.bodyCompleted': 'Xuất sắc! Bấm Thoát & Về Bản đồ để mang Coin về xây dựng ngôi làng.',
+
+  'tutorial.step.c2_map_coins.title': 'Coin kiếm từ Tập trung thật',
+  'tutorial.step.c2_map_coins.body': 'Bạn vừa nhận được Coin (hiện có {coins})! Công trình không tự đẻ Coin khi treo máy — chỉ phiên Focus thật mới tạo tài nguyên.',
+
+  'tutorial.step.c3_reopen_shop.title': 'Mở Mua Công Trình',
+  'tutorial.step.c3_reopen_shop.body': 'Bấm Mua Công Trình để sắm công trình đầu tiên: Lửa trại ({cost} Coin).',
+  'tutorial.step.c3_reopen_shop.bodyMissingCoins': 'Bạn cần {cost} Coin để mua Lửa trại. Hãy sang thẻ Focus thêm một phiên ngắn hoặc bỏ qua bước này.',
+
+  'tutorial.step.c3_buy_campfire.title': 'Mua & Đặt Lửa trại',
+  'tutorial.step.c3_buy_campfire.bodyBuy': 'Bấm Mua ({cost} Coin) cho Lửa trại — xây tức thì 0 giây và giảm chi phí xây dựng sau này!',
+  'tutorial.step.c3_buy_campfire.bodyBannerPlace': 'Đã mua! Bấm Đặt ngay! trên thanh xanh lá để mở Thanh Xây dựng.',
+  'tutorial.step.c3_buy_campfire.bodyOpenBuildBar': 'Bấm nút Xây dựng ở đáy bản đồ để đặt Lửa trại từ kho.',
+  'tutorial.step.c3_buy_campfire.bodySelectCard': 'Chọn thẻ Lửa trại trên Thanh Xây dựng bên dưới.',
+  'tutorial.step.c3_buy_campfire.bodyTapMap': 'Chạm vào một ô cỏ trống trên bản đồ để đặt Lửa trại.',
+  'tutorial.step.c3_buy_campfire.bodyConfirm': 'Bấm Xác nhận trên Thanh Xây dựng để hoàn tất đặt Lửa trại!',
+  'tutorial.step.c3_buy_campfire.bodyMissingCoins': 'Bạn chưa đủ {cost} Coin cho Lửa trại. Hãy Focus thêm để kiếm Coin hoặc bấm Tiếp nếu đang xem lại.',
+  'tutorial.step.c3_buy_campfire.bodyReplay': 'Lửa trại giá {cost} Coin và xây tức thì 0 giây. Bấm Tiếp để đi tiếp phần hướng dẫn.',
+
+  'tutorial.step.c3_repeat_loop.title': 'Vòng lặp cốt lõi',
+  'tutorial.step.c3_repeat_loop.body': 'Mọi thứ xoay quanh vòng lặp: Focus -> nhận Coin & phút tích lũy -> Xây & Nâng cấp -> mở buff và mở rộng đất!',
+
+  'tutorial.step.c3_next_goals.title': 'Mục tiêu mở khóa tiếp theo',
+  'tutorial.step.c3_next_goals.body': 'Tiếp tục tích lũy phút Focus để mở Đá dựng (Cần {standingStoneMinutes} phút Focus) và Hang đá (Cần {rockShelterMinutes} phút Focus, chiêu mộ dân làng)!',
+
+  'tutorial.step.c3_select_campfire.title': 'Chạm vào Lửa trại',
+  'tutorial.step.c3_select_campfire.body': 'Chạm trực tiếp vào Lửa trại vừa đặt trên bản đồ để mở bảng thông tin và nâng cấp.',
+  'tutorial.step.c3_select_campfire.bodyReplayEmpty': 'Bản đồ hiện chưa có Lửa trại. Bấm Tiếp để xem tiếp phần cuối hướng dẫn.',
+
+  'tutorial.step.c3_building_actions.title': 'Chi tiết & Hành động',
+  'tutorial.step.c3_building_actions.body': 'Bảng này hiển thị cấp hiện tại, chỉ số cộng thêm, nút Nâng cấp hoặc Phá bỏ (hoàn lại một phần Coin).',
+  'tutorial.step.c3_building_actions.bodyReopen': 'Hãy chạm vào Lửa trại trên bản đồ để mở lại bảng chi tiết.',
+
+  'tutorial.step.c3_upgrade_cost.title': 'Nâng cấp cần thêm Coin Focus',
+  'tutorial.step.c3_upgrade_cost.body': 'Nâng cấp Lửa trại từ Lv.1 lên Lv.2 tốn {upgradeCost} Coin (và cần cấp 2) để tăng mức giảm giá & thời gian xây — động lực để bạn chạy phiên Focus tiếp theo!',
+
+  'tutorial.step.c4_quests.title': 'Nhiệm vụ ngày & cột mốc',
+  'tutorial.step.c4_quests.body': 'Mở thẻ Nhiệm vụ để nhận thêm Coin và XP thưởng khi hoàn thành các cột mốc.',
+
+  'tutorial.step.c4_awards_settings.title': 'Thành tựu & Cài đặt',
+  'tutorial.step.c4_awards_settings.body': 'Theo dõi huy hiệu ở Thành tựu, và mở Cài đặt (góc phải trên) bất kỳ lúc nào để đổi EN/VI, tắt chuông hoặc xem lại hướng dẫn này!',
 };
