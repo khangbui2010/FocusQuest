@@ -130,7 +130,7 @@ test('B4 (a): 2h sleep / forward jump caps Countdown to targetMinutes and Pomodo
   }
 });
 
-test('B4 (b): +1 day (+1440m) forward jump keeps Countdown fixed at target and Pomodoro at 1 interval, while Stopwatch reflects +1440m elapsed', async () => {
+test('B4 (b): +1 day (+1440m) forward jump keeps Countdown fixed at target, Pomodoro at 1 interval, and caps Stopwatch away gap at 120m (P8.13)', async () => {
   const t0 = new Date(2026, 11, 14, 10, 0, 0, 0).getTime();
   const oneDayMs = 24 * 60 * 60_000;
 
@@ -149,14 +149,14 @@ test('B4 (b): +1 day (+1440m) forward jump keeps Countdown fixed at target and P
     assert.equal(stats[getLocalDateKey(t0 + oneDayMs)]?.completedFocusMinutes, 30);
   }
 
-  // Stopwatch (+1 day): unbounded wall-clock yields 1440m -> 2.5x tier = 3600C / 10800XP
+  // Stopwatch (+1 day without heartbeats): P8.13 caps uninterrupted away gap at 120m (1.8x = 216C / 648XP)
   {
     const { sc, profile } = await setupHarness();
     await withMockedNow(t0, () => sc.startSession('STOPWATCH', 0, profile.id));
     const finishRes = await withMockedNow(t0 + oneDayMs, () => sc.finishStopwatch());
-    assert.equal(finishRes.session.finalFocusMinutes, 1440);
-    assert.equal(finishRes.coinsEarned, 3600);
-    assert.equal(finishRes.xpEarned, 10800);
+    assert.equal(finishRes.session.finalFocusMinutes, 120);
+    assert.equal(finishRes.coinsEarned, 216);
+    assert.equal(finishRes.xpEarned, 648);
   }
 
   // Pomodoro Stopwatch (+1 day during FOCUS): direct finish counts strictly 1 completed interval (25m = 25C / 75XP)
@@ -293,7 +293,7 @@ test('B4 (e): midnight rollover (Sunday 23:55 -> Monday 00:05) credits DailyStat
   assert.equal(quests.questState.weeklyDailyMinutes?.[mondayKey], 10);
 });
 
-test('B4 (f): SW kill & wake after 3h (browser open) completes Countdown, unblocks Pomodoro BREAK, and keeps Stopwatch open at 180m', async () => {
+test('B4 (f): SW kill & wake after 3h (browser open) completes Countdown, unblocks Pomodoro BREAK, and auto-pauses Stopwatch at 120m (P8.13)', async () => {
   const t0 = new Date(2026, 11, 14, 9, 0, 0, 0).getTime();
   const threeHoursMs = 3 * 60 * 60_000;
 
@@ -326,7 +326,7 @@ test('B4 (f): SW kill & wake after 3h (browser open) completes Countdown, unbloc
     assert.equal(s?.finalFocusMinutes, 25);
   }
 
-  // 3. Stopwatch -> SW wakes 3h later: remains RUNNING with DNR active; finish yields 180m (450C / 1350XP)
+  // 3. Stopwatch -> SW wakes 3h later without heartbeats: P8.13 auto-pauses at 120m (SLEEP_GAP) and clears DNR; finish yields 120m (216C / 648XP)
   {
     const { storage, sc, dnr, profile } = await setupHarness();
     await withMockedNow(t0, () => sc.startSession('STOPWATCH', 0, profile.id));
@@ -334,13 +334,15 @@ test('B4 (f): SW kill & wake after 3h (browser open) completes Countdown, unbloc
       sc.handleLifecycleEvent({ reason: 'SERVICE_WORKER_WAKE', isBrowserStartup: false })
     );
     const mid = await storage.getCurrentSession();
-    assert.equal(mid?.status, 'RUNNING');
-    assert.equal((await dnr.getDynamicRules()).length, 1);
+    assert.equal(mid?.status, 'PAUSED');
+    assert.equal(mid?.autoPause?.reason, 'SLEEP_GAP');
+    assert.equal(mid?.autoPause?.creditedGapMinutes, 120);
+    assert.equal((await dnr.getDynamicRules()).length, 0);
 
     const finished = await withMockedNow(t0 + threeHoursMs, () => sc.finishStopwatch());
-    assert.equal(finished.session.finalFocusMinutes, 180);
-    assert.equal(finished.coinsEarned, 450);
-    assert.equal(finished.xpEarned, 1350);
+    assert.equal(finished.session.finalFocusMinutes, 120);
+    assert.equal(finished.coinsEarned, 216);
+    assert.equal(finished.xpEarned, 648);
   }
 
   // 4. Pomodoro Countdown in FOCUS -> SW wakes 3h later: completes strictly 1 interval -> SHORT_BREAK, DNR cleared

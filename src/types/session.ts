@@ -74,6 +74,7 @@ export interface SessionSnapshot {
   rewardProcessed: boolean;        // Idempotency flag preventing double-claiming rewards
   notificationSent?: boolean;      // True if finish notification has been dispatched
   pauseExpiresAt?: number | null;  // Unix timestamp (ms) when 5-min pause expires and auto-resumes
+  autoPause?: StopwatchAutoPauseInfo; // Populated when Stopwatch auto-pauses after exceeding away tolerance
   interruptedReason?: 'EXTENSION_DISABLED' | 'EXTENSION_RELOADED' | 'USER_ABANDONED' | 'MANUAL' | 'BROWSER_CLOSED' | 'BROWSER_CRASH' | 'UNKNOWN'; // Diagnostic reason for interruption
   lastKnownValidFocusMinutes?: number; // Focus minutes recorded up to interruption
   finalFocusMinutes?: number;      // Settled/frozen focus minutes recorded at terminal completion/abandonment/interruption
@@ -84,4 +85,12 @@ export interface SessionSnapshot {
   pomodoroState?: PomodoroState;   // Real-time interval/phase state if session is in Pomodoro mode
   assignedJobIds?: readonly string[]; // Pre-session selected construction job IDs in priority order (undefined = Auto FIFO)
   autoContinueJobs?: boolean;         // Whether queued jobs continue FIFO once assigned slots finish (default true)
+}
+
+export interface StopwatchAutoPauseInfo {
+  reason: 'SLEEP_GAP';
+  pausedAtMs: number;
+  creditedGapMinutes: number;
+  awayMinutes: number;
+  detectedAtMs: number;
 }

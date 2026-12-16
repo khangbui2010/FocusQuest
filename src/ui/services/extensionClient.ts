@@ -77,11 +77,13 @@ import {
 } from '../../types/music.ts';
 import { getEraAdvanceOverride } from './devRuntimeBridge.ts';
 import { deriveMusicIntent } from '../../background/musicCoordinator.ts';
+import { isWebsiteBlockingActive } from '../../background/blockingCoordinator.ts';
 import { FocusProfile } from '../../types/profiles.ts';
 import { SessionSnapshot } from '../../types/session.ts';
 import { PlayerEconomy } from '../../types/economy.ts';
 import { DailyStatRecord, UserSettings } from '../../types/storageSchema.ts';
 import { MultiplierRules } from '../../core/reward/multiplierRules.ts';
+import { evaluateRunningStopwatchGap } from '../../core/timer/stopwatchSleep.ts';
 import {
   CURRENT_CIVILIZATION_SCHEMA_VERSION,
   CivilizationState,
@@ -1193,6 +1195,31 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           simulateMessageResponse({ action: 'ADVANCE_POMODORO_STAGE' });
         }
       }
+      const swSession = mockState.currentSession;
+      if (swSession?.status === 'RUNNING' && swSession.mode === 'STOPWATCH') {
+        const swEval = evaluateRunningStopwatchGap(swSession, now);
+        if (swEval.action === 'AUTO_PAUSE') {
+          const checkpointBase = swSession.lastCheckpointAt ?? swSession.startedAt;
+          mockState.currentSession = {
+            ...swSession,
+            status: 'PAUSED',
+            currentPauseStartedAt: swEval.pausedAtMs,
+            pauseExpiresAt: null,
+            lastHeartbeatAt: Math.max(swSession.lastHeartbeatAt ?? 0, now),
+            lastCheckpointAt: Math.max(checkpointBase, swEval.pausedAtMs),
+            accumulatedFocusMs: (swSession.accumulatedFocusMs ?? 0) + swEval.deltaUpToPauseMs,
+            autoPause: {
+              reason: 'SLEEP_GAP',
+              pausedAtMs: swEval.pausedAtMs,
+              creditedGapMinutes: swEval.creditedGapMinutes,
+              awayMinutes: swEval.awayMinutes,
+              detectedAtMs: now,
+            },
+          };
+          mockState.isBlockingActive = false;
+          syncSimulatedMusicWithSession();
+        }
+      }
       return {
         success: true,
         data: {
@@ -1524,6 +1551,32 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
       const s = mockState.currentSession;
+      if (s.mode === 'STOPWATCH' && s.status === 'RUNNING') {
+        const swEval = evaluateRunningStopwatchGap(s, now);
+        if (swEval.action === 'AUTO_PAUSE') {
+          const checkpointBase = s.lastCheckpointAt ?? s.startedAt;
+          mockState.currentSession = {
+            ...s,
+            status: 'PAUSED',
+            currentPauseStartedAt: swEval.pausedAtMs,
+            pauseExpiresAt: null,
+            lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+            lastCheckpointAt: Math.max(checkpointBase, swEval.pausedAtMs),
+            accumulatedFocusMs: (s.accumulatedFocusMs ?? 0) + swEval.deltaUpToPauseMs,
+            autoPause: {
+              reason: 'SLEEP_GAP',
+              pausedAtMs: swEval.pausedAtMs,
+              creditedGapMinutes: swEval.creditedGapMinutes,
+              awayMinutes: swEval.awayMinutes,
+              detectedAtMs: now,
+            },
+          };
+          mockState.isBlockingActive = false;
+          syncSimulatedMusicWithSession();
+          return { success: true, data: mockState.currentSession as unknown as T };
+        }
+      }
+
       let newAccumulated = s.accumulatedFocusMs ?? 0;
       const isBreak =
         s.pomodoroState &&
@@ -1538,9 +1591,10 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         ...s,
         status: 'PAUSED',
         currentPauseStartedAt: now,
+        autoPause: undefined,
         pauseCount: s.pauseCount + 1,
-        lastHeartbeatAt: now,
-        lastCheckpointAt: now,
+        lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+        lastCheckpointAt: Math.max(s.lastCheckpointAt ?? 0, now),
         accumulatedFocusMs: newAccumulated,
       };
       mockState.isBlockingActive = false;
@@ -1557,17 +1611,23 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         };
       }
       const s = mockState.currentSession;
-      const pauseDuration = s.currentPauseStartedAt
-        ? now - s.currentPauseStartedAt
-        : 0;
+      const isSleepGap = s.autoPause?.reason === 'SLEEP_GAP';
+      const pauseRecord = s.currentPauseStartedAt
+        ? TimeCalculator.finalizePause(s.currentPauseStartedAt, now, isSleepGap)
+        : null;
+      const pauseDuration = pauseRecord?.durationMs ?? 0;
       mockState.currentSession = {
         ...s,
         status: 'RUNNING',
         currentPauseStartedAt: null,
+        pauseExpiresAt: null,
+        autoPause: undefined,
         totalPauseMs: s.totalPauseMs + pauseDuration,
-        lastHeartbeatAt: now,
-        lastCheckpointAt: now,
+        pauseHistory: pauseRecord ? [...s.pauseHistory, pauseRecord] : s.pauseHistory,
+        lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+        lastCheckpointAt: Math.max(s.lastCheckpointAt ?? 0, now),
       };
+      mockState.isBlockingActive = isWebsiteBlockingActive(mockState.currentSession);
       syncSimulatedMusicWithSession();
       return { success: true, data: mockState.currentSession as unknown as T };
     }
@@ -1575,7 +1635,38 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
     case 'HEARTBEAT': {
       if (!mockState.currentSession) return { success: true, data: null as unknown as T };
       const s = mockState.currentSession;
+      if (s.status === 'PAUSED' && s.autoPause?.reason === 'SLEEP_GAP') {
+        return { success: true, data: s as unknown as T };
+      }
       if (s.status === 'RUNNING') {
+        if (s.mode === 'STOPWATCH') {
+          const swEval = evaluateRunningStopwatchGap(s, now);
+          if (swEval.action === 'AUTO_PAUSE') {
+            const checkpointBase = s.lastCheckpointAt ?? s.startedAt;
+            mockState.currentSession = {
+              ...s,
+              status: 'PAUSED',
+              currentPauseStartedAt: swEval.pausedAtMs,
+              pauseExpiresAt: null,
+              lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+              lastCheckpointAt: Math.max(checkpointBase, swEval.pausedAtMs),
+              accumulatedFocusMs: (s.accumulatedFocusMs ?? 0) + swEval.deltaUpToPauseMs,
+              autoPause: {
+                reason: 'SLEEP_GAP',
+                pausedAtMs: swEval.pausedAtMs,
+                creditedGapMinutes: swEval.creditedGapMinutes,
+                awayMinutes: swEval.awayMinutes,
+                detectedAtMs: now,
+              },
+            };
+            mockState.isBlockingActive = false;
+            syncSimulatedMusicWithSession();
+            return { success: true, data: mockState.currentSession as unknown as T };
+          }
+          if (swEval.action === 'NONE') {
+            return { success: true, data: s as unknown as T };
+          }
+        }
         const isBreak =
           s.pomodoroState &&
           (s.pomodoroState.currentPhase === 'SHORT_BREAK' ||
@@ -1587,14 +1678,14 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         }
         mockState.currentSession = {
           ...s,
-          lastHeartbeatAt: now,
-          lastCheckpointAt: now,
+          lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+          lastCheckpointAt: Math.max(s.lastCheckpointAt ?? 0, now),
           accumulatedFocusMs: newAccumulated,
         };
       } else {
         mockState.currentSession = {
           ...s,
-          lastHeartbeatAt: now,
+          lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
         };
       }
       return { success: true, data: mockState.currentSession as unknown as T };
@@ -1609,7 +1700,11 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       let currentPauseDurationMs = 0;
       const pauseHistory = [...s.pauseHistory];
       if (s.status === 'PAUSED' && s.currentPauseStartedAt) {
-        const pRecord = TimeCalculator.finalizePause(s.currentPauseStartedAt, now);
+        const pRecord = TimeCalculator.finalizePause(
+          s.currentPauseStartedAt,
+          now,
+          s.autoPause?.reason === 'SLEEP_GAP'
+        );
         totalPauseMs += pRecord.durationMs;
         currentPauseDurationMs = pRecord.durationMs;
         pauseHistory.push(pRecord);
@@ -1690,7 +1785,11 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       let currentPauseDurationMs = 0;
       const pauseHistory = [...s.pauseHistory];
       if (s.status === 'PAUSED' && s.currentPauseStartedAt) {
-        const pRecord = TimeCalculator.finalizePause(s.currentPauseStartedAt, now);
+        const pRecord = TimeCalculator.finalizePause(
+          s.currentPauseStartedAt,
+          now,
+          s.autoPause?.reason === 'SLEEP_GAP'
+        );
         totalPauseMs += pRecord.durationMs;
         currentPauseDurationMs = pRecord.durationMs;
         pauseHistory.push(pRecord);
@@ -1768,6 +1867,18 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           accumulatedXp: xpEarned,
         };
       } else {
+        let checkpointedFocusMs = s.accumulatedFocusMs;
+        if (s.status === 'RUNNING') {
+          const swEval = evaluateRunningStopwatchGap(s, now);
+          if (swEval.action === 'AUTO_PAUSE') {
+            const sleepPauseRecord = TimeCalculator.finalizePause(swEval.pausedAtMs, now, true);
+            totalPauseMs += sleepPauseRecord.durationMs;
+            pauseHistory.push(sleepPauseRecord);
+            checkpointedFocusMs = (s.accumulatedFocusMs ?? 0) + swEval.deltaUpToPauseMs;
+          } else if (swEval.action === 'CREDIT_GAP') {
+            checkpointedFocusMs = (s.accumulatedFocusMs ?? 0) + swEval.deltaSinceCheckpointMs;
+          }
+        }
         const elapsed = TimeCalculator.calculateElapsedTime({
           startedAt: s.startedAt,
           currentTime: now,
@@ -1775,13 +1886,16 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           currentPauseStartedAt: null,
           totalCompletedPauseMs: totalPauseMs,
         });
-        actualFocusMins = elapsed.actualFocusMinutes;
+        actualFocusMins =
+          checkpointedFocusMs !== undefined
+            ? Math.max(elapsed.actualFocusMinutes, Math.floor(checkpointedFocusMs / 60000))
+            : elapsed.actualFocusMinutes;
 
         const reward = rewardEngine.calculateReward({
           mode: 'STOPWATCH',
           status: 'COMPLETED',
           targetMinutes: 0,
-          actualFocusMinutes: elapsed.actualFocusMinutes,
+          actualFocusMinutes: actualFocusMins,
           coinBonuses,
         });
 
@@ -1809,6 +1923,7 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         status: 'COMPLETED',
         currentPauseStartedAt: null,
         pauseExpiresAt: null,
+        autoPause: undefined,
         totalPauseMs,
         pauseHistory,
         completedAt: now,

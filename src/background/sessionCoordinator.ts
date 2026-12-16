@@ -6,6 +6,10 @@ import { BlockingCoordinator, isWebsiteBlockingActive } from './blockingCoordina
 import { ProfileManager } from '../core/profiles/profileManager.ts';
 import { TimerStateMachine } from '../core/timer/timerStateMachine.ts';
 import { TimeCalculator, MAX_PAUSE_DURATION_MS } from '../core/timer/timeCalculator.ts';
+import {
+  STOPWATCH_AWAY_TOLERANCE_MIN,
+  evaluateRunningStopwatchGap,
+} from '../core/timer/stopwatchSleep.ts';
 import { RewardEngine } from '../core/reward/rewardEngine.ts';
 import {
   aggregateCoinBonus,
@@ -393,6 +397,59 @@ export class SessionCoordinator {
   }
 
   /**
+   * Reconcile a RUNNING Stopwatch session whose heartbeat gap exceeded 120 minutes:
+   * credits exactly up to lastHeartbeatAt + 120m, transitions to PAUSED (SLEEP_GAP)
+   * without consuming a manual pause slot, clears blocking, and updates the badge.
+   */
+  private async reconcileRunningStopwatchSleepGap(
+    nowOverride?: number
+  ): Promise<SessionSnapshot | null> {
+    const result = await this.storage.runExclusive(async () => {
+      const current = await this.storage.getCurrentSession();
+      if (!current || current.mode !== 'STOPWATCH' || current.status !== 'RUNNING') {
+        return { session: current, didAutoPause: false };
+      }
+      const now = nowOverride ?? Date.now();
+      const swEval = evaluateRunningStopwatchGap(current, now);
+      if (swEval.action !== 'AUTO_PAUSE') {
+        return { session: current, didAutoPause: false };
+      }
+
+      const checkpointBase = current.lastCheckpointAt ?? current.startedAt;
+      const nextSession: SessionSnapshot = {
+        ...current,
+        status: 'PAUSED',
+        currentPauseStartedAt: swEval.pausedAtMs,
+        pauseExpiresAt: null,
+        pauseCount: current.pauseCount,
+        lastHeartbeatAt: Math.max(current.lastHeartbeatAt ?? 0, now),
+        lastCheckpointAt: Math.max(checkpointBase, swEval.pausedAtMs),
+        accumulatedFocusMs: (current.accumulatedFocusMs ?? 0) + swEval.deltaUpToPauseMs,
+        autoPause: {
+          reason: 'SLEEP_GAP',
+          pausedAtMs: swEval.pausedAtMs,
+          creditedGapMinutes: swEval.creditedGapMinutes || STOPWATCH_AWAY_TOLERANCE_MIN,
+          awayMinutes: swEval.awayMinutes,
+          detectedAtMs: now,
+        },
+      };
+
+      await this.storage.setCurrentSession(nextSession);
+      await this.alarms.clear(ALARM_NAMES.PAUSE_AUTO_RESUME);
+      await this.blockingCoordinator.syncBlocking(false, null);
+      await this.badge.setBadgeText('PAUSE');
+      await this.badge.setBadgeBackgroundColor('#F59E0B');
+
+      return { session: nextSession, didAutoPause: true };
+    });
+
+    if (result.didAutoPause && result.session) {
+      await this.triggerSessionSyncHookInternal(result.session, 'AUTO_PAUSED');
+    }
+    return result.session;
+  }
+
+  /**
    * Get the complete operational state for UI synchronization.
    */
   async getFullState(): Promise<FullSessionStateResponse> {
@@ -429,6 +486,18 @@ export class SessionCoordinator {
           }
         } catch (err) {
           console.warn('[POMODORO] Auto-reconcile on getFullState error:', err);
+        }
+      }
+    } else if (session && session.status === 'RUNNING' && session.mode === 'STOPWATCH') {
+      const swEval = evaluateRunningStopwatchGap(session, Date.now());
+      if (swEval.action === 'AUTO_PAUSE') {
+        try {
+          const reconciled = await this.reconcileRunningStopwatchSleepGap();
+          if (reconciled) {
+            session = reconciled;
+          }
+        } catch (err) {
+          console.warn('[STOPWATCH] Sleep-gap auto-reconcile on getFullState error:', err);
         }
       }
     }
@@ -645,10 +714,42 @@ export class SessionCoordinator {
    * Pause the active session.
    */
   async pauseSession(): Promise<SessionSnapshot> {
-    const updated = await this.storage.runExclusive(async () => {
+    const result = await this.storage.runExclusive(async () => {
       const session = await this.storage.getCurrentSession();
       if (!session) {
         throw new AppError('NO_ACTIVE_SESSION_PAUSE', 'No active session to pause.');
+      }
+
+      const now = Date.now();
+      if (session.mode === 'STOPWATCH' && session.status === 'RUNNING') {
+        const swEval = evaluateRunningStopwatchGap(session, now);
+        if (swEval.action === 'AUTO_PAUSE') {
+          const checkpointBase = session.lastCheckpointAt ?? session.startedAt;
+          const sleepPaused: SessionSnapshot = {
+            ...session,
+            status: 'PAUSED',
+            currentPauseStartedAt: swEval.pausedAtMs,
+            pauseExpiresAt: null,
+            pauseCount: session.pauseCount,
+            lastHeartbeatAt: Math.max(session.lastHeartbeatAt ?? 0, now),
+            lastCheckpointAt: Math.max(checkpointBase, swEval.pausedAtMs),
+            accumulatedFocusMs: (session.accumulatedFocusMs ?? 0) + swEval.deltaUpToPauseMs,
+            autoPause: {
+              reason: 'SLEEP_GAP',
+              pausedAtMs: swEval.pausedAtMs,
+              creditedGapMinutes: swEval.creditedGapMinutes,
+              awayMinutes: swEval.awayMinutes,
+              detectedAtMs: now,
+            },
+          };
+
+          await this.storage.setCurrentSession(sleepPaused);
+          await this.alarms.clear(ALARM_NAMES.PAUSE_AUTO_RESUME);
+          await this.blockingCoordinator.syncBlocking(false, null);
+          await this.badge.setBadgeText('PAUSE');
+          await this.badge.setBadgeBackgroundColor('#F59E0B');
+          return { session: sleepPaused, syncReason: 'AUTO_PAUSED' as const };
+        }
       }
 
       const transition = TimerStateMachine.transition(session.status, 'PAUSE', {
@@ -659,7 +760,6 @@ export class SessionCoordinator {
         throw new AppError('INVALID_TIMER_TRANSITION', transition.error ?? 'Invalid timer transition');
       }
 
-      const now = Date.now();
       const pauseExpiresAt = now + MAX_PAUSE_DURATION_MS;
 
       // Checkpoint any elapsed focus time up to the exact moment of pausing
@@ -683,6 +783,7 @@ export class SessionCoordinator {
         status: 'PAUSED',
         currentPauseStartedAt: now,
         pauseExpiresAt,
+        autoPause: undefined,
         pauseCount: session.pauseCount + 1,
         lastHeartbeatAt: Math.max(session.lastHeartbeatAt ?? 0, now),
         lastCheckpointAt: Math.max(session.lastCheckpointAt ?? 0, now),
@@ -719,11 +820,11 @@ export class SessionCoordinator {
       await this.badge.setBadgeText('PAUSE');
       await this.badge.setBadgeBackgroundColor('#F59E0B'); // Amber/Orange
 
-      return nextSession;
+      return { session: nextSession, syncReason: 'PAUSED' as const };
     });
 
-    await this.triggerSessionSyncHookInternal(updated, 'PAUSED');
-    return updated;
+    await this.triggerSessionSyncHookInternal(result.session, result.syncReason);
+    return result.session;
   }
 
   /**
@@ -751,6 +852,12 @@ export class SessionCoordinator {
         return { session, didTransition: false };
       }
 
+      const isSleepGapAutoPause = session.autoPause?.reason === 'SLEEP_GAP';
+      if (isAutoResume && isSleepGapAutoPause) {
+        // Sleep-gap auto-pause never auto-resumes; waits for explicit user Resume or Finish.
+        return { session, didTransition: false };
+      }
+
       const event = isAutoResume ? 'AUTO_RESUME' : 'RESUME';
       const transition = TimerStateMachine.transition(session.status, event);
 
@@ -760,7 +867,7 @@ export class SessionCoordinator {
 
       const now = Date.now();
       const pauseStart = session.currentPauseStartedAt ?? now;
-      const pauseRecord = TimeCalculator.finalizePause(pauseStart, now);
+      const pauseRecord = TimeCalculator.finalizePause(pauseStart, now, isSleepGapAutoPause);
 
       const totalPauseMs = session.totalPauseMs + pauseRecord.durationMs;
       const pauseHistory = [...session.pauseHistory, pauseRecord];
@@ -778,6 +885,7 @@ export class SessionCoordinator {
         status: 'RUNNING',
         currentPauseStartedAt: null,
         pauseExpiresAt: null,
+        autoPause: undefined,
         totalPauseMs,
         pauseHistory,
         lastHeartbeatAt: Math.max(session.lastHeartbeatAt ?? 0, now),
@@ -1006,11 +1114,16 @@ export class SessionCoordinator {
       }
 
       const now = Date.now();
+      const isSleepGapPause = session.autoPause?.reason === 'SLEEP_GAP';
       let totalPauseMs = session.totalPauseMs;
       let currentPauseDurationMs = 0;
       const pauseHistory = [...session.pauseHistory];
       if (session.status === 'PAUSED' && session.currentPauseStartedAt) {
-        const pRecord = TimeCalculator.finalizePause(session.currentPauseStartedAt, now);
+        const pRecord = TimeCalculator.finalizePause(
+          session.currentPauseStartedAt,
+          now,
+          isSleepGapPause
+        );
         totalPauseMs += pRecord.durationMs;
         currentPauseDurationMs = pRecord.durationMs;
         pauseHistory.push(pRecord);
@@ -1172,6 +1285,20 @@ export class SessionCoordinator {
         };
       }
 
+      let checkpointedFocusMs = session.accumulatedFocusMs;
+      if (session.status === 'RUNNING') {
+        const swEval = evaluateRunningStopwatchGap(session, now);
+        if (swEval.action === 'AUTO_PAUSE') {
+          const sleepPauseRecord = TimeCalculator.finalizePause(swEval.pausedAtMs, now, true);
+          totalPauseMs += sleepPauseRecord.durationMs;
+          currentPauseDurationMs += sleepPauseRecord.durationMs;
+          pauseHistory.push(sleepPauseRecord);
+          checkpointedFocusMs = (session.accumulatedFocusMs ?? 0) + swEval.deltaUpToPauseMs;
+        } else if (swEval.action === 'CREDIT_GAP') {
+          checkpointedFocusMs = (session.accumulatedFocusMs ?? 0) + swEval.deltaSinceCheckpointMs;
+        }
+      }
+
       const elapsed = TimeCalculator.calculateElapsedTime({
         startedAt: session.startedAt,
         currentTime: now,
@@ -1180,16 +1307,10 @@ export class SessionCoordinator {
         totalCompletedPauseMs: totalPauseMs,
       });
 
-      const actualFocusMinutes = Math.max(
-        elapsed.actualFocusMinutes,
-        session.accumulatedFocusMs !== undefined
-          ? Math.floor(
-              (session.accumulatedFocusMs +
-                Math.max(0, now - (session.lastCheckpointAt ?? session.startedAt) - currentPauseDurationMs)) /
-                60000
-            )
-          : 0
-      );
+      const actualFocusMinutes =
+        checkpointedFocusMs !== undefined
+          ? Math.max(elapsed.actualFocusMinutes, Math.floor(checkpointedFocusMs / 60000))
+          : elapsed.actualFocusMinutes;
 
       const appliedCoinBonuses = this.coinBonusProvider();
       const appliedBonusRate = aggregateCoinBonus(appliedCoinBonuses);
@@ -1205,10 +1326,13 @@ export class SessionCoordinator {
         ...session,
         status: 'COMPLETED',
         currentPauseStartedAt: null,
+        pauseExpiresAt: null,
+        autoPause: undefined,
         totalPauseMs,
         pauseHistory,
         completedAt: now,
         finalFocusMinutes: actualFocusMinutes,
+        accumulatedFocusMs: checkpointedFocusMs ?? elapsed.actualFocusMs,
         coinBonusRateApplied: rewardResult.isThresholdMet ? appliedBonusRate : 0,
         rewardProcessed: true,
         lockedMultiplier: rewardResult.multiplier,
@@ -1920,16 +2044,24 @@ export class SessionCoordinator {
       }
 
       const now = Date.now();
-      const lastHeartbeat = current.lastHeartbeatAt || current.startedAt;
+      const rawHeartbeat = current.lastHeartbeatAt || current.startedAt;
+      const effectiveFocusEnd =
+        current.status === 'PAUSED' &&
+        typeof current.currentPauseStartedAt === 'number' &&
+        Number.isFinite(current.currentPauseStartedAt)
+          ? Math.min(rawHeartbeat, current.currentPauseStartedAt)
+          : rawHeartbeat;
       let validMinutes = Math.floor(
-        Math.max(0, lastHeartbeat - current.startedAt - current.totalPauseMs) / 60000
+        Math.max(0, effectiveFocusEnd - current.startedAt - current.totalPauseMs) / 60000
       );
       if (current.pomodoroState) {
         validMinutes = current.pomodoroState.totalCompletedFocusMinutes;
         if (current.pomodoroState.currentPhase === 'FOCUS') {
           const raw = Math.max(
             0,
-            lastHeartbeat - current.pomodoroState.phaseStartedAt - current.pomodoroState.phaseTotalPauseMs
+            effectiveFocusEnd -
+              current.pomodoroState.phaseStartedAt -
+              current.pomodoroState.phaseTotalPauseMs
           );
           validMinutes += Math.floor(raw / 60000);
         }
@@ -2248,8 +2380,17 @@ export class SessionCoordinator {
       return session;
     }
 
-    // B. PAUSED session: check if pause exceeded 5 minutes
+    // B. PAUSED session: check if pause exceeded 5 minutes (except SLEEP_GAP auto-pause, which waits indefinitely)
     if (session.status === 'PAUSED' && session.currentPauseStartedAt) {
+      if (session.autoPause?.reason === 'SLEEP_GAP') {
+        await this.alarms.clear(ALARM_NAMES.PAUSE_AUTO_RESUME);
+        await this.badge.setBadgeText('PAUSE');
+        await this.badge.setBadgeBackgroundColor('#F59E0B');
+        await this.blockingCoordinator.syncBlocking(false, null);
+        await this.triggerSessionSyncHookInternal(session, 'RECOVERY');
+        return session;
+      }
+
       const pauseDuration = now - session.currentPauseStartedAt;
       if (pauseDuration >= MAX_PAUSE_DURATION_MS) {
         // Auto-resume triggered
@@ -2277,8 +2418,31 @@ export class SessionCoordinator {
       return session;
     }
 
-    // C. RUNNING Stopwatch
+    // C. RUNNING Stopwatch: enforce 120m away/sleep tolerance
     if (session.status === 'RUNNING' && session.mode === 'STOPWATCH') {
+      const swEval = evaluateRunningStopwatchGap(session, now);
+      if (swEval.action === 'AUTO_PAUSE') {
+        return (await this.reconcileRunningStopwatchSleepGap(now)) ?? session;
+      }
+      if (swEval.action === 'CREDIT_GAP' && swEval.deltaSinceCheckpointMs > 0) {
+        const updatedSw = await this.storage.updateCurrentSession((s) => {
+          if (!s || s.status !== 'RUNNING' || s.mode !== 'STOPWATCH') return s;
+          const lastCheckpoint = s.lastCheckpointAt ?? s.startedAt;
+          const deltaMs = Math.max(0, now - lastCheckpoint);
+          return {
+            ...s,
+            lastHeartbeatAt: Math.max(s.lastHeartbeatAt ?? 0, now),
+            lastCheckpointAt: Math.max(lastCheckpoint, now),
+            accumulatedFocusMs: (s.accumulatedFocusMs ?? 0) + deltaMs,
+          };
+        });
+        const nextSw = updatedSw ?? session;
+        await this.badge.setBadgeText('RUN');
+        await this.badge.setBadgeBackgroundColor('#3B82F6');
+        await this.blockingCoordinator.syncBlocking(true, activeProfile);
+        await this.triggerSessionSyncHookInternal(nextSw, 'RECOVERY');
+        return nextSw;
+      }
       await this.badge.setBadgeText('RUN');
       await this.badge.setBadgeBackgroundColor('#3B82F6');
       await this.blockingCoordinator.syncBlocking(true, activeProfile);
@@ -2396,8 +2560,14 @@ export class SessionCoordinator {
 
     const now = Date.now();
 
-    // 1. If PAUSED, check auto-resume (5 minutes limit)
+    // 1. If PAUSED, check auto-resume (5 minutes limit for manual pauses; SLEEP_GAP waits indefinitely)
     if (session.status === 'PAUSED') {
+      if (session.autoPause?.reason === 'SLEEP_GAP') {
+        await this.blockingCoordinator.syncBlocking(false, null);
+        await this.badge.setBadgeText('PAUSE');
+        await this.badge.setBadgeBackgroundColor('#F59E0B');
+        return;
+      }
       if (session.currentPauseStartedAt && now - session.currentPauseStartedAt >= MAX_PAUSE_DURATION_MS) {
         await this.resumeSession(true);
         return;
@@ -2440,6 +2610,17 @@ export class SessionCoordinator {
       }
 
       if (session.mode === 'STOPWATCH') {
+        const swEval = evaluateRunningStopwatchGap(session, now);
+        if (swEval.action === 'AUTO_PAUSE') {
+          await this.reconcileRunningStopwatchSleepGap(now);
+          return;
+        }
+        if (swEval.action === 'NONE') {
+          await this.badge.setBadgeText('RUN');
+          await this.badge.setBadgeBackgroundColor('#3B82F6');
+          return;
+        }
+
         const updatedSw = await this.storage.updateCurrentSession((s) => {
           if (!s || s.status !== 'RUNNING') return s;
           const lastCheckpoint = s.lastCheckpointAt ?? s.startedAt;

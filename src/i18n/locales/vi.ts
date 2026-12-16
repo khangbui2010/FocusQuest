@@ -386,6 +386,11 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'timer.pause.twoLeft': 'Còn 2 lần tạm dừng (tối đa 5 phút/lần)',
   'timer.pause.oneLeft': 'Còn 1 lần tạm dừng',
   'timer.pause.noneLeft': 'Đã dùng hết tối đa 2 lần tạm dừng',
+  'timer.sleepPause.title': 'Chế độ ngủ — Đã tạm dừng',
+  'timer.sleepPause.body': 'Tạm dừng sau ~{awayMinutes}p vắng mặt (đã tính {creditedMinutes}p). Tiếp tục hoặc kết thúc khi sẵn sàng.',
+  'timer.sleepPause.finishShort': 'Kết thúc',
+  'timer.sleepPause.resumeAria': 'Tiếp tục đồng hồ bấm giờ từ chế độ ngủ',
+  'timer.sleepPause.finishAria': 'Kết thúc phiên bấm giờ và xem phần thưởng',
 
   'timer.actions.resumeBreak': 'Tiếp tục Nghỉ',
   'timer.actions.resumeFocus': 'Tiếp tục Tập trung',
@@ -1379,6 +1384,7 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'help.settlementHeading': 'Quy Tắc All-or-Nothing & Gián Đoạn',
   'help.settlementCountdownRule': 'Đếm ngược & Pomodoro Đếm ngược: All-or-Nothing — Bỏ cuộc hoặc đóng trình duyệt giữa phiên nhận 0 Coin và 0 XP, nhưng số phút tập trung hợp lệ vẫn được lưu vào Thống kê ngày.',
   'help.settlementStopwatchRule': 'Bấm giờ: Cần đạt tối thiểu {min} phút; kết thúc sớm hơn nhận 0 thưởng.',
+  'help.settlementStopwatchSleepRule': 'Chế độ ngủ Bấm giờ: Khoảng nghỉ/ngủ tối đa {tolerance} phút được tính đủ; khoảng trống dài hơn tự tạm dừng ở {tolerance} phút cho đến khi bạn Tiếp tục hoặc Kết thúc.',
   'help.settlementPomoSwRule': 'Pomodoro Bấm giờ: Chỉ tính thưởng cho các pha tập trung đã hoàn thành trọn vẹn (pha đang dở không được thưởng; toàn bộ thưởng phiên bị hủy nếu tiện ích bị tắt hoặc tải lại giữa phiên).',
   'help.questsPrecisionHeading': 'Nhiệm Vụ & Độ Chính Xác Số',
   'help.questsFlatRule': 'Mỗi kỳ chọn ngẫu nhiên 1 nhiệm vụ mỗi khe (3 Ngày · 3 Tuần) từ Quest Pool, trao Coin và XP cố định khi bạn bấm nhận thủ công (trần 40 Coin/100 XP Ngày, 150 Coin/370 XP Tuần) — không nhân hệ số phiên hay CoinBonus.',
@@ -1501,4 +1507,11 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'settings.credits.cc0Link': 'Giấy phép CC0 1.0',
   'settings.credits.projectArtTitle': 'Pixel Art gốc của Focus Quest',
   'settings.credits.projectArtDesc': 'Hệ thống công trình và dân làng pixel art do chủ dự án tự vẽ riêng cho Focus Quest.',
+
+  'errorBoundary.appTitle': 'Đã xảy ra sự cố',
+  'errorBoundary.appBody': 'Focus Quest gặp lỗi giao diện ngoài ý muốn. Dữ liệu đã lưu vẫn an toàn — hãy tải lại để khôi phục.',
+  'errorBoundary.sectionTitle': 'Không thể tải bản đồ',
+  'errorBoundary.sectionBody': 'Thẻ này gặp lỗi hiển thị. Hãy thử lại hoặc chuyển sang thẻ khác.',
+  'errorBoundary.retryBtn': 'Thử lại',
+  'errorBoundary.reloadBtn': 'Tải lại',
 };

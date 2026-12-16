@@ -384,6 +384,11 @@ export const EN_MESSAGES = {
   'timer.pause.twoLeft': '2 pauses available (5 min max each)',
   'timer.pause.oneLeft': '1 pause remaining',
   'timer.pause.noneLeft': 'Maximum 2 pauses used',
+  'timer.sleepPause.title': 'Sleep Mode — Timer Paused',
+  'timer.sleepPause.body': 'Paused after ~{awayMinutes}m away (credited {creditedMinutes}m). Resume or finish when ready.',
+  'timer.sleepPause.finishShort': 'Finish',
+  'timer.sleepPause.resumeAria': 'Resume stopwatch from sleep mode',
+  'timer.sleepPause.finishAria': 'Finish stopwatch session and review reward',
 
   'timer.actions.resumeBreak': 'Resume Break',
   'timer.actions.resumeFocus': 'Resume Focus',
@@ -1377,6 +1382,7 @@ export const EN_MESSAGES = {
   'help.settlementHeading': 'All-or-Nothing & Interruption Rules',
   'help.settlementCountdownRule': 'Countdown & Pomodoro Countdown: All-or-Nothing — Giving up or closing the browser mid-session earns 0 Coins and 0 XP, though valid focus minutes are still recorded in your Daily Stats.',
   'help.settlementStopwatchRule': 'Stopwatch: Must reach at least {min} minutes; finishing earlier earns 0 rewards.',
+  'help.settlementStopwatchSleepRule': 'Stopwatch Sleep Mode: Away/sleep gaps up to {tolerance} minutes count in full; longer gaps auto-pause at {tolerance} minutes until you Resume or Finish.',
   'help.settlementPomoSwRule': 'Pomodoro Stopwatch: Rewards come strictly from completed focus intervals (an unfinished focus interval earns 0 rewards, and rewards are forfeited if the extension is disabled or reloaded mid-session).',
   'help.questsPrecisionHeading': 'Daily/Weekly Quests & Precision',
   'help.questsFlatRule': 'Each day and week draws 1 quest per slot (3 Daily · 3 Weekly) from the Quest Pool, awarding fixed flat Coins and XP when claimed manually (capped at 40 Coins/100 XP Daily, 150 Coins/370 XP Weekly) — never scaled by multipliers or CoinBonus.',
@@ -1499,4 +1505,11 @@ export const EN_MESSAGES = {
   'settings.credits.cc0Link': 'CC0 1.0 License',
   'settings.credits.projectArtTitle': 'Focus Quest Original Pixel Art',
   'settings.credits.projectArtDesc': 'Custom building and villager pixel art drawn by the Focus Quest creator.',
+
+  'errorBoundary.appTitle': 'Something went wrong',
+  'errorBoundary.appBody': 'Focus Quest hit an unexpected UI error. Your saved progress is safe—reload to recover.',
+  'errorBoundary.sectionTitle': 'Settlement map unavailable',
+  'errorBoundary.sectionBody': 'This tab ran into a display error. Try again or switch to another tab.',
+  'errorBoundary.retryBtn': 'Try Again',
+  'errorBoundary.reloadBtn': 'Reload Extension',
 } as const;

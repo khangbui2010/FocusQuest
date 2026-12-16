@@ -109,10 +109,14 @@ export function getFrozenSessionFocusMinutes(session: SessionSnapshot): number {
   const frozenEndTime = resolveSessionEndTimestamp(session);
 
   // Guard for legacy snapshots that persisted a terminal status while currentPauseStartedAt remained set.
-  const unfinalizedPauseMs =
+  const isUncappedPause = session.autoPause?.reason === 'SLEEP_GAP';
+  const rawUnfinalizedPauseMs =
     session.currentPauseStartedAt !== null && Number.isFinite(session.currentPauseStartedAt)
-      ? Math.min(Math.max(0, frozenEndTime - session.currentPauseStartedAt), MAX_PAUSE_DURATION_MS)
+      ? Math.max(0, frozenEndTime - session.currentPauseStartedAt)
       : 0;
+  const unfinalizedPauseMs = isUncappedPause
+    ? rawUnfinalizedPauseMs
+    : Math.min(rawUnfinalizedPauseMs, MAX_PAUSE_DURATION_MS);
 
   const basePauseMs = Number.isFinite(session.totalPauseMs) ? Math.max(0, session.totalPauseMs) : 0;
   const elapsed = TimeCalculator.calculateElapsedTime({
@@ -303,6 +307,7 @@ export class TimeCalculator {
     currentPauseStartedAt: number | null;
     totalCompletedPauseMs: number;
     completedAt?: number | null;
+    uncappedPause?: boolean;
   }): ElapsedTimeCalculation {
     const {
       startedAt,
@@ -311,6 +316,7 @@ export class TimeCalculator {
       currentPauseStartedAt,
       totalCompletedPauseMs,
       completedAt,
+      uncappedPause = false,
     } = params;
 
     if (status === 'IDLE' || startedAt <= 0) {
@@ -335,7 +341,11 @@ export class TimeCalculator {
 
     if ((status === 'PAUSED' || isTerminal) && currentPauseStartedAt !== null) {
       const rawPauseMs = Math.max(0, safeCurrentTime - currentPauseStartedAt);
-      if (rawPauseMs >= MAX_PAUSE_DURATION_MS) {
+      if (uncappedPause) {
+        // Sleep-gap auto-pause waits indefinitely for explicit user Resume/Finish
+        activePauseMs = rawPauseMs;
+        isAutoResumeDue = false;
+      } else if (rawPauseMs >= MAX_PAUSE_DURATION_MS) {
         // Capped at 5 minutes; auto-resume is triggered (for PAUSED)
         activePauseMs = MAX_PAUSE_DURATION_MS;
         isAutoResumeDue = status === 'PAUSED';
@@ -359,18 +369,19 @@ export class TimeCalculator {
   }
 
   /**
-   * Complete an active pause, capping at MAX_PAUSE_DURATION_MS (5 mins)
+   * Complete an active pause, capping at MAX_PAUSE_DURATION_MS (5 mins) unless uncapped is true.
    */
   static finalizePause(
     pauseStartedAt: number,
-    resumedAt: number
+    resumedAt: number,
+    uncapped: boolean = false
   ): PauseRecord {
     const rawDuration = Math.max(0, resumedAt - pauseStartedAt);
-    const cappedDuration = Math.min(rawDuration, MAX_PAUSE_DURATION_MS);
+    const durationMs = uncapped ? rawDuration : Math.min(rawDuration, MAX_PAUSE_DURATION_MS);
     return {
       pausedAt: pauseStartedAt,
-      resumedAt: pauseStartedAt + cappedDuration,
-      durationMs: cappedDuration,
+      resumedAt: pauseStartedAt + durationMs,
+      durationMs,
     };
   }
 

@@ -18,6 +18,7 @@ import {
   SkipForward,
   Bell,
   BellOff,
+  Clock,
 } from 'lucide-react';
 import {
   SessionSnapshot,
@@ -34,6 +35,7 @@ import {
   isTerminalSessionStatus,
   resolveSessionEndTimestamp,
 } from '../../core/timer/timeCalculator.ts';
+import { STOPWATCH_AWAY_TOLERANCE_MIN } from '../../core/timer/stopwatchSleep.ts';
 import { DEFAULT_REWARD_CONFIG } from '../../core/reward/rewardEngine.ts';
 import {
   getSessionRewardPreview,
@@ -420,6 +422,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
       currentPauseStartedAt: isTerminalSession ? null : session.currentPauseStartedAt,
       totalCompletedPauseMs: session.totalPauseMs,
       completedAt: session.completedAt,
+      uncappedPause: session.autoPause?.reason === 'SLEEP_GAP',
     });
   }, [session, effectiveCurrentTime, isTerminalSession]);
 
@@ -710,8 +713,22 @@ export const TimerView: React.FC<TimerViewProps> = ({
     const activeMultiplierDisplay = livePreview.multiplier;
     const showLiveBonusBadge = liveCoins > 0 && activeBonusRate > 0;
 
+    const isSleepGapAutoPause = isPaused && session.autoPause?.reason === 'SLEEP_GAP';
+    const sleepAwayMinutes = Math.max(
+      STOPWATCH_AWAY_TOLERANCE_MIN + 1,
+      Number.isFinite(session.autoPause?.awayMinutes)
+        ? Math.floor(session.autoPause!.awayMinutes)
+        : STOPWATCH_AWAY_TOLERANCE_MIN + 1
+    );
+    const sleepCreditedMinutes = Math.max(
+      0,
+      Number.isFinite(session.autoPause?.creditedGapMinutes)
+        ? Math.floor(session.autoPause!.creditedGapMinutes)
+        : STOPWATCH_AWAY_TOLERANCE_MIN
+    );
+
     const pauseTimeRemainingMs =
-      isPaused && session.currentPauseStartedAt
+      isPaused && !isSleepGapAutoPause && session.currentPauseStartedAt
         ? Math.max(0, MAX_PAUSE_DURATION_MS - (currentTime - session.currentPauseStartedAt))
         : 0;
 
@@ -759,8 +776,55 @@ export const TimerView: React.FC<TimerViewProps> = ({
           skyState={skyState}
         />
 
-        {/* Compact Pause Auto-Resume Notice (shown only while PAUSED) */}
-        {isPaused && (
+        {/* Sleep Mode Auto-Pause Banner (shown when Stopwatch auto-paused after >120m gap) */}
+        {isSleepGapAutoPause && (
+          <div
+            role="status"
+            data-testid="stopwatch-sleep-pause-banner"
+            className="shrink-0 flex flex-col gap-1.5 px-3 py-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/70 rounded-xl text-amber-900 dark:text-amber-200 text-[11px]"
+          >
+            <div className="flex items-start gap-2">
+              <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="font-semibold leading-tight text-amber-900 dark:text-amber-100">
+                  {t('timer.sleepPause.title')}
+                </p>
+                <p className="text-[11px] leading-snug text-amber-800 dark:text-amber-300">
+                  {t('timer.sleepPause.body', {
+                    awayMinutes: sleepAwayMinutes,
+                    creditedMinutes: sleepCreditedMinutes,
+                  })}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-1.5 pt-0.5">
+              <button
+                type="button"
+                data-testid="sleep-pause-resume-btn"
+                onClick={() => handleAction(onResumeSession)}
+                disabled={isLoading}
+                aria-label={t('timer.sleepPause.resumeAria')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-[11px] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Play className="w-3 h-3 fill-current shrink-0" />
+                <span>{t('timer.actions.resumeShort')}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="sleep-pause-finish-btn"
+                onClick={() => setShowStopwatchConfirm(true)}
+                disabled={isLoading}
+                aria-label={t('timer.sleepPause.finishAria')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-slate-200 text-white dark:text-slate-900 font-medium text-[11px] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <span>{t('timer.sleepPause.finishShort')}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Compact Pause Auto-Resume Notice (shown only during standard 5-min manual pause) */}
+        {isPaused && !isSleepGapAutoPause && (
           <div
             data-testid="pause-auto-resume-banner"
             className="shrink-0 flex items-center justify-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-lg text-amber-800 dark:text-amber-300 text-[11px] font-medium"

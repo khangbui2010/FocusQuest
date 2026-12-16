@@ -11,6 +11,7 @@ import { RewardHelpModal } from './ui/components/RewardHelpModal.tsx';
 import { MusicPlayerSheet } from './ui/components/MusicPlayerSheet.tsx';
 import { CivilizationScreen } from './ui/components/civilization/CivilizationScreen.tsx';
 import { SpriteGallery } from './ui/components/civilization/SpriteGallery.tsx';
+import { ErrorBoundary } from './ui/components/ErrorBoundary.tsx';
 import {
   isChromeExtension,
   sendExtensionMessage,
@@ -240,7 +241,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   handleCycleMusicRepeat,
   handleRefreshMusicCatalog,
 }) => {
-  const { t } = useTranslation();
+  const { locale, t } = useTranslation();
   const [internalSettingsOpen, setInternalSettingsOpen] = useState(false);
   const [internalSettingsSection, setInternalSettingsSection] =
     useState<SettingsModalSection>('main');
@@ -350,13 +351,15 @@ export const PopupShell: React.FC<PopupShellProps> = ({
                 {t('home.title')}
               </h1>
             </div>
-            <CivilizationScreen
-              lifetimeFocusMinutes={lifetimeFocusMinutes}
-              session={session}
-              refreshTrigger={civStateVersion}
-              onStateMutated={refreshState}
-              skyState={skyState}
-            />
+            <ErrorBoundary scope="section" locale={locale}>
+              <CivilizationScreen
+                lifetimeFocusMinutes={lifetimeFocusMinutes}
+                session={session}
+                refreshTrigger={civStateVersion}
+                onStateMutated={refreshState}
+                skyState={skyState}
+              />
+            </ErrorBoundary>
           </div>
         )}
 

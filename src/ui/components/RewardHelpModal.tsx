@@ -13,6 +13,7 @@ import {
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { DEFAULT_REWARD_CONFIG } from '../../core/reward/rewardEngine.ts';
 import { MultiplierRules } from '../../core/reward/multiplierRules.ts';
+import { STOPWATCH_AWAY_TOLERANCE_MIN } from '../../core/timer/stopwatchSleep.ts';
 import {
   BRONZE_AGE_COIN_BONUS_CAP,
   BRONZE_VILLAGER_GUILD_COIN_BONUS,
@@ -459,6 +460,7 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
             <div className="p-2.5 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl space-y-1.5 text-[11px] leading-relaxed">
               <p>• {t('help.settlementCountdownRule')}</p>
               <p>• {t('help.settlementStopwatchRule', { min: minSwMinutes })}</p>
+              <p>• {t('help.settlementStopwatchSleepRule', { tolerance: STOPWATCH_AWAY_TOLERANCE_MIN })}</p>
               <p>• {t('help.settlementPomoSwRule')}</p>
             </div>
           </section>
