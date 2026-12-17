@@ -5,8 +5,14 @@
  * real Focus Quest game catalogs/engines (zero hardcoded duplicates).
  */
 
-import { getBuildingDefinition } from '../civilization/buildingCatalog.ts';
-import { calculateUpgradeCost } from '../civilization/buildingCatalog.ts';
+import {
+  calculateGrossPlacementCost,
+  calculateUpgradeCost,
+  getBuildingDefinition,
+  getPlacementStartLevel,
+} from '../civilization/buildingCatalog.ts';
+import { CivilizationEra } from '../civilization/buildingTypes.ts';
+import { applyCostDiscount } from '../civilization/villagerBuffs.ts';
 import { RewardEngine } from '../reward/rewardEngine.ts';
 import {
   TutorialDynamicValues,
@@ -208,34 +214,138 @@ export function getPreviousTutorialStepId(stepId: TutorialStepId): TutorialStepI
   return TUTORIAL_STEP_ORDER[idx - 1];
 }
 
+export interface TutorialDynamicValuesOptions {
+  readonly coinBonusRate?: number;
+  readonly buildCostDiscountRate?: number;
+  readonly playerCoins?: number;
+  readonly era?: CivilizationEra;
+}
+
 /**
- * Dynamically computes exact tutorial display values directly from buildingCatalog
- * and RewardEngine so the tutorial never drifts out of sync with the economy.
+ * Computes the minimum Countdown session duration (in 5m steps starting from 5m)
+ * needed so earned Coins + currentCoins reaches targetCoins under real RewardEngine rules.
  */
-export function getTutorialDynamicValues(): TutorialDynamicValues {
+export function computeSuggestedTutorialFocusMinutes(params: {
+  readonly targetCoins: number;
+  readonly currentCoins: number;
+  readonly coinBonusRate?: number;
+}): number {
+  const safeTarget =
+    typeof params.targetCoins === 'number' && Number.isFinite(params.targetCoins)
+      ? Math.max(0, params.targetCoins)
+      : 6;
+  const safeCurrent =
+    typeof params.currentCoins === 'number' && Number.isFinite(params.currentCoins)
+      ? Math.max(0, params.currentCoins)
+      : 0;
+  const shortfall = Math.max(0, safeTarget - safeCurrent);
+  if (shortfall <= 0) {
+    return TUTORIAL_SUGGESTED_FOCUS_MINUTES;
+  }
+
+  const safeBonus =
+    typeof params.coinBonusRate === 'number' &&
+    Number.isFinite(params.coinBonusRate) &&
+    params.coinBonusRate > 0
+      ? params.coinBonusRate
+      : 0;
+  const coinBonuses =
+    safeBonus > 0
+      ? [{ id: 'tutorial-civ-bonus', source: 'OTHER' as const, rate: safeBonus }]
+      : undefined;
+  const rewardEngine = new RewardEngine();
+
+  for (let minutes = TUTORIAL_SUGGESTED_FOCUS_MINUTES; minutes <= 180; minutes += 5) {
+    const reward = rewardEngine.calculateReward({
+      mode: 'COUNTDOWN',
+      status: 'COMPLETED',
+      targetMinutes: minutes,
+      actualFocusMinutes: minutes,
+      coinBonuses,
+    });
+    if (reward.coinsEarned + 1e-9 >= shortfall) {
+      return minutes;
+    }
+  }
+  return 180;
+}
+
+/**
+ * Dynamically computes exact tutorial display values directly from buildingCatalog,
+ * active civilization bonuses/discounts, and RewardEngine so tutorial numbers always
+ * match the live Timer / Outcome / Shop screens.
+ */
+export function getTutorialDynamicValues(
+  options: TutorialDynamicValuesOptions = {}
+): TutorialDynamicValues {
   const campfire = getBuildingDefinition(TUTORIAL_CAMPFIRE_DEF_ID);
   const standingStone = getBuildingDefinition(TUTORIAL_STANDING_STONE_DEF_ID);
   const rockShelter = getBuildingDefinition(TUTORIAL_ROCK_SHELTER_DEF_ID);
 
+  const coinBonusRate =
+    typeof options.coinBonusRate === 'number' &&
+    Number.isFinite(options.coinBonusRate) &&
+    options.coinBonusRate > 0
+      ? options.coinBonusRate
+      : 0;
+  const buildCostDiscountRate =
+    typeof options.buildCostDiscountRate === 'number' &&
+    Number.isFinite(options.buildCostDiscountRate) &&
+    options.buildCostDiscountRate > 0
+      ? options.buildCostDiscountRate
+      : 0;
+  const hasExplicitCoins =
+    typeof options.playerCoins === 'number' && Number.isFinite(options.playerCoins);
+  const safePlayerCoins = hasExplicitCoins ? Math.max(0, options.playerCoins!) : 0;
+  const era: CivilizationEra = options.era ?? 'STONE_AGE';
+
+  const startLevel = campfire ? getPlacementStartLevel(campfire, era) : 1;
+  const grossCampfireCost = campfire ? calculateGrossPlacementCost(campfire, startLevel) : 6;
+  const campfireCost = campfire
+    ? applyCostDiscount(grossCampfireCost, buildCostDiscountRate)
+    : 6;
+  const campfireBuildSeconds = campfire?.placeJob?.durationSeconds ?? 0;
+  const rawUpgradeCost = campfire ? calculateUpgradeCost(campfire, 1) : 7;
+  const campfireUpgradeLv1To2Cost = applyCostDiscount(rawUpgradeCost, buildCostDiscountRate);
+
+  const suggestedFocusMinutes = computeSuggestedTutorialFocusMinutes({
+    targetCoins: campfireCost,
+    currentCoins: safePlayerCoins,
+    coinBonusRate,
+  });
+
+  const coinBonuses =
+    coinBonusRate > 0
+      ? [{ id: 'tutorial-civ-bonus', source: 'OTHER' as const, rate: coinBonusRate }]
+      : undefined;
   const rewardEngine = new RewardEngine();
   const sampleReward = rewardEngine.calculateReward({
     mode: 'COUNTDOWN',
     status: 'COMPLETED',
-    targetMinutes: TUTORIAL_SUGGESTED_FOCUS_MINUTES,
-    actualFocusMinutes: TUTORIAL_SUGGESTED_FOCUS_MINUTES,
+    targetMinutes: suggestedFocusMinutes,
+    actualFocusMinutes: suggestedFocusMinutes,
+    coinBonuses,
   });
 
-  const campfireCost = campfire?.baseCost ?? 6;
-  const campfireBuildSeconds = campfire?.placeJob?.durationSeconds ?? 0;
-  const campfireUpgradeLv1To2Cost = campfire ? calculateUpgradeCost(campfire, 1) : 4;
+  const coinBonusPercent = Math.round(coinBonusRate * 1000) / 10;
+  const baselineCoinsForRemaining =
+    hasExplicitCoins && safePlayerCoins + 1e-9 >= campfireCost
+      ? safePlayerCoins
+      : safePlayerCoins + sampleReward.coinsEarned;
+  const remainingCoinsAfterCampfire = Math.max(0, baselineCoinsForRemaining - campfireCost);
+  const shortfallToCampfire = Math.max(0, campfireCost - safePlayerCoins);
 
   return {
     campfireCost,
     campfireBuildSeconds,
     campfireUpgradeLv1To2Cost,
-    suggestedFocusMinutes: TUTORIAL_SUGGESTED_FOCUS_MINUTES,
+    suggestedFocusMinutes,
     suggestedCoinsReward: sampleReward.coinsEarned,
     suggestedXpReward: sampleReward.xpEarned,
+    coinBonusRate,
+    coinBonusPercent,
+    remainingCoinsAfterCampfire,
+    shortfallToCampfire,
     standingStoneMinutes: standingStone?.unlockRequirements.minTotalFocusMinutes ?? 25,
     rockShelterMinutes: rockShelter?.unlockRequirements.minTotalFocusMinutes ?? 50,
   };

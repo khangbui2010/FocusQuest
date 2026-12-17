@@ -167,13 +167,24 @@ test('P8.14 A3: Action-driven state machine reconciles Focus, Give Up rollback, 
   assert.equal(rolledBack.stepId, 'c2_focus_setup');
   assert.equal(rolledBack.giveUpRetryNotice, true);
 
-  // Reopening popup after session completed -> c2_finish_session -> exiting to Map with 7.5 Coins -> c2_map_coins
+  // Reopening popup after session completed -> c2_finish_session -> Exit & Return to Map (7.5 Coins) -> c2_map_coins
   state = reconcileTutorialWithSignals(
     state,
     makeSignals({ activeTab: 'focus', sessionStatus: 'COMPLETED', focusCoins: 7.5 }),
     1005
   );
   assert.equal(state.stepId, 'c2_finish_session');
+
+  // If c2_finish_session ever sees null/idle without a session, reconcile retreats safely instead of jumping ahead
+  const retreatedFromNull = reconcileTutorialWithSignals(
+    state,
+    makeSignals({ activeTab: 'map', sessionStatus: null, focusCoins: 7.5 }),
+    1005
+  );
+  assert.equal(retreatedFromNull.stepId, 'c2_focus_setup');
+
+  // Clicking real Exit & Return to Map on COMPLETED advances to c2_map_coins before resetting sessionStatus
+  state = advanceTutorialStep(state, 1006);
   state = reconcileTutorialWithSignals(
     state,
     makeSignals({ activeTab: 'map', sessionStatus: null, focusCoins: 7.5 }),

@@ -2,11 +2,21 @@
  * Core types for Focus Quest P8.14 Guided Tutorial.
  */
 
+import {
+  BuildingInstance,
+  CivilizationEra,
+  InventoryItemStack,
+} from '../civilization/buildingTypes.ts';
+import { ConstructionJob } from '../civilization/jobs.ts';
+import { GridMapSnapshot } from '../civilization/types.ts';
+
 export type TutorialStatus = 'idle' | 'active' | 'done' | 'skipped' | 'deferred';
 
 export type TutorialMode = 'onboarding' | 'replay';
 
 export type TutorialChapterId = 1 | 2 | 3 | 4;
+
+export type TutorialRetryReason = 'give_up' | 'insufficient_coins';
 
 export type TutorialStepId =
   | 'c1_welcome'
@@ -78,6 +88,7 @@ export interface TutorialPersistedState {
   readonly updatedAt: number;
   readonly deferredAtStepId?: TutorialStepId | null;
   readonly giveUpRetryNotice?: boolean;
+  readonly retryReason?: TutorialRetryReason | null;
 }
 
 export interface TutorialRuntimeSignals {
@@ -99,6 +110,18 @@ export interface TutorialRuntimeSignals {
   readonly focusCoins: number;
   readonly totalXP: number;
   readonly lifetimeFocusMinutes: number;
+  readonly coinBonusRate?: number;
+  readonly buildCostDiscountRate?: number;
+  readonly playerLevel?: number;
+  readonly era?: CivilizationEra;
+  readonly buildings?: readonly BuildingInstance[];
+  readonly inventory?: readonly InventoryItemStack[];
+  readonly jobs?: readonly ConstructionJob[];
+  readonly villagers?: readonly { readonly role: string }[];
+  readonly founderRole?: string | null;
+  readonly founderRetired?: boolean;
+  readonly grid?: GridMapSnapshot | null;
+  readonly hasMapSpaceForCampfire?: boolean;
   readonly hasCampfirePlaced: boolean;
   readonly hasCampfireInInventory: boolean;
   readonly placedBuildingCount: number;
@@ -122,6 +145,10 @@ export interface TutorialDynamicValues {
   readonly suggestedFocusMinutes: number;
   readonly suggestedCoinsReward: number;
   readonly suggestedXpReward: number;
+  readonly coinBonusRate: number;
+  readonly coinBonusPercent: number;
+  readonly remainingCoinsAfterCampfire: number;
+  readonly shortfallToCampfire: number;
   readonly standingStoneMinutes: number;
   readonly rockShelterMinutes: number;
 }

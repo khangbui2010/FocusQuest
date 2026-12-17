@@ -25,6 +25,9 @@ export default defineConfig(({command, mode}) => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    optimizeDeps: {
+      entries: ['index.html'],
+    },
     build: {
       outDir: 'dist',
       emptyOutDir: true,

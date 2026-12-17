@@ -439,28 +439,28 @@
 ## Phần 9 — Hướng Dẫn Tương Tác (`P8.14` — Phương án A)
 
 ### Ca 30: Luồng Tân Thủ Hoàn Chỉnh từ Save Trắng (`5m` Focus → `Campfire 6C` → `Standing Stone 25m` / `Rock Shelter 50m` → `Lv.1→2 = 7C`)
-- **Mục tiêu:** Xác nhận luồng Guided Tutorial 18 bước tự mở trên profile trắng, khớp 100% giá & yêu cầu thật của Phương án A, và tuyệt đối không tặng Coin/XP/công trình miễn phí.
+- **Mục tiêu:** Xác nhận luồng Guided Tutorial 19 bước tự mở trên profile trắng, khớp 100% giá, bonus Founder/công trình đang bật và yêu cầu thật của Phương án A, và tuyệt đối không tặng Coin/XP/công trình miễn phí.
 - **Bước thực hiện:**
   1. Cài bản build sạch trên một Chrome profile mới (`0` Coins, `0` XP, `0` phút Focus, `0` công trình) và mở popup. (Hoặc dùng SW Console xóa sạch storage rồi mở lại).
   2. Đi qua **Phần 1** (`c1_welcome` → `c1_header_stats` → `c1_shop_preview` → `c1_nav_focus`) bằng nút Tiếp và bấm thẻ **Focus** ở thanh đáy; kiểm tra nếu chọn Vai trò Nhà sáng lập (`FounderPickerModal`) thì overlay tự nhường trước rồi mới hiện.
-  3. Tại **Phần 2 (`c2_focus_setup`)**, xác nhận bộ chọn thời gian gợi ý sẵn **`00:05`** (`Countdown`, `+7.5 Coins`, `+25 XP`) nhưng vẫn bấm `+`/`-` đổi thử được; bấm **Start Focus**, kiểm tra bước running (`c2_running_overview`), hoàn thành phiên `5` phút (hoặc tua test nhanh ở SW Console trên profile QA) rồi bấm **Exit & Return to Map** (`c2_finish_session` → `c2_map_coins`) để xác nhận ví có **`7.5 Coins`**.
-  4. Sang **Phần 3**: mở **Mua Công Trình** (`c3_reopen_shop`), mua **Lửa trại / Campfire** (`6 Coins`, `0s` xây, còn lại `1.5 Coins`), bấm **Đặt ngay!** hoặc mở **Xây dựng** (`HorizontalBuildBar`), chọn Lửa trại, chạm một ô cỏ trống và bấm **Xác nhận** (`c3_buy_campfire` → `c3_repeat_loop`).
-  5. Kiểm tra **`c3_next_goals`** nêu đúng **Đá dựng (`25` phút Focus)** và **Hang đá (`50` phút Focus)**; chạm lại **Lửa trại** vừa đặt trên bản đồ (`c3_select_campfire` → `c3_building_actions` → `c3_upgrade_cost`), xác nhận bước 16 ghi đúng chi phí nâng cấp **`Lv.1 → Lv.2 = 7 Coins`**.
+  3. Tại **Phần 2 (`c2_focus_setup`)**, xác nhận bộ chọn thời gian gợi ý sẵn **`00:05`** (`Countdown`): **`+7.5 Coins, +25 XP`** nếu không có CoinBonus, hoặc **`+7.88 Coins (+5%), +25 XP`** nếu vừa chọn Crafter Founder `+5%` (vẫn bấm `+`/`-` đổi thử được); đi qua `c2_active_profiles` (`6/19`), bấm **Start Focus**, kiểm tra bước running (`c2_running_overview`), hoàn thành phiên `5` phút (hoặc tua test nhanh ở SW Console trên profile QA) rồi bấm **Exit & Return to Map** (`c2_finish_session` → `c2_map_coins`) để xác nhận ví có đúng **`7.5`** hoặc **`7.88 Coins`**.
+  4. Sang **Phần 3**: mở **Mua Công Trình** (`c3_reopen_shop`), mua **Lửa trại / Campfire** (`6 Coins`, `0s` xây, còn lại **`1.5`** hoặc **`1.88 Coins`** tùy bonus), bấm **Đặt ngay!** hoặc mở **Xây dựng** (`HorizontalBuildBar`), chọn Lửa trại, chạm một ô cỏ trống và bấm **Xác nhận** (`c3_buy_campfire` → `c3_repeat_loop`).
+  5. Kiểm tra **`c3_next_goals`** nêu đúng **Đá dựng (`25` phút Focus)** và **Hang đá (`50` phút Focus)**; chạm lại **Lửa trại** vừa đặt trên bản đồ (`c3_select_campfire` → `c3_building_actions` → `c3_upgrade_cost`), xác nhận bước 17 ghi đúng chi phí nâng cấp **`Lv.1 → Lv.2 = 7 Coins`**.
   6. Đi hết **Phần 4** (`c4_quests` → `c4_awards_settings` → **Hoàn tất**). Đóng mở lại popup và xác nhận tutorial không tự mở lại (`fq_tutorial.status === 'done'`).
 - **Kỳ vọng:**
   - Spotlight khoét đúng vùng bấm (`pointer-events` lọt xuống nút thật bên dưới), thẻ tooltip luôn gọn trong khung `400×600` không che mất mục tiêu và không tràn ngang.
-  - Không phát sinh Coin/XP/nhà miễn phí trước hoặc trong tutorial; toàn bộ số liệu (`7.5C`, `6C`, `0s`, `25m`, `50m`, `7C`) khớp 100% game thật.
+  - Không phát sinh Coin/XP/nhà miễn phí trước hoặc trong tutorial; toàn bộ số liệu (`7.5C` hoặc `7.88C +5%`, `6C`, `0s`, `25m`, `50m`, `7C`) khớp 100% UI thật.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
-### Ca 31: Give Up Giữa Phiên Khi Đang Học Tutorial & Edge Case Thiếu Coin
-- **Mục tiêu:** Xác nhận khi người chơi bấm **Bỏ qua / Give Up** giữa phiên Focus đầu tiên, tutorial tự lùi lại `c2_focus_setup` với thông báo khích lệ; và khi ví không đủ `6 Coins`, hướng dẫn dẫn người chơi quay lại Focus kiếm thêm.
+### Ca 31: Give Up Giữa Phiên Khi Đang Học Tutorial & Edge Case Thiếu Coin (Stopwatch ngắn / Tiêu bớt Coin)
+- **Mục tiêu:** Xác nhận khi người chơi bấm **Bỏ qua / Give Up** giữa phiên Focus đầu tiên, hoàn thành phiên Stopwatch `5m` chỉ nhận `5C (< 6C)`, hoặc tiêu Coin ở Shop xuống `< 6C`, tutorial đều tự lùi an toàn về `c2_focus_setup` với thông báo rõ ràng, tuyệt đối không softlock.
 - **Bước thực hiện:**
   1. Ở bước `c2_running_overview` hoặc `c2_finish_session` trong lúc phiên Focus đang chạy, bấm **Give Up / Bỏ cuộc** và xác nhận kết thúc sớm (`0 Coins / 0 XP`).
-  2. Thử quay về Bản đồ khi đang ở bước `c3_reopen_shop` hoặc `c3_buy_campfire` với `< 6 Coins` trong ví (ví dụ vừa bắt đầu lại từ bước mua hoặc tiêu bớt sang trang trí khác).
+  2. Thử chạy một phiên **Stopwatch `5m`** (`5 Coins < 6 Coins`) rồi thoát tổng kết về Bản đồ, hoặc quay về Bản đồ ở bước `c3_reopen_shop` / `c3_buy_campfire` rồi tiêu bớt Coin xuống `< 6 Coins` trong ví.
 - **Kỳ vọng:**
-  - Sau Give Up: tutorial lùi đúng về `c2_focus_setup` kèm nội dung `bodyGiveUpRetry` nhắc phiên vừa rồi chưa nhận Coin và gợi ý chọn thời lượng vừa sức để thử lại; không kẹt ở `c2_running_overview`.
-  - Khi `< 6 Coins` và chưa có Lửa trại: tooltip hiển thị cảnh báo thiếu `6 Coins` kèm nút quay nhanh sang thẻ Focus.
+  - Sau Give Up: tutorial lùi đúng về `c2_focus_setup` (`retryReason = 'give_up'`) kèm nội dung `bodyGiveUpRetry` nhắc phiên vừa rồi chưa nhận Coin và gợi ý chọn thời lượng vừa sức để thử lại; không kẹt ở `c2_running_overview`.
+  - Khi `< 6 Coins` và chưa có Lửa trại (từ Stopwatch `5m` hoặc tiêu bớt Coin): tutorial tự lùi về `c2_focus_setup` (`retryReason = 'insufficient_coins'`), chuyển sang tab Focus, đóng Shop đang mở, và hiển thị số dư hiện tại + phần thiếu + thời lượng Focus gợi ý để đủ mua `6 Coins`.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
@@ -491,14 +491,16 @@
 
 ## Phần 10 — Hoàn Thiện Tutorial (`19` Bước) & Chế Độ Giao Diện (`P8.15`)
 
-### Ca 34: Tự Cuộn Vào Vùng Nhìn, Né Spotlight & Khóa Cứng `7` Bước Bắt Buộc (`P8.15` Phần A1 & A3)
+### Ca 34: Tự Cuộn Vào Vùng Nhìn, Né Spotlight & Khóa Cứng `7` Bước Bắt Buộc (`P8.15` + `P8.15-FIX`)
 - **Mục tiêu:** Xác nhận khi phần tử mục tiêu nằm ngoài khung nhìn (hoặc có danh sách dài như Shop / Quests / Build Bar), tutorial tự cuộn vào vùng thấy được và thẻ hướng dẫn không che đè spotlight; đồng thời các bước bắt buộc khóa cứng nút `Tiếp / Next` tới khi người chơi thao tác thật.
 - **Bước thực hiện:**
   1. Ở bước `3/19` (`c1_shop_preview`), thử bấm **Next / Tiếp** khi chưa mở Cửa hàng, rồi bấm nút **Purchase Buildings / Mua Công Trình** thật và đóng Cửa hàng lại.
   2. Ở bước `4/19` (`c1_nav_focus`), thử bấm **Next / Tiếp** trước khi bấm tab **Focus** ở `Navbar`.
   3. Mở Shop / Quests có vùng cuộn dọc khi đang đi các bước spotlight phần tử nằm thấp hoặc cao trong khung `400×600`, quan sát chuyển động tự cuộn và vị trí thẻ hướng dẫn.
+  4. Ở bước `9/19` (`c2_finish_session`) khi phiên Countdown/Stopwatch đang chạy (`RUNNING` hoặc `PAUSED`, cả onboarding lẫn Replay), kiểm tra nút **Next / Tiếp** và đóng mở lại popup.
 - **Kỳ vọng:**
   - Tại `c1_shop_preview`, nút `Tiếp` hiển thị mờ (`disabled`) kèm dòng gợi ý thao tác thật; ngay khi mở Shop nút `Tiếp` mở khóa, và khi đóng Shop tự chuyển sang `c1_nav_focus`.
+  - Tại `c2_finish_session`, khi phiên còn `RUNNING`/`PAUSED` (kể cả sau khi đóng/mở lại popup hoặc trong chế độ **Replay**), nút `Tiếp` bị khóa cứng (`disabled` + `aria-disabled="true"`) kèm gợi ý `finishSessionHint`; ngay khi phiên đạt `COMPLETED`, nút `Tiếp` mở khóa (bấm `Tiếp` hoặc `Exit & Return to Map` đều thoát tổng kết và sang `c2_map_coins`).
   - Tất cả `7` bước bắt buộc (`c1_shop_preview`, `c1_nav_focus`, `c2_start_focus`, `c2_finish_session`, `c3_reopen_shop`, `c3_buy_campfire`, `c3_select_campfire`) đều khóa `Next` tới khi thao tác xong; phần tử mục tiêu luôn tự cuộn vào vùng nhìn và thẻ hướng dẫn nằm trên/dưới rõ ràng, không đè lên viền sáng spotlight.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
@@ -525,6 +527,51 @@
   - Không có chớp nháy trắng khi mở Popup/trang chặn ở chế độ Tối (`assets/theme-init.js` chạy đồng bộ trước mount, 0 lỗi CSP trên DevTools Console).
   - `blocked.html` hiển thị nền/chữ tương phản rõ ràng ở cả Sáng và Tối, cập nhật trực tiếp theo `chrome.storage.onChanged` lẫn `matchMedia` hệ điều hành.
   - Bảng màu pixel art bản đồ và bầu trời Ngày/Đêm (`FocusSceneArea` + `skyClock`) giữ nguyên tự nhiên, không bị biến màu theo UI Sáng/Tối.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 37: Chống Softlock Khác Biệt Coin, Bản Đồ Đầy & Khớp Thưởng Động `+5%` (`P8.15-FIX`)
+- **Mục tiêu:** Xác nhận lỗi thực tế Chrome QA (`03:53` Countdown cho phép bấm Next và `7.88 Coin (+5%), 25 XP` lệch văn bản `7.5 Coin`) đã được xử lý triệt để, đồng thời bản đồ đầy `0` ô trống không chặn kẹt bước đặt Lửa trại.
+- **Bước thực hiện:**
+  1. Từ save mới chọn **Crafter Founder (`+5%`)**, tới bước `c2_focus_setup` và `c3_buy_campfire` (với `7.88 Coins`), đối chiếu số Coin/bonus/số dư còn lại (`1.88 Coins`) trên TutorialOverlay với `TimerView`, Outcome, và Header.
+  2. Bắt đầu Countdown `5m`, khi đồng hồ đang đếm ngược (ví dụ `03:53`), thử bấm Next ở bước `9/19` (`c2_finish_session`) và lặp lại trong chế độ **Replay** từ `SettingsModal`.
+  3. Trên save test có bản đồ phủ kín toàn bộ `64/64` ô, có `1` Lửa trại trong Inventory và ở `c3_buy_campfire` / `c3_select_campfire`: xác nhận thẻ chuyển sang thông báo không còn ô trống (`map_full_no_space`) và cho phép bấm `Tiếp`.
+- **Kỳ vọng:**
+  - Mọi con số tutorial khớp 100% thưởng thực tế (`+7.88 Coins (+5%), +25 XP`, dư `1.88 Coins`); nút `Next` bị vô hiệu hoàn toàn khi phiên đang chạy `03:53` cả ở onboarding lẫn Replay; tình huống hết chỗ trên bản đồ không gây kẹt luồng.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+---
+
+## Phần 11 — Tương Tác Bản Đồ & Khóa Điều Kiện Bắt Buộc Tutorial (`P8.16`)
+
+### Ca 38: Chọn Công Trình Theo 3 Tầng Hit-Test (`_c0.._c3`, Footprint `2×2`/`3×3`, Vùng Chạm `44×44 px` Theo Zoom)
+- **Mục tiêu:** Xác nhận chọn công trình trên bản đồ hoạt động ổn định với công trình đang xây (`_c0.._c3`), vùng trong suốt bên trong footprint, bản đồ zoom xa/gần (`50%`, `75%`, `100%`, `112.5%`, `150%`), lỗ spotlight `c3_select_campfire`, đồng thời không phá chế độ Build / Path / Expansion và kéo bản đồ (`Pan > 4px`).
+- **Bước thực hiện:**
+  1. Đặt 1 công trình đang xây có thời gian hoàn thành > 0 (ví dụ *Khu dân cư* `3×3`, trạng thái `ACTIVE` khung `_c0`), rồi bấm vào phần khoảng trống cỏ nằm giữa khung giàn giáo và các góc footprint.
+  2. Đặt 1 công trình `1×1` (*Lửa trại*) cạnh hoặc phía trước 1 công trình `2×2`/`3×3`:
+     - Bấm vào mái nhô lên (`overflowTop`) có pixel đục của công trình phía trước khi chồng lên footprint công trình sau.
+     - Bấm vào bóng đổ `'S'` ngoài footprint hoặc vùng rìa mở rộng `44×44 px` ở các mức zoom `50%`, `75%`, `100%`, `112.5%`, `150%`.
+  3. Khi Tutorial đang ở bước `15/19` (`c3_select_campfire`), bấm sát mép trong của khung spotlight vàng quanh *Lửa trại*.
+  4. Mở lần lượt **Build Bar** (có item đang chọn), **Path Tool**, và **Expansion Mode** rồi bấm đè lên công trình; ngoài ra nhấn giữ trên công trình và kéo `> 4px`.
+- **Kỳ vọng:**
+  - Khung thi công `_c0.._c3` và vùng rìa/trong suốt trong footprint chọn đúng công trình để mở `BuildingDetailsModal`; pixel đục tầng Y-sort trên luôn thắng footprint tầng dưới.
+  - Ở mọi mức zoom, vùng chạm tối thiểu `44×44 px` ngoài màn hình hoạt động mượt nhưng không cướp ô footprint của công trình kề bên; mọi điểm bên trong lỗ spotlight `c3_select_campfire` đều mở chi tiết Lửa trại.
+  - Chế độ Build / Path / Expansion xuyên click bình thường xuống lưới (`pointer-events-none`); kéo chuột `> 4px` trên công trình thực hiện Pan bản đồ và không mở nhầm modal.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 39: Whitelist Khóa `Next` Tại 7 Bước Bắt Buộc & Lùi Tức Thì Khi Give Up Ngay Trên Màn Kết Quả (`ABANDONED`)
+- **Mục tiêu:** Xác nhận mọi bước bắt buộc (`requiresInteraction = true`) khóa cứng `Next` theo whitelist tới khi điều kiện thành công đạt thật (kể cả Replay), không hiển thị nhầm chữ `"Finish your active session"` khi không có phiên chạy, và khi **Give Up** giữa phiên ở `8/19` hoặc `9/19` thì tutorial lùi NGAY về `c2_focus_setup` trước khi bấm Thoát.
+- **Bước thực hiện:**
+  1. Ở bước `7/19` (`c2_start_focus`, kiểm tra cả onboarding lẫn **Replay** từ Cài đặt): kiểm tra trạng thái nút `Next` trước khi bấm *Start Focus Session*, và thử đóng/mở bằng `Skip` hoặc `Later`.
+  2. Bắt đầu 1 phiên Focus, đi qua `8/19` (`c2_running_overview`) sang `9/19` (`c2_finish_session`) rồi bấm **Give Up / Bỏ cuộc** và xác nhận dừng phiên để hiện **màn kết quả 0 Coin (`ABANDONED`)** (chưa bấm Exit).
+  3. Quan sát ngay thẻ Tutorial đang hiện trên màn kết quả `ABANDONED`: kiểm tra số bước, vị trí spotlight, trạng thái `Next`, nội dung văn bản, và bấm thử cả nút phụ **Thoát / Exit** trên tooltip lẫn nút **Exit** thật của màn kết quả.
+  4. Kiểm tra lại luồng chuẩn: chạy hết phiên thật đạt `COMPLETED` ở `9/19` → xác nhận `Next` mở khóa và bấm **Exit & Return to Map** → kiểm tra bước chuyển sạch sang `10/19` (`c2_map_coins`) rồi `RESET_SESSION` về `null`.
+- **Kỳ vọng:**
+  - Tại `7/19` (`c2_start_focus`), nút `Next` bị khóa (`disabled`) cả ở onboarding và Replay cho tới khi phiên chuyển `RUNNING` (tự sang `c2_running_overview`); nếu không muốn chạy phiên khi đang Replay có thể thoát bằng `Later` / `Skip`.
+  - Ngay khi phiên sang `ABANDONED` (vẫn đang đứng trên màn kết quả, chưa bấm Exit): tutorial **không** ở lại bước `9/19` và **không** hiện câu `"Finish your active session"`, mà lùi ngay về `5/19` (`c2_focus_setup`, `retryReason = 'give_up'`), khóa `Next`, spotlight nút Exit của màn kết quả với thông báo phiên chưa nhận Coin + nút phụ **Thoát / Exit** thoát về chọn lại thời gian gọn gàng.
+  - Khi đạt `COMPLETED` ở `9/19`, bấm `Exit & Return to Map` hoặc `Next` đều tiến đúng sang `10/19` (`c2_map_coins`) rồi reset phiên về rỗng.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 

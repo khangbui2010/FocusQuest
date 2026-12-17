@@ -109,7 +109,8 @@ test('P8.14 C1: Fresh install Option A flow (5m focus -> 7.5C/25XP -> buy & plac
   );
   assert.equal(tutorial.stepId, 'c2_finish_session');
 
-  // 4. Exit outcome back to Map -> Chapter 3 -> Buy & Place Campfire (6C, 0m build)
+  // 4. Exit outcome (on COMPLETED) -> advances c2_finish_session to c2_map_coins before RESET_SESSION clears sessionStatus -> Map -> Chapter 3
+  tutorial = advanceTutorialStep(tutorial, 1065);
   tutorial = reconcileTutorialWithSignals(
     tutorial,
     {

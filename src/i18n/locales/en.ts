@@ -1541,6 +1541,8 @@ export const EN_MESSAGES = {
   'tutorial.common.skipConfirmYes': 'Yes, Skip',
   'tutorial.common.skipConfirmNo': 'Continue Tour',
   'tutorial.common.completeActionHint': 'Complete the highlighted action to continue',
+  'tutorial.common.finishSessionHint': 'Next stays locked until your current Focus session finishes.',
+  'tutorial.common.exitOutcomeBtn': 'Exit',
   'tutorial.common.dialogAria': 'Guided Tutorial',
 
   'tutorial.step.c1_welcome.title': 'Welcome to Focus Quest!',
@@ -1558,7 +1560,11 @@ export const EN_MESSAGES = {
 
   'tutorial.step.c2_focus_setup.title': 'Pick Mode & Duration',
   'tutorial.step.c2_focus_setup.body': 'Choose Countdown, Stopwatch, or Pomodoro. We pre-set a {minutes}m Countdown (+{coins} Coins, +{xp} XP), and you can still adjust it anytime.',
+  'tutorial.step.c2_focus_setup.bodyWithBonus': 'Choose Countdown, Stopwatch, or Pomodoro. We pre-set a {minutes}m Countdown (+{coins} Coins · +{bonus}%, +{xp} XP), and you can still adjust it anytime.',
   'tutorial.step.c2_focus_setup.bodyGiveUpRetry': 'Session ended early—no Coins earned. Pick a comfortable duration (like {minutes}m) and try starting again!',
+  'tutorial.step.c2_focus_setup.bodyAbandonedOutcome': 'Session ended early—no Coins earned. Tap Exit on this summary to try again!',
+  'tutorial.step.c2_focus_setup.bodyInsufficientCoins': 'You have {currentCoins} Coins and need {cost} Coins ({shortfall} more) to buy Campfire. Complete a {minutes}m Countdown (+{coins} Coins, +{xp} XP) to afford it.',
+  'tutorial.step.c2_focus_setup.bodyInsufficientCoinsBonus': 'You have {currentCoins} Coins and need {cost} Coins ({shortfall} more) to buy Campfire. Complete a {minutes}m Countdown (+{coins} Coins · +{bonus}%, +{xp} XP) to afford it.',
 
   'tutorial.step.c2_active_profiles.title': 'Active Profiles & Allowed Sites',
   'tutorial.step.c2_active_profiles.body': 'During Focus, only sites on your active Focus Profile allowlist stay accessible—all other websites are blocked! Switch profiles or edit allowed domains here anytime between sessions.',
@@ -1570,8 +1576,9 @@ export const EN_MESSAGES = {
   'tutorial.step.c2_running_overview.body': 'Your timer, Pause limit, and duration Multiplier appear here. Note: Giving up early forfeits Coins and XP. Tap Next to continue.',
 
   'tutorial.step.c2_finish_session.title': 'Complete & Claim Rewards',
-  'tutorial.step.c2_finish_session.bodyRunning': 'Finish your session (or complete the countdown) to claim your Coins and XP!',
+  'tutorial.step.c2_finish_session.bodyRunning': 'Finish your active session (or wait for the timer to reach 00:00) before continuing to claim Coins and XP.',
   'tutorial.step.c2_finish_session.bodyCompleted': 'Well done! Tap Exit & Return to Map to bring your new Coins back to your village.',
+  'tutorial.step.c2_finish_session.bodyNoSession': 'No Focus session is running right now. Start a real Focus session first to claim Coins and XP!',
 
   'tutorial.step.c2_map_coins.title': 'Coins Earned From Real Focus',
   'tutorial.step.c2_map_coins.body': 'You now have {coins} Coins! Focus Quest rewards real focus only—buildings never generate idle Coins while you are away.',
@@ -1581,13 +1588,14 @@ export const EN_MESSAGES = {
   'tutorial.step.c3_reopen_shop.bodyMissingCoins': 'You need {cost} Coins to buy Campfire. Return to the Focus tab for a quick session, or skip for now.',
 
   'tutorial.step.c3_buy_campfire.title': 'Buy & Place Campfire',
-  'tutorial.step.c3_buy_campfire.bodyBuy': 'Tap Buy ({cost} Coins) on Campfire—it builds instantly in 0s and lowers future building costs!',
+  'tutorial.step.c3_buy_campfire.bodyBuy': 'Tap Buy ({cost} Coins) on Campfire—it builds instantly in 0s, leaves {remaining} Coins for later upgrades, and lowers future build costs!',
   'tutorial.step.c3_buy_campfire.bodyBannerPlace': 'Purchased! Tap Place Now! on the green banner to open the map Build Bar.',
   'tutorial.step.c3_buy_campfire.bodyOpenBuildBar': 'Tap Build at the bottom of the map to place your Campfire from inventory.',
   'tutorial.step.c3_buy_campfire.bodySelectCard': 'Select Campfire in the Build Bar below.',
   'tutorial.step.c3_buy_campfire.bodyTapMap': 'Tap any open grass tile on the map to place a Campfire preview.',
   'tutorial.step.c3_buy_campfire.bodyConfirm': 'Tap Confirm in the Build Bar to finish placing your Campfire!',
   'tutorial.step.c3_buy_campfire.bodyMissingCoins': 'You do not have enough Coins ({cost} needed) for Campfire yet. Focus more to earn Coins, or continue.',
+  'tutorial.step.c3_buy_campfire.bodyMapFull': 'Your settlement map currently has no open tile for Campfire. Expand territory or clear space to place it later, or tap Next to continue.',
   'tutorial.step.c3_buy_campfire.bodyReplay': 'Campfire costs {cost} Coins and places in 0s. Tap Next to continue the replay.',
 
   'tutorial.step.c3_repeat_loop.title': 'The Core Focus Loop',
@@ -1598,6 +1606,7 @@ export const EN_MESSAGES = {
 
   'tutorial.step.c3_select_campfire.title': 'Inspect Your Campfire',
   'tutorial.step.c3_select_campfire.body': 'Tap your placed Campfire on the map to open its details and upgrade options.',
+  'tutorial.step.c3_select_campfire.bodyMapFull': 'No open tile is available to place Campfire right now. Tap Next to continue reviewing the guide.',
   'tutorial.step.c3_select_campfire.bodyReplayEmpty': 'No Campfire is placed on the map right now. Tap Next to continue reviewing the rest of the guide.',
 
   'tutorial.step.c3_building_actions.title': 'Building Details & Actions',

@@ -30,12 +30,15 @@ export interface TutorialOverlayProps {
   readonly state: TutorialPersistedState;
   readonly presentation: ResolvedTutorialPresentation;
   readonly playerCoins: number;
+  readonly coinBonusRate?: number;
+  readonly buildCostDiscountRate?: number;
   readonly isCatalogOpen: boolean;
   readonly onNext: () => void;
   readonly onBack: () => void;
   readonly onSkip: () => void;
   readonly onLater: () => void;
   readonly onGoToFocus?: () => void;
+  readonly onExitAbandonedSession?: () => void;
 }
 
 const POPUP_WIDTH = 400;
@@ -58,12 +61,15 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   state,
   presentation,
   playerCoins,
+  coinBonusRate = 0,
+  buildCostDiscountRate = 0,
   isCatalogOpen,
   onNext,
   onBack,
   onSkip,
   onLater,
   onGoToFocus,
+  onExitAbandonedSession,
 }) => {
   const { locale, t } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -76,7 +82,11 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   const [cardHeight, setCardHeight] = useState<number>(DEFAULT_CARD_HEIGHT);
   const [confirmSkip, setConfirmSkip] = useState<boolean>(false);
 
-  const dynamicValues = getTutorialDynamicValues();
+  const dynamicValues = getTutorialDynamicValues({
+    coinBonusRate,
+    buildCostDiscountRate,
+    playerCoins,
+  });
 
   useEffect(() => {
     setConfirmSkip(false);
@@ -134,12 +144,17 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       return;
     }
 
-    const relTop = Math.max(0, box.top - rootBox.top - SPOTLIGHT_PADDING);
-    const relLeft = Math.max(0, box.left - rootBox.left - SPOTLIGHT_PADDING);
-    const relRight = Math.min(rootBox.width || POPUP_WIDTH, box.right - rootBox.left + SPOTLIGHT_PADDING);
+    const padding =
+      presentation.targetId === 'map-building-campfire' ||
+      presentation.targetId === 'map-placed-building'
+        ? 0
+        : SPOTLIGHT_PADDING;
+    const relTop = Math.max(0, box.top - rootBox.top - padding);
+    const relLeft = Math.max(0, box.left - rootBox.left - padding);
+    const relRight = Math.min(rootBox.width || POPUP_WIDTH, box.right - rootBox.left + padding);
     const relBottom = Math.min(
       rootBox.height || POPUP_HEIGHT,
-      box.bottom - rootBox.top + SPOTLIGHT_PADDING
+      box.bottom - rootBox.top + padding
     );
 
     if (relRight <= relLeft || relBottom <= relTop) {
@@ -263,19 +278,65 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           title: t('tutorial.step.c1_nav_focus.title'),
           body: t('tutorial.step.c1_nav_focus.body'),
         };
-      case 'c2_focus_setup':
+      case 'c2_focus_setup': {
+        const hasBonus = dynamicValues.coinBonusPercent > 0;
+        const formattedBonus = formatRewardAmount(dynamicValues.coinBonusPercent);
+        const formattedCoins = formatRewardAmount(dynamicValues.suggestedCoinsReward);
+        const formattedXp = formatRewardAmount(dynamicValues.suggestedXpReward);
+
+        if (presentation.subPhase === 'session_abandoned_exit') {
+          return {
+            title: t('tutorial.step.c2_focus_setup.title'),
+            body: t('tutorial.step.c2_focus_setup.bodyAbandonedOutcome'),
+          };
+        }
+        if (state.retryReason === 'give_up' || state.giveUpRetryNotice) {
+          return {
+            title: t('tutorial.step.c2_focus_setup.title'),
+            body: t('tutorial.step.c2_focus_setup.bodyGiveUpRetry', {
+              minutes: dynamicValues.suggestedFocusMinutes,
+            }),
+          };
+        }
+        if (state.retryReason === 'insufficient_coins') {
+          return {
+            title: t('tutorial.step.c2_focus_setup.title'),
+            body: hasBonus
+              ? t('tutorial.step.c2_focus_setup.bodyInsufficientCoinsBonus', {
+                  currentCoins: formatCoins(playerCoins, locale),
+                  cost: formatCoins(dynamicValues.campfireCost, locale),
+                  shortfall: formatCoins(dynamicValues.shortfallToCampfire, locale),
+                  minutes: dynamicValues.suggestedFocusMinutes,
+                  coins: formattedCoins,
+                  bonus: formattedBonus,
+                  xp: formattedXp,
+                })
+              : t('tutorial.step.c2_focus_setup.bodyInsufficientCoins', {
+                  currentCoins: formatCoins(playerCoins, locale),
+                  cost: formatCoins(dynamicValues.campfireCost, locale),
+                  shortfall: formatCoins(dynamicValues.shortfallToCampfire, locale),
+                  minutes: dynamicValues.suggestedFocusMinutes,
+                  coins: formattedCoins,
+                  xp: formattedXp,
+                }),
+          };
+        }
         return {
           title: t('tutorial.step.c2_focus_setup.title'),
-          body: state.giveUpRetryNotice
-            ? t('tutorial.step.c2_focus_setup.bodyGiveUpRetry', {
+          body: hasBonus
+            ? t('tutorial.step.c2_focus_setup.bodyWithBonus', {
                 minutes: dynamicValues.suggestedFocusMinutes,
+                coins: formattedCoins,
+                bonus: formattedBonus,
+                xp: formattedXp,
               })
             : t('tutorial.step.c2_focus_setup.body', {
                 minutes: dynamicValues.suggestedFocusMinutes,
-                coins: formatRewardAmount(dynamicValues.suggestedCoinsReward),
-                xp: formatRewardAmount(dynamicValues.suggestedXpReward),
+                coins: formattedCoins,
+                xp: formattedXp,
               }),
         };
+      }
       case 'c2_active_profiles':
         return {
           title: t('tutorial.step.c2_active_profiles.title'),
@@ -284,7 +345,14 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       case 'c2_start_focus':
         return {
           title: t('tutorial.step.c2_start_focus.title'),
-          body: t('tutorial.step.c2_start_focus.body'),
+          body:
+            presentation.subPhase === 'session_abandoned_exit'
+              ? t('tutorial.step.c2_focus_setup.bodyAbandonedOutcome')
+              : presentation.subPhase === 'session_completed_exit'
+              ? t('tutorial.step.c2_finish_session.bodyCompleted')
+              : presentation.subPhase === 'session_still_running'
+              ? t('tutorial.step.c2_running_overview.body')
+              : t('tutorial.step.c2_start_focus.body'),
         };
       case 'c2_running_overview':
         return {
@@ -297,7 +365,11 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           body:
             presentation.subPhase === 'session_completed_exit'
               ? t('tutorial.step.c2_finish_session.bodyCompleted')
-              : t('tutorial.step.c2_finish_session.bodyRunning'),
+              : presentation.subPhase === 'session_still_running'
+              ? t('tutorial.step.c2_finish_session.bodyRunning')
+              : presentation.subPhase === 'session_abandoned_exit'
+              ? t('tutorial.step.c2_focus_setup.bodyAbandonedOutcome')
+              : t('tutorial.step.c2_finish_session.bodyNoSession'),
         };
       case 'c2_map_coins':
         return {
@@ -321,8 +393,11 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       case 'c3_buy_campfire': {
         let bodyKey = t('tutorial.step.c3_buy_campfire.bodyBuy', {
           cost: formatCoins(dynamicValues.campfireCost, locale),
+          remaining: formatCoins(dynamicValues.remainingCoinsAfterCampfire, locale),
         });
-        if (presentation.subPhase === 'shop_banner_place_now') {
+        if (presentation.subPhase === 'map_full_no_space') {
+          bodyKey = t('tutorial.step.c3_buy_campfire.bodyMapFull');
+        } else if (presentation.subPhase === 'shop_banner_place_now') {
           bodyKey = t('tutorial.step.c3_buy_campfire.bodyBannerPlace');
         } else if (presentation.subPhase === 'map_open_build_bar') {
           bodyKey = t('tutorial.step.c3_buy_campfire.bodyOpenBuildBar');
@@ -338,7 +413,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           });
         } else if (
           presentation.subPhase === 'replay_no_campfire' ||
-          state.mode === 'replay'
+          (state.mode === 'replay' && presentation.canClickNext)
         ) {
           bodyKey = t('tutorial.step.c3_buy_campfire.bodyReplay', {
             cost: formatCoins(dynamicValues.campfireCost, locale),
@@ -366,7 +441,9 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
         return {
           title: t('tutorial.step.c3_select_campfire.title'),
           body:
-            presentation.subPhase === 'replay_no_campfire'
+            presentation.subPhase === 'map_full_no_space'
+              ? t('tutorial.step.c3_select_campfire.bodyMapFull')
+              : presentation.subPhase === 'replay_no_campfire'
               ? t('tutorial.step.c3_select_campfire.bodyReplayEmpty')
               : t('tutorial.step.c3_select_campfire.body'),
         };
@@ -576,7 +653,10 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
                   data-testid="tutorial-action-hint"
                   className="text-[10px] font-medium text-amber-700 dark:text-amber-300 leading-snug pt-0.5"
                 >
-                  {t('tutorial.common.completeActionHint')}
+                  {presentation.stepId === 'c2_finish_session' &&
+                  presentation.subPhase === 'session_still_running'
+                    ? t('tutorial.common.finishSessionHint')
+                    : t('tutorial.common.completeActionHint')}
                 </p>
               )}
             </div>
@@ -611,6 +691,17 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5">
+                {presentation.showExitAbandonedCta && onExitAbandonedSession && (
+                  <button
+                    type="button"
+                    data-testid="tutorial-exit-abandoned-btn"
+                    onClick={onExitAbandonedSession}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    <span>{t('tutorial.common.exitOutcomeBtn')}</span>
+                  </button>
+                )}
+
                 {presentation.showRetryFocusCta && onGoToFocus && (
                   <button
                     type="button"

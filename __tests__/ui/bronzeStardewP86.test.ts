@@ -409,10 +409,10 @@ test('P8.6 Overflow Geometry & Hit-Testing: line_council (ov=24) and line_survey
     hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 41, mapY: 1 * 32 + 9, cellSize: 32, candidates })?.id,
     'b_surv'
   );
-  // Bottom shadow 'S' at survey (x=0, y=63) -> cell y=4 bottom row (mapY = 4*32 + 30 = 158, mapX = 1*32 + 1) -> null
+  // Bottom shadow 'S' at survey (x=0, y=63) inside b_surv's 2x3 footprint -> footprint fallback hits b_surv
   assert.equal(
-    hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 1, mapY: 4 * 32 + 31, cellSize: 32, candidates }),
-    null
+    hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 1, mapY: 4 * 32 + 31, cellSize: 32, candidates })?.id,
+    'b_surv'
   );
   // Council crenellation at row 25 (spriteTop is y=2 - 24/16 = 0.5 -> mapY = 0.5*32 + 25*2 = 66), x=10 (mapX = 4*32 + 20 = 148) -> hits b_coun
   assert.equal(

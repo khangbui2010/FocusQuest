@@ -260,10 +260,10 @@ test('P8.5 Pixel Hit-Testing & Build Mode Pass-Through: hits opaque roof pixels,
     null
   );
 
-  // Click on shadow 'S' pixel in row 47 (cell y=3, bottom edge) at right shadow wing px=28 (outside front_stone) -> null
+  // Click on shadow 'S' pixel in row 47 (cell y=3, inside back_hut's 2x2 footprint) -> falls back to back_hut
   assert.equal(
-    hitTestBuildingAtMapPixel({ mapX: 2 * 32 + 56, mapY: 3 * 32 + 30, cellSize: 32, candidates }),
-    null
+    hitTestBuildingAtMapPixel({ mapX: 2 * 32 + 56, mapY: 3 * 32 + 30, cellSize: 32, candidates })?.id,
+    'back_hut'
   );
 
   // Click on overlapping pixel where front_stone (y=3, overflow y=2) covers back_hut -> picks front_stone (higher zIndex)

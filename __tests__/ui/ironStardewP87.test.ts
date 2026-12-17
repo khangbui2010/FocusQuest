@@ -421,10 +421,10 @@ test('P8.7 Overflow Geometry & Hit-Testing: line_council (64x72 ov=24) and line_
     hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 28, mapY: 1 * 32 + 1, cellSize: 32, candidates })?.id,
     'i_surv'
   );
-  // Bottom shadow 'S' row 63 of survey at x=5 -> null
+  // Bottom shadow 'S' row 63 of survey inside i_surv's 2x3 footprint -> footprint fallback hits i_surv
   assert.equal(
-    hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 10, mapY: 4 * 32 + 31, cellSize: 32, candidates }),
-    null
+    hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 10, mapY: 4 * 32 + 31, cellSize: 32, candidates })?.id,
+    'i_surv'
   );
   // Council Palace Gate left standard top at row 3 (spriteTop y = 2 - 24/16 = 0.5 -> mapY = 16 + 3*2 = 22), x=7 (mapX = 4*32 + 14) -> hits i_coun
   assert.equal(

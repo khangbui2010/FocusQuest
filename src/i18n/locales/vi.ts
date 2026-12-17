@@ -1543,6 +1543,8 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'tutorial.common.skipConfirmYes': 'Bỏ qua luôn',
   'tutorial.common.skipConfirmNo': 'Học tiếp',
   'tutorial.common.completeActionHint': 'Hãy thực hiện thao tác được đánh dấu để tiếp tục',
+  'tutorial.common.finishSessionHint': 'Nút Tiếp được khóa cho tới khi phiên Focus hiện tại kết thúc.',
+  'tutorial.common.exitOutcomeBtn': 'Thoát',
   'tutorial.common.dialogAria': 'Hướng dẫn tương tác',
 
   'tutorial.step.c1_welcome.title': 'Chào mừng đến Focus Quest!',
@@ -1560,7 +1562,11 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
 
   'tutorial.step.c2_focus_setup.title': 'Chọn chế độ & thời lượng',
   'tutorial.step.c2_focus_setup.body': 'Chọn Đếm ngược, Bấm giờ hoặc Pomodoro. Game gợi ý sẵn {minutes} phút (+{coins} Coin, +{xp} XP), bạn vẫn có thể tự đổi thời gian bất kỳ lúc nào.',
+  'tutorial.step.c2_focus_setup.bodyWithBonus': 'Chọn Đếm ngược, Bấm giờ hoặc Pomodoro. Game gợi ý sẵn {minutes} phút (+{coins} Coin · +{bonus}%, +{xp} XP), bạn vẫn có thể tự đổi thời gian bất kỳ lúc nào.',
   'tutorial.step.c2_focus_setup.bodyGiveUpRetry': 'Phiên vừa rồi bị hủy sớm nên chưa có Coin. Hãy chọn thời lượng vừa sức (như {minutes} phút) và thử bắt đầu lại nhé!',
+  'tutorial.step.c2_focus_setup.bodyAbandonedOutcome': 'Phiên vừa rồi chưa nhận Coin. Bấm Thoát ở màn kết quả này để thử lại nhé!',
+  'tutorial.step.c2_focus_setup.bodyInsufficientCoins': 'Bạn đang có {currentCoins} Coin và cần {cost} Coin (thiếu {shortfall} Coin) để mua Lửa trại. Hãy hoàn thành phiên {minutes} phút (+{coins} Coin, +{xp} XP) để đủ mua nhé.',
+  'tutorial.step.c2_focus_setup.bodyInsufficientCoinsBonus': 'Bạn đang có {currentCoins} Coin và cần {cost} Coin (thiếu {shortfall} Coin) để mua Lửa trại. Hãy hoàn thành phiên {minutes} phút (+{coins} Coin · +{bonus}%, +{xp} XP) để đủ mua nhé.',
 
   'tutorial.step.c2_active_profiles.title': 'Hồ sơ & Trang web cho phép',
   'tutorial.step.c2_active_profiles.body': 'Trong phiên Focus, chỉ những trang nằm trong danh sách cho phép của hồ sơ đang dùng mới mở được — mọi trang khác sẽ bị chặn! Bạn có thể đổi hồ sơ hoặc thêm trang web ngoài giờ tập trung.',
@@ -1572,8 +1578,9 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'tutorial.step.c2_running_overview.body': 'Tại đây có đồng hồ, số lượt Tạm dừng và hệ số nhân thưởng. Lưu ý: Bỏ cuộc sớm sẽ mất toàn bộ Coin & XP phiên này. Bấm Tiếp để xem bước kế.',
 
   'tutorial.step.c2_finish_session.title': 'Hoàn thành & Nhận thưởng',
-  'tutorial.step.c2_finish_session.bodyRunning': 'Hãy hoàn thành phiên (hoặc chạy hết giờ đếm ngược) để nhận Coin và XP nhé!',
+  'tutorial.step.c2_finish_session.bodyRunning': 'Hãy hoàn thành phiên hiện tại (hoặc đợi đồng hồ về 00:00) trước khi bấm Tiếp để nhận Coin và XP!',
   'tutorial.step.c2_finish_session.bodyCompleted': 'Xuất sắc! Bấm Thoát & Về Bản đồ để mang Coin về xây dựng ngôi làng.',
+  'tutorial.step.c2_finish_session.bodyNoSession': 'Hiện chưa có phiên Focus nào đang chạy. Hãy bắt đầu một phiên thật trước để nhận Coin và XP!',
 
   'tutorial.step.c2_map_coins.title': 'Coin kiếm từ Tập trung thật',
   'tutorial.step.c2_map_coins.body': 'Bạn vừa nhận được Coin (hiện có {coins})! Công trình không tự đẻ Coin khi treo máy — chỉ phiên Focus thật mới tạo tài nguyên.',
@@ -1583,13 +1590,14 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'tutorial.step.c3_reopen_shop.bodyMissingCoins': 'Bạn cần {cost} Coin để mua Lửa trại. Hãy sang thẻ Focus thêm một phiên ngắn hoặc bỏ qua bước này.',
 
   'tutorial.step.c3_buy_campfire.title': 'Mua & Đặt Lửa trại',
-  'tutorial.step.c3_buy_campfire.bodyBuy': 'Bấm Mua ({cost} Coin) cho Lửa trại — xây tức thì 0 giây và giảm chi phí xây dựng sau này!',
+  'tutorial.step.c3_buy_campfire.bodyBuy': 'Bấm Mua ({cost} Coin) cho Lửa trại — xây tức thì 0 giây, còn dư {remaining} Coin để dành nâng cấp và giảm chi phí xây dựng sau này!',
   'tutorial.step.c3_buy_campfire.bodyBannerPlace': 'Đã mua! Bấm Đặt ngay! trên thanh xanh lá để mở Thanh Xây dựng.',
   'tutorial.step.c3_buy_campfire.bodyOpenBuildBar': 'Bấm nút Xây dựng ở đáy bản đồ để đặt Lửa trại từ kho.',
   'tutorial.step.c3_buy_campfire.bodySelectCard': 'Chọn thẻ Lửa trại trên Thanh Xây dựng bên dưới.',
   'tutorial.step.c3_buy_campfire.bodyTapMap': 'Chạm vào một ô cỏ trống trên bản đồ để đặt Lửa trại.',
   'tutorial.step.c3_buy_campfire.bodyConfirm': 'Bấm Xác nhận trên Thanh Xây dựng để hoàn tất đặt Lửa trại!',
   'tutorial.step.c3_buy_campfire.bodyMissingCoins': 'Bạn chưa đủ {cost} Coin cho Lửa trại. Hãy Focus thêm để kiếm Coin hoặc bấm Tiếp nếu đang xem lại.',
+  'tutorial.step.c3_buy_campfire.bodyMapFull': 'Bản đồ hiện chưa còn ô trống để đặt Lửa trại. Bạn có thể mở rộng đất hoặc dọn chỗ rồi đặt sau, hoặc bấm Tiếp để đi tiếp.',
   'tutorial.step.c3_buy_campfire.bodyReplay': 'Lửa trại giá {cost} Coin và xây tức thì 0 giây. Bấm Tiếp để đi tiếp phần hướng dẫn.',
 
   'tutorial.step.c3_repeat_loop.title': 'Vòng lặp cốt lõi',
@@ -1600,6 +1608,7 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
 
   'tutorial.step.c3_select_campfire.title': 'Chạm vào Lửa trại',
   'tutorial.step.c3_select_campfire.body': 'Chạm trực tiếp vào Lửa trại vừa đặt trên bản đồ để mở bảng thông tin và nâng cấp.',
+  'tutorial.step.c3_select_campfire.bodyMapFull': 'Hiện chưa còn chỗ trống để đặt Lửa trại trên bản đồ. Bấm Tiếp để xem tiếp phần hướng dẫn.',
   'tutorial.step.c3_select_campfire.bodyReplayEmpty': 'Bản đồ hiện chưa có Lửa trại. Bấm Tiếp để xem tiếp phần cuối hướng dẫn.',
 
   'tutorial.step.c3_building_actions.title': 'Chi tiết & Hành động',

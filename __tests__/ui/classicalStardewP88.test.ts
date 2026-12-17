@@ -616,10 +616,10 @@ test('P8.8 Overflow Geometry & Hit-Testing: line_monument (16x48 ov=32), line_su
     hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 28, mapY: 16 + 1, cellSize: 32, candidates })?.id,
     'c_surv'
   );
-  // Survey bottom shadow 'S' row 71 at x=14 -> null
+  // Survey bottom shadow 'S' row 71 inside c_surv's 2x3 footprint -> footprint fallback hits c_surv
   assert.equal(
-    hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 28, mapY: 4 * 32 + 31, cellSize: 32, candidates }),
-    null
+    hitTestBuildingAtMapPixel({ mapX: 1 * 32 + 28, mapY: 4 * 32 + 31, cellSize: 32, candidates })?.id,
+    'c_surv'
   );
   // Council Curia acroterion finial at row 18 (spriteTop y = 0.5 -> mapY = 16 + 18*2 = 52), x=31 (mapX = 4*32 + 62) -> hits c_coun
   assert.equal(

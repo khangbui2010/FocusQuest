@@ -41,7 +41,10 @@ import { PlayerEconomy } from './types/economy.ts';
 import { DailyStatRecord, UserSettings } from './types/storageSchema.ts';
 import { BuildingInstance, CivilizationEra } from './core/civilization/buildingTypes.ts';
 import { CivilizationState } from './core/civilization/civilizationState.ts';
-import { getCappedCivilizationCoinBonusRate } from './core/civilization/civilizationBonusHelper.ts';
+import {
+  getCappedCivilizationCoinBonusRate,
+  getCivilizationEffectSummary,
+} from './core/civilization/civilizationBonusHelper.ts';
 import { MusicPlayerState, MusicTrack, RepeatMode } from './types/music.ts';
 import { I18nProvider, useTranslation } from './i18n/I18nContext.tsx';
 import { SupportedLocale, TranslationKey } from './i18n/types.ts';
@@ -218,6 +221,7 @@ interface PopupShellProps {
   onTutorialSkip?: () => void;
   onTutorialLater?: () => void;
   onTutorialGoToFocus?: () => void;
+  onTutorialExitAbandonedSession?: () => void;
   onReplayTutorial?: () => void;
   onResumeTutorial?: () => void;
 }
@@ -299,6 +303,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   onTutorialSkip,
   onTutorialLater,
   onTutorialGoToFocus,
+  onTutorialExitAbandonedSession,
   onReplayTutorial,
   onResumeTutorial,
 }) => {
@@ -341,6 +346,10 @@ export const PopupShell: React.FC<PopupShellProps> = ({
     setActiveTab(nextTab);
   };
 
+  const civBuildCostDiscountRate = civState
+    ? getCivilizationEffectSummary(civState).buildCostDiscount
+    : 0;
+
   const fullTutorialSignals: TutorialRuntimeSignals = {
     activeTab: effectiveTab,
     sessionStatus: session?.status ?? null,
@@ -348,6 +357,17 @@ export const PopupShell: React.FC<PopupShellProps> = ({
     focusCoins: economy.focusCoins,
     totalXP: economy.totalXP,
     lifetimeFocusMinutes,
+    coinBonusRate: civBonusRate,
+    buildCostDiscountRate: civBuildCostDiscountRate,
+    playerLevel: economy.level,
+    era: civEra,
+    buildings: civState?.buildings,
+    inventory: civState?.inventory,
+    jobs: civState?.jobs,
+    villagers: civState?.villagers,
+    founderRole: civState?.founderRole,
+    founderRetired: Boolean(civState?.founderRetired),
+    grid: civState?.grid ?? null,
     hasCampfirePlaced: Boolean(
       civState?.buildings?.some((b) => b.definitionId === TUTORIAL_CAMPFIRE_DEF_ID)
     ),
@@ -379,7 +399,12 @@ export const PopupShell: React.FC<PopupShellProps> = ({
 
   const suggestedFocusMinutesForTutorial =
     tutorialState?.status === 'active' && tutorialState.stepId === 'c2_focus_setup'
-      ? getTutorialDynamicValues().suggestedFocusMinutes
+      ? getTutorialDynamicValues({
+          coinBonusRate: civBonusRate,
+          buildCostDiscountRate: civBuildCostDiscountRate,
+          playerCoins: economy.focusCoins,
+          era: civEra,
+        }).suggestedFocusMinutes
       : null;
 
   return (
@@ -592,12 +617,15 @@ export const PopupShell: React.FC<PopupShellProps> = ({
           state={tutorialState}
           presentation={tutorialPresentation}
           playerCoins={economy.focusCoins}
+          coinBonusRate={civBonusRate}
+          buildCostDiscountRate={civBuildCostDiscountRate}
           isCatalogOpen={fullTutorialSignals.isCatalogOpen}
           onNext={onTutorialNext}
           onBack={onTutorialBack}
           onSkip={onTutorialSkip}
           onLater={onTutorialLater}
           onGoToFocus={onTutorialGoToFocus}
+          onExitAbandonedSession={onTutorialExitAbandonedSession}
         />
       )}
     </div>
@@ -899,6 +927,9 @@ export const App: React.FC<AppProps> = ({
   useEffect(() => {
     if (!tutorialState || tutorialState.status !== 'active') return;
     const effectiveTabForReconcile = resolveEffectiveTab(activeTab, session);
+    const buildCostDiscountRate = civState
+      ? getCivilizationEffectSummary(civState).buildCostDiscount
+      : 0;
     const signals: TutorialRuntimeSignals = {
       activeTab: effectiveTabForReconcile,
       sessionStatus: session?.status ?? null,
@@ -906,6 +937,17 @@ export const App: React.FC<AppProps> = ({
       focusCoins: economy.focusCoins,
       totalXP: economy.totalXP,
       lifetimeFocusMinutes,
+      coinBonusRate: civBonusRate,
+      buildCostDiscountRate,
+      playerLevel: economy.level,
+      era: civEra,
+      buildings: civState?.buildings,
+      inventory: civState?.inventory,
+      jobs: civState?.jobs,
+      villagers: civState?.villagers,
+      founderRole: civState?.founderRole,
+      founderRetired: Boolean(civState?.founderRetired),
+      grid: civState?.grid ?? null,
       hasCampfirePlaced: Boolean(
         civState?.buildings?.some((b) => b.definitionId === TUTORIAL_CAMPFIRE_DEF_ID)
       ),
@@ -939,6 +981,24 @@ export const App: React.FC<AppProps> = ({
       ) {
         setCivCloseModalsSignal((n) => n + 1);
       }
+      if (
+        tutorialState.stepId !== 'c2_focus_setup' &&
+        next.stepId === 'c2_focus_setup' &&
+        (tutorialState.stepId === 'c2_finish_session' ||
+          tutorialState.stepId === 'c2_map_coins' ||
+          tutorialState.stepId === 'c3_reopen_shop' ||
+          tutorialState.stepId === 'c3_buy_campfire' ||
+          tutorialState.stepId === 'c3_select_campfire')
+      ) {
+        setCivCloseModalsSignal((n) => n + 1);
+        if (
+          !isSessionActiveForTutorial &&
+          session?.status !== 'ABANDONED' &&
+          session?.status !== 'INTERRUPTED'
+        ) {
+          setActiveTab('focus');
+        }
+      }
       updateAndPersistTutorial(next);
     }
   }, [
@@ -947,12 +1007,16 @@ export const App: React.FC<AppProps> = ({
     session,
     economy.focusCoins,
     economy.totalXP,
+    economy.level,
     lifetimeFocusMinutes,
+    civBonusRate,
+    civEra,
     civState,
     civTutorialSignals,
     isSettingsOpen,
     isHelpOpen,
     isProfileSheetOpen,
+    isSessionActiveForTutorial,
     updateAndPersistTutorial,
   ]);
 
@@ -1001,6 +1065,12 @@ export const App: React.FC<AppProps> = ({
     if (currentStep === 'c2_active_profiles') {
       setIsProfileSheetOpen(false);
     }
+    if (currentStep === 'c2_finish_session' && session?.status === 'COMPLETED') {
+      const nextCompleted = advanceTutorialStep(tutorialState);
+      updateAndPersistTutorial(nextCompleted);
+      void handleResetSession();
+      return;
+    }
     if (currentStep === 'c3_upgrade_cost') {
       setCivCloseModalsSignal((n) => n + 1);
     }
@@ -1025,6 +1095,7 @@ export const App: React.FC<AppProps> = ({
     updateAndPersistTutorial(next);
   }, [
     tutorialState,
+    session?.status,
     civTutorialSignals.isCatalogOpen,
     activeTab,
     isSessionActiveForTutorial,
@@ -1224,8 +1295,22 @@ export const App: React.FC<AppProps> = ({
     isResettingRef.current = true;
     setIsLoading(true);
     try {
+      let didAdvanceTutorial = false;
       await executeExitSessionAction({
-        sendReset: () => sendExtensionMessage({ action: 'RESET_SESSION' }),
+        sendReset: async () => {
+          const res = await sendExtensionMessage({ action: 'RESET_SESSION' });
+          if (
+            res.success &&
+            !didAdvanceTutorial &&
+            tutorialState?.status === 'active' &&
+            tutorialState.stepId === 'c2_finish_session' &&
+            session?.status === 'COMPLETED'
+          ) {
+            didAdvanceTutorial = true;
+            updateAndPersistTutorial(advanceTutorialStep(tutorialState));
+          }
+          return res;
+        },
         refreshState,
         onNavigateToMap: () => setActiveTab('map'),
       });
@@ -1649,6 +1734,9 @@ export const App: React.FC<AppProps> = ({
       onTutorialSkip={handleTutorialSkip}
       onTutorialLater={handleTutorialLater}
       onTutorialGoToFocus={handleTutorialGoToFocus}
+      onTutorialExitAbandonedSession={() => {
+        void handleResetSession();
+      }}
       onReplayTutorial={handleReplayTutorial}
       onResumeTutorial={handleResumeTutorial}
     />

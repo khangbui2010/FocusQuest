@@ -267,7 +267,7 @@ test('P8.15 A3: Mandatory steps strictly disable Next + show hint until real act
     ).canClickNext,
     c2_finish_session: resolveTutorialPresentation(
       createDefaultTutorialState('active', 'onboarding', 'c2_finish_session', 1),
-      makeSignals({ activeTab: 'focus', sessionStatus: 'COMPLETED' })
+      makeSignals({ activeTab: 'focus', sessionStatus: 'RUNNING' })
     ).canClickNext,
     c2_map_coins: resolveTutorialPresentation(
       createDefaultTutorialState('active', 'onboarding', 'c2_map_coins', 1),
@@ -385,19 +385,74 @@ test('P8.15 A3: Mandatory steps strictly disable Next + show hint until real act
   );
   assert.equal(afterFocusNav.stepId, 'c2_focus_setup');
 
-  // 4. Replay never traps costly/non-repeatable steps, while keeping c1_nav_focus interactive
+  // 4. Strict whitelist in Replay too: Next only unlocks when action succeeds OR physical impossibility holds
   const replayNavFocus = resolveTutorialPresentation(
     createDefaultTutorialState('active', 'replay', 'c1_nav_focus', 1),
     makeSignals({ activeTab: 'map' })
   );
   assert.equal(replayNavFocus.canClickNext, false);
 
-  for (const stepId of ['c2_start_focus', 'c2_finish_session', 'c3_reopen_shop', 'c3_buy_campfire', 'c3_select_campfire'] as const) {
-    const replayPres = resolveTutorialPresentation(
+  // c2_start_focus locks Next in Replay until sessionStatus === 'RUNNING'
+  const replayStartIdle = resolveTutorialPresentation(
+    createDefaultTutorialState('active', 'replay', 'c2_start_focus', 1),
+    makeSignals({ activeTab: 'focus', sessionStatus: null })
+  );
+  assert.equal(replayStartIdle.canClickNext, false);
+  const replayStartRunning = resolveTutorialPresentation(
+    createDefaultTutorialState('active', 'replay', 'c2_start_focus', 1),
+    makeSignals({ activeTab: 'focus', sessionStatus: 'RUNNING' })
+  );
+  assert.equal(replayStartRunning.canClickNext, true);
+
+  // c2_finish_session locks Next when idle/PAUSED/RUNNING/ABANDONED and unlocks only on COMPLETED
+  const replayFinishIdle = resolveTutorialPresentation(
+    createDefaultTutorialState('active', 'replay', 'c2_finish_session', 1),
+    makeSignals({ activeTab: 'map', sessionStatus: null })
+  );
+  assert.equal(replayFinishIdle.canClickNext, false);
+  assert.equal(replayFinishIdle.subPhase, 'no_active_session');
+
+  // c3_reopen_shop is free so it requires opening shop before unlocking Next even in Replay
+  const replayReopenClosed = resolveTutorialPresentation(
+    createDefaultTutorialState('active', 'replay', 'c3_reopen_shop', 1),
+    makeSignals({ activeTab: 'map', focusCoins: 0, isCatalogOpen: false })
+  );
+  assert.equal(replayReopenClosed.canClickNext, false);
+  const replayReopenOpen = resolveTutorialPresentation(
+    createDefaultTutorialState('active', 'replay', 'c3_reopen_shop', 1),
+    makeSignals({ activeTab: 'map', focusCoins: 0, isCatalogOpen: true })
+  );
+  assert.equal(replayReopenOpen.canClickNext, true);
+
+  // c3_buy_campfire & c3_select_campfire unlock Next ONLY when genuinely impossible (0C / empty map in Replay)
+  for (const stepId of ['c3_buy_campfire', 'c3_select_campfire'] as const) {
+    const replayImpossible = resolveTutorialPresentation(
       createDefaultTutorialState('active', 'replay', stepId, 1),
-      makeSignals({ activeTab: 'map', focusCoins: 0, placedBuildingCount: 0 })
+      makeSignals({ activeTab: 'map', focusCoins: 0, placedBuildingCount: 0, sessionStatus: null })
     );
-    assert.equal(replayPres.canClickNext, true, `Replay step ${stepId} must not trap user`);
+    assert.equal(replayImpossible.canClickNext, true, `Replay impossible ${stepId} must unlock Next`);
+  }
+  const replaySelectWithBuilding = resolveTutorialPresentation(
+    createDefaultTutorialState('active', 'replay', 'c3_select_campfire', 1),
+    makeSignals({ activeTab: 'map', focusCoins: 0, placedBuildingCount: 1, inspectedBuildingDefId: null })
+  );
+  assert.equal(replaySelectWithBuilding.canClickNext, false);
+
+  // P8.15-FIX: c2_finish_session locks Next during RUNNING/PAUSED even in replay, and unlocks on COMPLETED
+  const completedOnboardingFinish = resolveTutorialPresentation(
+    createDefaultTutorialState('active', 'onboarding', 'c2_finish_session', 1),
+    makeSignals({ activeTab: 'focus', sessionStatus: 'COMPLETED' })
+  );
+  assert.equal(completedOnboardingFinish.canClickNext, true);
+  assert.equal(completedOnboardingFinish.subPhase, 'session_completed_exit');
+
+  for (const activeStatus of ['RUNNING', 'PAUSED'] as const) {
+    const replayActiveFinish = resolveTutorialPresentation(
+      createDefaultTutorialState('active', 'replay', 'c2_finish_session', 1),
+      makeSignals({ activeTab: 'focus', sessionStatus: activeStatus })
+    );
+    assert.equal(replayActiveFinish.canClickNext, false, `Replay c2_finish_session must lock Next while ${activeStatus}`);
+    assert.equal(replayActiveFinish.subPhase, 'session_still_running');
   }
 });
 

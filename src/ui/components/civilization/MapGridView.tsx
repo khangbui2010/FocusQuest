@@ -119,6 +119,7 @@ import { getSkyHudLabel } from '../../utils/skyI18n.ts';
 import {
   HitTestBuildingCandidate,
   computeBuildingRenderRect,
+  computeBuildingTouchRect,
   computeYSortZIndex,
   hitTestBuildingAtMapPixel,
 } from './buildingRenderMath.ts';
@@ -1188,12 +1189,18 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
 
   const buildingHitCandidates = useMemo<readonly HitTestBuildingCandidate[]>(
     () =>
-      buildingRenderEntries.map((entry) => ({
-        building: entry.inst,
-        footprint: entry.footprint,
-        sprite: entry.sprite,
-        zIndex: entry.zIndex,
-      })),
+      buildingRenderEntries
+        .map((entry) => ({
+          building: entry.inst,
+          footprint: entry.footprint,
+          sprite: entry.sprite,
+          zIndex: entry.zIndex,
+          isUnderConstruction: Boolean(entry.placeJob),
+        }))
+        .sort((a, b) => {
+          if (b.zIndex !== a.zIndex) return b.zIndex - a.zIndex;
+          return b.building.placedAt - a.building.placedAt;
+        }),
     [buildingRenderEntries]
   );
 
@@ -1502,6 +1509,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               mapX: pt.mapX,
               mapY: pt.mapY,
               cellSize: CELL_SIZE,
+              zoom: zoomRef.current,
               candidates: buildingHitCandidates,
             })
           : null;
@@ -1673,6 +1681,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           mapX: pt.mapX,
           mapY: pt.mapY,
           cellSize: CELL_SIZE,
+          zoom: zoomRef.current,
           candidates: buildingHitCandidates,
         });
         if (hit) {
@@ -1688,6 +1697,8 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           ? 'cursor-crosshair'
           : isDragging
           ? 'cursor-grabbing'
+          : !isBuildOrToolPassThrough && hoveredBuildingId
+          ? 'cursor-pointer'
           : 'cursor-grab'
       }`}
     >
@@ -1973,6 +1984,16 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                 inst.definitionId === 'stone_age_study_cave')
           );
           const isPixelHovered = !isBuildOrToolPassThrough && hoveredBuildingId === inst.id;
+          const touchRect =
+            isFirstCampfire || isFallbackFirstBuilding
+              ? computeBuildingTouchRect({
+                  leftPx: rect.leftPx,
+                  footprintTopPx: rect.footprintTopPx,
+                  footprintWidthPx: width,
+                  footprintHeightPx: height,
+                  zoom,
+                })
+              : null;
 
           return (
             <button
@@ -1980,13 +2001,6 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               type="button"
               data-building-id={inst.id}
               data-building-def={inst.definitionId}
-              data-tutorial-target={
-                isFirstCampfire
-                  ? 'map-building-campfire'
-                  : isFallbackFirstBuilding
-                  ? 'map-placed-building'
-                  : undefined
-              }
               data-building-construction={placeJob ? placeJob.status : undefined}
               data-building-upgrade-job={nextUpgrade ? nextUpgrade.status : undefined}
               tabIndex={isBuildOrToolPassThrough ? -1 : 0}
@@ -2018,6 +2032,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                       mapX: pt.mapX,
                       mapY: pt.mapY,
                       cellSize: CELL_SIZE,
+                      zoom: zoomRef.current,
                       candidates: buildingHitCandidates,
                     });
                     if (hit) {
@@ -2051,6 +2066,22 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                     } ${categoryStyle}`
               }
             >
+              {touchRect && (
+                <span
+                  aria-hidden="true"
+                  data-tutorial-target={
+                    isFirstCampfire ? 'map-building-campfire' : 'map-placed-building'
+                  }
+                  style={{
+                    position: 'absolute',
+                    left: touchRect.leftPx - rect.leftPx,
+                    top: touchRect.topPx - rect.footprintTopPx,
+                    width: touchRect.widthPx,
+                    height: touchRect.heightPx,
+                  }}
+                  className="pointer-events-none"
+                />
+              )}
               {sprite ? (
                 <div
                   style={{
