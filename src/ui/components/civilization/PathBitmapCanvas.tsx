@@ -11,7 +11,7 @@ import {
   loadOptionalPathEraSheet,
   renderPathBitmapIfNeeded,
 } from './pathBitmapRenderer.ts';
-import { resolvePathVisualEra } from './pathSprites.ts';
+import { PATH_ERA_SPRITESHEET_HOOKS, resolvePathVisualEra } from './pathSprites.ts';
 
 export interface PathBitmapCanvasProps {
   readonly minX: number;
@@ -72,7 +72,11 @@ export const PathBitmapCanvas: React.FC<PathBitmapCanvasProps> = ({
     let cancelled = false;
     const eras = visibleVisualErasKey.split(',').filter(Boolean);
     for (const visualEra of eras) {
-      void loadOptionalPathEraSheet(resolvePathVisualEra(visualEra)).then((loaded) => {
+      const resolved = resolvePathVisualEra(visualEra);
+      if (!PATH_ERA_SPRITESHEET_HOOKS[resolved].hasAuthoredSheet) {
+        continue;
+      }
+      void loadOptionalPathEraSheet(resolved).then((loaded) => {
         if (!cancelled && loaded) {
           setSheetTick((t) => t + 1);
         }

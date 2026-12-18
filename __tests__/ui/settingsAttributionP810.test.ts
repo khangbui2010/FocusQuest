@@ -47,12 +47,21 @@ test('P8.10 Chặng C: TimerView & RewardHelpModal permanently omit Casual durat
     assert.equal(timerHtml.includes('data-testid="duration-efficiency-hint"'), false);
     assert.equal(timerHtml.includes('data-testid="efficiency-jump-next-tier-btn"'), false);
     assert.equal(timerHtml.includes('data-testid="duration-preset-chips"'), false);
+    assert.equal(/\bcasual\b/i.test(timerHtml.replace(/<[^>]+>/g, ' ')), false);
 
     const helpHtml = renderLocale(
       locale,
       React.createElement(RewardHelpModal, { isOpen: true, onClose: () => {} })
     );
+    const helpText = helpHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     assert.equal(helpHtml.includes('data-testid="help-casual-efficiency-tip"'), false);
+    assert.equal(/\bcasual\b/i.test(helpText), false);
+    assert.ok(helpText.length > 200, `Expected non-empty RewardHelpModal text for ${locale}`);
+    if (locale === 'en') {
+      assert.ok(helpText.includes('Reward Formula') && helpText.includes('Base Rate'));
+    } else {
+      assert.ok(helpText.includes('Công thức') && helpText.includes('Mức Cơ bản'));
+    }
   }
 });
 

@@ -7,7 +7,8 @@ import { ChromeNotificationsAdapter } from '../chrome/notificationsAdapter.ts';
 import { ChromeBadgeAdapter } from '../chrome/badgeAdapter.ts';
 import { ChromeDNRAdapter } from '../chrome/dnrAdapter.ts';
 import { ChromeTabsAdapter } from '../chrome/tabsAdapter.ts';
-import { BlockingCoordinator, isWebsiteBlockingActive } from './blockingCoordinator.ts';
+import { BlockingCoordinator } from './blockingCoordinator.ts';
+import { createTabsUpdatedHandler } from './tabUpdateWatcher.ts';
 import { SessionCoordinator, ALARM_NAMES } from './sessionCoordinator.ts';
 import { MessageHandler } from './messageHandler.ts';
 import { CivilizationCoordinator } from './civilizationCoordinator.ts';
@@ -276,19 +277,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // Dynamic Tab Navigation Watcher (Active only while the authoritative phase allows blocking:
 // RUNNING FOCUS/non-Pomodoro. Breaks and pause never redirect navigations.)
-tabsAdapter.onUpdated?.(async (tabId, changeInfo, tab) => {
-  try {
+const handleTabsUpdated = createTabsUpdatedHandler({
+  storageManager,
+  profileManager,
+  blockingCoordinator,
+  ensureInitialized: async () => {
     await civilizationCoordinator.ensureInitialized();
     await sessionCoordinator.ensureInitialized();
-    const activeProfile = await profileManager.getActiveProfile();
-    const session = await storageManager.getCurrentSession();
-    if (!isWebsiteBlockingActive(session)) {
-      return;
-    }
-    await blockingCoordinator.handleTabUpdate(tabId, changeInfo, tab, activeProfile, session);
-  } catch (err) {
-    console.warn('Focus Quest: Error in tabs.onUpdated watcher:', err);
-  }
+  },
+});
+
+tabsAdapter.onUpdated?.((tabId, changeInfo, tab) => {
+  void handleTabsUpdated(tabId, changeInfo, tab);
 });
 
 // Top-level recovery invocation has been removed per architectural fix.

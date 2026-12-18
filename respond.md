@@ -1,87 +1,86 @@
-PHASE 8.15-FIX — Tutorial Soft-lock & Reward Accuracy
+PHASE 8.17 — QA Round 1 Fixes
 
-> **Tóm tắt:** Sửa triệt để `3` lỗi phát hiện khi kiểm thử Chrome thật trên **Guided Tutorial (`19` bước)**: **(1)** khóa cứng nút **Tiếp (`Next`)** (`disabled` + `aria-disabled="true"` + gợi ý `finishSessionHint`) ở bước `c2_finish_session` (`9/19`) trong suốt thời gian phiên còn `RUNNING`/`PAUSED` ở **cả onboarding lẫn Replay** (chỉ mở khóa khi `COMPLETED`, và bấm `Next` tại `COMPLETED` gọi luôn `handleResetSession()`); **(2)** bổ sung các hàm thuần `canAffordTutorialPurchase`, `evaluateTutorialPurchaseReadiness`, `hasGridPlacementSpace` đọc trực tiếp catalog/unlock/ownership cap/`GridMap` thật, tự động lùi an toàn về `c2_focus_setup` (`retryReason: 'give_up' | 'insufficient_coins'`) kèm thời lượng gợi ý từ `computeSuggestedTutorialFocusMinutes` và nhánh thoát `map_full_no_space` khi hết ô trống; **(3)** truyền live `coinBonusRate` & `buildCostDiscountRate` vào `getTutorialDynamicValues` / `TutorialOverlay` / `App.tsx` để số thưởng & số dư hiển thị khớp chính xác UI thật (ví dụ **`7.88 Coin (+5%), 25 XP`**, dư **`1.88 Coins`** với Crafter Founder `+5%`). Giữ nguyên **`100%`** kinh tế (`simulatePacing`: `10/10 +0.0%`), Zero Passive Income, schema **`v14 / fq_civilization v9`**, sprite, vòng đời dân, DNR, và `5` quyền `public/manifest.json`.
+> **Tóm tắt:** Xử lý toàn bộ các phát hiện từ vòng QA tự động lần 1 (`P9.1` Playwright/Chromium: `58` mục, `48 PASS / 0 FAIL / 2 BLOCKED / 8 NEEDS-OWNER`, `0` lỗi `S0/S1`): **(A) `QA-001` (`S2`)** bổ sung cờ `hasAuthoredSheet: false` cho 5 hook PNG đường chưa vẽ (`0` `ERR_FILE_NOT_FOUND`, `0` `console.error`, giữ nguyên hình đường thủ tục, giữ negative cache/warn-once khi bật thật + thêm cổng kiểm tra asset `dist/`); **(B) `QA-002` (`S3`)** tách `src/background/tabUpdateWatcher.ts` kiểm `isWebsiteBlockingActive(session)` trước khi đọc profile & xử lý an toàn `NO_PROFILES_IN_STORAGE` tối đa `1` warn/SW; **(C) `Ca 24`** gỡ nhánh chết chuyển hướng `data:` ở `BlockingCoordinator` khớp `5` quyền `public/manifest.json` (không xin `"tabs"`/`"webNavigation"`); **(D)** ổn định benchmark `pathUiAndPerf` bằng JIT warmup + trung vị `9` lượt (`< 50ms`); **(E)** xác minh sạch `fq_build_draft.era` (E1) và vắng hoàn toàn gợi ý Casual EN/VI (E2); **(F)** xoay vòng báo cáo và đồng bộ toàn bộ tài liệu dự án. Giữ nguyên **`100%`** kinh tế (`simulatePacing`: `10/10 +0.0%`, `RetireDip = 0%`), Zero Passive Income, schema **`v14 / fq_civilization v9`**, sprite đã tích hợp, vòng đời dân, DNR cốt lõi, `5` quyền manifest, và lộ trình Guided Tutorial `19` bước.
 
 ---
 
 ## Chặng 0 — Mốc Bắt Đầu vs Mốc Cuối
 
-| Cổng kiểm tra | Mốc đầu (Sau P8.15) | Mốc cuối (Sau P8.15-FIX) |
+| Cổng kiểm tra | Mốc đầu (Sau P8.16) | Mốc cuối (Sau P8.17) |
 |---|---|---|
 | **Typecheck & Lint (`npm run lint`)** | `PASS` (`0` lỗi `tsc --noEmit`) | **`PASS` (`0` lỗi `tsc --noEmit`)** |
-| **Automated Tests (`npm test`)** | `1,135 / 1,135 PASS` (`207` tệp, `1,131` tĩnh) | **`1,141 / 1,141 PASS` (`208` tệp, `1,137` tĩnh, `+6` ca)** |
-| **Timezone Test (`TZ=Pacific/Honolulu npm test`)** | `1,135 / 1,135 PASS` | **`1,141 / 1,141 PASS` (`0 FAIL`)** |
+| **Automated Tests (`npm test -- --run`)** | `1,148 / 1,148 PASS` (`209` tệp, `1,144` tĩnh) | **`1,153 / 1,153 PASS` (`211` tệp, `1,149` tĩnh, `+5` ca)** |
+| **Timezone Test (`TZ=Pacific/Honolulu npm test -- --run`)** | `1,148 / 1,148 PASS` | **`1,153 / 1,153 PASS` (`0 FAIL`)** |
 | **Pacing (`npx tsx scripts/simulatePacing.ts`)** | `10/10` Era `+0.0%` (`RetireDip = 0%`) | **`10/10` Era `+0.0%` (`RetireDip = 0%`)** |
 | **QA Build (`VITE_ERA_ADVANCE=true npm run build`)** | `PASS` | **`PASS`** |
-| **Production Build (`npm run clean && npm run build`)** | `35` tệp / `2,261,709 B` (`ERA_ADVANCE_ENABLED=false`) | **`35` tệp / `2,257,174 B` (`ERA_ADVANCE_ENABLED=false`, `0` rò rỉ)** |
-| **Schema, ErrorCodes & i18n** | `v14 / civ v9` · `167` codes · `1,533` khóa EN/VI | **`v14 / civ v9` (`retryReason` tùy chọn trên `fq_tutorial`) · `167` codes · `1,539` khóa EN/VI (`+6` khóa, `100%` parity)** |
+| **Production Build (`npm run clean && npm run build`)** | `35` tệp / `2,262,388 B` (`ERA_ADVANCE_ENABLED=false`) | **`35` tệp / `2,261,743 B` (`ERA_ADVANCE_ENABLED=false`, `0` rò rỉ)** |
+| **Schema, ErrorCodes & i18n** | `v14 / civ v9` · `167` codes · `1,542` khóa EN/VI | **`v14 / civ v9` · `167` codes · `1,542` khóa EN/VI (`100%` parity)** |
 
 ---
 
-## 1. Khóa Cứng `c2_finish_session` (`9/19`) Trong Khi Phiên Đang Chạy
+## A. QA-001 (`S2`) — Thiếu Sprite Đường `path_*_packed.png` Trong `dist/`
 
-- **Nguyên nhân gốc ở Chrome QA (`03:53` Countdown):**
-  - Trong `tutorialStateMachine.ts` (`resolveTutorialPresentation`), nhánh `isReplay` trước đây mở sẵn `canClickNext = true` cho `c2_finish_session` ngay cả khi `sessionStatus` là `'RUNNING'` / `'PAUSED'`, và văn bản `bodyRunning` chưa nhắc rõ điều kiện kết thúc phiên.
-- **Cách sửa (`src/core/tutorial/tutorialStateMachine.ts`, `src/ui/components/TutorialOverlay.tsx`, `src/App.tsx`):**
-  - Khi `sessionStatus === 'RUNNING' || sessionStatus === 'PAUSED'`, **`c2_finish_session` luôn đặt `subPhase = 'session_still_running'`, `targetId = 'focus-running-timer'`, `canClickNext = false`, `requiresInteraction = true` ở cả `onboarding` lẫn `replay`**. Nút `tutorial-next-btn` có đủ `disabled`, `aria-disabled="true"` và dòng gợi ý `tutorial.common.finishSessionHint`.
-  - Khi phiên đạt `COMPLETED`: chuyển sang `subPhase = 'session_completed_exit'`, `targetId = 'focus-outcome-exit-btn'`, `canClickNext = true`. Nếu người chơi bấm `Next` ở `TutorialOverlay` tại `COMPLETED`, `handleTutorialNext` trong `App.tsx` tự chuyển sang `c2_map_coins` đồng thời gọi `void handleResetSession()` đưa giao diện về Bản đồ sạch sẽ.
-
----
-
-## 2. Chống Softlock Đủ Mọi Nhánh (Catalog, Give Up, Stopwatch Ngắn, Tiêu Coin & Bản Đồ Đầy)
-
-- **Các hàm thuần mới dựa trên dữ liệu game thật (`src/core/tutorial/tutorialStateMachine.ts`, `src/core/tutorial/tutorialCatalog.ts`):**
-  - `evaluateTutorialPurchaseReadiness(input)` & `canAffordTutorialPurchase(input)`: tính giá đặt thật qua `getPlacementStartLevel`, `calculateGrossPlacementCost`, `applyCostDiscount`; kiểm tra điều kiện mở khóa `evaluateBuildingUnlockRequirements` (`minTotalFocusMinutes`, `minPlayerLevel`, `minEra`, prerequisites) và trần sở hữu `getOwnershipLimitCheck`.
-  - `hasGridPlacementSpace(grid, footprint)`: dựng `GridMap.fromSnapshot(grid)` quét ô hợp lệ cho footprint `1×1` (tránh kẹt khi bản đồ đầy `0` ô trống).
-  - `computeSuggestedTutorialFocusMinutes({ targetCoins, currentCoins, coinBonusRate })`: quét theo nấc `5m` (`5..180m`) bằng `RewardEngine` thật để gợi ý số phút đủ bù phần thiếu `shortfallToCampfire`.
-- **Cơ chế tự phục hồi trong `reconcileTutorialWithSignals` & `App.tsx`:**
-  - Nếu ở `c2_finish_session`, `c2_map_coins`, `c3_reopen_shop`, `c3_buy_campfire` hoặc `c3_select_campfire` (chế độ `onboarding`) mà người chơi chưa có `Campfire` trên map/kho và `!canAffordCampfire` (ví dụ chạy Stopwatch `5m` chỉ được `5C < 6C`, hoặc tiêu bớt Coin ở Shop), state machine tự lùi về `c2_focus_setup` với `retryReason: 'insufficient_coins'` (`giveUpRetryNotice` giữ cho `'give_up'`), `App.tsx` tự đóng modal đang mở và chuyển sang tab `focus`.
-  - Nếu `Campfire` nằm trong Kho nhưng bản đồ đầy `0` ô trống (`!hasMapSpace`), `c3_buy_campfire` / `c3_select_campfire` chuyển sang `subPhase = 'map_full_no_space'` (`canClickNext = true`) thay vì khóa người chơi.
-
-### Bảng Ma Trận Trạng Thái Chống Softlock (Kiểm Chứng Tự Động `1,560 / 1,560` Tổ Hợp)
-
-| Nhóm bước (`stepId`) | Điều kiện trạng thái (Coin / Session / Map / Ownership) | Kết quả `reconcile` & `presentation` | Hành động thoát khả dụng (0 Dead-end) |
-|---|---|---|---|
-| `c1_shop_preview` | `isCatalogOpen = false` / `true` | `canClickNext = false` khi đóng → `true` khi mở Shop; đóng Shop tự sang `c1_nav_focus` | Bấm `nav-map` → `civ-shop-btn` → `shop-close-btn` hoặc `Next` |
-| `c1_nav_focus` | `activeTab !== 'focus'` / `=== 'focus'` | Trỏ `nav-focus` (khóa `Next`) → tự sang `c2_focus_setup` (hoặc `running`/`finish` nếu phiên đang chạy) | Bấm tab `Focus` (`nav-focus`) |
-| `c2_focus_setup` | `null` / `ABANDONED` / `insufficient_coins` / `COMPLETED` | Trỏ `focus-outcome-exit-btn` nếu còn màn `ABANDONED`; gợi ý `suggestedFocusMinutes` theo shortfall & bonus | `Next`, hoặc `Exit` màn Give Up, hoặc bắt đầu Focus |
-| `c2_active_profiles` | Allowlist rỗng `[]` hoặc có domain; sheet mở/đóng | Tự mở `ProfileBottomSheet` `390px` (rơi về `focus-edit-profiles-btn` nếu đóng `X`); `canClickNext = true` | Tương tác sheet hoặc bấm `Next` |
-| `c2_start_focus` | `onboarding` vs `replay`, `ABANDONED` vs sẵn sàng | Bắt đầu phiên tự nhảy `c2_running_overview`; `replay` cho `Next` | Bấm `focus-start-btn` (hoặc `focus-outcome-exit-btn` nếu vừa Give Up) |
-| `c2_running_overview` | `RUNNING`/`PAUSED` vs `COMPLETED` vs `ABANDONED` | Cho phép `Next`; tự sang `c2_finish_session` khi `COMPLETED`, lùi `c2_focus_setup` (`give_up`) nếu Give Up `< 6C` | Bấm `Next` hoặc hoàn tất/Give Up |
-| `c2_finish_session` | `RUNNING`/`PAUSED` (onboarding & replay) vs `COMPLETED` vs exited `< 6C` | Khóa cứng `Next` suốt `RUNNING`/`PAUSED`; mở `Next` khi `COMPLETED`; thoát `< 6C` lùi `c2_focus_setup` | Chờ/kết thúc phiên; khi `COMPLETED` bấm `Exit` hoặc `Next` |
-| `c2_map_coins` | `< 6C` không có Campfire vs `>= 6C` | `< 6C` (onboarding) tự lùi `c2_focus_setup` (`insufficient_coins`); `>= 6C` mở `Next` | Bấm `Next` sang Chapter 3 |
-| `c3_reopen_shop` / `c3_buy_campfire` | `>= 6C` vs `< 6C` vs `inInventory` vs `hasMapSpace = false` vs `placed` | Đã đặt tự nhảy `c3_repeat_loop`; `< 6C` tự lùi `c2_focus_setup`; hết ô map vào `map_full_no_space` (`canClickNext = true`) | Mở Shop/Build Bar đặt, hoặc quay Focus, hoặc `Next` nếu map đầy / replay |
-| `c3_select_campfire` | `placed` vs `0` nhà + `inInventory` vs `< 6C` vs `inspected` | Bấm Campfire tự nhảy `c3_building_actions`; không còn Campfire tự lùi `c3_buy_campfire`/`c2_focus_setup`; hết ô map mở `map_full_no_space` | Chạm `map-building-campfire`, CTA Focus, hoặc `Next` khi `replay` / `map_full_no_space` |
-| `c3_building_actions` / `c3_upgrade_cost` | Modal mở hoặc bị đóng (`inspectedBuildingDefId = null`) | Nếu modal đóng rơi về `modal_closed_reopen` trỏ lại `Campfire`; `canClickNext = true` | Xem thông tin & bấm `Next` |
+- **Điều tra nguyên nhân gốc:**
+  - **(a) Khai báo hook chưa có tệp ảnh thật:** `PATH_ERA_SPRITESHEET_HOOKS` trong `src/ui/components/civilization/pathSprites.ts` khai báo đường dẫn `assets/sprites/paths/path_{bronze,iron,classical,medieval,renaissance}_packed.png`, nhưng `public/assets/sprites/paths/` chưa có các tệp PNG này (thuộc hạng mục vẽ nghệ thuật `P8.4`).
+  - **(b) Lặp ~350 request lỗi mỗi lần mở/render Bản đồ:** `PathBitmapCanvas.tsx` gọi `loadOptionalPathEraSheet(resolved)` mỗi lượt render khi sheet chưa có trong cache, phát sinh `new Image().src = ...` tới file không tồn tại → `net::ERR_FILE_NOT_FOUND` + `console.error`.
+- **Cách sửa (`src/ui/components/civilization/{pathSprites.ts,pathBitmapRenderer.ts,PathBitmapCanvas.tsx}`):**
+  - **(c)** Bổ sung trường `readonly hasAuthoredSheet: boolean` trên `PathEraSheetHook` và đặt `hasAuthoredSheet: false` cho cả `5` mục `PATH_ERA_SPRITESHEET_HOOKS` (`Bronze` → `Renaissance`).
+  - `loadOptionalPathEraSheet(visualEra, hookOverride?)` trả ngay `Promise.resolve(null)` khi `!hook.hasAuthoredSheet` (`0` lần cấp phát/tải `Image()`); `PathBitmapCanvas.tsx` cũng bỏ qua việc lên lịch gọi loader khi `!PATH_ERA_SPRITESHEET_HOOKS[resolved].hasAuthoredSheet`. Giữ nguyên toàn bộ hình đường thủ tục trên canvas.
+  - Khi bật `hasAuthoredSheet: true` (hoặc inject `hookOverride`) mà tải thật thất bại: giữ negative cache `failedEraSheets` và hàm `warnFailedPathSheetOnce` (`loggedFailedEraSheets`) chỉ ghi `console.warn` tối đa `1` lần/phiên (kèm `resetPathEraSheetLoaderCacheForTests()` cho test).
+- **Cổng kiểm tra asset `dist/` (`__tests__/integration/spriteAssetsDistP817.test.ts`, `+2` ca):**
+  - Quét mọi đường dẫn `/assets/...` và `assets/...` tĩnh trong `src/`, `index.html`, `public/{blocked,offscreen}.html`, `public/manifest.json` cùng toàn bộ sprite trong `VILLAGER_VISUAL_REGISTRY`, đối chiếu tồn tại thật cả trong `public/` lẫn `dist/` (`paths/*` chỉ được phép không có file khi `hasAuthoredSheet === false`).
+  - Kiểm chứng `0` request `Image()` qua cả `5` Era đường chưa vẽ PNG, và xác nhận cơ chế negative cache + warn-once khi mock lỗi tải ở trạng thái `hasAuthoredSheet: true`.
 
 ---
 
-## 3. Đồng Bộ Chính Xác Thưởng & Chi Phí Theo Bonus Thực Tế
+## B. QA-002 (`S3`) — `No profiles found in storage` Trong `tabs.onUpdated`
 
-- **Nguyên nhân chênh lệch `7.88 Coin (+5%)` vs `7.5 Coins`:**
-  - Người chơi mới chọn **Crafter Founder (`+5%`)** nhận `coinBonusRate = 0.05`, nên phiên Countdown `5m` cho ra `5 × 1.5 × 1.05 = 7.875` → UI `TimerView` / `Outcome` hiển thị **`7.88 Coin (+5%), 25 XP`**, còn `getTutorialDynamicValues()` trước đây không nhận `coinBonusRate` và `buildCostDiscountRate`.
-- **Cách sửa (`src/core/tutorial/tutorialCatalog.ts`, `src/ui/components/TutorialOverlay.tsx`, `src/App.tsx`, `src/i18n/locales/{en,vi}.ts`):**
-  - `getTutorialDynamicValues(options)` tính trực tiếp từ `RewardEngine` + `applyCostDiscount` theo `coinBonusRate`, `buildCostDiscountRate`, `playerCoins` và `era` thật (`remainingCoinsAfterCampfire`, `shortfallToCampfire`, `coinBonusPercent`, `campfireUpgradeLv1To2Cost`).
-  - `App.tsx` truyền `coinBonusRate={civBonusRate}` & `buildCostDiscountRate={civBuildCostDiscountRate}` vào cả `suggestedFocusMinutesForTutorial` lẫn `<TutorialOverlay />`.
-  - Bổ sung `+6` khóa EN/VI (`1,539` tổng khóa, `100%` parity): hiển thị **`+7.88 Coin (+5%), +25 XP`** (hoặc `+7.5 Coin, +25 XP` khi `0%`), thông báo thiếu Coin kèm shortfall & thời lượng gợi ý, và số Coin còn lại chính xác (`1.88 Coins` / `1.5 Coins`) ở bước `c3_buy_campfire`.
-
----
-
-## 4. Kiểm Thử & Đồng Bộ Tài Liệu
-
-- **Bộ test mới (`__tests__/core/tutorialSoftlockMatrixP815Fix.test.ts` · `6` ca) & cập nhật (`__tests__/ui/tutorialPolishP815.test.ts`):**
-  1. `c2_finish_session` khóa cứng `Next` khi `RUNNING`/`PAUSED` (tái lập mốc `03:53` Countdown) ở cả `onboarding` & `replay` + SSR `TutorialOverlay` EN/VI có `finishSessionHint`; mở khóa khi `COMPLETED`.
-  2. Auto-recovery khi Give Up (`0C`), Stopwatch `5m` (`5C < 6C`), và tiêu Coin xuống `< 6C` đều lùi sạch về `c2_focus_setup` với thông báo chính xác.
-  3. Kiểm chứng `canAffordTutorialPurchase`, `evaluateTutorialPurchaseReadiness` (`buildCostDiscountRate`, unlock `line_monument 25m`, ownership cap `3` Campfires), và `hasGridPlacementSpace` trên `GridMap` `8×8` đầy (`map_full_no_space`).
-  4. Ma trận vét cạn **`1,560` tổ hợp** (`2 modes × 13 steps × 4 coinBuckets × 5 sessionStatuses × 3 ownership × 2 mapSpace`) khẳng định **`0` dead-end**.
-  5. Khớp thưởng động `7.88C (+5%) / 25XP / 1.88C còn lại` với `RewardEngine` & `getSessionRewardPreview` vs `7.5C / 25XP / 1.5C` khi `0%`.
-  6. Static quality gate (`0` `: any`, `as any`, `@ts-ignore`, `@ts-nocheck`, `eslint-disable`, `t(\``).
-- **Xoay vòng báo cáo (`docs/WORKFLOW.md`) & Tài liệu:**
-  - Chuyển `docs/reports/report_p8_8_classical.md` → `docs/reports_archive/report_p8_8_classical.md` (`#96`); lưu `P8.15` → `docs/reports/report_p8_15_tutorial_theme.md`; giữ đúng `6` báo cáo tại `docs/reports/` + `/respond.md` (`P8.15-FIX`).
-  - Cập nhật `PROJECT_STATUS.md`, `docs/MILESTONE_DIGEST.md`, `docs/ROADMAP.md`, `docs/test_inventory.md`, `docs/OPEN_ITEMS.md`, `docs/reports_archive/INDEX.md`, và `docs/QA_ERA_ADVANCE.md` (**Ca 30, 31, 34, 37**).
+- **Nguyên nhân & Cách sửa (`src/background/tabUpdateWatcher.ts`, `src/background/index.ts`):**
+  - Tách logic listener thành `createTabsUpdatedHandler(...)` trong `src/background/tabUpdateWatcher.ts` và nối vào `tabsAdapter.onUpdated` ở `src/background/index.ts`.
+  - Kiểm tra `isWebsiteBlockingActive(session)` **trước** khi gọi `profileManager.getActiveProfile()` — khi `IDLE` / `PAUSED` / `SHORT_BREAK` / `LONG_BREAK` / terminal sẽ thoát sớm với `0` lượt đọc profile.
+  - Nếu phiên đang chặn (`RUNNING` / Pomodoro `FOCUS`) mà storage chưa có profile (`AppError` mã `NO_PROFILES_IN_STORAGE`), bắt an toàn không ném unhandled rejection và chỉ log `console.warn` **tối đa 1 lần** trên mỗi vòng đời Service Worker (`hasWarnedMissingProfile`), vẫn giữ nguyên chặn web bình thường ngay khi có profile hợp lệ.
+- **Kiểm thử hồi quy (`__tests__/background/tabsWatcherP817.test.ts`, `+3` ca):**
+  - (1) `IDLE` + storage rỗng (`0` lượt đọc profile, `0` warn); (2) `RUNNING` + trống profile gọi `4` lần liên tiếp (`0` throw, đúng `1` warn); (3) `RUNNING` + có profile hợp lệ vẫn chuyển hướng URL ngoài allowlist và giữ nguyên allowlist.
 
 ---
 
-## Kiểm Thử Thủ Công Chrome (`docs/QA_ERA_ADVANCE.md` · Ca 30, 31, 34, 37)
+## C. Ca 24 — Top-Level `data:` URLs Trên Chromium & Chính Sách `5` Quyền
 
-1. Nạp lại `dist/` vào `chrome://extensions/` (`Load unpacked`) và kiểm tra **Ca 30, 31, 34, 37** trong [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md): chọn Crafter Founder (`+5%`) xác nhận Tutorial hiển thị **`+7.88 Coins (+5%), +25 XP`** & dư **`1.88 Coins`**, kiểm tra bước `9/19` (`c2_finish_session`) khóa `Next` khi đồng hồ đang chạy `03:53` (cả onboarding & Replay), và kiểm tra Stopwatch `5m` / bản đồ đầy `0` ô không gây softlock.
+- **Thay đổi trong code & test (`src/background/blockingCoordinator.ts`, `__tests__/background/{blockingCoordinator,blockingAndUrlAuditP811}.test.ts`):**
+  - Gỡ bỏ `isTopLevelDataUrl` và đoạn code chết trong `BlockingCoordinator.isProtectedOrInternalUrl` từng cố chuyển hướng `data:` ở `handleTabUpdate` / `redirectAlreadyOpenBlockedTabs`.
+  - Toàn bộ non-`http://`/`non-https://` (gồm `EXEMPT_URL_SCHEMES` và `data:`) được giữ nguyên hoàn toàn; vẫn giữ chặt hostname chính xác `chromewebstore.google.com`, tránh bypass `/blocked.html`, và chặn mọi `http://`/`https://` ngoài allowlist.
+  - Cập nhật `docs/AUDIT_P8_11.md`, `docs/QA_ERA_ADVANCE.md` (`Ca 24`), và `docs/OPEN_ITEMS.md`.
+- **Phân tích phương án thay thế không cần thêm `"tabs"` & đánh đổi (CHỈ GHI NHẬN, KHÔNG TRIỂN KHAI):**
+  1. **Thêm quyền `"tabs"` (hoặc `"webNavigation"`):** Giúp `tab.url` hiển thị cả URL `data:`/`chrome://`, **nhưng** làm tăng cảnh báo quyền truy cập lịch sử duyệt web trên Chrome Web Store và bị cấm theo ràng buộc manifest `5` quyền.
+  2. **Content script với `"match_origin_as_fallback": true` + `<all_urls>`:** Có thể chạy trong trang `data:` tạo từ web, **nhưng** vẫn đòi quyền host `<all_urls>` rộng tương đương `"tabs"` và vẫn không bao phủ trang `data:` gõ trực tiếp ở thanh địa chỉ hoặc tab nội bộ trình duyệt.
+  3. **Quyết định giữ nguyên (`5` quyền + `http://*/*`, `https://*/*` + DNR `|http*` `main_frame`):** Tối giản quyền riêng tư tối đa, không cảnh báo nâng quyền CWS, và tránh code chết không vận hành được trên Chromium thật.
+
+---
+
+## D. Ổn Định Perf Test Flaky (`__tests__/ui/pathUiAndPerf.test.ts`)
+
+- Cải tiến phép đo `"250 & 500 path tiles"` để miễn nhiễm nhiễu CPU khi `npm test` chạy song song đa tiến trình:
+  - Khởi động nóng (JIT warmup) trước ở các kích thước `[64, 250, 500]` tiles.
+  - Đo `9` lượt chạy độc lập và kiểm tra giá trị trung vị (`median`) dưới ngân sách `MEDIAN_BUDGET_MS = 50` ms, đồng thời ghi log chuẩn `[P7.9-BENCH]`:
+    - `tiles=250 median=1.005ms min=0.954ms max=4.738ms fillRects=17432`
+    - `tiles=500 median=2.038ms min=1.910ms max=3.284ms fillRects=34963`
+
+---
+
+## E. Xác Minh 2 Bằng Chứng QA
+
+1. **E1 — `fq_build_draft.era === "IRON_AGE"` khi đang ở `STONE_AGE` (Ca 12):**
+   - Kiểm tra toàn bộ đường ghi `fq_build_draft` trong `src/` đều truyền đúng `civState.era`; `sanitizeBuildDraftState` và `reconcileBuildDraft` loại bỏ hoàn toàn bản nháp khác Era (đã phủ test ở `v11Migration.test.ts` & `pathSystem.test.ts`). Kết luận: đây là save giả lập do bộ test QA tự nạp vào `chrome.storage.local`, không phải lỗi app.
+2. **E2 — Gợi ý Casual trong `RewardHelpModal` & `TimerView`:**
+   - Rà soát toàn bộ `src/`: `0` kết quả `casual`/`Casual` còn sót lại.
+   - Bổ sung & sửa assertion HTML render thực tế cho cả EN (`Reward Formula`, `Base Rates by Mode`) lẫn VI (`Công thức Phần thưởng`, `Mức Cơ bản theo Chế độ`) và khẳng định vắng `duration-efficiency-hint` trong `__tests__/ui/settingsAttributionP810.test.ts`.
+
+---
+
+## F. Xoay Vòng Báo Cáo & Đồng Bộ Tài Liệu (`docs/WORKFLOW.md`)
+
+- **Xoay vòng báo cáo:**
+  - Chuyển `docs/reports/report_p8_10_pre_qa.md` → `docs/reports_archive/report_p8_10_pre_qa.md` (`#97`, đã có tóm tắt trong `docs/MILESTONE_DIGEST.md`).
+  - Chuyển `/respond.md` (`PHASE 8.15-FIX`) → `docs/reports/report_p8_15_fix.md` (giữ đúng `6` báo cáo tại `docs/reports/`).
+  - Ghi mới `/respond.md` cho `PHASE 8.17 — QA Round 1 Fixes`.
+- **Cập nhật tài liệu:** `docs/reports_archive/INDEX.md` (`97` mục), `docs/AUDIT_P8_11.md` (`AUD-013`, `QA-001`, `QA-002`, Phụ lục `Ca 24`), `docs/QA_ERA_ADVANCE.md` (`Ca 24` & ghi nhận `P9.1 → P8.17`), `docs/OPEN_ITEMS.md`, `docs/ROADMAP.md` (`P8.16`, `P8.17`, `Phase 9`), `docs/MILESTONE_DIGEST.md` (`[P8.16]`, `[P8.17]`), `docs/test_inventory.md` (`211` tệp / `1,149` tĩnh / `1,153` thực tế), và `PROJECT_STATUS.md`.

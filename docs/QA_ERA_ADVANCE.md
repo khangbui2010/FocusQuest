@@ -1,6 +1,6 @@
 # Checklist QA Toàn Diện Trên Google Chrome MV3 — Focus Quest
 
-> **Mục đích:** Tài liệu kiểm thử thủ công đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker) trước vòng QA lớn sau `P8.12`.
+> **Mục đích:** Tài liệu kiểm thử thủ công & tự động đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker), cập nhật sau `P8.17` (`QA Round 1 Fixes`).
 > **Hiện trạng code áp dụng:** `v1.0.0` · Schema `v14 / fq_civilization v9` · Era 1–6 `implemented: true` (`STONE_AGE` → `RENAISSANCE`), Era 7–11 `implemented: false` · `30` skin placeholder còn lại (Medieval `14`, Renaissance `16`) · `ERA_ADVANCE_ENABLED=false` (mặc định production).
 > **Quy ước ghi biên bản:** Mọi ca đều có `Mục tiêu`, `Bước thực hiện`, `Kỳ vọng`, và dòng điền `Kết quả` / `Ghi chú`. Khi kiểm thử xong một ca, đánh dấu `[x] PASS`, `[x] FAIL`, hoặc `[x] SKIP` kèm mô tả nếu có lỗi/bỏ qua.
 
@@ -362,18 +362,18 @@
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
-### Ca 24: Giữ Miễn Scheme Nội Bộ, Top-Level `data:`, URL Giả Mạo & Giữ Nguyên Iframe (`AUD-013`, `A2`)
-- **Mục tiêu:** Xác nhận chính sách chặn chuẩn xác cho `http`/`https`, `data:`, các scheme nội bộ và không phá vỡ nội dung nhúng `iframe` (`sub_frame`).
+### Ca 24: Giữ Miễn Scheme Nội Bộ & Non-HTTP (`data:`), URL Giả Mạo & Giữ Nguyên Iframe (`AUD-013`, `P8.17`)
+- **Mục tiêu:** Xác nhận chính sách chặn chuẩn xác cho `http`/`https`, giữ nguyên toàn bộ scheme nội bộ/non-HTTP (bao gồm top-level `data:` do giới hạn tối thiểu `5` quyền không xin `"tabs"`), chặn URL giả mạo, và không phá vỡ nội dung nhúng `iframe` (`sub_frame`).
 - **Bước thực hiện:**
-  1. Thêm `wikipedia.org` vào allowlist và mở sẵn các tab: `chrome://extensions`, `about:blank`, một tab `file:///...` (hoặc trang PDF nội bộ), và một tab top-level `data:text/html,<h1>DataTab</h1>` + trang chứa `<iframe src="https://example.com">` trong trang được phép.
-  2. Bắt đầu phiên Focus `RUNNING`, kiểm tra xem các tab nội bộ có bị chuyển hướng không; thử mở `https://www.youtube.com/?ref=chromewebstore.google.com` và `https://www.youtube.com/blocked.html`; kiểm tra tab `data:text/html,...` (khi điều hướng hoặc khi SW đọc được `tab.url`).
-  3. Bấm **Pause** (hoặc chờ sang **Short Break** / **Give Up**) và kiểm tra lại tab `data:text/html,...` + trang web thường.
+  1. Thêm `wikipedia.org` vào allowlist và mở sẵn các tab: `chrome://extensions`, `about:blank`, một tab `file:///...` (hoặc trang PDF nội bộ), một tab top-level `data:text/html,<h1>DataTab</h1>`, và trang chứa `<iframe src="https://example.com">` trong trang được phép.
+  2. Bắt đầu phiên Focus `RUNNING`, kiểm tra các tab nội bộ và `data:` có bị chạm hay chuyển hướng không; thử mở `https://www.youtube.com/?ref=chromewebstore.google.com` và `https://www.youtube.com/blocked.html`.
+  3. Bấm **Pause** (hoặc chờ sang **Short Break** / **Give Up**) và kiểm tra lại trang web thường.
 - **Kỳ vọng:**
-  - Mọi scheme nội bộ (`chrome://`, `chrome-extension://`, `about:`, `edge://`, `file:`, `view-source:`, `devtools:`, `chrome-search:`, `blob:`) giữ nguyên 100% ở mọi trạng thái.
+  - Mọi scheme nội bộ và non-HTTP (`chrome://`, `chrome-extension://`, `about:`, `edge://`, `file:`, `view-source:`, `devtools:`, `chrome-search:`, `blob:`, `data:`) giữ nguyên `100%` ở mọi trạng thái — extension không xin quyền `"tabs"` nên không đọc/chuyển hướng tab ngoài phạm vi `http://*/*` và `https://*/*`.
   - Hai URL giả mạo `?ref=chromewebstore.google.com` và `/blocked.html` vẫn **bị chặn**; `iframe` (`sub_frame`) nhúng trên trang allowlisted không bị chặn bởi DNR.
-  - Ở `PAUSED`, `SHORT_BREAK`, `LONG_BREAK`, và `IDLE`, tab `data:` và web ngoài **không** bị chặn. *(Ghi chú DevTools Chrome thật: `manifest.json` chỉ xin `host_permissions` `http`/`https` và không xin quyền `"tabs"`, nên Chrome có thể ẩn `tab.url` của tab `data:` trừ khi truy cập qua API cấp URL).*
+  - Ở `PAUSED`, `SHORT_BREAK`, `LONG_BREAK`, và `IDLE`, mọi web ngoài đều không bị chặn.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
-- **Ghi chú:** `_`
+- **Ghi chú:** `P8.17` đã gỡ bỏ đoạn code chuyển hướng `data:` không chạy được trên Chromium thật (do không có quyền `"tabs"`); giữ nguyên `5` quyền `public/manifest.json`.
 
 ### Ca 25: Pomodoro `FOCUS` Hết Hạn Khi SW Thức Dậy Vào Thẳng `SHORT_BREAK` (`AUD-014`)
 - **Mục tiêu:** Xác nhận khi khoảng `FOCUS` của Pomodoro đã trôi qua trong lúc SW ngủ, việc đánh thức SW / mở popup không vô tình redirect tab của người dùng trước khi vào Break.
@@ -574,5 +574,16 @@
   - Khi đạt `COMPLETED` ở `9/19`, bấm `Exit & Return to Map` hoặc `Next` đều tiến đúng sang `10/19` (`c2_map_coins`) rồi reset phiên về rỗng.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
+
+---
+
+## Ghi Nhận Vòng QA Tự Động Lần 1 (`P9.1` Playwright/Chromium → Đã xử lý ở `P8.17`)
+
+- **Kết quả tổng quan `P9.1` (`58` mục):** `48 PASS` / `0 FAIL` / `2 BLOCKED` / `8 NEEDS-OWNER` (`0` lỗi `S0/S1`).
+- **Đã xử lý ở `P8.17`:**
+  1. **`QA-001` (`S2`):** `PathBitmapCanvas` không còn gửi request `assets/sprites/paths/path_{bronze,iron,classical,medieval,renaissance}_packed.png` khi chưa có PNG thật (`hasAuthoredSheet: false` → `0` `ERR_FILE_NOT_FOUND`, `0` `console.error`), giữ nguyên hình đường thủ tục + thêm cổng kiểm tra asset `dist/` trong `__tests__/integration/spriteAssetsDistP817.test.ts`.
+  2. **`QA-002` (`S3`):** `tabs.onUpdated` kiểm tra trạng thái chặn đang hoạt động trước khi tra profile và xử lý an toàn `NO_PROFILES_IN_STORAGE` (`0` ngoại lệ, tối đa `1` cảnh báo/SW) qua `src/background/tabUpdateWatcher.ts`.
+  3. **`Ca 24` (`BLOCKED` vì giới hạn quyền Chromium):** Đã chuẩn hóa theo thiết kế `5` quyền `public/manifest.json` (không xin `"tabs"`): top-level `data:` nằm ngoài phạm vi chặn `http://*/*` & `https://*/*`.
+  4. **Đã xác minh sạch (`0` lỗi app):** `fq_build_draft.era === "IRON_AGE"` ở Ca 12 là do save giả lập của bộ test QA bơm vào `chrome.storage.local`; `RewardHelpModal` & `TimerView` sạch `100%` gợi ý Casual ở cả EN & VI.
 
 
