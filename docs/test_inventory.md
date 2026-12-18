@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.16)
+# TEST INVENTORY — FOCUS QUEST (P8.17)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`209`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`209`** tệp | **`1,144`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,148`** ca kiểm thử thực thi (`1,148 / 1,148 PASS`, `0` FAIL).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`211`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`211`** tệp | **`1,149`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,153`** ca kiểm thử thực thi (`1,153 / 1,153 PASS`, `0` FAIL).
 
 ---
 
@@ -9,12 +9,12 @@
 
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
-| `__tests__/background/` | `46` | `291` | `295` | `+4` | `295 / 295 PASS` |
+| `__tests__/background/` | `47` | `294` | `298` | `+4` | `298 / 298 PASS` |
 | `__tests__/core/` | `62` | `398` | `398` | `0` | `398 / 398 PASS` |
 | `__tests__/storage/` | `20` | `57` | `57` | `0` | `57 / 57 PASS` |
-| `__tests__/integration/` | `4` | `8` | `8` | `0` | `8 / 8 PASS` |
+| `__tests__/integration/` | `5` | `10` | `10` | `0` | `10 / 10 PASS` |
 | `__tests__/ui/` | `77` | `390` | `390` | `0` | `390 / 390 PASS` |
-| **Tổng toàn repo** | **`209`** | **`1,144`** | **`1,148`** | **`+4`** | **`1,148 / 1,148 PASS`** |
+| **Tổng toàn repo** | **`211`** | **`1,149`** | **`1,153`** | **`+4`** | **`1,153 / 1,153 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -66,7 +66,8 @@
 | **P8.14** | `204` | `1,119` | `1,123` | `1,123 PASS` | Thêm `3` tệp mới `+9` ca (`tutorialStateMachineP814.test.ts` [core] `4` ca, `tutorialOverlayP814.test.ts` [ui] `4` ca SSR + EN/VI + `SettingsModal`/`TimerView` + quality guard, `tutorialOnboardingFlowP814.test.ts` [integration] `1` ca tích hợp luồng Phương án A: `5m` → `7.5C/25XP` → `Campfire 6C 0s` → `Lv.1→2 = 7C`), giữ nguyên `100%` các suite hiện hữu → **`1,123 / 1,123 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
 | **P8.15** | `207` | `1,131` | `1,135` | `1,135 PASS` | Thêm `3` tệp mới `+12` ca (`themeModeP815.test.ts` [core] `5` ca, `tutorialPolishP815.test.ts` [ui] `4` ca, `themeModeUiP815.test.ts` [ui] `3` ca), đồng bộ 3 tệp test P8.14 sang `19` bước → `1,135 / 1,135 PASS` |
 | **P8.15-FIX** | `208` | `1,137` | `1,141` | `1,141 PASS` | Thêm `__tests__/core/tutorialSoftlockMatrixP815Fix.test.ts` (`+6` ca: khóa cứng `c2_finish_session` suốt `RUNNING`/`PAUSED` trong onboarding & Replay và mở khóa khi `COMPLETED`, auto-retreat Give Up / Stopwatch `< 6C` / tiêu Coin, `canAffordTutorialPurchase` & `hasGridPlacementSpace` `map_full_no_space`, ma trận vét cạn `1,560` tổ hợp không dead-end, khớp thưởng động `+5%` `7.88C / 25XP / 1.88C`, static quality guard) & cập nhật `tutorialPolishP815.test.ts` → `1,141 / 1,141 PASS` |
-| **P8.16 (Hiện tại)** | **`209`** | **`1,144`** | **`1,148`** | **`1,148 PASS`** | Thêm `__tests__/ui/buildingHitTestP816.test.ts` (`+6` ca: hit-test 3 tầng `Opaque > Footprint/Construction _c0.._c3 > 44×44 px` sau zoom `50%..150%`, spotlight `c3_select_campfire`, cô lập Build/Path/Expansion & pan threshold, benchmark `10,000 × 30` sprites `19.15 ms / 1.915 µs/call`) + mở rộng `tutorialSoftlockMatrixP815Fix.test.ts` (`+1` ca: whitelist `7 bước bắt buộc × 5 sessionStatus × 2 chế độ = 70` tổ hợp, chữ đúng `sessionStatus` thực, `ABANDONED` lùi ngay về `c2_focus_setup` trước Exit) + đồng bộ `tutorialStateMachineP814`, `tutorialOnboardingFlowP814`, `tutorialPolishP815`, và 4 suite hit-test Stardew → **`1,148 / 1,148 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.16** | `209` | `1,144` | `1,148` | `1,148 PASS` | Thêm `__tests__/ui/buildingHitTestP816.test.ts` (`+6` ca: hit-test 3 tầng `Opaque > Footprint/Construction _c0.._c3 > 44×44 px` sau zoom `50%..150%`, spotlight `c3_select_campfire`, cô lập Build/Path/Expansion & pan threshold, benchmark `10,000 × 30` sprites `19.15 ms / 1.915 µs/call`) + mở rộng `tutorialSoftlockMatrixP815Fix.test.ts` (`+1` ca: whitelist `7 bước bắt buộc × 5 sessionStatus × 2 chế độ = 70` tổ hợp, chữ đúng `sessionStatus` thực, `ABANDONED` lùi ngay về `c2_focus_setup` trước Exit) + đồng bộ `tutorialStateMachineP814`, `tutorialOnboardingFlowP814`, `tutorialPolishP815`, và 4 suite hit-test Stardew → `1,148 / 1,148 PASS` (xanh cả dưới `TZ=Pacific/Honolulu`) |
+| **P8.17 (Hiện tại)** | **`211`** | **`1,149`** | **`1,153`** | **`1,153 PASS`** | Thêm `2` tệp `+5` ca: `__tests__/integration/spriteAssetsDistP817.test.ts` (`+2`: quét toàn bộ asset tĩnh/`VILLAGER_VISUAL_REGISTRY` tồn tại trong `public/` & `dist/`, `0` `Image()` request ở 5 era chưa vẽ PNG, negative cache + warn-once khi thất bại thật) & `__tests__/background/tabsWatcherP817.test.ts` (`+3`: bỏ qua khi `IDLE`, bắt `NO_PROFILES_IN_STORAGE` warn-once khi `RUNNING` + trống profile, vẫn chặn khi có profile hợp lệ); cập nhật `blockingCoordinator.test.ts` & `blockingAndUrlAuditP811.test.ts` theo `Ca 24`, gia cố `pathUiAndPerf.test.ts` (`9`-run median `< 50ms`), và bổ sung assertion EN/VI không còn gợi ý Casual tại `settingsAttributionP810.test.ts` → **`1,153 / 1,153 PASS`** (xanh cả dưới `TZ=Pacific/Honolulu`) |
 
 ---
 

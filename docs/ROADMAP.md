@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,141/1,141 PASS (`208` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `35` tệp / `2,257,174 B`, `1,539` khóa EN/VI, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,153/1,153 PASS (`211` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `35` tệp / `2,261,743 B`, `1,542` khóa EN/VI, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -16,7 +16,7 @@
 | **6** | Hệ thống Era (Stone → Bronze → Iron) | Chuyển Era, công trình thống nhất đa hiệu ứng, vòng đời dân, retune nhịp | ✅ 🧪 |
 | **7** | Mở rộng Era 4–6 | Classical, Medieval, Renaissance + nâng nhiều cấp | ✅ 🧪 |
 | **8** | Không khí & Hình ảnh | Chu kỳ ngày đêm, nguồn sáng, sprite mới, icon | 🔄 |
-| **9** | Cổng Beta | QA lớn, sửa lỗi, kiểm Chrome thật, bật cờ Era, phát hành bản beta | ⏳ |
+| **9** | Cổng Beta | QA lớn, sửa lỗi, kiểm Chrome thật, bật cờ Era, phát hành bản beta | 🔄 |
 | **10** | Era 7–11 | Industrial → Interplanetary | ⏳ |
 | **11** | Bản Windows | Ứng dụng chặn game/app, Tauri | ⏳ |
 
@@ -102,13 +102,15 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bro
 | P8.14 | **Guided Tutorial tương tác (`18` bước, Phương án A — Kinh tế gốc, `Campfire 6C`, `5m` Focus)** | Spotlight khoét vùng bấm xuyên + tooltip gọn `400×600`, kích hoạt theo hành động/trạng thái thật (`5m` → `7.5C/25XP`, mua & đặt `Campfire` `6C` `0s`, mở khóa `Standing Stone 25m` & `Rock Shelter 50m`, chi phí nâng cấp `Lv.1→2 = 7C`), hỗ trợ `Later`/Resume, `Skip` có xác nhận, `Replay` ở `SettingsModal` (`0` thêm Reset Data), lùi `Give Up`, lưu riêng tại `STORAGE_KEYS.TUTORIAL = 'fq_tutorial'` (`0` đổi schema `v14 / civ v9`), `+71` khóa EN/VI (`1,525` parity, `1,123/1,123 PASS`, `204` tệp) | ✅🧪 |
 | P8.15 | **Hoàn thiện Tutorial (`19` bước) & Chế độ giao diện (`System \| Light \| Dark`)** | Tự cuộn tổ tiên (`tutorialScroll.ts`) + né spotlight trong `400×600px`, bước `6/19` `c2_active_profiles` mở `ProfileBottomSheet` thu gọn `390px` ở `z-[60]/z-[61]`, khóa cứng Tiếp ở đúng `7` bước hành động thật (`disabled` + `tutorial-action-hint`); bổ sung Theme Mode `'system' \| 'light' \| 'dark'` (`UserSettings.themeMode`, `fq_theme_mode`, `theme-init.js` MV3 CSP, Tailwind v4 `@custom-variant dark`, `SettingsModal`, `SET_THEME_MODE` / `INVALID_THEME_MODE`, `blocked.html` + `matchMedia` live, độc lập map/skyClock), `1,533` khóa EN/VI, `167` `ErrorCode`s (`1,135/1,135 PASS`, `207` tệp, `0` đổi schema `v14 / civ v9`) | ✅🧪 |
 | P8.15-FIX | **Tutorial chống softlock & Khớp thưởng động (`03:53` lock + `7.88C +5%`)** | Khóa cứng `Next` (`disabled` + `finishSessionHint`) ở `c2_finish_session` suốt `RUNNING`/`PAUSED` cả onboarding & Replay (mở khi `COMPLETED` & nhấn `Next` thoát về Map); thêm `canAffordTutorialPurchase` / `evaluateTutorialPurchaseReadiness` / `hasGridPlacementSpace` tự lùi an toàn về `c2_focus_setup` (`retryReason: 'give_up' \| 'insufficient_coins'`) khi Give Up/Stopwatch `< 6C`/tiêu Coin và xử lý `map_full_no_space`; truyền `coinBonusRate` & `buildCostDiscountRate` động vào `getTutorialDynamicValues` / `TutorialOverlay` / `App.tsx` (`7.88 Coin (+5%), 25 XP`, dư `1.88C`); kiểm chứng ma trận `1,560` trạng thái không dead-end, `1,539` khóa EN/VI (`1,141/1,141 PASS`, `208` tệp, `0` đổi kinh tế/schema) | ✅🧪 |
+| P8.16 | **Hit-test 3 tầng chọn công trình & Khóa whitelist 7 bước Tutorial (`ABANDONED` lùi tức thì)** | `hitTestBuildingAtMapPixel` 3 tầng (`Opaque pixel > Footprint/Khung thi công _c0.._c3 > Vùng chạm 44×44 px theo zoom`), benchmark `10k × 30` ~`1.9 µs/call`; đảo logic khóa `Next` ở `7` bước bắt buộc sang whitelist (`canClickNext` mặc định `false`), đồng bộ tooltip theo `sessionStatus` thật, khi `ABANDONED` lùi ngay về `c2_focus_setup` trước khi bấm Exit; `1,542` khóa EN/VI (`1,148/1,148 PASS`, `209` tệp) | ✅🧪 |
+| P8.17 | **Sửa lỗi sau vòng QA tự động P9.1 (`QA-001`, `QA-002`, `Ca 24`, Perf median & E1/E2)** | Thêm `hasAuthoredSheet: false` trên 5 hook đường chưa vẽ PNG để chấm dứt ~350 lỗi `ERR_FILE_NOT_FOUND` + giữ negative cache/warn-once + cổng kiểm tra asset `dist/`; tách `src/background/tabUpdateWatcher.ts` kiểm phiên đang chặn trước khi đọc profile & nuốt an toàn `NO_PROFILES_IN_STORAGE` tối đa `1` warn/SW; gỡ nhánh chết `data:` ở `BlockingCoordinator` khớp `Ca 24` dưới `5` quyền `manifest.json`; ổn định benchmark `pathUiAndPerf` (`9`-run median `1.005ms / 2.038ms < 50ms`); xác minh E1 (`fq_build_draft.era`) & E2 (sạch gợi ý Casual EN/VI); **`1,153/1,153 PASS` (`211` tệp)** | ✅🧪 |
 
-## PHASE 9 — CỔNG BETA ⏳
+## PHASE 9 — CỔNG BETA 🔄
 | Mã chuẩn | Nội dung |
 |---|---|
-| P9.1 | QA lớn (OpenCode/Playwright): ERA-4b trở đi, Era 4–6, chặn web, ngày đêm, migration v10 |
-| P9.2 | Gom lỗi, prompt sửa cho AI Studio, QA lại phần bị ảnh hưởng |
-| P9.3 | Kiểm tay trên Chrome thật (phiên Focus, Sleep, toast Windows, đổi giờ, 125%/150%, thẩm mỹ, hiệu năng) |
+| P9.1 | **✅ Đã chạy vòng QA tự động lần 1 (Playwright/Chromium):** `58` mục (`48 PASS / 0 FAIL / 2 BLOCKED / 8 NEEDS-OWNER`, `0` lỗi `S0/S1`) |
+| P9.2 | **🔄 Gom lỗi & sửa sau QA:** Đã xử lý dứt điểm `QA-001`, `QA-002`, `Ca 24` và ổn định test ở **`P8.17`**; chuẩn bị QA lại phần bị ảnh hưởng |
+| P9.3 | Kiểm tay `8` mục `NEEDS-OWNER` trên Chrome thật (phiên Focus, Sleep `120m`, toast Windows, đổi giờ, 125%/150%, thẩm mỹ, hiệu năng) |
 | P9.4 | Bật `ERA_ADVANCE_ENABLED`, build production, đóng gói, **phát hành beta cho bạn bè** |
 
 ## PHASE 10 — ERA 7–11 ⏳

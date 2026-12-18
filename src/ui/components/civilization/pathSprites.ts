@@ -27,6 +27,7 @@ export const PATH_VISUAL_ERAS: readonly PathVisualEra[] = Object.freeze([
 export interface PathEraSheetHook {
   readonly visualEra: PathVisualEra;
   readonly assetPath: string;
+  readonly hasAuthoredSheet: boolean;
   readonly tileSize: 16;
   readonly cols: 4;
   readonly rows: 4;
@@ -38,12 +39,15 @@ export interface PathEraSheetHook {
 /**
  * Clean replacement hooks for P8.4 hand-drawn PNG spritesheets.
  * Canonical 64x64 packed PNG: 4x4 grid of 16x16 variants (`PATH_BITMASK_VARIANTS`).
+ * `hasAuthoredSheet` stays `false` until the packed PNG files are committed under `public/assets/sprites/paths/`,
+ * avoiding nonexistent `chrome-extension://.../assets/...` image requests in the Map tab.
  */
 export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraSheetHook>> =
   Object.freeze({
     BRONZE_AGE: {
       visualEra: 'BRONZE_AGE',
       assetPath: '/assets/sprites/paths/path_bronze_packed.png',
+      hasAuthoredSheet: false,
       tileSize: 16,
       cols: 4,
       rows: 4,
@@ -54,6 +58,7 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
     IRON_AGE: {
       visualEra: 'IRON_AGE',
       assetPath: '/assets/sprites/paths/path_iron_packed.png',
+      hasAuthoredSheet: false,
       tileSize: 16,
       cols: 4,
       rows: 4,
@@ -64,6 +69,7 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
     CLASSICAL: {
       visualEra: 'CLASSICAL',
       assetPath: '/assets/sprites/paths/path_classical_packed.png',
+      hasAuthoredSheet: false,
       tileSize: 16,
       cols: 4,
       rows: 4,
@@ -74,6 +80,7 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
     MEDIEVAL: {
       visualEra: 'MEDIEVAL',
       assetPath: '/assets/sprites/paths/path_medieval_packed.png',
+      hasAuthoredSheet: false,
       tileSize: 16,
       cols: 4,
       rows: 4,
@@ -84,6 +91,7 @@ export const PATH_ERA_SPRITESHEET_HOOKS: Readonly<Record<PathVisualEra, PathEraS
     RENAISSANCE: {
       visualEra: 'RENAISSANCE',
       assetPath: '/assets/sprites/paths/path_renaissance_packed.png',
+      hasAuthoredSheet: false,
       tileSize: 16,
       cols: 4,
       rows: 4,

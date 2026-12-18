@@ -11,6 +11,7 @@ import {
 import { TerrainCanvasContext2D } from './terrainBitmapRenderer.ts';
 import {
   PATH_ERA_SPRITESHEET_HOOKS,
+  PathEraSheetHook,
   PathVisualEra,
   getPathSpriteSpec,
   resolvePathVisualEra,
@@ -194,7 +195,25 @@ export function renderPathBitmapIfNeeded(
 // Optional non-blocking PNG sheet loader cache for P8.4 hand-drawn road artwork
 const loadedEraSheets: Partial<Record<PathVisualEra, HTMLImageElement>> = {};
 const failedEraSheets = new Set<PathVisualEra>();
+const loggedFailedEraSheets = new Set<PathVisualEra>();
 const inFlightEraSheetLoads = new Map<PathVisualEra, Promise<HTMLImageElement | null>>();
+
+function warnFailedPathSheetOnce(visualEra: PathVisualEra, assetPath: string): void {
+  if (loggedFailedEraSheets.has(visualEra)) return;
+  loggedFailedEraSheets.add(visualEra);
+  console.warn(
+    `Focus Quest: Optional path spritesheet missing or invalid for ${visualEra} (${assetPath}); using procedural road renderer.`
+  );
+}
+
+export function resetPathEraSheetLoaderCacheForTests(): void {
+  for (const key of Object.keys(loadedEraSheets) as PathVisualEra[]) {
+    delete loadedEraSheets[key];
+  }
+  failedEraSheets.clear();
+  loggedFailedEraSheets.clear();
+  inFlightEraSheetLoads.clear();
+}
 
 export function getCachedPathEraSheets(): PathEraSheetMap {
   const out: Partial<Record<PathVisualEra, HTMLImageElement>> = {};
@@ -207,9 +226,17 @@ export function getCachedPathEraSheets(): PathEraSheetMap {
   return out;
 }
 
-export function loadOptionalPathEraSheet(visualEra: PathVisualEra): Promise<HTMLImageElement | null> {
+export function loadOptionalPathEraSheet(
+  visualEra: PathVisualEra,
+  hookOverride?: PathEraSheetHook
+): Promise<HTMLImageElement | null> {
+  const hook = hookOverride ?? PATH_ERA_SPRITESHEET_HOOKS[visualEra];
+  if (!hook?.hasAuthoredSheet) {
+    return Promise.resolve(null);
+  }
+
   const existing = loadedEraSheets[visualEra];
-  if (existing && existing.complete && existing.naturalWidth >= 64) {
+  if (existing && existing.complete && existing.naturalWidth >= 64 && existing.naturalHeight >= 64) {
     return Promise.resolve(existing);
   }
   if (typeof Image === 'undefined' || failedEraSheets.has(visualEra)) {
@@ -218,7 +245,6 @@ export function loadOptionalPathEraSheet(visualEra: PathVisualEra): Promise<HTML
   const pending = inFlightEraSheetLoads.get(visualEra);
   if (pending) return pending;
 
-  const hook = PATH_ERA_SPRITESHEET_HOOKS[visualEra];
   const promise = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.decoding = 'async';
@@ -228,21 +254,24 @@ export function loadOptionalPathEraSheet(visualEra: PathVisualEra): Promise<HTML
       inFlightEraSheetLoads.delete(visualEra);
       resolve(loaded);
     };
+    const markFailed = () => {
+      failedEraSheets.add(visualEra);
+      warnFailedPathSheetOnce(visualEra, hook.assetPath);
+      finish(null);
+    };
     img.onload = () => {
       if (img.naturalWidth >= 64 && img.naturalHeight >= 64) {
         loadedEraSheets[visualEra] = img;
         finish(img);
       } else {
-        failedEraSheets.add(visualEra);
-        finish(null);
+        markFailed();
       }
     };
     img.onerror = () => {
-      failedEraSheets.add(visualEra);
-      finish(null);
+      markFailed();
     };
     img.src = hook.assetPath;
-    if (img.complete && img.naturalWidth >= 64) {
+    if (img.complete && img.naturalWidth >= 64 && img.naturalHeight >= 64) {
       loadedEraSheets[visualEra] = img;
       finish(img);
     }

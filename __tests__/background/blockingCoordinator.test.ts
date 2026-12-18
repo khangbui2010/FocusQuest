@@ -274,7 +274,7 @@ test('BlockingCoordinator: Embedded content preservation guarantees', async () =
   assert.strictEqual(rule.condition.resourceTypes.includes('script' as any), false);
 });
 
-test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively while redirecting top-level data: URLs during active Focus blocking', async () => {
+test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively & leaves non-HTTP schemes (including data:) untouched while blocking non-allowlisted http/https', async () => {
   const dnr = new MockDNRAdapter();
   const exemptUrls = [
     'FILE:///Users/student/notes.pdf',
@@ -288,11 +288,15 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
     'BlOb:https://www.youtube.com/42f8c7a0-1234',
   ];
 
+  const nonHttpUrls = [
+    'data:text/html,<h1>distraction</h1>',
+    '  DATA:text/html;charset=utf-8,<script>1</script>',
+    'data://wikipedia.org/fake-host-spoof',
+  ];
+
   const initialTabs = [
     ...exemptUrls.map((url, idx) => ({ id: idx + 1, url })),
-    { id: 50, url: 'data:text/html,<h1>distraction</h1>' },
-    { id: 51, url: '  DATA:text/html;charset=utf-8,<script>1</script>' },
-    { id: 52, url: 'data://wikipedia.org/fake-host-spoof' },
+    ...nonHttpUrls.map((url, idx) => ({ id: 50 + idx, url })),
     { id: 60, url: 'https://en.wikipedia.org/wiki/Focus' },
     { id: 61, url: 'https://www.youtube.com/watch?v=999' },
   ];
@@ -315,11 +319,11 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
     updatedAt: 1,
   };
 
-  // 1. Open-tab sweep: queries all tabs (not restricted to http/https) and redirects 3 data: tabs + 1 youtube tab
+  // 1. Open-tab sweep: only non-allowlisted http/https tabs are redirected (youtube), exempt & non-HTTP schemes stay untouched
   const redirectedCount = await coordinator.redirectAlreadyOpenBlockedTabs(profile);
   assert.strictEqual(capturedQueries.length, 1);
-  assert.strictEqual(capturedQueries[0].url, undefined, 'tabs.query must not exclude data: tabs');
-  assert.strictEqual(redirectedCount, 4);
+  assert.strictEqual(capturedQueries[0].url, undefined);
+  assert.strictEqual(redirectedCount, 1);
 
   for (let i = 0; i < exemptUrls.length; i++) {
     assert.strictEqual(
@@ -328,9 +332,13 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
       `Exempt scheme tab must remain untouched: ${exemptUrls[i]}`
     );
   }
-  assert.strictEqual(tabs.tabs.find((t) => t.id === 50)?.url, BLOCKED_PAGE_PATH);
-  assert.strictEqual(tabs.tabs.find((t) => t.id === 51)?.url, BLOCKED_PAGE_PATH);
-  assert.strictEqual(tabs.tabs.find((t) => t.id === 52)?.url, BLOCKED_PAGE_PATH);
+  for (let i = 0; i < nonHttpUrls.length; i++) {
+    assert.strictEqual(
+      tabs.tabs.find((t) => t.id === 50 + i)?.url,
+      nonHttpUrls[i],
+      `Non-HTTP tab outside host_permissions must remain untouched: ${nonHttpUrls[i]}`
+    );
+  }
   assert.strictEqual(tabs.tabs.find((t) => t.id === 60)?.url, 'https://en.wikipedia.org/wiki/Focus');
   assert.strictEqual(tabs.tabs.find((t) => t.id === 61)?.url, BLOCKED_PAGE_PATH);
 
@@ -375,11 +383,7 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
     assert.strictEqual(res, false, `handleTabUpdate must spare exempt scheme: ${exemptUrl}`);
   }
 
-  for (const [idx, dataUrl] of [
-    'data:text/html,<h1>hello</h1>',
-    'DATA:text/plain,bypass',
-    'data://wikipedia.org/spoof',
-  ].entries()) {
+  for (const [idx, dataUrl] of nonHttpUrls.entries()) {
     const res = await coordinator.handleTabUpdate(
       200 + idx,
       { status: 'loading', url: dataUrl },
@@ -387,8 +391,24 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
       profile,
       focusSession
     );
-    assert.strictEqual(res, true, `handleTabUpdate must redirect top-level data: URL: ${dataUrl}`);
+    assert.strictEqual(
+      res,
+      false,
+      `Non-HTTP URL without tabs permission must not be mutated: ${dataUrl}`
+    );
   }
+
+  // Non-allowlisted HTTP/HTTPS navigation during FOCUS IS redirected
+  assert.strictEqual(
+    await coordinator.handleTabUpdate(
+      250,
+      { status: 'loading', url: 'https://www.youtube.com/watch?v=blocked' },
+      { id: 250, url: 'https://www.youtube.com/watch?v=blocked' },
+      profile,
+      focusSession
+    ),
+    true
+  );
 
   // Allowlisted-domain blob URL is also spared
   assert.strictEqual(
@@ -402,12 +422,12 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
     false
   );
 
-  // 3. During no session (null / IDLE), break (SHORT_BREAK / LONG_BREAK), or pause, top-level data: URL must NOT be redirected
+  // 3. During no session (null / IDLE), break (SHORT_BREAK / LONG_BREAK), or pause, even non-allowlisted HTTP URLs are NOT redirected
   assert.strictEqual(
     await coordinator.handleTabUpdate(
       297,
-      { status: 'loading', url: 'data:text/html,<h1>idle</h1>' },
-      { id: 297, url: 'data:text/html,<h1>idle</h1>' },
+      { status: 'loading', url: 'https://www.youtube.com/' },
+      { id: 297, url: 'https://www.youtube.com/' },
       profile,
       null
     ),
@@ -416,8 +436,8 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
   assert.strictEqual(
     await coordinator.handleTabUpdate(
       298,
-      { status: 'loading', url: 'DATA:text/html,<h1>idle-status</h1>' },
-      { id: 298, url: 'DATA:text/html,<h1>idle-status</h1>' },
+      { status: 'loading', url: 'https://www.youtube.com/' },
+      { id: 298, url: 'https://www.youtube.com/' },
       profile,
       { ...focusSession, status: 'IDLE' }
     ),
@@ -434,8 +454,8 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
   assert.strictEqual(
     await coordinator.handleTabUpdate(
       300,
-      { status: 'loading', url: 'data:text/html,<h1>break</h1>' },
-      { id: 300, url: 'data:text/html,<h1>break</h1>' },
+      { status: 'loading', url: 'https://www.youtube.com/' },
+      { id: 300, url: 'https://www.youtube.com/' },
       profile,
       breakSession
     ),
@@ -452,8 +472,8 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
   assert.strictEqual(
     await coordinator.handleTabUpdate(
       302,
-      { status: 'loading', url: 'data:text/html,<h1>long-break</h1>' },
-      { id: 302, url: 'data:text/html,<h1>long-break</h1>' },
+      { status: 'loading', url: 'https://www.youtube.com/' },
+      { id: 302, url: 'https://www.youtube.com/' },
       profile,
       longBreakSession
     ),
@@ -467,8 +487,8 @@ test('BlockingCoordinator: exempts all 9 protected schemes case-insensitively wh
   assert.strictEqual(
     await coordinator.handleTabUpdate(
       301,
-      { status: 'loading', url: 'data:text/html,<h1>paused</h1>' },
-      { id: 301, url: 'data:text/html,<h1>paused</h1>' },
+      { status: 'loading', url: 'https://www.youtube.com/' },
+      { id: 301, url: 'https://www.youtube.com/' },
       profile,
       pausedSession
     ),

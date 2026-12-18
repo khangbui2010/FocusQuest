@@ -52,7 +52,7 @@ test('AUD-012: DomainNormalizer prevents @ allowlist bypass in path, query, or h
   assert.equal(DomainNormalizer.isUrlAllowed('https://münchen.de/rathaus', ['xn--mnchen-3ya.de']), true);
 });
 
-test('AUD-013: BlockingCoordinator blocks bypasses via chromewebstore/blocked.html substrings & top-level data: URLs while sparing exempt schemes', async () => {
+test('AUD-013: BlockingCoordinator blocks bypasses via chromewebstore/blocked.html substrings while sparing exempt & non-HTTP schemes (no tabs permission)', async () => {
   const dnr = new MockDNRAdapter();
   const tabs = new MockTabsAdapter([
     { id: 1, url: 'https://www.youtube.com/?ref=chromewebstore.google.com' },
@@ -90,16 +90,16 @@ test('AUD-013: BlockingCoordinator blocks bypasses via chromewebstore/blocked.ht
     rewardProcessed: false,
   };
 
-  // Substring spoof & top-level data: in open-tab sweep MUST be redirected; Chrome Web Store & exempt schemes stay untouched
+  // Substring spoofs on HTTP/HTTPS MUST be redirected; Chrome Web Store, exempt schemes & non-HTTP schemes (including data:) stay untouched
   const openRedirected = await coordinator.redirectAlreadyOpenBlockedTabs(profile);
-  assert.equal(openRedirected, 3, 'Youtube spoof, reddit spoof, and top-level data: tab should redirect');
+  assert.equal(openRedirected, 2, 'Youtube spoof and reddit spoof should redirect');
   assert.equal(tabs.tabs.find((t) => t.id === 1)?.url, BLOCKED_PAGE_PATH);
   assert.equal(tabs.tabs.find((t) => t.id === 2)?.url, 'https://chromewebstore.google.com/detail/focus');
   assert.equal(tabs.tabs.find((t) => t.id === 3)?.url, BLOCKED_PAGE_PATH);
-  assert.equal(tabs.tabs.find((t) => t.id === 8)?.url, BLOCKED_PAGE_PATH);
+  assert.equal(tabs.tabs.find((t) => t.id === 8)?.url, 'data:text/html,<h1>notes</h1>');
   assert.equal(tabs.tabs.find((t) => t.id === 9)?.url, 'blob:https://youtube.com/1234-5678');
 
-  // Dynamic handleTabUpdate: path/query bypass attempts & top-level data: MUST be redirected
+  // Dynamic handleTabUpdate: path/query bypass attempts MUST be redirected
   assert.equal(
     await coordinator.handleTabUpdate(
       10,
@@ -120,18 +120,8 @@ test('AUD-013: BlockingCoordinator blocks bypasses via chromewebstore/blocked.ht
     ),
     true
   );
-  assert.equal(
-    await coordinator.handleTabUpdate(
-      12,
-      { status: 'loading', url: 'data:text/html,ok' },
-      { id: 12, url: 'data:text/html,ok' },
-      profile,
-      runningSession
-    ),
-    true
-  );
 
-  // Legitimate Chrome Web Store & exempt internal/local schemes MUST NOT be redirected
+  // Legitimate Chrome Web Store, non-HTTP schemes (including data: per Ca 24), & exempt internal/local schemes MUST NOT be redirected
   for (const [idx, safeUrl] of [
     'https://chromewebstore.google.com/',
     'file:///Users/me/lecture.pdf',
@@ -140,6 +130,7 @@ test('AUD-013: BlockingCoordinator blocks bypasses via chromewebstore/blocked.ht
     'CHROME://settings',
     'view-source:https://wikipedia.org',
     'blob:https://wikipedia.org/uuid',
+    'data:text/html,ok',
     BLOCKED_PAGE_PATH,
   ].entries()) {
     const redirected = await coordinator.handleTabUpdate(
@@ -149,7 +140,7 @@ test('AUD-013: BlockingCoordinator blocks bypasses via chromewebstore/blocked.ht
       profile,
       runningSession
     );
-    assert.equal(redirected, false, `Must NOT redirect safe/internal URL: ${safeUrl}`);
+    assert.equal(redirected, false, `Must NOT redirect safe/internal/non-HTTP URL: ${safeUrl}`);
   }
 });
 
