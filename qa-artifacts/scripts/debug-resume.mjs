@@ -1,0 +1,28 @@
+import { launchQA, closeQA, relaunchQA, openPopup, getStore, setStore, send, sleep } from './qa-lib.mjs';
+const s = await launchQA('debug-resume');
+let p = (await openPopup(s)).page;
+for (const id of ['founder-role-crafter', 'founder-confirm-btn']) { const l = p.locator(`[data-testid="${id}"]`); if (await l.count()) { await l.first().click().catch(()=>{}); await sleep(350); } }
+await p.close();
+p = (await openPopup(s)).page;
+let pr = await send(p, 'GET_PROFILES', {});
+const pid = pr.data?.[0]?.id;
+p = (await openPopup(s)).page;
+if (!pid) console.log('no pid');
+await send(p, 'ADD_DOMAIN', { profileId: pid, domainPattern: 'wikipedia.org' });
+await send(p, 'START_SESSION', { mode: 'STOPWATCH', targetMinutes: 0, profileId: pid });
+let sess = (await getStore(s)).fq_current_session;
+const now = Date.now();
+await setStore(s, { fq_current_session: { ...sess, startedAt: now - 130 * 60000, lastHeartbeatAt: now - 125 * 60000, lastCheckpointAt: now - 125 * 60000, accumulatedFocusMs: 120 * 60000 } });
+await relaunchQA(s);
+p = (await openPopup(s)).page;
+console.log('status', (await getStore(s)).fq_current_session?.status, 'banner', await p.locator('[data-testid="stopwatch-sleep-pause-banner"]').count());
+const btn = p.locator('[data-testid="sleep-pause-resume-btn"]');
+console.log('resume count', await btn.count(), 'text', await btn.innerText().catch(()=>'NONE'));
+await btn.first().click({ timeout: 4000 }).catch(e => console.log('click err', e.message.slice(0, 1400)));
+await sleep(800);
+console.log('after status', (await getStore(s)).fq_current_session?.status);
+const direct = await send(p, 'RESUME_SESSION', {});
+console.log('direct resume msg', JSON.stringify(direct).slice(0, 400));
+console.log('after direct', (await getStore(s)).fq_current_session?.status);
+console.log('errors', s.errors.slice(-5));
+await closeQA(s);
