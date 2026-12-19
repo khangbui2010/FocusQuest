@@ -29,7 +29,7 @@ export async function withEraFlagMatrix(
           }),
       });
     } finally {
-      setMockEraAdvanceEnabledForTest(false);
+      setMockEraAdvanceEnabledForTest(null);
     }
   }
 }

@@ -2,7 +2,8 @@
   "schema": {
     "appSchemaVersion": 14,
     "civilizationSchemaVersion": 9,
-    "eraAdvanceEnabled": false
+    "eraAdvanceEnabled": true,
+    "releaseMaxEra": "CLASSICAL"
   },
   "unifiedModel": {
     "buildingLinesCount": 16,

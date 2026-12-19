@@ -108,8 +108,8 @@ function makeLonghouse(bronzeTierLevel = 1, id = 'lh_1'): BuildingInstance {
   };
 }
 
-test('5C-2c-2 Core Invariants: ERA_ADVANCE_ENABLED stays false, Stone VILLAGER_ROLES & Cave curve unchanged, Bronze roles separated', () => {
-  assert.strictEqual(ERA_ADVANCE_ENABLED, false);
+test('5C-2c-2 Core Invariants: ERA_ADVANCE_ENABLED enabled (P8.18 beta), Stone VILLAGER_ROLES & Cave curve unchanged, Bronze roles separated', () => {
+  assert.strictEqual(ERA_ADVANCE_ENABLED, true);
   assert.deepStrictEqual(VILLAGER_ROLES, ['elder', 'crafter', 'woodworker']);
   assert.deepStrictEqual(BRONZE_VILLAGER_ROLES, ['smith', 'merchant', 'mason']);
   assert.deepStrictEqual(ALL_VILLAGER_ROLES, [

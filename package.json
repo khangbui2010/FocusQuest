@@ -11,6 +11,7 @@
     "lint": "tsc --noEmit",
     "export:sprites": "tsx tools/export-sprites.ts",
     "art:convert": "tsx tools/png-to-matrix.ts",
+    "package:beta": "node scripts/package-beta.mjs",
     "test": "tsx --test __tests__/background/*.test.ts __tests__/core/*.test.ts __tests__/storage/*.test.ts __tests__/integration/*.test.ts __tests__/ui/*.test.ts"
   },
   "dependencies": {

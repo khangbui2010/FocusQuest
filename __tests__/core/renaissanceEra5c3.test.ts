@@ -87,7 +87,7 @@ function makeBuilding(id: string, definitionId: string, level: number, x = 0, y 
 }
 
 test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimplemented, and Medieval -> Renaissance advance works', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+  assert.equal(ERA_ADVANCE_ENABLED, true);
   for (const era of CIVILIZATION_ERAS.slice(0, 6)) {
     assert.equal(isEraImplemented(era), true, `${era} must be implemented`);
   }
@@ -593,7 +593,7 @@ test('ERA-5c-3 Chặng 1: Renaissance Awards & Coordinator End-to-End', async ()
     ],
   });
 
-  const disabledCoordinator = new CivilizationCoordinator(storage);
+  const disabledCoordinator = new CivilizationCoordinator(storage, { allowEraAdvance: false });
   await assert.rejects(
     () => disabledCoordinator.advanceEra({ fromEra: 'MEDIEVAL', targetEra: 'RENAISSANCE' }),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_ADVANCE_DISABLED'

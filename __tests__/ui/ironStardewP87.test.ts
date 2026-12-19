@@ -434,7 +434,7 @@ test('P8.7 Overflow Geometry & Hit-Testing: line_council (64x72 ov=24) and line_
 });
 
 test('P8.7 Historical Iron + Bronze Names, Zero Guild Leakage in Iron Buildings, EN/VI Parity, UI Scale & Gallery Showcase', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+  assert.equal(ERA_ADVANCE_ENABLED, true);
 
   const enKeys = Object.keys(EN_MESSAGES).sort();
   const viKeys = Object.keys(VI_MESSAGES).sort();

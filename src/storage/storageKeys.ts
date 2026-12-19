@@ -20,6 +20,7 @@ export const STORAGE_KEYS = {
   SKY_CLOCK: 'fq_sky_clock',
   BUILD_DRAFT: 'fq_build_draft',
   TUTORIAL: 'fq_tutorial',
+  PRE_IMPORT_BACKUP: 'fq_pre_import_backup',
 } as const;
 
 export type StorageKey = typeof STORAGE_KEYS[keyof typeof STORAGE_KEYS];

@@ -1160,6 +1160,50 @@ export class StorageManager {
       return updated;
     });
   }
+
+  // --- Backup & Restore (P8.18 Part B) ---
+
+  async getExportableSnapshot(keys: readonly string[]): Promise<Record<string, unknown>> {
+    return this.adapter.getMultiple<Record<string, unknown>>([...keys]);
+  }
+
+  async getPreImportBackup<T>(): Promise<T | null> {
+    const raw = await this.adapter.get<T>(STORAGE_KEYS.PRE_IMPORT_BACKUP);
+    return raw ?? null;
+  }
+
+  async applyAtomicBackupImport(
+    importedData: Record<string, unknown>,
+    preImportSnapshot: unknown
+  ): Promise<void> {
+    await this.adapter.setMultiple({
+      ...importedData,
+      [STORAGE_KEYS.PRE_IMPORT_BACKUP]: preImportSnapshot,
+    });
+  }
+
+  async applyAtomicBackupUndo(restoredData: Record<string, unknown>): Promise<void> {
+    await this.adapter.setMultiple(restoredData);
+    await this.adapter.remove(STORAGE_KEYS.PRE_IMPORT_BACKUP);
+  }
+
+  async removeStorageKeys(keys: readonly string[]): Promise<void> {
+    for (const key of keys) {
+      await this.adapter.remove(key);
+    }
+    if (this.sessionAdapter && keys.includes(STORAGE_KEYS.SESSION_MARKER)) {
+      await this.sessionAdapter.remove(STORAGE_KEYS.SESSION_MARKER);
+    }
+  }
+
+  async estimateStorageBytesUsed(keys: readonly string[]): Promise<number> {
+    const snapshot = await this.adapter.getMultiple<Record<string, unknown>>([...keys]);
+    try {
+      return new TextEncoder().encode(JSON.stringify(snapshot)).byteLength;
+    } catch {
+      return 0;
+    }
+  }
 }
 
 export interface CivilizationTransactionContext {

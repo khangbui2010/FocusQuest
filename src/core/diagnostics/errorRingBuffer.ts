@@ -1,0 +1,89 @@
+/**
+ * Sanitized error ring buffer & privacy-safe diagnostic report builder (P8.18 Part D).
+ * STRICT PRIVACY: Never includes Allowlist domains, URLs, profile names, or raw save data.
+ */
+
+export const MAX_DIAGNOSTIC_ERRORS = 20;
+
+export interface DiagnosticErrorEntry {
+  readonly at: string;
+  readonly code: string;
+  readonly source: string;
+}
+
+export interface DiagnosticReportInput {
+  readonly appVersion: string;
+  readonly buildMode: 'production' | 'qa' | 'development';
+  readonly schemaVersion: number;
+  readonly civilizationSchemaVersion: number;
+  readonly era: string;
+  readonly buildingCount: number;
+  readonly villagerCount: number;
+  readonly storageBytesUsed: number;
+  readonly userAgent: string;
+  readonly recentErrors?: readonly DiagnosticErrorEntry[];
+}
+
+const errorBuffer: DiagnosticErrorEntry[] = [];
+
+function sanitizeCodeToken(raw: string): string {
+  const cleaned = raw.trim().replace(/[^A-Za-z0-9_.:-]/g, '_');
+  return cleaned.slice(0, 64) || 'UNKNOWN_ERROR';
+}
+
+function sanitizeSourceToken(raw: string): string {
+  const cleaned = raw.trim().replace(/[^A-Za-z0-9_.:-]/g, '_');
+  return cleaned.slice(0, 48) || 'app';
+}
+
+/**
+ * Records a privacy-safe error code + source token (never raw messages/URLs/domains).
+ */
+export function recordDiagnosticError(code: string, source: string, now: Date = new Date()): void {
+  errorBuffer.push({
+    at: now.toISOString(),
+    code: sanitizeCodeToken(code),
+    source: sanitizeSourceToken(source),
+  });
+  while (errorBuffer.length > MAX_DIAGNOSTIC_ERRORS) {
+    errorBuffer.shift();
+  }
+}
+
+export function getRecentDiagnosticErrors(): readonly DiagnosticErrorEntry[] {
+  return [...errorBuffer];
+}
+
+export function clearDiagnosticErrors(): void {
+  errorBuffer.length = 0;
+}
+
+/**
+ * Formats a plain-text diagnostic summary suitable for clipboard sharing in bug reports.
+ * Intentionally excludes profiles, allowlists, URLs, session logs, and save payloads.
+ */
+export function buildDiagnosticReportText(input: DiagnosticReportInput): string {
+  const errors = (input.recentErrors ?? []).slice(-MAX_DIAGNOSTIC_ERRORS);
+  const lines: string[] = [
+    'Focus Quest Diagnostic Info',
+    `Version: ${input.appVersion}`,
+    `Build Mode: ${input.buildMode}`,
+    `Schema: v${input.schemaVersion} (civilization v${input.civilizationSchemaVersion})`,
+    `Era: ${input.era}`,
+    `Buildings: ${Math.max(0, Math.floor(input.buildingCount))}`,
+    `Villagers: ${Math.max(0, Math.floor(input.villagerCount))}`,
+    `Storage Used: ${Math.max(0, Math.floor(input.storageBytesUsed))} bytes`,
+    `Browser/OS: ${input.userAgent || 'unknown'}`,
+    `Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`,
+  ];
+
+  if (errors.length === 0) {
+    lines.push('  (none)');
+  } else {
+    for (const entry of errors) {
+      lines.push(`  - [${entry.at}] ${sanitizeSourceToken(entry.source)}: ${sanitizeCodeToken(entry.code)}`);
+    }
+  }
+
+  return lines.join('\n');
+}

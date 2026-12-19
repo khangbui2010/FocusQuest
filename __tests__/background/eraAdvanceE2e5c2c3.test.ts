@@ -136,9 +136,9 @@ function buildReadyStoneSeed(nowMs: number, focusCoins: number) {
   };
 }
 
-test('5C-2c-3 E2E Guard: default kill-switch blocks ADVANCE_ERA & Stone Age blocks Bronze villager recruitment', async () => {
-  assert.strictEqual(ERA_ADVANCE_ENABLED, false);
-  const { adapter, messageHandler } = await createE2eHarness();
+test('5C-2c-3 E2E Guard: explicit kill-switch blocks ADVANCE_ERA & Stone Age blocks Bronze villager recruitment', async () => {
+  assert.strictEqual(ERA_ADVANCE_ENABLED, true);
+  const { adapter, messageHandler } = await createE2eHarness({ allowEraAdvance: false });
   const now = 1_765_000_000_000;
   const seeded = buildReadyStoneSeed(now, 2500);
 

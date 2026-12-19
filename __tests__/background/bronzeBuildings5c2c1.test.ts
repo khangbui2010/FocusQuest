@@ -135,8 +135,8 @@ function makeInstance(
   };
 }
 
-test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED stays false, VILLAGER_ROLES stays 3 Stone roles, and unified 14-line catalog matches', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED enabled (P8.18 beta), VILLAGER_ROLES stays 3 Stone roles, and unified catalog matches', () => {
+  assert.equal(ERA_ADVANCE_ENABLED, true);
   assert.deepStrictEqual([...VILLAGER_ROLES], ['elder', 'crafter', 'woodworker']);
   assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 5);
   assert.equal(BRONZE_AGE_BUILDING_DEFINITIONS.length, 3);

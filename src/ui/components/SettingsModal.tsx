@@ -4,9 +4,12 @@ import {
   Award,
   Bell,
   BellOff,
+  Check,
   ChevronRight,
+  Copy,
   ExternalLink,
   Globe,
+  HardDriveDownload,
   Monitor,
   Moon,
   Music,
@@ -28,25 +31,57 @@ import {
   isValidHttpsUrl,
 } from '../../data/musicCatalog.ts';
 
+import {
+  buildDiagnosticReportText,
+  getRecentDiagnosticErrors,
+} from '../../core/diagnostics/errorRingBuffer.ts';
+import { getBackupInfoClient } from '../services/extensionClient.ts';
+import { ERA_ADVANCE_UNCAPPED } from '../../core/civilization/constants.ts';
+import { CURRENT_SCHEMA_VERSION } from '../../storage/migrations/migrationRunner.ts';
+import { CURRENT_CIVILIZATION_SCHEMA_VERSION } from '../../core/civilization/civilizationState.ts';
+
 const KENNEY_SITE_URL = 'https://kenney.nl/';
 const CC0_LICENSE_URL = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const FALLBACK_EXTENSION_VERSION = '1.0.0';
 
 export function getExtensionVersion(): string {
   try {
-    const manifestVersion =
+    const manifest =
       typeof chrome !== 'undefined' &&
       chrome.runtime &&
       typeof chrome.runtime.getManifest === 'function'
-        ? chrome.runtime.getManifest()?.version
+        ? chrome.runtime.getManifest()
         : undefined;
-    if (typeof manifestVersion === 'string' && manifestVersion.trim().length > 0) {
-      return manifestVersion.trim();
+    if (typeof manifest?.version_name === 'string' && manifest.version_name.trim().length > 0) {
+      return manifest.version_name.trim();
+    }
+    if (typeof manifest?.version === 'string' && manifest.version.trim().length > 0) {
+      return manifest.version.trim();
     }
   } catch {
     // Ignore errors outside Chrome extension runtime
   }
   return FALLBACK_EXTENSION_VERSION;
+}
+
+export function openBackupPage(): void {
+  try {
+    if (
+      typeof chrome !== 'undefined' &&
+      chrome.runtime &&
+      typeof chrome.runtime.getURL === 'function' &&
+      chrome.tabs &&
+      typeof chrome.tabs.create === 'function'
+    ) {
+      void chrome.tabs.create({ url: chrome.runtime.getURL('backup.html') });
+      return;
+    }
+  } catch {
+    // Fall back when running outside Chrome extension runtime
+  }
+  if (typeof window !== 'undefined' && typeof window.location?.assign === 'function') {
+    window.location.assign('/backup.html');
+  }
 }
 
 export type SettingsModalSection = 'main' | 'credits';
@@ -93,6 +128,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const { locale, setLocale, t } = useTranslation();
   const [section, setSection] = useState<SettingsModalSection>(initialSection);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [diagCopyStatus, setDiagCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
   useEffect(() => {
     if (isOpen) {
@@ -165,6 +201,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       await onRefreshCatalog();
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const handleCopyDiagnostics = async () => {
+    setDiagCopyStatus('idle');
+    try {
+      const infoRes = await getBackupInfoClient().catch(() => null);
+      const info = infoRes?.success ? infoRes.data : undefined;
+      const isDev =
+        typeof import.meta !== 'undefined' &&
+        typeof import.meta.env !== 'undefined' &&
+        import.meta.env.DEV === true;
+      const buildMode = isDev ? 'development' : ERA_ADVANCE_UNCAPPED ? 'qa' : 'production';
+      const text = buildDiagnosticReportText({
+        appVersion: getExtensionVersion(),
+        buildMode,
+        schemaVersion: info?.schemaVersion ?? CURRENT_SCHEMA_VERSION,
+        civilizationSchemaVersion:
+          info?.civilizationSchemaVersion ?? CURRENT_CIVILIZATION_SCHEMA_VERSION,
+        era: info?.era ?? 'STONE_AGE',
+        buildingCount: info?.buildingCount ?? 0,
+        villagerCount: info?.villagerCount ?? 0,
+        storageBytesUsed: info?.storageBytesUsed ?? 0,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+        recentErrors: getRecentDiagnosticErrors(),
+      });
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setDiagCopyStatus('copied');
+      } else {
+        setDiagCopyStatus('error');
+      }
+    } catch {
+      setDiagCopyStatus('error');
     }
   };
 
@@ -435,6 +505,53 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </section>
             )}
+
+            {/* Backup & Diagnostics */}
+            <section
+              data-testid="settings-backup-section"
+              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2"
+            >
+              <button
+                type="button"
+                data-testid="settings-backup-open-btn"
+                onClick={() => openBackupPage()}
+                className="w-full flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-left"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <HardDriveDownload className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>{t('settings.backup.heading')}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {t('settings.backup.desc')}
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                data-testid="settings-copy-diagnostics-btn"
+                onClick={() => void handleCopyDiagnostics()}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                {diagCopyStatus === 'copied' ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                )}
+                <span>
+                  {diagCopyStatus === 'copied'
+                    ? t('settings.diagnostics.copied')
+                    : diagCopyStatus === 'error'
+                      ? t('settings.diagnostics.error')
+                      : t('settings.diagnostics.copyBtn')}
+                </span>
+              </button>
+              <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-snug">
+                {t('settings.diagnostics.privacyNote')}
+              </p>
+            </section>
 
             {/* Version footer */}
             <footer

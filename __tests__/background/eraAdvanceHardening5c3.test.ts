@@ -84,9 +84,9 @@ function createHarness(
   return { storage, civCoordinator, handler };
 }
 
-test('5C-3 B1: ERA_ADVANCE_ENABLED defaults to false and production vite config locks default OFF', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
-  assert.equal(resolveDefaultEraAdvanceEnabled(), false);
+test('5C-3 B1: ERA_ADVANCE_ENABLED defaults to true (P8.18 beta capped at CLASSICAL) and vite config exposes QA uncapped switch', () => {
+  assert.equal(ERA_ADVANCE_ENABLED, true);
+  assert.equal(resolveDefaultEraAdvanceEnabled(), true);
 
   const viteConfig = fs.readFileSync(
     path.resolve(import.meta.dirname, '../../vite.config.ts'),

@@ -25,13 +25,16 @@ import {
   validateClaimQuestPayload,
 } from './questCoordinator.ts';
 import { AwardsCoordinator } from './awardsCoordinator.ts';
+import { BackupCoordinator } from './backupCoordinator.ts';
 import { AppError, ErrorCode, extractCodedError } from '../types/errors.ts';
 import { isValidThemeMode } from '../core/theme/themeMode.ts';
+import { recordDiagnosticError } from '../core/diagnostics/errorRingBuffer.ts';
 
 export class MessageHandler {
   private civilizationCoordinator: CivilizationCoordinator;
   private questCoordinator: QuestCoordinator;
   private awardsCoordinator: AwardsCoordinator;
+  private backupCoordinator: BackupCoordinator;
 
   constructor(
     private sessionCoordinator: SessionCoordinator,
@@ -40,11 +43,37 @@ export class MessageHandler {
     civilizationCoordinator?: CivilizationCoordinator,
     private musicCoordinator?: MusicCoordinator,
     questCoordinator?: QuestCoordinator,
-    awardsCoordinator?: AwardsCoordinator
+    awardsCoordinator?: AwardsCoordinator,
+    backupCoordinator?: BackupCoordinator
   ) {
     this.civilizationCoordinator = civilizationCoordinator ?? new CivilizationCoordinator(storage);
     this.questCoordinator = questCoordinator ?? new QuestCoordinator(storage);
     this.awardsCoordinator = awardsCoordinator ?? new AwardsCoordinator(storage);
+    this.backupCoordinator =
+      backupCoordinator ??
+      new BackupCoordinator(storage, {
+        getAppVersion: () => {
+          try {
+            const manifest =
+              typeof chrome !== 'undefined' && typeof chrome.runtime?.getManifest === 'function'
+                ? chrome.runtime.getManifest()
+                : undefined;
+            if (typeof manifest?.version_name === 'string' && manifest.version_name.trim()) {
+              return manifest.version_name.trim();
+            }
+            if (typeof manifest?.version === 'string' && manifest.version.trim()) {
+              return manifest.version.trim();
+            }
+          } catch {
+            // Outside Chrome extension runtime
+          }
+          return '1.0.0';
+        },
+        onPostRestoreReinit: async () => {
+          await this.civilizationCoordinator.reinitializeFromStorage();
+          await this.sessionCoordinator.reinitializeFromStorage();
+        },
+      });
   }
 
   private getMusicCoordinator(): MusicCoordinator {
@@ -1063,6 +1092,38 @@ export class MessageHandler {
           return { success: true, data: { state, catalog: mc.getCatalog() } };
         }
 
+        // --- Backup & Restore Actions (P8.18 Part B) ---
+        case 'GET_BACKUP_INFO': {
+          const info = await this.backupCoordinator.getBackupInfo();
+          return { success: true, data: info };
+        }
+
+        case 'EXPORT_SAVE': {
+          const exported = await this.backupCoordinator.exportSave();
+          return { success: true, data: exported };
+        }
+
+        case 'IMPORT_SAVE': {
+          if (
+            !msg.payload ||
+            typeof msg.payload !== 'object' ||
+            typeof msg.payload.rawJson !== 'string'
+          ) {
+            return {
+              success: false,
+              error: 'Invalid or corrupted backup file format.',
+              errorCode: 'BACKUP_INVALID_FILE',
+            };
+          }
+          const imported = await this.backupCoordinator.importSave(msg.payload.rawJson);
+          return { success: true, data: imported };
+        }
+
+        case 'UNDO_IMPORT_SAVE': {
+          const undone = await this.backupCoordinator.undoImportSave();
+          return { success: true, data: undone };
+        }
+
         default: {
           const unknownAction = (msg as { action: string }).action;
           return {
@@ -1075,6 +1136,7 @@ export class MessageHandler {
       }
     } catch (error) {
       if (error instanceof QuestCoordinatorError) {
+        recordDiagnosticError(error.code, 'messageHandler');
         return {
           success: false,
           error: error.message,
@@ -1083,6 +1145,7 @@ export class MessageHandler {
         };
       }
       if (error instanceof AppError) {
+        recordDiagnosticError(error.code, 'messageHandler');
         return {
           success: false,
           error: error.message,
@@ -1091,10 +1154,12 @@ export class MessageHandler {
         };
       }
       const coded = extractCodedError(error);
+      const code = coded.code ?? 'ACTION_FAILED';
+      recordDiagnosticError(code, 'messageHandler');
       return {
         success: false,
         error: coded.message ?? (error instanceof Error ? error.message : String(error)),
-        errorCode: coded.code ?? 'ACTION_FAILED',
+        errorCode: code,
         errorParams: coded.params,
       };
     }

@@ -164,7 +164,7 @@ test('ART-2 Batch 1: placeholder count reflects 30 remaining placeholders (Stone
 });
 
 test('ART-2 Batch 1: legacy sprite dictionaries, ERA_ADVANCE_ENABLED, and P8.1 buildingLights remain intact', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+  assert.equal(ERA_ADVANCE_ENABLED, true);
   assert.equal(BRONZE_AGE_BUILDING_IDS.length, 10);
   assert.equal(IRON_AGE_BUILDING_IDS.length, 10);
   assert.ok(STONE_AGE_SPRITE_DATA.stone_age_foraging_post);

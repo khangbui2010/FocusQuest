@@ -313,7 +313,7 @@ test('5C-2c-3 Dev Tools: bronze_started preset & Web Preview Era switch override
   const { sendExtensionMessage } = await import('../../src/ui/services/extensionClient.ts');
 
   const { DEV_PRESET_IDS } = await import('../../src/dev/devTypes.ts');
-  assert.strictEqual(ERA_ADVANCE_ENABLED, false);
+  assert.strictEqual(ERA_ADVANCE_ENABLED, true);
 
   for (const presetId of DEV_PRESET_IDS) {
     const p = buildDevPresetState(presetId, 1_750_000_000_000);

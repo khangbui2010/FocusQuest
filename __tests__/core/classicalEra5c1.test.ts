@@ -87,7 +87,7 @@ function makeBuilding(id: string, definitionId: string, level: number, x = 0, y 
 }
 
 test('ERA-5c-1 Chặng 1: CLASSICAL is implemented, RENAISSANCE+ remain unimplemented, and Iron -> Classical advance works', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+  assert.equal(ERA_ADVANCE_ENABLED, true);
   assert.equal(isEraImplemented('STONE_AGE'), true);
   assert.equal(isEraImplemented('BRONZE_AGE'), true);
   assert.equal(isEraImplemented('IRON_AGE'), true);
@@ -571,7 +571,7 @@ test('ERA-5c-1 Chặng 1: Classical Functional Unlocks, Awards & Coordinator Tra
     ],
   });
 
-  const disabledCoordinator = new CivilizationCoordinator(storage);
+  const disabledCoordinator = new CivilizationCoordinator(storage, { allowEraAdvance: false });
   await assert.rejects(
     () => disabledCoordinator.advanceEra({ fromEra: 'IRON_AGE', targetEra: 'CLASSICAL' }),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_ADVANCE_DISABLED'

@@ -32,3 +32,31 @@ export function isTrustedExtensionSender(
   }
   return true;
 }
+
+/**
+ * Stricter guard for sensitive actions (export/import/undo save backups).
+ * Requires the sender to belong strictly to this extension's own pages (`chrome-extension://<id>/...`)
+ * and rejects external extensions, web origins, or missing sender identity when runtimeId is known.
+ */
+export function isStrictExtensionPageSender(
+  sender: RuntimeMessageSenderLike | undefined | null,
+  runtimeId: string | undefined
+): boolean {
+  if (!runtimeId) {
+    return false;
+  }
+  if (!sender || typeof sender !== 'object') {
+    return false;
+  }
+  if (sender.id !== runtimeId) {
+    return false;
+  }
+  const expectedOrigin = `chrome-extension://${runtimeId}`;
+  if (typeof sender.origin === 'string' && sender.origin !== expectedOrigin) {
+    return false;
+  }
+  if (typeof sender.url !== 'string' || !sender.url.startsWith(`${expectedOrigin}/`)) {
+    return false;
+  }
+  return true;
+}

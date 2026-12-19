@@ -16,11 +16,16 @@ import { ChromeOffscreenAdapter } from '../chrome/offscreenAdapter.ts';
 import { MusicCoordinator, deriveMusicIntent } from './musicCoordinator.ts';
 import { QuestCoordinator } from './questCoordinator.ts';
 import { AwardsCoordinator } from './awardsCoordinator.ts';
+import { BackupCoordinator } from './backupCoordinator.ts';
 
 import { LifecycleReason } from '../types/lifecycle.ts';
 import { OffscreenMusicEvent } from '../types/music.ts';
 import { extractCodedError } from '../types/errors.ts';
-import { isTrustedExtensionSender } from '../chrome/senderGuard.ts';
+import {
+  isStrictExtensionPageSender,
+  isTrustedExtensionSender,
+} from '../chrome/senderGuard.ts';
+import { recordDiagnosticError } from '../core/diagnostics/errorRingBuffer.ts';
 
 // 1. Initialize Adapters & Core Services
 const storageAdapter = new ChromeStorageAdapter('local');
@@ -58,6 +63,30 @@ const sessionCoordinator = new SessionCoordinator(
   }
 );
 
+const backupCoordinator = new BackupCoordinator(storageManager, {
+  getAppVersion: () => {
+    try {
+      const manifest = chrome.runtime?.getManifest?.();
+      if (typeof manifest?.version_name === 'string' && manifest.version_name.trim()) {
+        return manifest.version_name.trim();
+      }
+      if (typeof manifest?.version === 'string' && manifest.version.trim()) {
+        return manifest.version.trim();
+      }
+    } catch {
+      // Ignore errors
+    }
+    return '1.0.0';
+  },
+  alarms: alarmsAdapter,
+  blocking: blockingCoordinator,
+  onPostRestoreReinit: async () => {
+    await civilizationCoordinator.reinitializeFromStorage();
+    await sessionCoordinator.reinitializeFromStorage();
+    await musicCoordinator.sync(undefined, 'BACKUP_RESTORED').catch(() => undefined);
+  },
+});
+
 const messageHandler = new MessageHandler(
   sessionCoordinator,
   profileManager,
@@ -65,7 +94,8 @@ const messageHandler = new MessageHandler(
   civilizationCoordinator,
   musicCoordinator,
   questCoordinator,
-  awardsCoordinator
+  awardsCoordinator,
+  backupCoordinator
 );
 
 // 2. Synchronous Top-Level Chrome Event Listeners Registration
@@ -193,8 +223,32 @@ alarmsAdapter.onAlarm(async (alarm) => {
   }
 });
 
+const BACKUP_RESTRICTED_ACTIONS = new Set([
+  'EXPORT_SAVE',
+  'IMPORT_SAVE',
+  'UNDO_IMPORT_SAVE',
+  'GET_BACKUP_INFO',
+]);
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!isTrustedExtensionSender(sender, chrome.runtime?.id)) {
+    return false;
+  }
+
+  const incomingAction =
+    message && typeof message === 'object' && 'action' in message
+      ? String((message as { action?: unknown }).action ?? '')
+      : '';
+  if (
+    BACKUP_RESTRICTED_ACTIONS.has(incomingAction) &&
+    !isStrictExtensionPageSender(sender, chrome.runtime?.id)
+  ) {
+    recordDiagnosticError('BACKUP_FORBIDDEN_SENDER', 'senderGuard');
+    sendResponse({
+      success: false,
+      error: 'Backup request rejected from an untrusted sender.',
+      errorCode: 'BACKUP_FORBIDDEN_SENDER',
+    });
     return false;
   }
 

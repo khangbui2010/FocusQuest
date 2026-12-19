@@ -42,6 +42,11 @@ import {
   GetAwardsStateResponseData,
   MarkAwardsSeenPayload,
   MarkAwardsSeenResponseData,
+  BackupInfoResponseData,
+  ExportSaveResponseData,
+  ImportSavePayload,
+  ImportSaveResponseData,
+  UndoImportSaveResponseData,
 } from '../../types/messages.ts';
 import {
   AwardCounters,
@@ -100,7 +105,9 @@ import {
   CHUNK_HEIGHT,
   INITIAL_CHUNK_COUNT,
   ERA_ADVANCE_ENABLED,
+  ERA_ADVANCE_UNCAPPED,
   MIN_CONSTRUCTION_DURATION_SECONDS,
+  RELEASE_MAX_ERA,
 } from '../../core/civilization/constants.ts';
 import { getFootprintCoordinates, isValidCoordinate } from '../../core/civilization/placementValidator.ts';
 import { evaluateExpansion } from '../../core/civilization/landExpansion.ts';
@@ -111,6 +118,7 @@ import {
 import {
   BuildingInstance,
   CIVILIZATION_ERAS,
+  CivilizationEra,
   InventoryItemStack,
   PATH_ITEM_ID,
   PathTileRecord,
@@ -560,21 +568,36 @@ function buildMockAwardContext(nowMs: number): AwardEvaluationContext {
   };
 }
 
-let mockEraAdvanceEnabledForTest = false;
+let mockEraAdvanceEnabledForTest: boolean | null = null;
 
-export function setMockEraAdvanceEnabledForTest(enabled: boolean): void {
+export function setMockEraAdvanceEnabledForTest(enabled: boolean | null): void {
   mockEraAdvanceEnabledForTest = enabled;
 }
 
 function isMockEraAdvanceEnabled(): boolean {
-  if (mockEraAdvanceEnabledForTest) {
-    return true;
+  if (mockEraAdvanceEnabledForTest !== null) {
+    return mockEraAdvanceEnabledForTest;
   }
   const runtimeOverride = getEraAdvanceOverride();
   if (runtimeOverride !== null) {
     return runtimeOverride;
   }
   return ERA_ADVANCE_ENABLED;
+}
+
+function isMockEraAdvanceUncapped(): boolean {
+  if (mockEraAdvanceEnabledForTest !== null) {
+    return mockEraAdvanceEnabledForTest;
+  }
+  if (getEraAdvanceOverride() === true) {
+    return true;
+  }
+  return ERA_ADVANCE_UNCAPPED;
+}
+
+function isEraBeyondReleaseCapLocal(era: CivilizationEra | null): boolean {
+  if (!era) return false;
+  return CIVILIZATION_ERAS.indexOf(era) > CIVILIZATION_ERAS.indexOf(RELEASE_MAX_ERA);
 }
 
 function getMockCompletedLifetimeFocusMinutes(nowMs: number): number {
@@ -4493,15 +4516,21 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const evaluation = getMockEraAdvanceEvaluation(now);
       const inventoryRefundCoins = calculateInventoryRefundCoins(mockCivilizationState.inventory);
       const refundedItemCount = countInventoryUnitsTotal(mockCivilizationState.inventory);
+      const cappedByRelease =
+        !isMockEraAdvanceUncapped() && isEraBeyondReleaseCapLocal(evaluation.nextEra);
       const data: EraAdvanceStatusResponseData = {
         enabled: isMockEraAdvanceEnabled(),
         currentEra: mockCivilizationState.era,
         nextEra: evaluation.nextEra,
-        eligible: evaluation.eligible,
-        feeCoins: evaluation.feeCoins,
-        checks: evaluation.checks,
+        eligible: cappedByRelease ? false : evaluation.eligible,
+        feeCoins: cappedByRelease ? 0 : evaluation.feeCoins,
+        checks: cappedByRelease
+          ? evaluation.checks.filter((check) => check.id !== 'fee_coins')
+          : evaluation.checks,
         inventoryRefundCoins,
         refundedItemCount,
+        cappedByRelease,
+        releaseMaxEra: RELEASE_MAX_ERA,
       };
       return {
         success: true,
@@ -4548,6 +4577,15 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
           error: `Invalid target Era ("${String(payload.targetEra)}").`,
           errorCode: 'ERA_TARGET_INVALID',
           errorParams: { targetEra: String(payload.targetEra) },
+        };
+      }
+
+      if (!isMockEraAdvanceUncapped() && isEraBeyondReleaseCapLocal(payload.targetEra)) {
+        return {
+          success: false,
+          error: `${payload.targetEra} is not available in this beta release yet.`,
+          errorCode: 'ERA_NOT_AVAILABLE_YET',
+          errorParams: { targetEra: payload.targetEra, maxEra: RELEASE_MAX_ERA },
         };
       }
 
@@ -5332,6 +5370,36 @@ export async function markAwardsSeenClient(
   return sendExtensionMessage<MarkAwardsSeenResponseData>({
     action: 'MARK_AWARDS_SEEN',
     ...(payload ? { payload } : {}),
+  });
+}
+
+/**
+ * Typed client helpers for Save Backup / Restore (P8.18 Part B).
+ */
+export async function getBackupInfoClient(): Promise<MessageResponse<BackupInfoResponseData>> {
+  return sendExtensionMessage<BackupInfoResponseData>({
+    action: 'GET_BACKUP_INFO',
+  });
+}
+
+export async function exportSaveClient(): Promise<MessageResponse<ExportSaveResponseData>> {
+  return sendExtensionMessage<ExportSaveResponseData>({
+    action: 'EXPORT_SAVE',
+  });
+}
+
+export async function importSaveClient(
+  payload: ImportSavePayload
+): Promise<MessageResponse<ImportSaveResponseData>> {
+  return sendExtensionMessage<ImportSaveResponseData>({
+    action: 'IMPORT_SAVE',
+    payload,
+  });
+}
+
+export async function undoImportSaveClient(): Promise<MessageResponse<UndoImportSaveResponseData>> {
+  return sendExtensionMessage<UndoImportSaveResponseData>({
+    action: 'UNDO_IMPORT_SAVE',
   });
 }
 

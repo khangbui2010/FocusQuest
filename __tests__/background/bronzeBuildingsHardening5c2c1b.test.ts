@@ -283,11 +283,11 @@ test('5C-2c-1b Background Coordinator Cancel & Remove: 100% vs 50% cancel refund
   assert.equal(rebuildCn.building.definitionId, 'line_council');
 });
 
-test('5C-2c-1b Background Kill Switch Guard: ERA_ADVANCE_ENABLED defaults to false and blocks advanceEra', async () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+test('5C-2c-1b Background Kill Switch Guard: explicit allowEraAdvance:false blocks advanceEra', async () => {
+  assert.equal(ERA_ADVANCE_ENABLED, true);
   const adapter = new MemoryStorageAdapter();
   const storage = new StorageManager(adapter);
-  const coord = new CivilizationCoordinator(storage);
+  const coord = new CivilizationCoordinator(storage, { allowEraAdvance: false });
   await coord.ensureInitialized();
 
   await assert.rejects(

@@ -111,8 +111,8 @@ function createHarness(
   return { storage, civCoordinator, handler };
 }
 
-test('5C-2a kill switch: ERA_ADVANCE_ENABLED constant defaults to false', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+test('5C-2a kill switch: ERA_ADVANCE_ENABLED defaults to true for P8.18 beta (capped at CLASSICAL)', () => {
+  assert.equal(ERA_ADVANCE_ENABLED, true);
 });
 
 test('5C-2a pure core: getNextEra & applyEraAdvance transition STONE_AGE -> BRONZE_AGE deterministically without touching other fields', () => {
@@ -153,9 +153,9 @@ test('5C-2a pure core: getNextEra & applyEraAdvance transition STONE_AGE -> BRON
   );
 });
 
-test('5C-2a coordinator: default switch OFF blocks ADVANCE_ERA with ERA_ADVANCE_DISABLED and keeps state untouched', async () => {
+test('5C-2a coordinator: explicit switch OFF blocks ADVANCE_ERA with ERA_ADVANCE_DISABLED and keeps state untouched', async () => {
   const adapter = new SpyMemoryStorageAdapter();
-  const { storage, handler } = createHarness(adapter);
+  const { storage, handler } = createHarness(adapter, { allowEraAdvance: false });
   const fixture = buildEligibleFixture(2500);
 
   await adapter.setMultiple({
@@ -394,7 +394,7 @@ test('5C-2a MessageHandler & extensionClient simulator parity', async () => {
       Date.now = realDateNow;
     }
   } finally {
-    setMockEraAdvanceEnabledForTest(false);
+    setMockEraAdvanceEnabledForTest(null);
     seedMockCivilizationForTest(previousCiv, { focusCoins: 0, totalXP: 0, level: 1 });
   }
 });

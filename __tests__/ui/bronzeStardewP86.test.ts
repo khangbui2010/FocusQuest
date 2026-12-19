@@ -422,7 +422,7 @@ test('P8.6 Overflow Geometry & Hit-Testing: line_council (ov=24) and line_survey
 });
 
 test('P8.6 Historical Bronze Names, EN/VI Parity, UI Scale & Gallery Showcase, and Economy/ERA Lock Invariants', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+  assert.equal(ERA_ADVANCE_ENABLED, true);
 
   const enKeys = Object.keys(EN_MESSAGES).sort();
   const viKeys = Object.keys(VI_MESSAGES).sort();

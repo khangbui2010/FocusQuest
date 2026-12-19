@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **1,153/1,153 PASS (`211` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `35` tệp / `2,261,743 B`, `1,542` khóa EN/VI, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=false`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa): **1,169/1,169 PASS (`214` tệp, `0` FAIL · `npm run lint` `0` lỗi)**, `dist/` `40` tệp / `2,311,648 B`, `1,580` khóa EN/VI, `177` `ErrorCode`s, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=true` (`RELEASE_MAX_ERA='CLASSICAL'`). Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -104,14 +104,15 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bro
 | P8.15-FIX | **Tutorial chống softlock & Khớp thưởng động (`03:53` lock + `7.88C +5%`)** | Khóa cứng `Next` (`disabled` + `finishSessionHint`) ở `c2_finish_session` suốt `RUNNING`/`PAUSED` cả onboarding & Replay (mở khi `COMPLETED` & nhấn `Next` thoát về Map); thêm `canAffordTutorialPurchase` / `evaluateTutorialPurchaseReadiness` / `hasGridPlacementSpace` tự lùi an toàn về `c2_focus_setup` (`retryReason: 'give_up' \| 'insufficient_coins'`) khi Give Up/Stopwatch `< 6C`/tiêu Coin và xử lý `map_full_no_space`; truyền `coinBonusRate` & `buildCostDiscountRate` động vào `getTutorialDynamicValues` / `TutorialOverlay` / `App.tsx` (`7.88 Coin (+5%), 25 XP`, dư `1.88C`); kiểm chứng ma trận `1,560` trạng thái không dead-end, `1,539` khóa EN/VI (`1,141/1,141 PASS`, `208` tệp, `0` đổi kinh tế/schema) | ✅🧪 |
 | P8.16 | **Hit-test 3 tầng chọn công trình & Khóa whitelist 7 bước Tutorial (`ABANDONED` lùi tức thì)** | `hitTestBuildingAtMapPixel` 3 tầng (`Opaque pixel > Footprint/Khung thi công _c0.._c3 > Vùng chạm 44×44 px theo zoom`), benchmark `10k × 30` ~`1.9 µs/call`; đảo logic khóa `Next` ở `7` bước bắt buộc sang whitelist (`canClickNext` mặc định `false`), đồng bộ tooltip theo `sessionStatus` thật, khi `ABANDONED` lùi ngay về `c2_focus_setup` trước khi bấm Exit; `1,542` khóa EN/VI (`1,148/1,148 PASS`, `209` tệp) | ✅🧪 |
 | P8.17 | **Sửa lỗi sau vòng QA tự động P9.1 (`QA-001`, `QA-002`, `Ca 24`, Perf median & E1/E2)** | Thêm `hasAuthoredSheet: false` trên 5 hook đường chưa vẽ PNG để chấm dứt ~350 lỗi `ERR_FILE_NOT_FOUND` + giữ negative cache/warn-once + cổng kiểm tra asset `dist/`; tách `src/background/tabUpdateWatcher.ts` kiểm phiên đang chặn trước khi đọc profile & nuốt an toàn `NO_PROFILES_IN_STORAGE` tối đa `1` warn/SW; gỡ nhánh chết `data:` ở `BlockingCoordinator` khớp `Ca 24` dưới `5` quyền `manifest.json`; ổn định benchmark `pathUiAndPerf` (`9`-run median `1.005ms / 2.038ms < 50ms`); xác minh E1 (`fq_build_draft.era`) & E2 (sạch gợi ý Casual EN/VI); **`1,153/1,153 PASS` (`211` tệp)** | ✅🧪 |
+| P8.18 | **Chuẩn bị bản Beta (`Beta Readiness`: trần `CLASSICAL`, `backup.html`, ID ổn định, `1.0.0-beta.1`, `.zip`)** | Bật `ERA_ADVANCE_ENABLED=true` mặc định với trần `RELEASE_MAX_ERA='CLASSICAL'` (`ERA_NOT_AVAILABLE_YET`, QA build `VITE_ERA_ADVANCE=true` mở không trần, save Era cao giữ nguyên); thêm trang sao lưu/khôi phục riêng **`backup.html`** (`11` Export / `7` Skip, SHA-256 canonical, `5 MB`, chặn prototype pollution, migration in-memory, khóa phiên đang chạy, xác nhận 2 bước, hoàn tác 1 khe `fq_pre_import_backup`, `isStrictExtensionPageSender`); thêm `scripts/generate-extension-key.mjs` (0 tạo/commit key) + `vite.config.ts` bơm `key`; thêm `version_name: "1.0.0-beta.1"`, nút **Sao chép thông tin chẩn đoán** ẩn PII (`errorRingBuffer.ts`), `docs/MIGRATION_POLICY.md`, và `npm run package:beta` (`release/focusquest-beta-1.0.0-beta.1.zip`, `ZIP_OK:41`, `539,610 B`); **`1,169/1,169 PASS` (`214` tệp)** | ✅🧪 |
 
 ## PHASE 9 — CỔNG BETA 🔄
 | Mã chuẩn | Nội dung |
 |---|---|
 | P9.1 | **✅ Đã chạy vòng QA tự động lần 1 (Playwright/Chromium):** `58` mục (`48 PASS / 0 FAIL / 2 BLOCKED / 8 NEEDS-OWNER`, `0` lỗi `S0/S1`) |
-| P9.2 | **🔄 Gom lỗi & sửa sau QA:** Đã xử lý dứt điểm `QA-001`, `QA-002`, `Ca 24` và ổn định test ở **`P8.17`**; chuẩn bị QA lại phần bị ảnh hưởng |
-| P9.3 | Kiểm tay `8` mục `NEEDS-OWNER` trên Chrome thật (phiên Focus, Sleep `120m`, toast Windows, đổi giờ, 125%/150%, thẩm mỹ, hiệu năng) |
-| P9.4 | Bật `ERA_ADVANCE_ENABLED`, build production, đóng gói, **phát hành beta cho bạn bè** |
+| P9.2 | **✅ Gom lỗi & sửa sau QA:** Đã xử lý dứt điểm `QA-001`, `QA-002`, `Ca 24` và ổn định test ở **`P8.17`** |
+| P9.3 | Kiểm tay `8` mục `NEEDS-OWNER` & `Ca 40–46` Beta trên Chrome thật (phiên Focus, Sleep `120m`, toast Windows, đổi giờ, 125%/150%, Export/Import/Undo, chẩn đoán) |
+| P9.4 | **🧪 Đã chuẩn bị gói Beta tại `P8.18`** (`ERA_ADVANCE_ENABLED=true`, trần `CLASSICAL`, `release/focusquest-beta-1.0.0-beta.1.zip`); chờ chủ dự án nghiệm thu `P9.3` rồi phát hành cho bạn bè |
 
 ## PHASE 10 — ERA 7–11 ⏳
 Industrial, Điện khí (`ELECTRIC`, đổi từ `EARLY_MODERN` trong `P6.11`), Hiện đại, Tương lai (sci-fi), Liên hành tinh (sci-fi, Endgame). Mỗi Era lặp chu kỳ thiết kế → code → sprite. Ghi nhận từ `P6.10`: trần `O4` hiện hành & giá `Lv.110` (`max 15,224C`) đã cân tốt cho nhịp mới; cần tách UI Endgame `INTERPLANETARY` khỏi thông báo "Coming soon" và kiểm lại ngân sách sprite gộp `2 Era / 1 skin`.

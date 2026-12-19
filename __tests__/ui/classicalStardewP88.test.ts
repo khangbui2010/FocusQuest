@@ -629,7 +629,7 @@ test('P8.8 Overflow Geometry & Hit-Testing: line_monument (16x48 ov=32), line_su
 });
 
 test('P8.8 Classical Names, Zero Slate/Guild Leakage, EN/VI Parity, UI Scale & Gallery Showcase', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+  assert.equal(ERA_ADVANCE_ENABLED, true);
 
   const enKeys = Object.keys(EN_MESSAGES).sort();
   const viKeys = Object.keys(VI_MESSAGES).sort();

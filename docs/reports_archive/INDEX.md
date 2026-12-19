@@ -1,11 +1,11 @@
 # MỤC LỤC LƯU TRỮ BÁO CÁO LỊCH SỬ (`docs/reports_archive/`)
 
-> Thư mục này lưu giữ **97 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
+> Thư mục này lưu giữ **98 báo cáo & kế hoạch lịch sử** (di chuyển nguyên văn từ thư mục gốc & xoay vòng theo `docs/WORKFLOW.md`, **0 xóa file**) cùng bản chụp nguyên văn **`PROJECT_STATUS_full_2026-12-02.md`** (`120,756 B`).
 > **6 báo cáo gần nhất** đang nằm tại [`docs/reports/`](../reports/), và tóm tắt quyết định của toàn bộ các mốc nằm tại [`docs/MILESTONE_DIGEST.md`](../MILESTONE_DIGEST.md).
 
 ---
 
-## 1. BẢNG ÁNH XẠ 97 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
+## 1. BẢNG ÁNH XẠ 98 TỆP BÁO CÁO LỊCH SỬ (THEO THỨ TỰ THỜI GIAN)
 
 | # | Tên file cũ (ở gốc) | Tên mới (`docs/reports_archive/`) | Mốc / Nội dung thật | Ghi chú |
 |---:|---|---|---|---|
@@ -112,10 +112,10 @@
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.17`):**
-  1. [`docs/reports/report_p8_11_audit.md`](../reports/report_p8_11_audit.md) (`P8.11` — Kiểm toán toàn repo Chặng 0–9, `27` phát hiện `AUD-001..AUD-027`, `1,088` tests)
-  2. [`docs/reports/report_p8_12_audit_followup.md`](../reports/report_p8_12_audit_followup.md) (`P8.12` — Hậu kiểm P8.11: allowlist `localhost`, suy luận `v14`, `\`/`@`, 6 kịch bản sleep/clock, `1,103` tests)
-  3. [`docs/reports/report_p8_13_sleep_errorboundary.md`](../reports/report_p8_13_sleep_errorboundary.md) (`P8.13` — Stopwatch Sleep Mode dung sai `120m` + banner `SLEEP_GAP`, React `ErrorBoundary`, `1,114` tests)
-  4. [`docs/reports/report_p8_14_tutorial.md`](../reports/report_p8_14_tutorial.md) (`P8.14` — Guided Tutorial tương tác 18 bước Phương án A: `5m`, `Campfire 6C 0s`, `Standing Stone 25m` / `Rock Shelter 50m`, `Lv.1→2 = 7C`, `1,123` tests)
-  5. [`docs/reports/report_p8_15_tutorial_theme.md`](../reports/report_p8_15_tutorial_theme.md) (`P8.15` — Hoàn thiện Tutorial `19` bước + tự cuộn + `c2_active_profiles` + khóa `7` bước & Theme Mode `System|Light|Dark`, `1,135` tests)
-  6. [`docs/reports/report_p8_15_fix.md`](../reports/report_p8_15_fix.md) (`P8.15-FIX` — Khóa cứng `c2_finish_session` tới khi phiên kết thúc, chống softlock & khớp thưởng động `+5%` `7.88C`, `1,141` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.18`):**
+  1. [`docs/reports/report_p8_12_audit_followup.md`](../reports/report_p8_12_audit_followup.md) (`P8.12` — Hậu kiểm P8.11: allowlist `localhost`, suy luận `v14`, `\`/`@`, 6 kịch bản sleep/clock, `1,103` tests)
+  2. [`docs/reports/report_p8_13_sleep_errorboundary.md`](../reports/report_p8_13_sleep_errorboundary.md) (`P8.13` — Stopwatch Sleep Mode dung sai `120m` + banner `SLEEP_GAP`, React `ErrorBoundary`, `1,114` tests)
+  3. [`docs/reports/report_p8_14_tutorial.md`](../reports/report_p8_14_tutorial.md) (`P8.14` — Guided Tutorial tương tác 18 bước Phương án A: `5m`, `Campfire 6C 0s`, `Standing Stone 25m` / `Rock Shelter 50m`, `Lv.1→2 = 7C`, `1,123` tests)
+  4. [`docs/reports/report_p8_15_tutorial_theme.md`](../reports/report_p8_15_tutorial_theme.md) (`P8.15` — Hoàn thiện Tutorial `19` bước + tự cuộn + `c2_active_profiles` + khóa `7` bước & Theme Mode `System|Light|Dark`, `1,135` tests)
+  5. [`docs/reports/report_p8_15_fix.md`](../reports/report_p8_15_fix.md) (`P8.15-FIX` — Khóa cứng `c2_finish_session` tới khi phiên kết thúc, chống softlock & khớp thưởng động `+5%` `7.88C`, `1,141` tests)
+  6. [`docs/reports/report_p8_17_qa_fixes.md`](../reports/report_p8_17_qa_fixes.md) (`P8.17` — Vá `QA-001`, `QA-002`, chuẩn hóa `Ca 24`, perf median & E1/E2, `1,153` tests)

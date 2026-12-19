@@ -117,7 +117,7 @@ function buildFullLegacyStoneAgeSettlement(): {
 }
 
 test('5C-2c-1c Legacy Save Compatibility: full Stone Age saves at v2, v4, v6, v7 migrate & load to v8 unified lines with zero Bronze/Iron leaks and exact refund', async () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+  assert.equal(ERA_ADVANCE_ENABLED, true);
   const { civState } = buildFullLegacyStoneAgeSettlement();
   const nonStoneIds = new Set([
     ...BRONZE_AGE_BUILDING_DEFINITIONS.map((d) => d.id),

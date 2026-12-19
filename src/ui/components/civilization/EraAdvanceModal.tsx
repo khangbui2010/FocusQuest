@@ -70,20 +70,24 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   const reqs = getEraAdvanceRequirements(effectiveEra);
   const nextEra = status ? status.nextEra : (reqs?.nextEra ?? null);
   const isEnabled = Boolean(status?.enabled);
-  const checks: readonly EraAdvanceCheckItem[] = status?.checks ?? [];
-  const eligible = Boolean(status?.eligible);
-  const feeCoins = status?.feeCoins ?? reqs?.feeCoins ?? 0;
+  const isCappedByRelease = Boolean(status?.cappedByRelease);
+  const rawChecks: readonly EraAdvanceCheckItem[] = status?.checks ?? [];
+  const checks: readonly EraAdvanceCheckItem[] = isCappedByRelease
+    ? rawChecks.filter((c) => c.id !== 'fee_coins')
+    : rawChecks;
+  const eligible = !isCappedByRelease && Boolean(status?.eligible);
+  const feeCoins = isCappedByRelease ? 0 : (status?.feeCoins ?? reqs?.feeCoins ?? 0);
   const previewRefundCoins = status?.inventoryRefundCoins ?? 0;
   const previewRefundCount = status?.refundedItemCount ?? 0;
   const completedRefundCoins = refundedCoins ?? 0;
   const completedRefundCount = refundedItemCount ?? 0;
 
   useEffect(() => {
-    if (!isOpen || !isEnabled || !eligible || !nextEra || successEra !== null) {
+    if (!isOpen || !isEnabled || isCappedByRelease || !eligible || !nextEra || successEra !== null) {
       setIsConfirmStep(false);
       isConfirmInFlightRef.current = false;
     }
-  }, [isOpen, currentEra, isEnabled, eligible, nextEra, successEra]);
+  }, [isOpen, currentEra, isEnabled, isCappedByRelease, eligible, nextEra, successEra]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -173,7 +177,7 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
   };
 
   const handleConfirmAdvance = async () => {
-    if (!nextEra || !isEnabled || !eligible || isSubmitting || isConfirmInFlightRef.current) {
+    if (!nextEra || !isEnabled || isCappedByRelease || !eligible || isSubmitting || isConfirmInFlightRef.current) {
       return;
     }
     isConfirmInFlightRef.current = true;
@@ -307,7 +311,9 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                 : successEra === 'IRON_AGE'
                 ? t('civ.era.classicalNowAvailable')
                 : successEra === 'CLASSICAL'
-                ? t('civ.era.medievalNowAvailable')
+                ? isCappedByRelease
+                  ? t('civ.era.betaCapNextComingSoon')
+                  : t('civ.era.medievalNowAvailable')
                 : successEra === 'MEDIEVAL'
                 ? t('civ.era.renaissanceNowAvailable')
                 : t('civ.era.industrialComingLater')}
@@ -345,6 +351,80 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
             >
               <Clock className="w-4 h-4 text-slate-500 shrink-0" />
               <span>{t('civ.era.industrialComingLater')}</span>
+            </div>
+          </div>
+        ) : isCappedByRelease ? (
+          <div
+            data-testid="era-beta-cap-view"
+            className="p-4 flex-1 overflow-y-auto space-y-3"
+          >
+            <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('civ.era.betaCapTitle')}</span>
+              </div>
+              <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {currentEraLabel}
+              </div>
+              <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
+                {t('civ.era.betaCapDesc', { era: currentEraLabel })}
+              </p>
+            </div>
+
+            {checks.length > 0 && (
+              <div
+                data-testid="era-checklist"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900"
+              >
+                {checks.map((check) => (
+                  <div
+                    key={check.id}
+                    data-testid={`era-check-${check.id}`}
+                    data-met={check.met ? 'true' : 'false'}
+                    className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {renderCheckIcon(check.id)}
+                      <span className="text-slate-800 dark:text-slate-200 font-medium truncate">
+                        {renderCheckLabel(check)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                      <span
+                        className={`font-semibold ${
+                          check.met
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {renderCheckValue(check)}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                          check.met
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {check.met ? (
+                          <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+                        ) : (
+                          <Circle className="w-2.5 h-2.5 shrink-0" />
+                        )}
+                        <span>{check.met ? t('civ.era.statusMet') : t('civ.era.statusUnmet')}</span>
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div
+              data-testid="era-next-coming-later"
+              className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200"
+            >
+              <Clock className="w-4 h-4 text-slate-500 shrink-0" />
+              <span>{t('civ.era.betaCapNextComingSoon')}</span>
             </div>
           </div>
         ) : (

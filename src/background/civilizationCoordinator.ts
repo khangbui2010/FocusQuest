@@ -142,7 +142,9 @@ import {
   CHUNK_HEIGHT,
   INITIAL_CHUNK_COUNT,
   ERA_ADVANCE_ENABLED,
+  ERA_ADVANCE_UNCAPPED,
   MIN_CONSTRUCTION_DURATION_SECONDS,
+  RELEASE_MAX_ERA,
 } from '../core/civilization/constants.ts';
 import { evaluateExpansion } from '../core/civilization/landExpansion.ts';
 import { calculatePlayerLevel } from '../core/economy/levelSystem.ts';
@@ -178,7 +180,22 @@ export class CivilizationCoordinator {
   ) {}
 
   private isEraAdvanceEnabled(): boolean {
-    return ERA_ADVANCE_ENABLED || this.options?.allowEraAdvance === true;
+    if (typeof this.options?.allowEraAdvance === 'boolean') {
+      return this.options.allowEraAdvance;
+    }
+    return ERA_ADVANCE_ENABLED;
+  }
+
+  private isEraAdvanceUncapped(): boolean {
+    if (this.options?.allowEraAdvance === true) {
+      return true;
+    }
+    return ERA_ADVANCE_UNCAPPED;
+  }
+
+  private isEraBeyondReleaseCap(era: CivilizationEra | null): boolean {
+    if (!era) return false;
+    return CIVILIZATION_ERAS.indexOf(era) > CIVILIZATION_ERAS.indexOf(RELEASE_MAX_ERA);
   }
 
   private extractBonusesFromState(
@@ -244,6 +261,18 @@ export class CivilizationCoordinator {
       });
     }
     return this.initPromise;
+  }
+
+  /**
+   * Clears cached bonuses and rehydrates authoritative state from storage (used after backup restore).
+   */
+  async reinitializeFromStorage(): Promise<void> {
+    this.isInitialized = false;
+    this.initPromise = null;
+    this.latestCivilizationState = null;
+    this.latestCompletedFocusMinutes = 0;
+    this.cachedBonuses = [];
+    await this.ensureInitialized();
   }
 
   /**
@@ -2759,15 +2788,22 @@ export class CivilizationCoordinator {
       inventoryRefundCoins,
     });
 
+    const uncapped = this.isEraAdvanceUncapped();
+    const cappedByRelease = !uncapped && this.isEraBeyondReleaseCap(evaluation.nextEra);
+
     return {
       enabled: this.isEraAdvanceEnabled(),
       currentEra: civilization.era,
       nextEra: evaluation.nextEra,
-      eligible: evaluation.eligible,
-      feeCoins: evaluation.feeCoins,
-      checks: evaluation.checks,
+      eligible: cappedByRelease ? false : evaluation.eligible,
+      feeCoins: cappedByRelease ? 0 : evaluation.feeCoins,
+      checks: cappedByRelease
+        ? evaluation.checks.filter((check) => check.id !== 'fee_coins')
+        : evaluation.checks,
       inventoryRefundCoins,
       refundedItemCount,
+      cappedByRelease,
+      releaseMaxEra: RELEASE_MAX_ERA,
     };
   }
 
@@ -2815,6 +2851,14 @@ export class CivilizationCoordinator {
           'ERA_TARGET_INVALID',
           `Invalid target Era ("${String(payload.targetEra)}").`,
           { targetEra: String(payload.targetEra) }
+        );
+      }
+
+      if (!this.isEraAdvanceUncapped() && this.isEraBeyondReleaseCap(payload.targetEra)) {
+        throw new AppError(
+          'ERA_NOT_AVAILABLE_YET',
+          `${payload.targetEra} is not available in this beta release yet.`,
+          { targetEra: payload.targetEra, maxEra: RELEASE_MAX_ERA }
         );
       }
 

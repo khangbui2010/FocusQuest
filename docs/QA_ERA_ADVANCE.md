@@ -1,7 +1,7 @@
 # Checklist QA Toàn Diện Trên Google Chrome MV3 — Focus Quest
 
-> **Mục đích:** Tài liệu kiểm thử thủ công & tự động đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker), cập nhật sau `P8.17` (`QA Round 1 Fixes`).
-> **Hiện trạng code áp dụng:** `v1.0.0` · Schema `v14 / fq_civilization v9` · Era 1–6 `implemented: true` (`STONE_AGE` → `RENAISSANCE`), Era 7–11 `implemented: false` · `30` skin placeholder còn lại (Medieval `14`, Renaissance `16`) · `ERA_ADVANCE_ENABLED=false` (mặc định production).
+> **Mục đích:** Tài liệu kiểm thử thủ công & tự động đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker), cập nhật sau `P8.18` (`Beta Readiness`).
+> **Hiện trạng code áp dụng:** `1.0.0-beta.1` (`version: "1.0.0"`) · Schema `v14 / fq_civilization v9` · Era 1–6 `implemented: true` (`STONE_AGE` → `RENAISSANCE`), Era 7–11 `implemented: false` · `30` skin placeholder còn lại (Medieval `14`, Renaissance `16`) · **`ERA_ADVANCE_ENABLED=true`, trần `RELEASE_MAX_ERA='CLASSICAL'`** (mặc định production beta).
 > **Quy ước ghi biên bản:** Mọi ca đều có `Mục tiêu`, `Bước thực hiện`, `Kỳ vọng`, và dòng điền `Kết quả` / `Ghi chú`. Khi kiểm thử xong một ca, đánh dấu `[x] PASS`, `[x] FAIL`, hoặc `[x] SKIP` kèm mô tả nếu có lỗi/bỏ qua.
 
 ---
@@ -9,11 +9,12 @@
 ## Phần 1 — Chuẩn Bị Bản Build & Công Cụ Debug Chrome
 
 ### 1.1. Hai lệnh build chuẩn
-1. **Bản mặc định (Production Lock — `ERA_ADVANCE_ENABLED=false`):**
+1. **Bản Production Beta (mặc định — `ERA_ADVANCE_ENABLED=true`, trần `CLASSICAL`):**
    ```bash
    npm run clean && npm run build
    ```
-2. **Bản QA bật công tắc chuyển Era (`VITE_ERA_ADVANCE=true`, không sửa mã nguồn):**
+   *(Hoặc đóng gói trọn bộ kèm kiểm tra artifact cấm & `README-BETA.md`: `npm run package:beta`)*
+2. **Bản QA mở không trần Era (`VITE_ERA_ADVANCE=true`, mở cả Medieval & Renaissance):**
    ```bash
    npm run clean && VITE_ERA_ADVANCE=true npm run build
    ```
@@ -35,15 +36,15 @@
 
 ## Phần 2 — Kiểm Chứng Nền Tảng, Khởi Động & Khóa Era (`ERA_ADVANCE_ENABLED`)
 
-### Ca 1: Bản mặc định khóa chuyển Era (`ERA_ADVANCE_ENABLED=false`)
-- **Mục tiêu:** Đảm bảo bản production build (`npm run clean && npm run build`) khóa cứng thao tác chuyển Era nhưng vẫn đọc tốt các save đang ở Era cao.
+### Ca 1: Bản mặc định bật chuyển Era tới `CLASSICAL` và khóa từ `CLASSICAL → MEDIEVAL` (`P8.18`)
+- **Mục tiêu:** Đảm bảo bản production beta (`npm run clean && npm run build`) cho chơi `Stone → Bronze → Iron → Classical`, chặn `Classical → Medieval` ở cả UI lẫn SW, nhưng vẫn đọc tốt các save QA đang ở `MEDIEVAL`/`RENAISSANCE`.
 - **Bước thực hiện:**
   1. Nạp bản `dist/` mặc định (không đặt `VITE_ERA_ADVANCE=true`).
-  2. Mở popup (`400px`) trên tab **Bản đồ / Map**, đạt đủ `420` phút + `1,550` Coins ở `STONE_AGE` và mở `EraAdvanceModal`.
-  3. Nạp thử một save đang ở `BRONZE_AGE` hoặc `RENAISSANCE` vào `chrome.storage.local`, reload SW và mở lại popup.
+  2. Chuyển lần lượt `STONE_AGE → BRONZE_AGE → IRON_AGE → CLASSICAL` qua `EraAdvanceModal` và kiểm tra mở lại `EraAdvanceModal` tại `CLASSICAL`.
+  3. Nạp thử một save đang ở `MEDIEVAL` hoặc `RENAISSANCE` vào `chrome.storage.local`, reload SW và mở lại popup.
 - **Kỳ vọng:**
-  - Khi đủ điều kiện ở `STONE_AGE`, modal báo tính năng chuyển Era chưa mở và chặn tiến hành; mọi message `ADVANCE_ERA` gửi xuống SW trả mã lỗi `ERA_ADVANCE_DISABLED`, không trừ Coins và không đổi `era`.
-  - Khi mở save đang ở `BRONZE_AGE` hoặc `RENAISSANCE`: popup không crash, toàn bộ công trình/dân/CoinBonus/Catalog/Awards hiện có hoạt động bình thường, chỉ chặn lên Era kế tiếp.
+  - `Stone → Bronze → Iron → Classical` hoạt động đầy đủ; tại `CLASSICAL`, `EraAdvanceModal` hiện thông báo đã đạt giới hạn bản Beta, **không** có nút xác nhận và **không** hiện số phí `18,500`; gửi trực tiếp `ADVANCE_ERA` lên SW trả **`ERA_NOT_AVAILABLE_YET`**.
+  - Khi mở save `MEDIEVAL` hoặc `RENAISSANCE`: popup không crash, toàn bộ công trình/dân/CoinBonus/Catalog/Awards hiện có hoạt động bình thường.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
@@ -586,4 +587,55 @@
   3. **`Ca 24` (`BLOCKED` vì giới hạn quyền Chromium):** Đã chuẩn hóa theo thiết kế `5` quyền `public/manifest.json` (không xin `"tabs"`): top-level `data:` nằm ngoài phạm vi chặn `http://*/*` & `https://*/*`.
   4. **Đã xác minh sạch (`0` lỗi app):** `fq_build_draft.era === "IRON_AGE"` ở Ca 12 là do save giả lập của bộ test QA bơm vào `chrome.storage.local`; `RewardHelpModal` & `TimerView` sạch `100%` gợi ý Casual ở cả EN & VI.
 
+---
 
+## Phần 12 — Kiểm Thử Bản Beta (`P8.18`: Trần Era, Backup/Restore, ID Ổn Định, Chẩn Đoán & Gói `.zip`)
+
+### Ca 40: Chuyển Era trong bản Production Beta (`Stone → Classical`) & chặn `Classical → Medieval`
+- **Mục tiêu:** Xác nhận bản build mặc định cho phép tiến đến `CLASSICAL` và khóa gọn `MEDIEVAL` ở cả UI và SW (`ERA_NOT_AVAILABLE_YET`).
+- **Bước thực hiện:** Nạp bản build từ `npm run package:beta`, tiến từ `STONE_AGE` đến `CLASSICAL`, mở `EraAdvanceModal` ở `CLASSICAL`, sau đó thử gọi `ADVANCE_ERA` trực tiếp trong DevTools SW.
+- **Kỳ vọng:** UI hiện view giới hạn Beta (`era-beta-cap-view`), không nút xác nhận, không hiện số phí `18,500`; SW trả `ERA_NOT_AVAILABLE_YET` và không trừ Coins.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 41: Xuất & Nhập save (`backup.html`) trên Chrome profile mới
+- **Mục tiêu:** Xác nhận mở `backup.html` không cần quyền `"tabs"`, tải file `.json` không cần quyền `"downloads"`, và khôi phục nguyên vẹn save sang profile Chrome mới.
+- **Bước thực hiện:** Từ `SettingsModal`, bấm **Sao lưu & Khôi phục** → **Xuất bản sao lưu (.json)**; xác nhận cảnh báo Allowlist; mở Chrome profile mới cài cùng bản Beta → nhập lại tệp `.json` qua xác nhận 2 bước.
+- **Kỳ vọng:** Toàn bộ `11` khóa export được khôi phục chính xác (Coins, XP, Era, công trình, Inventory, Đường, dân, Quests, Awards, Settings, Allowlist); `fq_tutorial` tự chuyển `done` với save đã có tiến độ; không mang theo phiên Focus cũ.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 42: Chặn tệp sao lưu hỏng, sai checksum, quá 5 MB & schema tương lai
+- **Mục tiêu:** Đảm bảo không bao giờ ghi đè save thật bằng tệp lỗi hoặc độc hại.
+- **Bước thực hiện:** Thử nhập tệp JSON sửa tay `1` ký tự, tệp sai checksum, tệp `> 5 MB`, và tệp có `schemaVersion: 99`.
+- **Kỳ vọng:** Bị từ chối rõ ràng bằng thông báo EN/VI tương ứng (`BACKUP_INVALID_FILE`, `BACKUP_CHECKSUM_MISMATCH`, `BACKUP_FILE_TOO_LARGE`, `BACKUP_UNSUPPORTED_VERSION`); dữ liệu đang có giữ nguyên `100%`.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 43: Khóa Import khi phiên Focus đang chạy (`BACKUP_SESSION_ACTIVE`)
+- **Mục tiêu:** Ngăn ghi đè save làm hỏng phiên/DNR đang hoạt động.
+- **Bước thực hiện:** Bắt đầu 1 phiên Focus (`RUNNING` hoặc `PAUSED`), mở `backup.html` và thử nhập tệp hợp lệ.
+- **Kỳ vọng:** Hiện cảnh báo phiên đang chạy và chặn Import (`BACKUP_SESSION_ACTIVE`); kết thúc phiên rồi nhập lại thành công.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 44: Hoàn tác 1 lần (`Undo`) sau Import (`fq_pre_import_backup`)
+- **Mục tiêu:** Khôi phục đúng trạng thái trước lần Import gần nhất.
+- **Bước thực hiện:** Đang có save A, nhập save B thành công; bấm **Hoàn tác lần nhập trước** trên `backup.html`.
+- **Kỳ vọng:** Trở về đúng save A (Coins, Era, công trình, dân, Settings); nút Undo biến mất sau khi dùng (1 khe dùng 1 lần).
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 45: Nút Sao chép thông tin chẩn đoán (bảo mật quyền riêng tư) & nhãn `1.0.0-beta.1`
+- **Mục tiêu:** Kiểm tra footer phiên bản và nội dung clipboard không rò rỉ dữ liệu nhạy cảm.
+- **Bước thực hiện:** Mở `SettingsModal` (có sẵn Allowlist `example.com` và tên profile riêng), kiểm tra footer phiên bản, bấm **Sao chép thông tin chẩn đoán** rồi dán vào Notepad.
+- **Kỳ vọng:** Footer hiện `1.0.0-beta.1`; văn bản dán ra có version, schema, Era, số công trình/dân, kích thước storage, chế độ build, browser/OS và mã lỗi đã lọc; **tuyệt đối không** có `example.com`, URL hay tên profile.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`
+
+### Ca 46: Quy trình cài đặt gói `.zip` beta & ID extension ổn định (`key`)
+- **Mục tiêu:** Xác nhận bạn bè cài được từ `release/focusquest-beta-1.0.0-beta.1.zip` theo `README-BETA.md` và (nếu chủ dự án bật `key`) thứ tự **Export → thêm `key` → rebuild/reload → Import** bảo toàn dữ liệu.
+- **Bước thực hiện:** Giải nén `.zip` ra thư mục cố định, kiểm tra không có `.map`/`.pem`, làm theo `README-BETA.md` tải `Load unpacked` trên Chrome sạch.
+- **Kỳ vọng:** Extension nạp không lỗi, không có inline script error ở `backup.html`, mọi tính năng Beta hoạt động trơn tru.
+- **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
+- **Ghi chú:** `_`

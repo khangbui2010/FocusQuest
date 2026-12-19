@@ -176,6 +176,7 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'CIV_NO_PATHS_AT_COORDS',
   'CIV_INVALID_UPDATE_PATH_CONNECTIONS_PAYLOAD',
   'ERA_ADVANCE_DISABLED',
+  'ERA_NOT_AVAILABLE_YET',
   'ERA_REQUIREMENTS_NOT_MET',
   'ERA_ALREADY_ADVANCED',
   'ERA_FROM_MISMATCH',
@@ -204,6 +205,15 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'QUEST_NOT_COMPLETED',
   'INVALID_AWARDS_PAYLOAD',
   'AWARDS_LOAD_FAILED',
+  'BACKUP_INVALID_FILE',
+  'BACKUP_FILE_TOO_LARGE',
+  'BACKUP_CHECKSUM_MISMATCH',
+  'BACKUP_UNSUPPORTED_VERSION',
+  'BACKUP_SESSION_ACTIVE',
+  'BACKUP_NO_UNDO_AVAILABLE',
+  'BACKUP_FORBIDDEN_SENDER',
+  'BACKUP_WRITE_FAILED',
+  'BACKUP_MIGRATION_FAILED',
 ] as const;
 
 function resolveBuildingDisplayByRawName(locale: SupportedLocale, rawName: string): string {
@@ -1307,6 +1317,53 @@ function translateByErrorCode(
       return isVi
         ? 'Chức năng nâng lên Thời đại tiếp theo chưa được bật trong phiên bản này.'
         : 'Advancing to the next Era is not yet enabled in this version.';
+    case 'ERA_NOT_AVAILABLE_YET': {
+      const targetEraRaw = str('targetEra');
+      const targetEraLabel = targetEraRaw ? getLocalizedEraName(locale, targetEraRaw) : '';
+      return isVi
+        ? targetEraLabel
+          ? `${targetEraLabel} chưa mở trong bản beta này. Các Thời đại tiếp theo sắp ra mắt!`
+          : 'Thời đại tiếp theo chưa mở trong bản beta này. Hãy chờ bản cập nhật sắp tới!'
+        : targetEraLabel
+          ? `${targetEraLabel} is not available in this beta release yet. More Eras are coming soon!`
+          : 'The next Era is not available in this beta release yet. More Eras are coming soon!';
+    }
+    case 'BACKUP_INVALID_FILE':
+      return isVi
+        ? 'Tệp sao lưu không hợp lệ hoặc bị sai định dạng.'
+        : 'Invalid or corrupted backup file format.';
+    case 'BACKUP_FILE_TOO_LARGE':
+      return isVi
+        ? 'Tệp sao lưu vượt quá giới hạn dung lượng 5 MB.'
+        : 'Backup file exceeds the 5 MB size limit.';
+    case 'BACKUP_CHECKSUM_MISMATCH':
+      return isVi
+        ? 'Mã kiểm tra (SHA-256) không khớp — tệp sao lưu có thể đã bị chỉnh sửa hoặc lỗi.'
+        : 'Checksum mismatch (SHA-256) — backup file may be corrupted or modified.';
+    case 'BACKUP_UNSUPPORTED_VERSION':
+      return isVi
+        ? 'Tệp sao lưu được tạo từ phiên bản mới hơn. Hãy cập nhật Focus Quest rồi thử lại.'
+        : 'This backup was created by a newer version of Focus Quest. Please update the extension and try again.';
+    case 'BACKUP_SESSION_ACTIVE':
+      return isVi
+        ? 'Không thể nhập dữ liệu khi phiên Focus đang chạy hoặc tạm dừng. Hãy kết thúc phiên trước.'
+        : 'Cannot import a backup during an active Focus session or break. Finish your session first.';
+    case 'BACKUP_NO_UNDO_AVAILABLE':
+      return isVi
+        ? 'Không có bản lưu tạm trước khi nhập để hoàn tác.'
+        : 'No pre-import snapshot is available to undo.';
+    case 'BACKUP_FORBIDDEN_SENDER':
+      return isVi
+        ? 'Yêu cầu sao lưu bị từ chối vì nguồn gọi không hợp lệ.'
+        : 'Backup request rejected from an untrusted sender.';
+    case 'BACKUP_WRITE_FAILED':
+      return isVi
+        ? 'Không thể ghi dữ liệu sao lưu. Dữ liệu hiện tại được giữ nguyên.'
+        : 'Failed to write imported save data. Your existing data remains intact.';
+    case 'BACKUP_MIGRATION_FAILED':
+      return isVi
+        ? 'Không thể nâng cấp định dạng dữ liệu từ bản sao lưu cũ. Dữ liệu hiện tại được giữ nguyên.'
+        : 'Failed to migrate data from this older backup. Your existing data remains intact.';
     case 'ERA_REQUIREMENTS_NOT_MET': {
       const missingCount = str('missingCount');
       return isVi

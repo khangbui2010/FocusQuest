@@ -81,7 +81,11 @@ export type MessageAction =
   | 'MUSIC_SET_VOLUME'
   | 'MUSIC_SET_SHUFFLE'
   | 'MUSIC_SET_REPEAT'
-  | 'MUSIC_REFRESH_CATALOG';
+  | 'MUSIC_REFRESH_CATALOG'
+  | 'EXPORT_SAVE'
+  | 'IMPORT_SAVE'
+  | 'UNDO_IMPORT_SAVE'
+  | 'GET_BACKUP_INFO';
 
 export interface StartSessionPayload {
   mode: SessionMode;
@@ -333,6 +337,8 @@ export interface EraAdvanceStatusResponseData {
   checks: readonly EraAdvanceCheckItem[];
   inventoryRefundCoins?: number;
   refundedItemCount?: number;
+  cappedByRelease?: boolean;
+  releaseMaxEra?: CivilizationEra;
 }
 
 export interface AdvanceEraResponseData {
@@ -356,6 +362,46 @@ export interface ClaimQuestRewardResponseData {
   economy: PlayerEconomy;
   claimedCoins: number;
   claimedXp: number;
+}
+
+export interface ExportSaveResponseData {
+  filename: string;
+  json: string;
+  byteSize: number;
+  exportedAt: string;
+  schemaVersion: number;
+  civilizationSchemaVersion: number | null;
+  exportedKeys: readonly string[];
+}
+
+export interface ImportSavePayload {
+  rawJson: string;
+}
+
+export interface ImportSaveResponseData {
+  migratedFromVersion: number;
+  currentSchemaVersion: number;
+  importedKeys: readonly string[];
+  tutorialAutoCompleted: boolean;
+  hasUndoSnapshot: boolean;
+}
+
+export interface UndoImportSaveResponseData {
+  restoredKeys: readonly string[];
+}
+
+export interface BackupInfoResponseData {
+  hasActiveSession: boolean;
+  hasUndoSnapshot: boolean;
+  undoSavedAt: string | null;
+  schemaVersion: number;
+  civilizationSchemaVersion: number;
+  era: CivilizationEra;
+  buildingCount: number;
+  villagerCount: number;
+  storageBytesUsed: number;
+  exportableKeys: readonly string[];
+  excludedKeys: readonly string[];
 }
 
 export type ExtensionMessage =
@@ -413,7 +459,11 @@ export type ExtensionMessage =
   | { action: 'MUSIC_SET_VOLUME'; payload: MusicSetVolumePayload }
   | { action: 'MUSIC_SET_SHUFFLE'; payload: MusicSetShufflePayload }
   | { action: 'MUSIC_SET_REPEAT'; payload: MusicSetRepeatPayload }
-  | { action: 'MUSIC_REFRESH_CATALOG' };
+  | { action: 'MUSIC_REFRESH_CATALOG' }
+  | { action: 'EXPORT_SAVE' }
+  | { action: 'IMPORT_SAVE'; payload: ImportSavePayload }
+  | { action: 'UNDO_IMPORT_SAVE' }
+  | { action: 'GET_BACKUP_INFO' };
 
 export type { GetAwardsStateResponseData, MarkAwardsSeenPayload, MarkAwardsSeenResponseData };
 

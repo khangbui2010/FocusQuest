@@ -257,8 +257,8 @@ test('5C-2a UI: CivilizationHeader interactive Era button & top Header BRONZE_AG
   assert.ok(headerBronzeVi.includes('Đồ Đồng'));
 });
 
-test('5C-2a static audit: kill-switch OFF and no banned terminology or DEV_* leaks in 5C-2a production files', () => {
-  assert.equal(ERA_ADVANCE_ENABLED, false);
+test('5C-2a static audit: P8.18 beta flag ON and no banned terminology or DEV_* leaks in 5C-2a production files', () => {
+  assert.equal(ERA_ADVANCE_ENABLED, true);
   const root = path.resolve(import.meta.dirname, '../..');
   const prodFiles = [
     'src/core/civilization/eraRules.ts',

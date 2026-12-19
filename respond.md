@@ -1,86 +1,106 @@
-PHASE 8.17 — QA Round 1 Fixes
+PHASE 8.18 — Beta Readiness
 
-> **Tóm tắt:** Xử lý toàn bộ các phát hiện từ vòng QA tự động lần 1 (`P9.1` Playwright/Chromium: `58` mục, `48 PASS / 0 FAIL / 2 BLOCKED / 8 NEEDS-OWNER`, `0` lỗi `S0/S1`): **(A) `QA-001` (`S2`)** bổ sung cờ `hasAuthoredSheet: false` cho 5 hook PNG đường chưa vẽ (`0` `ERR_FILE_NOT_FOUND`, `0` `console.error`, giữ nguyên hình đường thủ tục, giữ negative cache/warn-once khi bật thật + thêm cổng kiểm tra asset `dist/`); **(B) `QA-002` (`S3`)** tách `src/background/tabUpdateWatcher.ts` kiểm `isWebsiteBlockingActive(session)` trước khi đọc profile & xử lý an toàn `NO_PROFILES_IN_STORAGE` tối đa `1` warn/SW; **(C) `Ca 24`** gỡ nhánh chết chuyển hướng `data:` ở `BlockingCoordinator` khớp `5` quyền `public/manifest.json` (không xin `"tabs"`/`"webNavigation"`); **(D)** ổn định benchmark `pathUiAndPerf` bằng JIT warmup + trung vị `9` lượt (`< 50ms`); **(E)** xác minh sạch `fq_build_draft.era` (E1) và vắng hoàn toàn gợi ý Casual EN/VI (E2); **(F)** xoay vòng báo cáo và đồng bộ toàn bộ tài liệu dự án. Giữ nguyên **`100%`** kinh tế (`simulatePacing`: `10/10 +0.0%`, `RetireDip = 0%`), Zero Passive Income, schema **`v14 / fq_civilization v9`**, sprite đã tích hợp, vòng đời dân, DNR cốt lõi, `5` quyền manifest, và lộ trình Guided Tutorial `19` bước.
+> **Mốc áp dụng:** Trên snapshot sau `P8.17` (`QA Round 1 Fixes`).
+> **Mục tiêu:** Chuẩn bị bản Beta phát hành cho bạn bè (cài bằng giải nén `dist/` → `Load unpacked`, không đăng Chrome Web Store), giới hạn chơi đến hết **Classical (Era 4)**, thêm **Sao lưu & Khôi phục (`backup.html`)**, công cụ tạo **ID extension ổn định (`key`)**, nhãn **`1.0.0-beta.1`**, nút **Sao chép thông tin chẩn đoán** bảo mật quyền riêng tư, tài liệu **`docs/MIGRATION_POLICY.md`**, và lệnh đóng gói **`npm run package:beta`**.
 
 ---
 
-## Chặng 0 — Mốc Bắt Đầu vs Mốc Cuối
+## 1. Bất biến được giữ nguyên 100%
 
-| Cổng kiểm tra | Mốc đầu (Sau P8.16) | Mốc cuối (Sau P8.17) |
+- **Kinh tế & Nhịp (`simulatePacing.ts`):** `EXIT 0`, **`10/10` Era `+0.0%`**, `RetireDip = 0%`, tổng `357d` (`4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d`).
+- **Zero Passive Income & Vòng đời dân (`P6.12`):** `0` thay đổi.
+- **Schema lưu trữ:** **`v14` (`fq_civilization: v9`)** — `0` thay đổi schema chính (`fq_pre_import_backup` là khóa hoàn tác 1 khe tùy chọn, không buộc migration).
+- **Quyền manifest (`dist/manifest.json`):** giữ nguyên tuyệt đối **`5` `permissions`** (`storage`, `alarms`, `notifications`, `declarativeNetRequest`, `offscreen`) và **`host_permissions`** (`["http://*/*","https://*/*"]`). Không thêm `downloads`, `tabs`, `unlimitedStorage`.
+- **Mạng, Telemetry, Khóa bí mật & CSP:** `0` request mạng mới, `0` telemetry, `0` private key tạo/commit trong repo, `0` inline script ở `dist/backup.html`.
+- **Sprite & DNR rules:** `0` thay đổi.
+
+---
+
+## 2. Hai chế độ Build (`Production Beta` vs `QA Uncapped`)
+
+| Chế độ | Lệnh build | `ERA_ADVANCE_ENABLED` | `ERA_ADVANCE_UNCAPPED` | Phạm vi Era |
+|---|---|---|---|---|
+| **Production Beta (mặc định)** | `npm run clean && npm run build` | **`true`** | **`false`** | Chơi `Stone → Bronze → Iron → Classical`; chặn `Classical → Medieval` bằng mã lỗi **`ERA_NOT_AVAILABLE_YET`** (UI không hiện nút xác nhận và không hiện con số phí). Save `Medieval`/`Renaissance` từ QA vẫn tải và chơi bình thường. |
+| **QA Uncapped** | `VITE_ERA_ADVANCE=true npm run build` | **`true`** | **`true`** | Mở toàn bộ Era đã cài đặt (`Stone → Renaissance`) để test nội dung Era 5–6. |
+
+*(Khóa cứng `allowEraAdvance: false` trong `CivilizationCoordinator` hoặc `setMockEraAdvanceEnabledForTest(false)` ở test/simulator vẫn hoạt động như kill-switch tường minh trả `ERA_ADVANCE_DISABLED`.)*
+
+---
+
+## 3. Bảng phân loại toàn bộ khóa `chrome.storage.local` (`18` khóa = `11` Export + `7` Skip)
+
+| Khóa lưu trữ | Hành vi Backup | Lý do |
 |---|---|---|
-| **Typecheck & Lint (`npm run lint`)** | `PASS` (`0` lỗi `tsc --noEmit`) | **`PASS` (`0` lỗi `tsc --noEmit`)** |
-| **Automated Tests (`npm test -- --run`)** | `1,148 / 1,148 PASS` (`209` tệp, `1,144` tĩnh) | **`1,153 / 1,153 PASS` (`211` tệp, `1,149` tĩnh, `+5` ca)** |
-| **Timezone Test (`TZ=Pacific/Honolulu npm test -- --run`)** | `1,148 / 1,148 PASS` | **`1,153 / 1,153 PASS` (`0 FAIL`)** |
-| **Pacing (`npx tsx scripts/simulatePacing.ts`)** | `10/10` Era `+0.0%` (`RetireDip = 0%`) | **`10/10` Era `+0.0%` (`RetireDip = 0%`)** |
-| **QA Build (`VITE_ERA_ADVANCE=true npm run build`)** | `PASS` | **`PASS`** |
-| **Production Build (`npm run clean && npm run build`)** | `35` tệp / `2,262,388 B` (`ERA_ADVANCE_ENABLED=false`) | **`35` tệp / `2,261,743 B` (`ERA_ADVANCE_ENABLED=false`, `0` rò rỉ)** |
-| **Schema, ErrorCodes & i18n** | `v14 / civ v9` · `167` codes · `1,542` khóa EN/VI | **`v14 / civ v9` · `167` codes · `1,542` khóa EN/VI (`100%` parity)** |
+| `fq_schema_version` | **EXPORT** | Xác định phiên bản schema để chạy migration trong `MemoryStorageAdapter` hoặc từ chối save tương lai. |
+| `fq_economy` | **EXPORT** | Dữ liệu ví Coin, XP và Level của người chơi. |
+| `fq_profiles` | **EXPORT** | Hồ sơ tập trung và Allowlist *(UI `backup.html` hiện cảnh báo quyền riêng tư rõ ràng về tên miền Allowlist)*. |
+| `fq_active_profile_id` | **EXPORT** | Profile đang chọn hiện tại. |
+| `fq_daily_stats` | **EXPORT** | Lịch sử thống kê phút Focus / thưởng theo ngày. |
+| `fq_settings` | **EXPORT** | Ngôn ngữ, chuông, Theme Mode và các tùy chọn người dùng. |
+| `fq_civilization` | **EXPORT** | Bản đồ, công trình, Inventory, Đường, dân làng, Era và job xây dựng. |
+| `fq_quests` | **EXPORT** | Tiến độ nhiệm vụ hằng ngày / hằng tuần. |
+| `fq_awards` | **EXPORT** | Cấp thành tựu và bộ đếm tích lũy. |
+| `fq_sky_clock` | **EXPORT** | Đồng hồ ngày/đêm thuần hình ảnh. |
+| `fq_tutorial` | **EXPORT** | Trạng thái hướng dẫn *(khi nhập save đã có tiến độ, tự đặt `done` để không chạy lại tutorial từ đầu)*. |
+| `fq_current_session` | **SKIP** | Trạng thái phiên Focus đang chạy — không được mang sang thiết bị khác hay ghi đè phiên hiện tại. |
+| `fq_session_active_marker` | **SKIP** | Cờ tạm chống restart SW giữa phiên. |
+| `fq_music_state` | **SKIP** | Trạng thái phát nhạc tạm thời (cục bộ từng máy). |
+| `fq_music_catalog_cache` | **SKIP** | Bộ nhớ đệm catalog nhạc tải online. |
+| `fq_build_draft` | **SKIP** | Bản nháp ghost đặt thử chưa xác nhận. |
+| `fq_civilization_backup` | **SKIP** | Ảnh chụp nội bộ của cơ chế transaction/recovery văn minh. |
+| `fq_pre_import_backup` | **SKIP** | Khe hoàn tác 1 lần ngay trước lần Import gần nhất (chỉ nằm cục bộ trên máy). |
+
+### Bảo vệ khi Export / Import (`backup.html`)
+- Mở tab riêng qua `chrome.tabs.create` (không cần quyền `"tabs"`); tải file `focusquest-save-YYYYMMDD-HHMM.json` qua `Blob` + `<a download>` (không cần quyền `"downloads"`).
+- Envelope `{ app: 'focus-quest', format: 1, exportedAt, appVersion, schemaVersion, civilizationSchemaVersion, data, checksum }` kèm SHA-256 canonical JSON.
+- Chặn: tệp `> 5 MB`, JSON hỏng, sai checksum, sai `app`, schema tương lai (`BACKUP_UNSUPPORTED_VERSION`), `__proto__` / `constructor` / `prototype`, mảng vượt giới hạn, độ sâu object quá lớn, Coin âm / `NaN` / `Infinity`.
+- Migration save cũ (`v10..v13`) chạy cô lập trong `MemoryStorageAdapter`; khóa khi có phiên Focus đang chạy (`BACKUP_SESSION_ACTIVE`); xác nhận ghi đè 2 bước; lưu 1 khe `fq_pre_import_backup` rồi ghi nguyên tử bằng `setMultiple`; xóa khóa tạm, dọn alarm/DNR và `reinitializeFromStorage()`.
+- `isStrictExtensionPageSender` chặn mọi sender không phải trang nội bộ của chính extension (`BACKUP_FORBIDDEN_SENDER`).
 
 ---
 
-## A. QA-001 (`S2`) — Thiếu Sprite Đường `path_*_packed.png` Trong `dist/`
+## 4. Phần C — Thứ tự bắt buộc cho Chủ dự án khi bật ID extension ổn định (`key`)
 
-- **Điều tra nguyên nhân gốc:**
-  - **(a) Khai báo hook chưa có tệp ảnh thật:** `PATH_ERA_SPRITESHEET_HOOKS` trong `src/ui/components/civilization/pathSprites.ts` khai báo đường dẫn `assets/sprites/paths/path_{bronze,iron,classical,medieval,renaissance}_packed.png`, nhưng `public/assets/sprites/paths/` chưa có các tệp PNG này (thuộc hạng mục vẽ nghệ thuật `P8.4`).
-  - **(b) Lặp ~350 request lỗi mỗi lần mở/render Bản đồ:** `PathBitmapCanvas.tsx` gọi `loadOptionalPathEraSheet(resolved)` mỗi lượt render khi sheet chưa có trong cache, phát sinh `new Image().src = ...` tới file không tồn tại → `net::ERR_FILE_NOT_FOUND` + `console.error`.
-- **Cách sửa (`src/ui/components/civilization/{pathSprites.ts,pathBitmapRenderer.ts,PathBitmapCanvas.tsx}`):**
-  - **(c)** Bổ sung trường `readonly hasAuthoredSheet: boolean` trên `PathEraSheetHook` và đặt `hasAuthoredSheet: false` cho cả `5` mục `PATH_ERA_SPRITESHEET_HOOKS` (`Bronze` → `Renaissance`).
-  - `loadOptionalPathEraSheet(visualEra, hookOverride?)` trả ngay `Promise.resolve(null)` khi `!hook.hasAuthoredSheet` (`0` lần cấp phát/tải `Image()`); `PathBitmapCanvas.tsx` cũng bỏ qua việc lên lịch gọi loader khi `!PATH_ERA_SPRITESHEET_HOOKS[resolved].hasAuthoredSheet`. Giữ nguyên toàn bộ hình đường thủ tục trên canvas.
-  - Khi bật `hasAuthoredSheet: true` (hoặc inject `hookOverride`) mà tải thật thất bại: giữ negative cache `failedEraSheets` và hàm `warnFailedPathSheetOnce` (`loggedFailedEraSheets`) chỉ ghi `console.warn` tối đa `1` lần/phiên (kèm `resetPathEraSheetLoaderCacheForTests()` cho test).
-- **Cổng kiểm tra asset `dist/` (`__tests__/integration/spriteAssetsDistP817.test.ts`, `+2` ca):**
-  - Quét mọi đường dẫn `/assets/...` và `assets/...` tĩnh trong `src/`, `index.html`, `public/{blocked,offscreen}.html`, `public/manifest.json` cùng toàn bộ sprite trong `VILLAGER_VISUAL_REGISTRY`, đối chiếu tồn tại thật cả trong `public/` lẫn `dist/` (`paths/*` chỉ được phép không có file khi `hasAuthoredSheet === false`).
-  - Kiểm chứng `0` request `Image()` qua cả `5` Era đường chưa vẽ PNG, và xác nhận cơ chế negative cache + warn-once khi mock lỗi tải ở trạng thái `hasAuthoredSheet: true`.
+> **Không có private key nào được tạo hoặc commit trong repo.** Thư mục `keys/`, tệp `*.pem`, và `release/` đã được thêm vào `.gitignore`.
 
----
+Khi chủ dự án muốn khóa ID cố định cho các bản beta sau, hãy làm **đúng thứ tự sau**:
+1. **Xuất (Export) bản save hiện tại** từ extension đang dùng (trước khi đổi ID).
+2. Chạy `node scripts/generate-extension-key.mjs` để tạo khóa RSA-2048 cục bộ tại `keys/extension-key.pem` (gitignored) và in ra public key base64 DER + ID Chrome `32` ký tự (`a`–`p`).
+3. Đặt public key vào biến môi trường `FQ_EXTENSION_KEY` (hoặc lưu tại `public/extension-key.pub`) để `vite.config.ts` tự bơm `"key"` vào `dist/manifest.json`.
+4. **Rebuild / đóng gói (`npm run package:beta`) và tải lại extension** (Chrome sẽ cấp ID mới cố định).
+5. **Nhập (Import) lại tệp `.json`** vừa xuất ở bước 1 qua `backup.html`.
 
-## B. QA-002 (`S3`) — `No profiles found in storage` Trong `tabs.onUpdated`
-
-- **Nguyên nhân & Cách sửa (`src/background/tabUpdateWatcher.ts`, `src/background/index.ts`):**
-  - Tách logic listener thành `createTabsUpdatedHandler(...)` trong `src/background/tabUpdateWatcher.ts` và nối vào `tabsAdapter.onUpdated` ở `src/background/index.ts`.
-  - Kiểm tra `isWebsiteBlockingActive(session)` **trước** khi gọi `profileManager.getActiveProfile()` — khi `IDLE` / `PAUSED` / `SHORT_BREAK` / `LONG_BREAK` / terminal sẽ thoát sớm với `0` lượt đọc profile.
-  - Nếu phiên đang chặn (`RUNNING` / Pomodoro `FOCUS`) mà storage chưa có profile (`AppError` mã `NO_PROFILES_IN_STORAGE`), bắt an toàn không ném unhandled rejection và chỉ log `console.warn` **tối đa 1 lần** trên mỗi vòng đời Service Worker (`hasWarnedMissingProfile`), vẫn giữ nguyên chặn web bình thường ngay khi có profile hợp lệ.
-- **Kiểm thử hồi quy (`__tests__/background/tabsWatcherP817.test.ts`, `+3` ca):**
-  - (1) `IDLE` + storage rỗng (`0` lượt đọc profile, `0` warn); (2) `RUNNING` + trống profile gọi `4` lần liên tiếp (`0` throw, đúng `1` warn); (3) `RUNNING` + có profile hợp lệ vẫn chuyển hướng URL ngoài allowlist và giữ nguyên allowlist.
+*(Lưu giữ `keys/extension-key.pem` ở nơi an toàn ngoài git để giữ nguyên ID cho mọi bản phát hành tương lai.)*
 
 ---
 
-## C. Ca 24 — Top-Level `data:` URLs Trên Chromium & Chính Sách `5` Quyền
+## 5. Phần D — Beta Polish & Gói phát hành
 
-- **Thay đổi trong code & test (`src/background/blockingCoordinator.ts`, `__tests__/background/{blockingCoordinator,blockingAndUrlAuditP811}.test.ts`):**
-  - Gỡ bỏ `isTopLevelDataUrl` và đoạn code chết trong `BlockingCoordinator.isProtectedOrInternalUrl` từng cố chuyển hướng `data:` ở `handleTabUpdate` / `redirectAlreadyOpenBlockedTabs`.
-  - Toàn bộ non-`http://`/`non-https://` (gồm `EXEMPT_URL_SCHEMES` và `data:`) được giữ nguyên hoàn toàn; vẫn giữ chặt hostname chính xác `chromewebstore.google.com`, tránh bypass `/blocked.html`, và chặn mọi `http://`/`https://` ngoài allowlist.
-  - Cập nhật `docs/AUDIT_P8_11.md`, `docs/QA_ERA_ADVANCE.md` (`Ca 24`), và `docs/OPEN_ITEMS.md`.
-- **Phân tích phương án thay thế không cần thêm `"tabs"` & đánh đổi (CHỈ GHI NHẬN, KHÔNG TRIỂN KHAI):**
-  1. **Thêm quyền `"tabs"` (hoặc `"webNavigation"`):** Giúp `tab.url` hiển thị cả URL `data:`/`chrome://`, **nhưng** làm tăng cảnh báo quyền truy cập lịch sử duyệt web trên Chrome Web Store và bị cấm theo ràng buộc manifest `5` quyền.
-  2. **Content script với `"match_origin_as_fallback": true` + `<all_urls>`:** Có thể chạy trong trang `data:` tạo từ web, **nhưng** vẫn đòi quyền host `<all_urls>` rộng tương đương `"tabs"` và vẫn không bao phủ trang `data:` gõ trực tiếp ở thanh địa chỉ hoặc tab nội bộ trình duyệt.
-  3. **Quyết định giữ nguyên (`5` quyền + `http://*/*`, `https://*/*` + DNR `|http*` `main_frame`):** Tối giản quyền riêng tư tối đa, không cảnh báo nâng quyền CWS, và tránh code chết không vận hành được trên Chromium thật.
+- **`public/manifest.json`:** `"version_name": "1.0.0-beta.1"`, giữ `"version": "1.0.0"`. `SettingsModal` ưu tiên hiển thị `version_name`.
+- **Sao chép thông tin chẩn đoán (`SettingsModal`):** nút copy gồm version, schema, Era, số công trình/dân, kích thước storage, chế độ build, trình duyệt/OS, và 20 mã lỗi gần nhất đã lọc (`errorRingBuffer.ts`). **Tuyệt đối không** kèm Allowlist, URL, tên profile, hay nội dung save.
+- **Tài liệu chính sách migration:** [`docs/MIGRATION_POLICY.md`](./docs/MIGRATION_POLICY.md) (đã ghi nhận mục hoãn snapshot tự động trước migration theo hạn mức `10 MB` trong [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md)).
+- **Gói phát hành (`npm run package:beta`):** đã sửa `scripts/package-beta.mjs` dùng `execFileSync('python3', ...)` an toàn; quét sạch `dist/` (không có `*.map`, `*.pem`, `*.key`, `GOD MODE`, `DEV_*`); tạo **`release/focusquest-beta-1.0.0-beta.1.zip`** (`539,610 bytes`, `ZIP_OK:41`) kèm **`release/README-BETA.md`** song ngữ Việt/Anh.
 
 ---
 
-## D. Ổn Định Perf Test Flaky (`__tests__/ui/pathUiAndPerf.test.ts`)
+## 6. Kết quả Cổng Kiểm Định (Sau `P8.18`)
 
-- Cải tiến phép đo `"250 & 500 path tiles"` để miễn nhiễm nhiễu CPU khi `npm test` chạy song song đa tiến trình:
-  - Khởi động nóng (JIT warmup) trước ở các kích thước `[64, 250, 500]` tiles.
-  - Đo `9` lượt chạy độc lập và kiểm tra giá trị trung vị (`median`) dưới ngân sách `MEDIAN_BUDGET_MS = 50` ms, đồng thời ghi log chuẩn `[P7.9-BENCH]`:
-    - `tiles=250 median=1.005ms min=0.954ms max=4.738ms fillRects=17432`
-    - `tiles=500 median=2.038ms min=1.910ms max=3.284ms fillRects=34963`
-
----
-
-## E. Xác Minh 2 Bằng Chứng QA
-
-1. **E1 — `fq_build_draft.era === "IRON_AGE"` khi đang ở `STONE_AGE` (Ca 12):**
-   - Kiểm tra toàn bộ đường ghi `fq_build_draft` trong `src/` đều truyền đúng `civState.era`; `sanitizeBuildDraftState` và `reconcileBuildDraft` loại bỏ hoàn toàn bản nháp khác Era (đã phủ test ở `v11Migration.test.ts` & `pathSystem.test.ts`). Kết luận: đây là save giả lập do bộ test QA tự nạp vào `chrome.storage.local`, không phải lỗi app.
-2. **E2 — Gợi ý Casual trong `RewardHelpModal` & `TimerView`:**
-   - Rà soát toàn bộ `src/`: `0` kết quả `casual`/`Casual` còn sót lại.
-   - Bổ sung & sửa assertion HTML render thực tế cho cả EN (`Reward Formula`, `Base Rates by Mode`) lẫn VI (`Công thức Phần thưởng`, `Mức Cơ bản theo Chế độ`) và khẳng định vắng `duration-efficiency-hint` trong `__tests__/ui/settingsAttributionP810.test.ts`.
+| Cổng | Kết quả | Chi tiết |
+|---|---|---|
+| **`npm run lint` (`tsc --noEmit`)** | **`PASS` (`0` lỗi)** | Đã sửa 2 method mock ở `betaEraCapP818.test.ts` (`clear`, `setBadgeText`/`setBadgeBackgroundColor`/`clearBadge`). |
+| **`npm test`** | **`1,169 / 1,169 PASS` (`0` FAIL)** | **`214` tệp** (`+3` tệp mới P8.18: `betaEraCapP818`, `backupImportExportP818`, `betaReadinessP818` = `+16` ca); đã cập nhật assertion contract P8.18 trên các test cũ và nâng `setMockEraAdvanceEnabledForTest` thành tri-state `boolean \| null`. |
+| **`TZ=Pacific/Honolulu` (P8.18 + Date Audit)** | **`16 / 16 PASS` (`0` FAIL)** | Toàn bộ test P8.18 + kiểm tra múi giờ xanh. |
+| **`npx tsx scripts/simulatePacing.ts`** | **`PASS` (`EXIT 0`)** | **`10/10` Era `+0.0%`**, `RetireDip = 0%`, `357d` tổng. |
+| **`VITE_ERA_ADVANCE=true npm run build`** | **`PASS`** | Bản QA uncapped biên dịch sạch. |
+| **`npm run clean && npm run build`** | **`PASS`** | `dist/`: **`40` tệp / `2,311,648 B`**, `backup.html` `0` inline script, `manifest.json` giữ nguyên `5` `permissions` & `host_permissions`, `hasKey: false`. |
+| **`npm run package:beta`** | **`PASS`** | `ZIP_OK:41` · `release/focusquest-beta-1.0.0-beta.1.zip` (`539,610 B`) + `release/README-BETA.md` · `0` artifact cấm. |
+| **i18n & ErrorCodes** | **`PASS`** | **`1,580`** khóa EN/VI khớp `100%` · **`177`** `ErrorCode`s. |
 
 ---
 
-## F. Xoay Vòng Báo Cáo & Đồng Bộ Tài Liệu (`docs/WORKFLOW.md`)
+## 7. Tài liệu & Xoay vòng báo cáo (`docs/WORKFLOW.md`)
 
-- **Xoay vòng báo cáo:**
-  - Chuyển `docs/reports/report_p8_10_pre_qa.md` → `docs/reports_archive/report_p8_10_pre_qa.md` (`#97`, đã có tóm tắt trong `docs/MILESTONE_DIGEST.md`).
-  - Chuyển `/respond.md` (`PHASE 8.15-FIX`) → `docs/reports/report_p8_15_fix.md` (giữ đúng `6` báo cáo tại `docs/reports/`).
-  - Ghi mới `/respond.md` cho `PHASE 8.17 — QA Round 1 Fixes`.
-- **Cập nhật tài liệu:** `docs/reports_archive/INDEX.md` (`97` mục), `docs/AUDIT_P8_11.md` (`AUD-013`, `QA-001`, `QA-002`, Phụ lục `Ca 24`), `docs/QA_ERA_ADVANCE.md` (`Ca 24` & ghi nhận `P9.1 → P8.17`), `docs/OPEN_ITEMS.md`, `docs/ROADMAP.md` (`P8.16`, `P8.17`, `Phase 9`), `docs/MILESTONE_DIGEST.md` (`[P8.16]`, `[P8.17]`), `docs/test_inventory.md` (`211` tệp / `1,149` tĩnh / `1,153` thực tế), và `PROJECT_STATUS.md`.
+- Chuyển `docs/reports/report_p8_11_audit.md` → `docs/reports_archive/report_p8_11_audit.md` (`#98`).
+- Chuyển `/respond.md` (`P8.17`) → `docs/reports/report_p8_17_qa_fixes.md`.
+- Giữ đúng `6` báo cáo gần nhất tại `docs/reports/` + `/respond.md` mới (`P8.18`).
+- Cập nhật `docs/reports_archive/INDEX.md`, `docs/QA_ERA_ADVANCE.md` (`Ca 1`, `Ca 40–46`), `PROJECT_STATUS.md`, `docs/ROADMAP.md`, `docs/MILESTONE_DIGEST.md`, `docs/test_inventory.md`, và `docs/OPEN_ITEMS.md`.

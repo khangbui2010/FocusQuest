@@ -1,7 +1,30 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+
+function injectExtensionKeyPlugin(rootDir: string) {
+  return {
+    name: 'fq-inject-extension-key',
+    closeBundle() {
+      const distManifestPath = path.resolve(rootDir, 'dist', 'manifest.json');
+      if (!fs.existsSync(distManifestPath)) return;
+
+      const envKey = process.env.FQ_EXTENSION_KEY?.trim() ?? '';
+      const pubFilePath = path.resolve(rootDir, 'public', 'extension-key.pub');
+      const fileKey = fs.existsSync(pubFilePath)
+        ? fs.readFileSync(pubFilePath, 'utf8').trim()
+        : '';
+      const publicKey = envKey || fileKey;
+      if (!publicKey) return;
+
+      const manifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf8')) as Record<string, unknown>;
+      manifest.key = publicKey.replace(/\s+/g, '');
+      fs.writeFileSync(distManifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+    },
+  };
+}
 
 export default defineConfig(({command, mode}) => {
   const isDevRuntime = command === 'serve' || mode === 'development';
@@ -9,7 +32,7 @@ export default defineConfig(({command, mode}) => {
     process.env.NODE_ENV = 'production';
   }
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), injectExtensionKeyPlugin(import.meta.dirname)],
     define: {
       '__FQ_ERA_ADVANCE_ENABLED__': JSON.stringify(process.env.VITE_ERA_ADVANCE === 'true'),
       ...(isDevRuntime
@@ -26,7 +49,7 @@ export default defineConfig(({command, mode}) => {
       },
     },
     optimizeDeps: {
-      entries: ['index.html'],
+      entries: ['index.html', 'backup.html'],
     },
     build: {
       outDir: 'dist',
@@ -34,6 +57,7 @@ export default defineConfig(({command, mode}) => {
       rollupOptions: {
         input: {
           popup: path.resolve(import.meta.dirname, 'index.html'),
+          backup: path.resolve(import.meta.dirname, 'backup.html'),
           background: path.resolve(import.meta.dirname, 'src/background/index.ts'),
           blocked: path.resolve(import.meta.dirname, 'src/blocked/blocked.ts'),
           offscreen: path.resolve(import.meta.dirname, 'src/offscreen/offscreen.ts'),

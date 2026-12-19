@@ -37,7 +37,7 @@ function renderWithLocale(locale: SupportedLocale, element: React.ReactElement):
 }
 
 test('5C-2c-3 UI: EraAdvanceModal confirm/success strings, fq-era-celebrate class, and prefers-reduced-motion CSS fallback', () => {
-  assert.strictEqual(ERA_ADVANCE_ENABLED, false);
+  assert.strictEqual(ERA_ADVANCE_ENABLED, true);
 
   const enConfirmWarn = translate('en', 'civ.era.confirmWarning', {
     fromEra: translate('en', 'eras.STONE_AGE'),
@@ -267,7 +267,8 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
     const initialStatus = await getEraAdvanceStatusClient();
     assert.strictEqual(initialStatus.data?.enabled, false);
 
-    // Enable Preview Override
+    // Clear explicit test override, then enable Preview Override
+    setMockEraAdvanceEnabledForTest(null);
     setSimulatorEraAdvanceOverride(true);
     const previewOnStatus = await getEraAdvanceStatusClient();
     assert.strictEqual(previewOnStatus.data?.enabled, true);
@@ -286,12 +287,12 @@ test('5C-2c-3 UI & Preview Simulator: Header & CivilizationHeader Era transition
     assert.strictEqual(advRes.success, true);
     assert.strictEqual(advRes.data?.newEra, 'BRONZE_AGE');
     assert.strictEqual(advRes.data?.economy.focusCoins, 950);
-    assert.strictEqual(ERA_ADVANCE_ENABLED, false);
+    assert.strictEqual(ERA_ADVANCE_ENABLED, true);
   } finally {
     Date.now = realDateNow;
     setSimulatorEraAdvanceOverride(null);
     registerEraAdvanceOverrideProvider(null);
-    setMockEraAdvanceEnabledForTest(false);
+    setMockEraAdvanceEnabledForTest(null);
     seedMockCivilizationForTest(createInitialCivilizationState(), {
       focusCoins: 0,
       totalXP: 0,

@@ -321,6 +321,14 @@ export class SessionCoordinator {
     await this.handleLifecycleEvent({ reason: 'SERVICE_WORKER_WAKE' });
   }
 
+  /**
+   * Forces SessionCoordinator to re-read authoritative state from storage (used after backup restore).
+   */
+  async reinitializeFromStorage(): Promise<void> {
+    this.isInitialized = false;
+    await this.ensureInitialized();
+  }
+
   private getTodayDateKey(nowMs?: number): string {
     return getLocalDateKey(nowMs);
   }

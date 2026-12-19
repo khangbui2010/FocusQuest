@@ -90,10 +90,13 @@ export const VILLAGER_ELDER_UPGRADE_DISCOUNT_RATE = 0.06;
 export const VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP = 0.3;
 export const VILLAGER_COMPLETE_TRIBE_COIN_BONUS = 0.1;
 
-// Era Advance feature switch (default OFF in production builds; QA opt-in via VITE_ERA_ADVANCE=true)
+// Beta release cap: production allows advancing up to CLASSICAL (Era 4).
+// QA builds (`VITE_ERA_ADVANCE=true`) bypass this cap to test all implemented Eras.
+export const RELEASE_MAX_ERA: CivilizationEra = 'CLASSICAL';
+
 declare const __FQ_ERA_ADVANCE_ENABLED__: boolean | undefined;
 
-export function resolveDefaultEraAdvanceEnabled(): boolean {
+export function resolveDefaultEraAdvanceUncapped(): boolean {
   if (typeof __FQ_ERA_ADVANCE_ENABLED__ === 'boolean') {
     return __FQ_ERA_ADVANCE_ENABLED__;
   }
@@ -108,7 +111,12 @@ export function resolveDefaultEraAdvanceEnabled(): boolean {
   return false;
 }
 
+export function resolveDefaultEraAdvanceEnabled(): boolean {
+  return true;
+}
+
 export const ERA_ADVANCE_ENABLED: boolean = resolveDefaultEraAdvanceEnabled();
+export const ERA_ADVANCE_UNCAPPED: boolean = resolveDefaultEraAdvanceUncapped();
 
 // Era CoinBonus combined caps (+150% Stone / +250% Bronze / +350% Iron / +475%..+2300% Era 4-11)
 export const STONE_AGE_COIN_BONUS_CAP = 1.5;

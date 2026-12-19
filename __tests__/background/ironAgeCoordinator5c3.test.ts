@@ -369,7 +369,7 @@ test('5C-3 Simulator parity: extensionClient executes Bronze -> Iron advance, Ir
     const simAdv = await advanceEraClient({ fromEra: 'IRON_AGE', targetEra: 'MEDIEVAL' });
     assert.equal(simAdv.success, false);
   } finally {
-    setMockEraAdvanceEnabledForTest(false);
+    setMockEraAdvanceEnabledForTest(null);
     seedMockCivilizationForTest(previousCiv, { focusCoins: 0, totalXP: 0, level: 1 });
   }
 });
