@@ -1,106 +1,93 @@
-PHASE 8.18 — Beta Readiness
+PHASE 8.3 — Renaissance Age sprites (ART-9)
 
-> **Mốc áp dụng:** Trên snapshot sau `P8.17` (`QA Round 1 Fixes`).
-> **Mục tiêu:** Chuẩn bị bản Beta phát hành cho bạn bè (cài bằng giải nén `dist/` → `Load unpacked`, không đăng Chrome Web Store), giới hạn chơi đến hết **Classical (Era 4)**, thêm **Sao lưu & Khôi phục (`backup.html`)**, công cụ tạo **ID extension ổn định (`key`)**, nhãn **`1.0.0-beta.1`**, nút **Sao chép thông tin chẩn đoán** bảo mật quyền riêng tư, tài liệu **`docs/MIGRATION_POLICY.md`**, và lệnh đóng gói **`npm run package:beta`**.
-
----
-
-## 1. Bất biến được giữ nguyên 100%
-
-- **Kinh tế & Nhịp (`simulatePacing.ts`):** `EXIT 0`, **`10/10` Era `+0.0%`**, `RetireDip = 0%`, tổng `357d` (`4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d`).
-- **Zero Passive Income & Vòng đời dân (`P6.12`):** `0` thay đổi.
-- **Schema lưu trữ:** **`v14` (`fq_civilization: v9`)** — `0` thay đổi schema chính (`fq_pre_import_backup` là khóa hoàn tác 1 khe tùy chọn, không buộc migration).
-- **Quyền manifest (`dist/manifest.json`):** giữ nguyên tuyệt đối **`5` `permissions`** (`storage`, `alarms`, `notifications`, `declarativeNetRequest`, `offscreen`) và **`host_permissions`** (`["http://*/*","https://*/*"]`). Không thêm `downloads`, `tabs`, `unlimitedStorage`.
-- **Mạng, Telemetry, Khóa bí mật & CSP:** `0` request mạng mới, `0` telemetry, `0` private key tạo/commit trong repo, `0` inline script ở `dist/backup.html`.
-- **Sprite & DNR rules:** `0` thay đổi.
+## 1. Tóm tắt kết quả
+- **Trạng thái:** ✅ Hoàn tất tích hợp trọn **16 / 16 sprite Renaissance (Era 6, Phục Hưng châu Âu)** từ nguồn chuẩn duy nhất `art_src/renaissance_stardew/renaissance_matrices.md` (di chuyển từ `public/assets/aistudio/renaissance_matrices_728c92e8.md`; đã xóa sạch `public/assets/aistudio/`). **0 pixel tự vẽ/tự sinh**, **0 script generator**.
+- **SHA-256 RGBA:** **16 / 16 khớp bit-for-bit** với hash gốc (8 ký tự đầu, `transparent = 0,0,0,0`, bóng `S = 34,60,26,90`). Khác với `medieval_matrices.md`, trong tệp Renaissance ký tự `'S'` **chỉ** là bóng đổ mặt đất (`0` va chạm ký tự). Riêng `academy_l16_24` trong nguồn gốc không có dòng bóng `'S'` (`S_rows = []`).
+- **Placeholder còn lại:** **`16 → 0`** (**`65 / 65` band hoàn tất** trên toàn bộ Era 1–6).
+- **Bảo toàn bất biến:** Kinh tế, footprint, giới hạn xây dựng, nhịp Era (`10/10 +0.0%`, `RetireDip = 0%`), vòng đời dân làng, `RELEASE_MAX_ERA = 'CLASSICAL'`, `ERA_ADVANCE_ENABLED = true`, schema **`v14 / fq_civilization v9`**, **`5` quyền manifest**, và toàn bộ hash Stone / Bronze / Iron / Classical / Medieval giữ nguyên tuyệt đối.
 
 ---
 
-## 2. Hai chế độ Build (`Production Beta` vs `QA Uncapped`)
+## 2. Mở rộng `BUILDING_PALETTE_V2` (`90 → 93`, ĐẦY 93/93 ASCII)
 
-| Chế độ | Lệnh build | `ERA_ADVANCE_ENABLED` | `ERA_ADVANCE_UNCAPPED` | Phạm vi Era |
-|---|---|---|---|---|
-| **Production Beta (mặc định)** | `npm run clean && npm run build` | **`true`** | **`false`** | Chơi `Stone → Bronze → Iron → Classical`; chặn `Classical → Medieval` bằng mã lỗi **`ERA_NOT_AVAILABLE_YET`** (UI không hiện nút xác nhận và không hiện con số phí). Save `Medieval`/`Renaissance` từ QA vẫn tải và chơi bình thường. |
-| **QA Uncapped** | `VITE_ERA_ADVANCE=true npm run build` | **`true`** | **`true`** | Mở toàn bộ Era đã cài đặt (`Stone → Renaissance`) để test nội dung Era 5–6. |
-
-*(Khóa cứng `allowEraAdvance: false` trong `CivilizationCoordinator` hoặc `setMockEraAdvanceEnabledForTest(false)` ở test/simulator vẫn hoạt động như kill-switch tường minh trả `ERA_ADVANCE_DISABLED`.)*
-
----
-
-## 3. Bảng phân loại toàn bộ khóa `chrome.storage.local` (`18` khóa = `11` Export + `7` Skip)
-
-| Khóa lưu trữ | Hành vi Backup | Lý do |
+| Key ASCII | Hex | Tên màu / Vai trò |
 |---|---|---|
-| `fq_schema_version` | **EXPORT** | Xác định phiên bản schema để chạy migration trong `MemoryStorageAdapter` hoặc từ chối save tương lai. |
-| `fq_economy` | **EXPORT** | Dữ liệu ví Coin, XP và Level của người chơi. |
-| `fq_profiles` | **EXPORT** | Hồ sơ tập trung và Allowlist *(UI `backup.html` hiện cảnh báo quyền riêng tư rõ ràng về tên miền Allowlist)*. |
-| `fq_active_profile_id` | **EXPORT** | Profile đang chọn hiện tại. |
-| `fq_daily_stats` | **EXPORT** | Lịch sử thống kê phút Focus / thưởng theo ngày. |
-| `fq_settings` | **EXPORT** | Ngôn ngữ, chuông, Theme Mode và các tùy chọn người dùng. |
-| `fq_civilization` | **EXPORT** | Bản đồ, công trình, Inventory, Đường, dân làng, Era và job xây dựng. |
-| `fq_quests` | **EXPORT** | Tiến độ nhiệm vụ hằng ngày / hằng tuần. |
-| `fq_awards` | **EXPORT** | Cấp thành tựu và bộ đếm tích lũy. |
-| `fq_sky_clock` | **EXPORT** | Đồng hồ ngày/đêm thuần hình ảnh. |
-| `fq_tutorial` | **EXPORT** | Trạng thái hướng dẫn *(khi nhập save đã có tiến độ, tự đặt `done` để không chạy lại tutorial từ đầu)*. |
-| `fq_current_session` | **SKIP** | Trạng thái phiên Focus đang chạy — không được mang sang thiết bị khác hay ghi đè phiên hiện tại. |
-| `fq_session_active_marker` | **SKIP** | Cờ tạm chống restart SW giữa phiên. |
-| `fq_music_state` | **SKIP** | Trạng thái phát nhạc tạm thời (cục bộ từng máy). |
-| `fq_music_catalog_cache` | **SKIP** | Bộ nhớ đệm catalog nhạc tải online. |
-| `fq_build_draft` | **SKIP** | Bản nháp ghost đặt thử chưa xác nhận. |
-| `fq_civilization_backup` | **SKIP** | Ảnh chụp nội bộ của cơ chế transaction/recovery văn minh. |
-| `fq_pre_import_backup` | **SKIP** | Khe hoàn tác 1 lần ngay trước lần Import gần nhất (chỉ nằm cục bộ trên máy). |
+| `'` | `#2f6a5c` | Đồng xanh verdigris tối (mái vòm Phục Hưng) |
+| `` ` `` | `#4f9a86` | Đồng xanh verdigris trung |
+| `\` | `#8ccab0` | Đồng xanh verdigris sáng |
 
-### Bảo vệ khi Export / Import (`backup.html`)
-- Mở tab riêng qua `chrome.tabs.create` (không cần quyền `"tabs"`); tải file `focusquest-save-YYYYMMDD-HHMM.json` qua `Blob` + `<a download>` (không cần quyền `"downloads"`).
-- Envelope `{ app: 'focus-quest', format: 1, exportedAt, appVersion, schemaVersion, civilizationSchemaVersion, data, checksum }` kèm SHA-256 canonical JSON.
-- Chặn: tệp `> 5 MB`, JSON hỏng, sai checksum, sai `app`, schema tương lai (`BACKUP_UNSUPPORTED_VERSION`), `__proto__` / `constructor` / `prototype`, mảng vượt giới hạn, độ sâu object quá lớn, Coin âm / `NaN` / `Infinity`.
-- Migration save cũ (`v10..v13`) chạy cô lập trong `MemoryStorageAdapter`; khóa khi có phiên Focus đang chạy (`BACKUP_SESSION_ACTIVE`); xác nhận ghi đè 2 bước; lưu 1 khe `fq_pre_import_backup` rồi ghi nguyên tử bằng `setMultiple`; xóa khóa tạm, dọn alarm/DNR và `reinitializeFromStorage()`.
-- `isStrictExtensionPageSender` chặn mọi sender không phải trang nội bộ của chính extension (`BACKUP_FORBIDDEN_SENDER`).
+- Không sửa bất kỳ màu cũ nào trong `BUILDING_PALETTE_V2`; `0` trùng lặp màu; **`0` pixel lượng tử hóa (`quantized = 0`)**.
+- Dung lượng ký tự đơn ASCII in được (trừ `.` và dấu cách) đã đạt **93 / 93 (0 key còn trống)**.
 
 ---
 
-## 4. Phần C — Thứ tự bắt buộc cho Chủ dự án khi bật ID extension ổn định (`key`)
+## 3. Bảng 16 sprite Renaissance (`RENAISSANCE_STARDEW_SPRITE_DATA`)
 
-> **Không có private key nào được tạo hoặc commit trong repo.** Thư mục `keys/`, tệp `*.pem`, và `release/` đã được thêm vào `.gitignore`.
+| # | `lineId` | `spriteId` | Footprint | Size (`px`) | `ov` | Level | SHA-256 RGBA (8) | EN / VI | Ánh sáng đêm |
+|---:|---|---|---:|---:|---:|---:|---|---|---|
+| 1 | `line_provisions` | `renaissance_line_provisions_l31_39` | `2×2` | `32×40` | `8` | `31–39` | `4c603dba` | Granary / Kho thóc Phục Hưng | Tối (`0`) |
+| 2 | `line_dwelling` | `renaissance_line_dwelling_l31_39` | `3×3` | `48×64` | `16` | `31–39` | `95475685` | Palazzo / Dinh thự palazzo | Sáng (`1`) |
+| 3 | `line_wisdom` | `renaissance_line_wisdom_l31_39` | `2×2` | `32×48` | `16` | `31–39` | `29dd8e7a` | Renaissance Library / Thư viện Phục Hưng | Tối (`0`) |
+| 4 | `line_hearth` | `renaissance_line_hearth_l31_39` | `1×1` | `16×32` | `16` | `31–39` | `e6011be7` | Bronze Lantern Column / Cột đèn đồng | Sáng (`1`) |
+| 5 | `line_monument` | `renaissance_line_monument_l31_39` | `1×1` | `16×48` | `32` | `31–39` | `473a8068` | Obelisk / Đài obelisk | Tối (`0`) |
+| 6 | `line_survey` | `renaissance_line_survey_l26_34` | `2×3` | `32×80` | `32` | `26–34` | `a82bf130` | Campanile / Tháp chuông | Sáng (`1`, lớn nhất) |
+| 7 | `line_workshop` | `renaissance_line_workshop_l26_34` | `3×2` | `48×48` | `16` | `26–34` | `ee1abeb9` | Glassworks & Foundry / Xưởng thủy tinh và đúc | Sáng (`1`) |
+| 8 | `line_aqueduct` | `renaissance_line_aqueduct_l21_29` | `3×2` | `48×40` | `8` | `21–29` | `5c32864f` | Grand Fountain / Đài phun nước lớn | Tối (`0`) |
+| 9 | `line_guildhouse` | `renaissance_line_guildhouse_l21_29` | `3×3` | `48×72` | `24` | `21–29` | `0c96a46d` | Dutch Guildhall / Hội quán kiểu Hà Lan | Tối (`0`) |
+| 10 | `line_amphitheater` | `renaissance_line_amphitheater_l16_24` | `2×3` | `32×64` | `16` | `16–24` | `95978b77` | Playhouse / Nhà hát gỗ | Tối (`0`) |
+| 11 | `line_academy` | `renaissance_line_academy_l16_24` | `3×2` | `48×48` | `16` | `16–24` | `153b5380` | University College / Trường đại học | Tối (`0`) |
+| 12 | `line_council` | `renaissance_line_council_l5` | `4×3` | `64×80` | `32` | `5` | `4402ee75` | Palazzo Comunale / Tòa thị chính Phục Hưng | Sáng (`2`) |
+| 13 | `line_windmill` | `renaissance_line_windmill_l9_17` | `2×2` | `32×64` | `32` | `9–17` | `342f6a18` | Tower Mill / Cối xay gió tháp | Tối (`0`) |
+| 14 | `line_keep` | `renaissance_line_keep_l9_17` | `3×3` | `48×72` | `24` | `9–17` | `dddcb9b7` | Bastioned Fortress / Pháo đài có tháp | Sáng (`2`) |
+| 15 | `line_printing_press` | `renaissance_line_printing_press_l1_9` | `2×2` | `32×48` | `16` | `1–9` | `d05e57a9` | Printing Press / Nhà in | Tối (`0`) |
+| 16 | `line_observatory` | `renaissance_line_observatory_l1_9` | `3×3` | `48×80` | `32` | `1–9` | `9522b6c7` | Observatory / Đài thiên văn | Sáng (`5`) |
 
-Khi chủ dự án muốn khóa ID cố định cho các bản beta sau, hãy làm **đúng thứ tự sau**:
-1. **Xuất (Export) bản save hiện tại** từ extension đang dùng (trước khi đổi ID).
-2. Chạy `node scripts/generate-extension-key.mjs` để tạo khóa RSA-2048 cục bộ tại `keys/extension-key.pem` (gitignored) và in ra public key base64 DER + ID Chrome `32` ký tự (`a`–`p`).
-3. Đặt public key vào biến môi trường `FQ_EXTENSION_KEY` (hoặc lưu tại `public/extension-key.pub`) để `vite.config.ts` tự bơm `"key"` vào `dist/manifest.json`.
-4. **Rebuild / đóng gói (`npm run package:beta`) và tải lại extension** (Chrome sẽ cấp ID mới cố định).
-5. **Nhập (Import) lại tệp `.json`** vừa xuất ở bước 1 qua `backup.html`.
-
-*(Lưu giữ `keys/extension-key.pem` ở nơi an toàn ngoài git để giữ nguyên ID cho mọi bản phát hành tương lai.)*
-
----
-
-## 5. Phần D — Beta Polish & Gói phát hành
-
-- **`public/manifest.json`:** `"version_name": "1.0.0-beta.1"`, giữ `"version": "1.0.0"`. `SettingsModal` ưu tiên hiển thị `version_name`.
-- **Sao chép thông tin chẩn đoán (`SettingsModal`):** nút copy gồm version, schema, Era, số công trình/dân, kích thước storage, chế độ build, trình duyệt/OS, và 20 mã lỗi gần nhất đã lọc (`errorRingBuffer.ts`). **Tuyệt đối không** kèm Allowlist, URL, tên profile, hay nội dung save.
-- **Tài liệu chính sách migration:** [`docs/MIGRATION_POLICY.md`](./docs/MIGRATION_POLICY.md) (đã ghi nhận mục hoãn snapshot tự động trước migration theo hạn mức `10 MB` trong [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md)).
-- **Gói phát hành (`npm run package:beta`):** đã sửa `scripts/package-beta.mjs` dùng `execFileSync('python3', ...)` an toàn; quét sạch `dist/` (không có `*.map`, `*.pem`, `*.key`, `GOD MODE`, `DEV_*`); tạo **`release/focusquest-beta-1.0.0-beta.1.zip`** (`539,610 bytes`, `ZIP_OK:41`) kèm **`release/README-BETA.md`** song ngữ Việt/Anh.
-
----
-
-## 6. Kết quả Cổng Kiểm Định (Sau `P8.18`)
-
-| Cổng | Kết quả | Chi tiết |
-|---|---|---|
-| **`npm run lint` (`tsc --noEmit`)** | **`PASS` (`0` lỗi)** | Đã sửa 2 method mock ở `betaEraCapP818.test.ts` (`clear`, `setBadgeText`/`setBadgeBackgroundColor`/`clearBadge`). |
-| **`npm test`** | **`1,169 / 1,169 PASS` (`0` FAIL)** | **`214` tệp** (`+3` tệp mới P8.18: `betaEraCapP818`, `backupImportExportP818`, `betaReadinessP818` = `+16` ca); đã cập nhật assertion contract P8.18 trên các test cũ và nâng `setMockEraAdvanceEnabledForTest` thành tri-state `boolean \| null`. |
-| **`TZ=Pacific/Honolulu` (P8.18 + Date Audit)** | **`16 / 16 PASS` (`0` FAIL)** | Toàn bộ test P8.18 + kiểm tra múi giờ xanh. |
-| **`npx tsx scripts/simulatePacing.ts`** | **`PASS` (`EXIT 0`)** | **`10/10` Era `+0.0%`**, `RetireDip = 0%`, `357d` tổng. |
-| **`VITE_ERA_ADVANCE=true npm run build`** | **`PASS`** | Bản QA uncapped biên dịch sạch. |
-| **`npm run clean && npm run build`** | **`PASS`** | `dist/`: **`40` tệp / `2,311,648 B`**, `backup.html` `0` inline script, `manifest.json` giữ nguyên `5` `permissions` & `host_permissions`, `hasKey: false`. |
-| **`npm run package:beta`** | **`PASS`** | `ZIP_OK:41` · `release/focusquest-beta-1.0.0-beta.1.zip` (`539,610 B`) + `release/README-BETA.md` · `0` artifact cấm. |
-| **i18n & ErrorCodes** | **`PASS`** | **`1,580`** khóa EN/VI khớp `100%` · **`177`** `ErrorCode`s. |
+- **Lưu ý đổi tên i18n EN/VI (`src/i18n/locales/{en,vi}.ts`):** Chỉ cập nhật chuỗi hiển thị tên và mô tả cho `16` band Renaissance cùng nhãn cơ sở của `line_printing_press` / `line_observatory`; không đổi bất kỳ `id` hay `line` nào. Parity EN/VI giữ nguyên **`1,580 / 1,580` khóa**.
 
 ---
 
-## 7. Tài liệu & Xoay vòng báo cáo (`docs/WORKFLOW.md`)
+## 4. Ánh sáng ban đêm (`7` sáng / `9` tối)
 
-- Chuyển `docs/reports/report_p8_11_audit.md` → `docs/reports_archive/report_p8_11_audit.md` (`#98`).
-- Chuyển `/respond.md` (`P8.17`) → `docs/reports/report_p8_17_qa_fixes.md`.
-- Giữ đúng `6` báo cáo gần nhất tại `docs/reports/` + `/respond.md` mới (`P8.18`).
-- Cập nhật `docs/reports_archive/INDEX.md`, `docs/QA_ERA_ADVANCE.md` (`Ca 1`, `Ca 40–46`), `PROJECT_STATUS.md`, `docs/ROADMAP.md`, `docs/MILESTONE_DIGEST.md`, `docs/test_inventory.md`, và `docs/OPEN_ITEMS.md`.
+- Mở rộng `BuildingLightAnchorPx` với trường tùy chọn `radiusTiles?: number` (`src/core/civilization/buildingTypes.ts`, `src/core/visuals/buildingLights.ts`) để hỗ trợ bán kính riêng cho từng điểm đèn (cửa chính và cửa sổ vòm của Đài thiên văn).
+- **7 slot sáng (100% pixel anchor nằm trên màu phát sáng `#ffc84a` / `#fff3b0`):**
+  - `line_dwelling` (`L31–39`, `ov=16`): `(31,47)` (`l:#ffc84a`), `radiusTiles: 0.5`
+  - `line_hearth` (`L31–39`, `ov=16`): `(8,7)` (`l:#ffc84a`), `radiusTiles: 0.75`
+  - `line_survey` (`L26–34`, `ov=32`): **`(17,17)`** (`p:#fff3b0` — dịch `+1px X` khỏi thanh song cửa tối `W` `#4f4c49` tại `(16,17)`), `radiusTiles: 1.375` (`maxLevel: 25 → 34`, lớn nhất trong cả 7 slot sáng Renaissance)
+  - `line_workshop` (`L26–34`, `ov=16`): `(14,39)` (`p:#fff3b0`), `radiusTiles: 0.875`
+  - `line_council` (`L5`, `ov=32`): `(22,58)` & `(43,58)` (`p:#fff3b0`), `radiusTiles: 0.5` (`maxLevel: 4 → 5`)
+  - `line_keep` (`L9–17`, `ov=24`): `(15,51)` & `(31,51)` (`p:#fff3b0`), `radiusTiles: 0.5`
+  - `line_observatory` (`L1–9`, `ov=32`): cửa `(18,65)` (`l:#ffc84a`, `radiusTiles: 0.5`) + 4 cửa sổ vòm `(13,34)`, `(21,34)`, `(29,34)`, `(35,34)` (`l:#ffc84a`, `radiusTiles: 0.375`)
+- **9 slot tối:** thêm `excludedLevelRanges` Renaissance cho `line_wisdom` (`31..39`), `line_monument` (`31..39`), `line_guildhouse` (`21..29`), `line_amphitheater` (`16..24`), `line_academy` (`16..24`); gỡ `lightSource` khỏi `line_printing_press` (cùng `line_provisions`, `line_aqueduct`, `line_windmill` vốn không phát sáng).
+
+---
+
+## 5. Kiểm thử & Cổng xác minh
+
+| Cổng | Kết quả thực đo |
+|---|---|
+| `npm run lint` (`tsc --noEmit`) | **`PASS` (`0` lỗi)** |
+| `npx tsx scripts/simulatePacing.ts` | **`PASS` (`10/10` Era `+0.0%`, `RetireDip = 0%`)** |
+| `VITE_ERA_ADVANCE=true npm run build` | **`PASS` (`1.17s`)** |
+| `npm run clean && npm run build` (flag OFF, `dist/` cuối) | **`PASS` (`1.24s`), `40` tệp / `2,392,081 B`**, `version: "1.0.0"`, `version_name: "1.0.0-beta.1"`, `5` quyền (`storage, alarms, notifications, declarativeNetRequest, offscreen`) |
+| `npm test` | **`216` tệp / `1,184` ca kiểm thử** (`+1` suite mới `__tests__/ui/renaissanceStardewP83.test.ts` gồm `8` ca; cập nhật assertions cũ ở `renaissanceEra5c3`, `medievalStardewP819`, `classicalStardewP88`, `ironStardewP87`, `bronzeStardewP86`, `constructionGenerator`, `spriteBatch1Art2`, `buildingLights`) |
+| Suppression scan (`any`, `@ts-ignore`, `@ts-nocheck`, `eslint-disable`) | **`0` phát hiện** trên các tệp mới |
+
+---
+
+## 6. Đề xuất ngắn cho bảng màu Era 7–11 (CHƯA triển khai)
+
+`BUILDING_PALETTE_V2` đã chạm trần **93 / 93 ký tự đơn ASCII**. Để chuẩn bị cho Era 7–11 (`INDUSTRIAL` → `INTERPLANETARY`) mà không đụng bất kỳ ma trận/hash cũ nào:
+- Giữ nguyên toàn bộ sprite Era 1–6 ở định dạng `palette: 'v2'` (tương thích ngược 100%).
+- Bổ sung định dạng tùy chọn `palette: 'indexed-v3'` (mỗi pixel là token **2 ký tự** hoặc `paletteRef` riêng theo từng Era/batch dùng bảng màu cục bộ tối đa 256 màu + `..` trong suốt + `SS` bóng chuẩn), kết hợp `tools/png-to-matrix.ts` để tự động xuất đúng định dạng.
+
+---
+
+## 7. Rủi ro còn lại & Kiểm tay Chrome (`P9.3`)
+
+- **Rủi ro thấp:** `academy_l16_24` giữ đúng nguồn gốc không có dòng bóng đổ `'S'` dưới chân; nếu sau này muốn đồng bộ bóng đổ với 15 sprite còn lại, cần cập nhật ma trận nguồn và hash tương ứng. Trong bản phát hành Beta (`RELEASE_MAX_ERA = 'CLASSICAL'`), Medieval và Renaissance vẫn bị khóa đúng thiết kế.
+- **Checklist kiểm tay trên Chrome (bản QA `VITE_ERA_ADVANCE=true`):**
+  1. Tiến lên Era 6 (`RENAISSANCE`), đặt đủ 16 công trình và kiểm tra neo đáy phẳng cho các sprite cao (`Campanile` `32×80`, `Observatory` `48×80`, `Palazzo Comunale` `64×80`, `Tower Mill` `32×64`, `Bastioned Fortress` `48×72`).
+  2. Chuyển đồng hồ `fq_sky_clock` sang `evening`/`night`: xác minh đúng **7 công trình sáng** (`Campanile` quầng rộng nhất, `Observatory` 1 đèn cửa sáng hơn 4 cửa sổ vòm) và **9 công trình tối** (kể cả `Printing Press`).
+  3. Kiểm tra khung thi công `_c0.._c3`, hit-test 3 tầng (`P8.16`), tên/mô tả EN & VI, và `SpriteGallery` (`93 entries`, `0` placeholder).
+  4. Xác nhận bản production (`dist/` flag OFF) vẫn chặn tiến cấp tại `CLASSICAL` (`ERA_NOT_AVAILABLE_YET`) và giữ nguyên save `v14 / civ v9`.
+- **Xoay vòng báo cáo (`docs/WORKFLOW.md`):** Lưu trữ `report_p8_13_sleep_errorboundary.md` → `docs/reports_archive/`, chuyển `P8.19` → `docs/reports/report_p8_19_medieval.md`, giữ `/respond.md` (`P8.3`).

@@ -123,8 +123,8 @@ test('ART-2 Batch 1: pixel-for-pixel roundtrip between art_src/batch1/sprites/*.
   }
 });
 
-test('ART-2 Batch 1: placeholder count reflects 30 remaining placeholders (Stone/Bronze/Iron/Classical = 0, Medieval = 14, Renaissance = 16)', () => {
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 30);
+test('ART-2 Batch 1: placeholder count reflects 0 remaining placeholders (65/65 final bands across Eras 1-6)', () => {
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
 
   const byBand: Record<string, number> = {
     STONE: 0,
@@ -143,8 +143,8 @@ test('ART-2 Batch 1: placeholder count reflects 30 remaining placeholders (Stone
     BRONZE: 0,
     IRON: 0,
     CLASSICAL: 0,
-    MEDIEVAL: 14,
-    RENAISSANCE: 16,
+    MEDIEVAL: 0,
+    RENAISSANCE: 0,
   });
 
   // Verify total skin bands across all 16 building lines remains intact and 1:1 with footprints
@@ -160,7 +160,7 @@ test('ART-2 Batch 1: placeholder count reflects 30 remaining placeholders (Stone
     }
   }
   assert.equal(totalBands, 65);
-  assert.equal(finalBands, 35);
+  assert.equal(finalBands, 65);
 });
 
 test('ART-2 Batch 1: legacy sprite dictionaries, ERA_ADVANCE_ENABLED, and P8.1 buildingLights remain intact', () => {

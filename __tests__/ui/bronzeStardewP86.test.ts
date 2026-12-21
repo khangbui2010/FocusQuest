@@ -114,7 +114,7 @@ test('P8.6 Palette V2: expands cleanly to 67 entries (+3 Bronze hexes) with zero
   assert.equal(Object.isFrozen(BUILDING_PALETTE_V2), true);
 
   const keys = Object.keys(BUILDING_PALETTE_V2);
-  assert.equal(keys.length, 82, '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze + 6 Iron + 9 Classical = 82');
+  assert.equal(keys.length, 93, '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze + 6 Iron + 9 Classical + 8 Medieval + 3 Renaissance = 93');
 
   const lowerValues = Object.values(BUILDING_PALETTE_V2).map((v) => v.toLowerCase());
   assert.equal(new Set(lowerValues).size, lowerValues.length, 'Palette V2 must have zero duplicate color values');

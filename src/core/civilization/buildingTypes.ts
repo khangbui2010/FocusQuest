@@ -185,6 +185,7 @@ export interface BuildingLightAnchorPx {
   readonly x: number;
   readonly y: number;
   readonly overflowTopPx?: number;
+  readonly radiusTiles?: number;
 }
 
 /** Purely visual light source configuration emitted during dusk/evening/night (P8.1) */

@@ -1,6 +1,6 @@
 # FOCUS QUEST — HƯỚNG DẪN NGHỆ THUẬT & KỸ THUẬT SPRITE (ART DIRECTION V2)
 
-> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**, mở rộng tại **Milestone P8.6 (`ART-5`)** cho bộ **Bronze Age Stardew** (Lưỡng Hà + Ai Cập), hoàn thiện Era 1–3 tại **Milestone P8.7-FIX** bằng **10 sprite Iron Age Stardew V2 Tân Assyria (`art_src/iron_stardew/`)**, và hoàn thiện Era 4 tại **Milestone P8.8 (`ART-7`)** bằng **12 sprite Classical Age Stardew V2 Hy–La (`art_src/classical_stardew/{classical_matrices.md,sprites/*.png}`)**. Áp dụng cho toàn bộ đợt vẽ công trình tiếp theo (Medieval, Renaissance+).
+> Thiết lập từ **Milestone P8.5 (`ART-4`)** sau khi duyệt bộ vẽ thử **Stone Age Stardew Pilot**, mở rộng tại **Milestone P8.6 (`ART-5`)** cho bộ **Bronze Age Stardew** (Lưỡng Hà + Ai Cập), hoàn thiện Era 1–3 tại **Milestone P8.7-FIX** bằng **10 sprite Iron Age Stardew V2 Tân Assyria (`art_src/iron_stardew/`)**, hoàn thiện Era 4 tại **Milestone P8.8 (`ART-7`)** bằng **12 sprite Classical Age Stardew V2 Hy–La (`art_src/classical_stardew/`)**, hoàn thiện Era 5 tại **Milestone P8.19 (`ART-8`)** bằng **14 sprite Medieval Age Stardew V2 châu Âu Trung Cổ (`art_src/medieval_stardew/medieval_matrices.md`)**, và hoàn thiện trọn **65/65 band Era 1–6** tại **Milestone P8.3 (`ART-9`)** bằng **16 sprite Renaissance Age Stardew V2 Phục Hưng châu Âu (`art_src/renaissance_stardew/renaissance_matrices.md`)**.
 
 ---
 
@@ -70,19 +70,61 @@
   - `line_amphitheater:CLASSICAL` (*Đấu trường* / *Amphitheatre*): `2×3` (`32×48`) + `overflowTop = 8` → **`32×56 px`** (tối ban đêm ở Era 4).
   - `line_academy:CLASSICAL` (*Học viện và nhà tập* / *Gymnasium & Academy*): `3×2` (`48×32`) + `overflowTop = 8` → **`48×40 px`** (tối ban đêm ở Era 4).
 
+- **Medieval — tham chiếu lịch sử (`medievalStardewSpriteData.ts`, `P8.19 / ART-8`):**
+  - Kiến trúc châu Âu Trung Cổ: nhà khung gỗ nhô tầng (*half-timbered*), mái ngói đá phiến xanh xám (`#34414e`, `#4a5a6a`, `#66798a`, `#8396a6`), tường đá vôi xám (`#666d72`, `#8c9396`, `#b4b9bc`, `#d3d6d6`), đầu hồi bậc thang (*stepped gable*), tháp góc và lỗ châu mai Norman, guồng nước gỗ và cối xay gió trục xoay (*post mill*).
+  - `14/14` sprite trích xuất **nguyên bản pixel** từ `art_src/medieval_stardew/medieval_matrices.md` (0 pixel tự sinh):
+    - `line_provisions:MEDIEVAL` (*Kho thóc thuế* / *Tithe Barn*): `2×2`, `32×40`, `ov=8` (tối).
+    - `line_dwelling:MEDIEVAL` (*Nhà phố khung gỗ* / *Half-timbered Townhouse*): `3×3`, `48×64`, `ov=16` (sáng đèn lồng `(20,49)`, `r=0.5`).
+    - `line_wisdom:MEDIEVAL` (*Phòng chép sách* / *Scriptorium*): `2×2`, `32×48`, `ov=16` (tối).
+    - `line_hearth:MEDIEVAL` (*Giỏ lửa sắt* / *Iron Cresset*): `1×1`, `16×24`, `ov=8` (sáng `(8,5)`, `r=0.75`).
+    - `line_monument:MEDIEVAL` (*Thập tự bên đường* / *Wayside Cross*): `1×1`, `16×40`, `ov=24` (tối).
+    - `line_survey:MEDIEVAL` (*Tháp lửa hiệu* / *Beacon Tower*): `2×3`, `32×72`, `ov=24` (sáng rộng nhất Medieval `(16,8)`, `r=1.375`).
+    - `line_workshop:MEDIEVAL` (*Lò rèn* / *Smithy*): `3×2`, `48×40`, `ov=8` (sáng `(15,31)`, `r=0.875`).
+    - `line_aqueduct:MEDIEVAL` (*Cối xay nước* / *Water Mill*): `3×2`, `48×48`, `ov=16` (tối).
+    - `line_guildhouse:MEDIEVAL` (*Hội quán* / *Guildhall*): `3×3`, `48×64`, `ov=16` (tối).
+    - `line_amphitheater:MEDIEVAL` (*Trường đấu kỵ sĩ* / *Tourney Lists*): `2×3`, `32×56`, `ov=8` (tối).
+    - `line_academy:MEDIEVAL` (*Trường thánh đường* / *Cathedral School*): `3×2`, `48×48`, `ov=16` (tối).
+    - `line_council:MEDIEVAL` (*Tòa thị chính* / *Town Hall*): `4×3`, `64×72`, `ov=24` (sáng đôi đuốc `(22,56)` & `(43,56)`, `r=0.5`).
+    - `line_windmill:MEDIEVAL` (*Cối xay gió trụ* / *Post Mill*): `2×2`, `32×64`, `ov=32` (tối).
+    - `line_keep:MEDIEVAL` (*Tháp thành Norman* / *Norman Keep*): `3×3`, `48×80`, `ov=32` (sáng đôi đuốc `(15,50)` & `(32,50)`, `r=0.5`).
+  - **Lưu ý va chạm ký tự `'S'` trong file nguồn Medieval:** `'S'` trong bảng chú giải gốc vừa là gỗ vàng `#cda26c` (nội thất `y < height - 1` → ánh xạ sang key V2 `'n'`), vừa là bóng đổ mặt đất `RGBA(34,60,26,90)` (dòng đáy `y === height - 1` → giữ `'S'`). Quy tắc này cho khớp **14/14 mã SHA-256 RGBA gốc**.
+
+- **Renaissance — tham chiếu lịch sử (`renaissanceStardewSpriteData.ts`, `P8.3 / ART-9`):**
+  - Kiến trúc Phục Hưng châu Âu: mặt tiền đá/vôi đối xứng palazzo (*Palazzo*, *Palazzo Comunale*), mái vòm đồng xanh verdigris (`#2f6a5c`, `#4f9a86`, `#8ccab0`), tháp chuông *Campanile*, đài phun nước quảng trường, hội quán kiểu Hà Lan (*Dutch Guildhall*), nhà hát gỗ (*Playhouse*), cối xay gió tháp (*Tower Mill*), pháo đài có góc phòng thủ (*Bastioned Fortress*), xưởng in và đài thiên văn mái vòm.
+  - `16/16` sprite trích xuất **nguyên bản pixel** từ `art_src/renaissance_stardew/renaissance_matrices.md` (0 pixel tự sinh, `'S'` **chỉ** là bóng đổ mặt đất — không có va chạm ký tự; riêng `academy_l16_24` giữ đúng nguồn gốc không có dòng bóng `'S'`):
+    - `line_provisions:RENAISSANCE` (*Kho thóc Phục Hưng* / *Granary*): `2×2`, `32×40`, `ov=8` (tối).
+    - `line_dwelling:RENAISSANCE` (*Dinh thự palazzo* / *Palazzo*): `3×3`, `48×64`, `ov=16` (sáng `(31,47)`, `r=0.5`).
+    - `line_wisdom:RENAISSANCE` (*Thư viện Phục Hưng* / *Renaissance Library*): `2×2`, `32×48`, `ov=16` (tối).
+    - `line_hearth:RENAISSANCE` (*Cột đèn đồng* / *Bronze Lantern Column*): `1×1`, `16×32`, `ov=16` (sáng `(8,7)`, `r=0.75`).
+    - `line_monument:RENAISSANCE` (*Đài obelisk* / *Obelisk*): `1×1`, `16×48`, `ov=32` (tối).
+    - `line_survey:RENAISSANCE` (*Tháp chuông* / *Campanile*): `2×3`, `32×80`, `ov=32` (sáng rộng nhất Renaissance `(17,17)`, `r=1.375`).
+    - `line_workshop:RENAISSANCE` (*Xưởng thủy tinh và đúc* / *Glassworks & Foundry*): `3×2`, `48×48`, `ov=16` (sáng `(14,39)`, `r=0.875`).
+    - `line_aqueduct:RENAISSANCE` (*Đài phun nước lớn* / *Grand Fountain*): `3×2`, `48×40`, `ov=8` (tối).
+    - `line_guildhouse:RENAISSANCE` (*Hội quán kiểu Hà Lan* / *Dutch Guildhall*): `3×3`, `48×72`, `ov=24` (tối).
+    - `line_amphitheater:RENAISSANCE` (*Nhà hát gỗ* / *Playhouse*): `2×3`, `32×64`, `ov=16` (tối).
+    - `line_academy:RENAISSANCE` (*Trường đại học* / *University College*): `3×2`, `48×48`, `ov=16` (tối).
+    - `line_council:RENAISSANCE` (*Tòa thị chính Phục Hưng* / *Palazzo Comunale*): `4×3`, `64×80`, `ov=32` (sáng đôi đèn `(22,58)` & `(43,58)`, `r=0.5`).
+    - `line_windmill:RENAISSANCE` (*Cối xay gió tháp* / *Tower Mill*): `2×2`, `32×64`, `ov=32` (tối).
+    - `line_keep:RENAISSANCE` (*Pháo đài có tháp* / *Bastioned Fortress*): `3×3`, `48×72`, `ov=24` (sáng đôi đèn `(15,51)` & `(31,51)`, `r=0.5`).
+    - `line_printing_press:RENAISSANCE` (*Nhà in* / *Printing Press*): `2×2`, `32×48`, `ov=16` (tối).
+    - `line_observatory:RENAISSANCE` (*Đài thiên văn* / *Observatory*): `3×3`, `48×80`, `ov=32` (sáng `5` điểm: cửa `(18,65)` `r=0.5` + 4 cửa sổ vòm `(13,34)`, `(21,34)`, `(29,34)`, `(35,34)` `r=0.375`).
+
 ---
 
 ## 3. Bảng màu V2 (`BUILDING_PALETTE_V2`)
 
-- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) được mở rộng an toàn từ bộ Tiny Town gốc (**`82` ký tự**):
+- Bảng màu chuẩn V2 (`BUILDING_PALETTE_V2` trong `src/ui/components/civilization/spriteData.ts`) đã mở rộng đầy **`93 / 93` ký tự đơn ASCII in được** (trừ `.` và dấu cách):
   1. **Giữ toàn bộ `26` hex của `TINY_TOWN_PALETTE`** để tương thích ngược tuyệt đối (`S` ở Tiny Town = `#5a6988` được ánh xạ sang ký tự **`Z`** trong V2).
   2. **Ký tự `'S'` riêng cho bóng đổ bán trong suốt (`V2_SHADOW_RGBA`):** `rgba(34, 60, 26, 0.352941)` = **`RGBA(34, 60, 26, 90)`**. Không dùng bóng đen đục cho bóng đổ trên cỏ.
   3. **Bổ sung `37` hex của Stone Age Stardew Pilot (`PILOT_V2_EXTRA_PALETTE`):** từ `#2e1c1e` tới `#ff8a2a`.
   4. **Bổ sung `3` hex đất sét/gỗ/đá vôi Bronze (`BRONZE_V2_EXTRA_PALETTE`, `P8.6`):** `'#': '#55302a'`, `'$': '#966e46'`, `'%': '#beb8ae'`.
   5. **Bổ sung `6` hex men lam & đá vôi Neo-Assyrian Iron (`IRON_V2_EXTRA_PALETTE`, `P8.7-FIX`):** `'&': '#1c6084'`, `'*': '#2f9cbc'`, `'=': '#86dce0'`, `'^': '#a8946a'`, `'~': '#aaa69e'`, `';': '#bebab2'`.
-  6. **Bổ sung `9` hex đá cẩm thạch & ngói đất nung Hy–La (`CLASSICAL_V2_EXTRA_PALETTE`, `P8.8`):** `'(': '#3c2822'`, `')': '#46342c'`, `'+': '#6e2e26'`, `'-': '#963428'`, `'/': '#968260'`, `':': '#be4634'`, `'<': '#c85438'`, `'>': '#ec7850'`, `'?': '#ece4d0'` (tổng **`82` entries** không trùng lặp màu + `'.'` trong suốt).
+  6. **Bổ sung `9` hex đá cẩm thạch & ngói đất nung Hy–La (`CLASSICAL_V2_EXTRA_PALETTE`, `P8.8`):** `'(': '#3c2822'`, `')': '#46342c'`, `'+'`: `'#6e2e26'`, `'-': '#963428'`, `'/': '#968260'`, `':': '#be4634'`, `'<': '#c85438'`, `'>': '#ec7850'`, `'?': '#ece4d0'`.
+  7. **Bổ sung `8` hex đá phiến & đá xám châu Âu Trung Cổ (`MEDIEVAL_V2_EXTRA_PALETTE`, `P8.19`):** `',': '#34414e'`, `'[': '#4a5a6a'`, `']': '#666d72'`, `'_': '#66798a'`, `'{': '#8396a6'`, `'|': '#8c9396'`, `'}': '#b4b9bc'`, `'"': '#d3d6d6'`.
+  8. **Bổ sung `3` hex đồng xanh verdigris Phục Hưng (`RENAISSANCE_V2_EXTRA_PALETTE`, `P8.3`):** `"'": '#2f6a5c'`, ``'`': '#4f9a86'``, `'\\': '#8ccab0'` (tổng **`93 / 93` entries** không trùng lặp màu + `'.'` trong suốt — **ĐẦY dung lượng ASCII 1 ký tự**).
+  - **Đề xuất ngắn cho Era 7–11 (CHƯA triển khai):** Giữ nguyên toàn bộ sprite Era 1–6 ở `palette: 'v2'`; khi bắt đầu Era 7 (`INDUSTRIAL`), bổ sung định dạng tùy chọn `palette: 'indexed-v3'` (mỗi pixel là token **2 ký tự** hoặc `paletteRef` riêng theo từng Era/batch tối đa 256 màu, với `..` trong suốt và `SS` bóng đổ chuẩn `RGBA(34,60,26,90)`).
 - **Quy trình chuyển PNG → Ma trận (`tools/png-to-matrix.ts`):**
-  - Nguồn PNG nằm tại `art_src/<batch>/sprites/*.png` (kèm ma trận chuẩn nếu có, ví dụ `art_src/bronze_stardew/bronze_matrices.md`, `art_src/iron_stardew/iron_matrices.md`, `art_src/classical_stardew/classical_matrices.md`).
+  - Nguồn PNG/ma trận nằm tại `art_src/<batch>/` (ví dụ `art_src/bronze_stardew/bronze_matrices.md`, `art_src/iron_stardew/iron_matrices.md`, `art_src/classical_stardew/classical_matrices.md`, `art_src/medieval_stardew/medieval_matrices.md`, `art_src/renaissance_stardew/renaissance_matrices.md`).
   - Mọi pixel RGBA trong PNG phải khớp **0 pixel lượng tử hóa (`quantized = 0`)** vào `BUILDING_PALETTE_V2`; mọi alpha bán trong suốt chuẩn bóng đổ gom về `'S'`.
 
 ---

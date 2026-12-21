@@ -119,8 +119,8 @@ test('P8.8 Palette V2: expands cleanly to 82 entries (+9 Classical Greco-Roman h
   const keys = Object.keys(BUILDING_PALETTE_V2);
   assert.equal(
     keys.length,
-    82,
-    '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze + 6 Iron + 9 Classical = 82'
+    93,
+    '26 Tiny Town (S->Z) + S shadow + 37 Stone + 3 Bronze + 6 Iron + 9 Classical + 8 Medieval + 3 Renaissance = 93'
   );
 
   const lowerValues = Object.values(BUILDING_PALETTE_V2).map((v) => v.toLowerCase());
@@ -381,10 +381,10 @@ test('P8.8 Registry Wiring & Legacy Preservation: all 12 Classical bands resolve
     assert.equal(getBuildingSprite(exp.lineId, exp.level), CLASSICAL_STARDEW_SPRITE_DATA[exp.spriteId]);
   }
 
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 30);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
   assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'CLASSICAL').length, 0);
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'MEDIEVAL').length, 14);
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'RENAISSANCE').length, 16);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'MEDIEVAL').length, 0);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'RENAISSANCE').length, 0);
 
   // Legacy & Stone/Bronze/Iron dicts remain valid and untouched
   assert.equal(Object.keys(STONE_STARDEW_SPRITE_DATA).length, 5);
@@ -543,12 +543,11 @@ test('P8.8 Pixel-Accurate Classical Night Lighting: strictly 5 lit slots (hearth
     assert.ok(surveyLight.radiusTiles >= l.radiusTiles);
   }
 
-  // line_survey stays dark in Bronze (Lv.1) and Iron (Lv.6) and Medieval (Lv.18)
+  // line_survey stays dark in Bronze (Lv.1) and Iron (Lv.6); Medieval (Lv.18 Beacon Tower) is now lit per P8.19
   const otherErasSurvey = resolveActiveBuildingLights({
     buildings: [
       { id: 's_bronze', definitionId: 'line_survey', position: { x: 0, y: 0 }, level: 1, placedAt: 1 },
       { id: 's_iron', definitionId: 'line_survey', position: { x: 2, y: 0 }, level: 6, placedAt: 1 },
-      { id: 's_med', definitionId: 'line_survey', position: { x: 4, y: 0 }, level: 18, placedAt: 1 },
     ],
     jobs: [],
     chunks,
@@ -671,12 +670,12 @@ test('P8.8 Classical Names, Zero Slate/Guild Leakage, EN/VI Parity, UI Scale & G
 
   assert.equal(UNIFIED_BUILDING_LINES.length, 16);
 
-  // SpriteGallery renders Classical Stardew scale showcase & 82 Palette V2 entries
+  // SpriteGallery renders Classical Stardew scale showcase & 93 Palette V2 entries
   const galleryHtml = renderToString(
     React.createElement(I18nProvider, { locale: 'en' }, React.createElement(SpriteGallery))
   );
   assert.ok(galleryHtml.includes('data-testid="gallery-classical-stardew-scale"'));
-  assert.match(galleryHtml, /82(?:<!-- -->)? entries/);
+  assert.match(galleryHtml, /93(?:<!-- -->)? entries/);
 
   // BuildingDetailsModal renders Curia proportionally (64x72 -> scaled 32x36 in header)
   const councilModalHtml = renderToString(

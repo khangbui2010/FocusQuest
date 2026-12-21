@@ -322,6 +322,18 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           radiusTiles: 8 / 16,
           anchors: Object.freeze([Object.freeze({ x: 24, y: 58, overflowTopPx: 16 })]),
         }),
+        Object.freeze({
+          minLevel: 23,
+          maxLevel: 30,
+          radiusTiles: 0.5,
+          anchors: Object.freeze([Object.freeze({ x: 20, y: 49, overflowTopPx: 16 })]),
+        }),
+        Object.freeze({
+          minLevel: 31,
+          maxLevel: 39,
+          radiusTiles: 0.5,
+          anchors: Object.freeze([Object.freeze({ x: 31, y: 47, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -441,6 +453,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       kind: 'lamp',
       excludedLevelRanges: Object.freeze([
         Object.freeze({ minLevel: 16, maxLevel: 22 }),
+        Object.freeze({ minLevel: 23, maxLevel: 30 }),
+        Object.freeze({ minLevel: 31, maxLevel: 39 }),
       ]),
       anchorPx: Object.freeze({ x: 17, y: 41 }),
       bandAnchors: Object.freeze([
@@ -619,6 +633,18 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           radiusTiles: 12 / 16,
           anchors: Object.freeze([Object.freeze({ x: 8, y: 8, overflowTopPx: 8 })]),
         }),
+        Object.freeze({
+          minLevel: 23,
+          maxLevel: 30,
+          radiusTiles: 0.75,
+          anchors: Object.freeze([Object.freeze({ x: 8, y: 5, overflowTopPx: 8 })]),
+        }),
+        Object.freeze({
+          minLevel: 31,
+          maxLevel: 39,
+          radiusTiles: 0.75,
+          anchors: Object.freeze([Object.freeze({ x: 8, y: 7, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -751,6 +777,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       excludedLevelRanges: Object.freeze([
         Object.freeze({ minLevel: 11, maxLevel: 15 }),
         Object.freeze({ minLevel: 16, maxLevel: 22 }),
+        Object.freeze({ minLevel: 23, maxLevel: 30 }),
+        Object.freeze({ minLevel: 31, maxLevel: 39 }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -880,13 +908,25 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: false,
       kind: 'torch',
       minLevel: 11,
-      maxLevel: 17,
+      maxLevel: 34,
       bandAnchors: Object.freeze([
         Object.freeze({
           minLevel: 11,
           maxLevel: 17,
           radiusTiles: 20 / 16,
           anchors: Object.freeze([Object.freeze({ x: 15, y: 7, overflowTopPx: 24 })]),
+        }),
+        Object.freeze({
+          minLevel: 18,
+          maxLevel: 25,
+          radiusTiles: 1.375,
+          anchors: Object.freeze([Object.freeze({ x: 16, y: 8, overflowTopPx: 24 })]),
+        }),
+        Object.freeze({
+          minLevel: 26,
+          maxLevel: 34,
+          radiusTiles: 1.375,
+          anchors: Object.freeze([Object.freeze({ x: 17, y: 17, overflowTopPx: 32 })]),
         }),
       ]),
     }),
@@ -1036,6 +1076,18 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           radiusTiles: 14 / 16,
           anchors: Object.freeze([Object.freeze({ x: 37, y: 33, overflowTopPx: 8 })]),
         }),
+        Object.freeze({
+          minLevel: 18,
+          maxLevel: 25,
+          radiusTiles: 0.875,
+          anchors: Object.freeze([Object.freeze({ x: 15, y: 31, overflowTopPx: 8 })]),
+        }),
+        Object.freeze({
+          minLevel: 26,
+          maxLevel: 34,
+          radiusTiles: 0.875,
+          anchors: Object.freeze([Object.freeze({ x: 14, y: 39, overflowTopPx: 16 })]),
+        }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -1167,7 +1219,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: false,
       kind: 'torch',
       minLevel: 1,
-      maxLevel: 3,
+      maxLevel: 5,
       bandAnchors: Object.freeze([
         Object.freeze({
           minLevel: 1,
@@ -1192,6 +1244,24 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           anchors: Object.freeze([
             Object.freeze({ x: 17, y: 63, overflowTopPx: 24 }),
             Object.freeze({ x: 48, y: 63, overflowTopPx: 24 }),
+          ]),
+        }),
+        Object.freeze({
+          minLevel: 4,
+          maxLevel: 4,
+          radiusTiles: 0.5,
+          anchors: Object.freeze([
+            Object.freeze({ x: 22, y: 56, overflowTopPx: 24 }),
+            Object.freeze({ x: 43, y: 56, overflowTopPx: 24 }),
+          ]),
+        }),
+        Object.freeze({
+          minLevel: 5,
+          maxLevel: 5,
+          radiusTiles: 0.5,
+          anchors: Object.freeze([
+            Object.freeze({ x: 22, y: 58, overflowTopPx: 32 }),
+            Object.freeze({ x: 43, y: 58, overflowTopPx: 32 }),
           ]),
         }),
       ]),
@@ -1423,6 +1493,8 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       excludedLevelRanges: Object.freeze([
         Object.freeze({ minLevel: 1, maxLevel: 5 }),
         Object.freeze({ minLevel: 6, maxLevel: 12 }),
+        Object.freeze({ minLevel: 13, maxLevel: 20 }),
+        Object.freeze({ minLevel: 21, maxLevel: 29 }),
       ]),
     }),
     unlockRequirements: Object.freeze({
@@ -1536,6 +1608,10 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: true,
       kind: 'torch',
       minLevel: 8,
+      excludedLevelRanges: Object.freeze([
+        Object.freeze({ minLevel: 8, maxLevel: 15 }),
+        Object.freeze({ minLevel: 16, maxLevel: 24 }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 18,
@@ -1640,6 +1716,10 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       scaleWithLevel: true,
       kind: 'lamp',
       minLevel: 8,
+      excludedLevelRanges: Object.freeze([
+        Object.freeze({ minLevel: 8, maxLevel: 15 }),
+        Object.freeze({ minLevel: 16, maxLevel: 24 }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 19,
@@ -1851,6 +1931,26 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'torch',
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 1,
+          maxLevel: 8,
+          radiusTiles: 0.5,
+          anchors: Object.freeze([
+            Object.freeze({ x: 15, y: 50, overflowTopPx: 32 }),
+            Object.freeze({ x: 32, y: 50, overflowTopPx: 32 }),
+          ]),
+        }),
+        Object.freeze({
+          minLevel: 9,
+          maxLevel: 17,
+          radiusTiles: 0.5,
+          anchors: Object.freeze([
+            Object.freeze({ x: 15, y: 51, overflowTopPx: 24 }),
+            Object.freeze({ x: 31, y: 51, overflowTopPx: 24 }),
+          ]),
+        }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 22,
@@ -1961,15 +2061,6 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 2 }),
     maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 9 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 16800 }),
-    lightSource: Object.freeze({
-      radiusTiles: 2.3,
-      color: '#ffbd59',
-      intensity: 0.72,
-      flicker: false,
-      activeFromPhase: 'dusk',
-      scaleWithLevel: true,
-      kind: 'lamp',
-    }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 26,
       minTotalFocusMinutes: 6780,
@@ -2055,13 +2146,27 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 9 }),
     placeJob: Object.freeze({ crew: 3, durationSeconds: 18000 }),
     lightSource: Object.freeze({
-      radiusTiles: 2.7,
+      radiusTiles: 0.5,
       color: '#ffd27d',
       intensity: 0.78,
       flicker: false,
       activeFromPhase: 'evening',
       scaleWithLevel: true,
       kind: 'lamp',
+      bandAnchors: Object.freeze([
+        Object.freeze({
+          minLevel: 1,
+          maxLevel: 9,
+          radiusTiles: 0.5,
+          anchors: Object.freeze([
+            Object.freeze({ x: 18, y: 65, overflowTopPx: 32, radiusTiles: 0.5 }),
+            Object.freeze({ x: 13, y: 34, overflowTopPx: 32, radiusTiles: 0.375 }),
+            Object.freeze({ x: 21, y: 34, overflowTopPx: 32, radiusTiles: 0.375 }),
+            Object.freeze({ x: 29, y: 34, overflowTopPx: 32, radiusTiles: 0.375 }),
+            Object.freeze({ x: 35, y: 34, overflowTopPx: 32, radiusTiles: 0.375 }),
+          ]),
+        }),
+      ]),
     }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 28,

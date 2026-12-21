@@ -14,6 +14,8 @@ import {
   BRONZE_STARDEW_SPRITE_DATA,
   BRONZE_VILLAGER_ROLES,
   CLASSICAL_STARDEW_SPRITE_DATA,
+  MEDIEVAL_STARDEW_SPRITE_DATA,
+  RENAISSANCE_STARDEW_SPRITE_DATA,
   CLASSICAL_VILLAGER_ROLES,
   MEDIEVAL_VILLAGER_ROLES,
   RENAISSANCE_VILLAGER_ROLES,
@@ -378,7 +380,9 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
                               {STONE_STARDEW_SPRITE_DATA[res.spriteId] ||
                               BRONZE_STARDEW_SPRITE_DATA[res.spriteId] ||
                               IRON_STARDEW_SPRITE_DATA[res.spriteId] ||
-                              CLASSICAL_STARDEW_SPRITE_DATA[res.spriteId]
+                              CLASSICAL_STARDEW_SPRITE_DATA[res.spriteId] ||
+                              MEDIEVAL_STARDEW_SPRITE_DATA[res.spriteId] ||
+                              RENAISSANCE_STARDEW_SPRITE_DATA[res.spriteId]
                                 ? 'Stardew V2'
                                 : BATCH1_SPRITE_DATA[res.spriteId]
                                 ? 'Final Art'
@@ -425,10 +429,10 @@ export const SpriteGallery: React.FC<SpriteGalleryProps> = ({ onBack }) => {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold">
-                Palette V2 &amp; Stone/Bronze/Iron/Classical Stardew Overflow Scale (P8.5–P8.8)
+                Palette V2 &amp; Stone–Renaissance Stardew Overflow Scale (P8.5–P8.8, P8.19, P8.3)
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Preserves all {Object.keys(TINY_TOWN_PALETTE).length} Tiny Town colors + 37 Stone Stardew + 3 Bronze Stardew + 6 Iron Stardew + 9 Classical Stardew colors + semi-transparent ground shadow (&apos;S&apos; = rgba(34,60,26,0.35)).
+                Preserves all {Object.keys(TINY_TOWN_PALETTE).length} Tiny Town colors + 37 Stone + 3 Bronze + 6 Iron + 9 Classical + 8 Medieval + 3 Renaissance verdigris colors + semi-transparent ground shadow (&apos;S&apos; = rgba(34,60,26,0.35)). Full 93/93 ASCII capacity.
               </p>
             </div>
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">

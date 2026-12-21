@@ -58,8 +58,8 @@ test('P8.1 Building Lights Catalog: target lines declare lightSource while non-l
   }
 
   const survey = getBuildingDefinition('line_survey')!;
-  assert.equal(survey.lightSource!.minLevel, 11, 'Bronze/Iron survey stay dark while Classical Pharos Lv.11..17 lights');
-  assert.equal(survey.lightSource!.maxLevel, 17);
+  assert.equal(survey.lightSource!.minLevel, 11, 'Bronze/Iron survey stay dark while Classical Pharos Lv.11..17, Medieval Beacon Tower Lv.18..25, and Renaissance Campanile Lv.26..34 light');
+  assert.equal(survey.lightSource!.maxLevel, 34);
 
   const hearth = getBuildingDefinition('line_hearth')!;
   const monument = getBuildingDefinition('line_monument')!;
@@ -124,7 +124,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
   const duskIds = duskLights.map((l) => l.buildingId).sort();
   assert.deepEqual(duskIds, ['b-dwelling', 'b-hearth', 'b-workshop']);
 
-  // Night -> Medieval Monument (Lv.23+) turns on while Stone (Lv.1..5), Bronze (Lv.6..10), Iron (Lv.11..15), and Triumphal Column (Lv.16..22) stay dark
+  // Night -> Monument stays dark across Stone/Bronze/Iron/Classical/Medieval (Wayside Cross Lv.23..30) per P8.19
   const nightLights = resolveActiveBuildingLights({
     buildings,
     jobs,
@@ -134,7 +134,7 @@ test('P8.1 Building Lights Resolution: respects phase activation, level cap, con
     lightFactor: 1,
   });
   const nightIds = nightLights.map((l) => l.buildingId).sort();
-  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-monument-medieval', 'b-workshop']);
+  assert.deepEqual(nightIds, ['b-dwelling', 'b-hearth', 'b-workshop']);
 
   for (const light of nightLights) {
     assert.ok(light.radiusTiles <= MAX_LIGHT_RADIUS_TILES);
@@ -209,8 +209,8 @@ test('P8.7-FIX Building Lights AnchorsByLevel: 5 lit Iron Neo-Assyrian bands res
   assert.equal(byId.get('br-dwelling')?.xTiles, 4 + 15 / 16);
   assert.equal(byId.get('br-dwelling')?.yTiles, 8 + (54 - 16) / 16);
 
-  // Medieval workshop (Lv.18) has no bandAnchor/anchorPx -> centers inside 3x2 footprint
-  assert.equal(byId.get('med-workshop-center')?.xTiles, 8 + 1.5);
-  assert.equal(byId.get('med-workshop-center')?.yTiles, 8 + 1);
+  // Medieval workshop (Lv.18 Smithy) uses P8.19 bandAnchor (15, 31, ov=8)
+  assert.equal(byId.get('med-workshop-center')?.xTiles, 8 + 15 / 16);
+  assert.equal(byId.get('med-workshop-center')?.yTiles, 8 + (31 - 8) / 16);
 });
 

@@ -148,11 +148,15 @@ export function resolveActiveBuildingLights(
 
     if (matchedBand && matchedBand.anchors.length > 0) {
       for (const anchor of matchedBand.anchors) {
+        const anchorRadius = Math.min(
+          MAX_LIGHT_RADIUS_TILES,
+          (anchor.radiusTiles ?? baseRadiusTiles) * (1 + levelDelta * LEVEL_RADIUS_STEP)
+        );
         lights.push({
           buildingId: building.id,
           xTiles: building.position.x + anchor.x / 16,
           yTiles: building.position.y + (anchor.y - (anchor.overflowTopPx ?? 0)) / 16,
-          radiusTiles,
+          radiusTiles: anchorRadius,
           color: spec.color,
           intensity,
           flicker: spec.flicker,

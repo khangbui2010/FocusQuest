@@ -32,8 +32,10 @@ import {
   IRON_CONSTRUCTION_SPRITE_STAGES,
   IRON_STARDEW_SPRITE_DATA,
   LOCKED_FOREST_DARKEN_OPACITY,
+  MEDIEVAL_STARDEW_SPRITE_DATA,
   MOSSY_STONE_TILE,
   PLACEHOLDER_BUILDING_SKINS,
+  RENAISSANCE_STARDEW_SPRITE_DATA,
   RETIRED_CONE_TILES,
   REUSED_TINY_TOWN_TILES,
   STONE_AGE_SPRITE_DATA,
@@ -409,6 +411,8 @@ export function runSpriteExport(): ExportSummary {
       const isBronzeStardew = Boolean(BRONZE_STARDEW_SPRITE_DATA[res.spriteId]);
       const isIronStardew = Boolean(IRON_STARDEW_SPRITE_DATA[res.spriteId]);
       const isClassicalStardew = Boolean(CLASSICAL_STARDEW_SPRITE_DATA[res.spriteId]);
+      const isMedievalStardew = Boolean(MEDIEVAL_STARDEW_SPRITE_DATA[res.spriteId]);
+      const isRenaissanceStardew = Boolean(RENAISSANCE_STARDEW_SPRITE_DATA[res.spriteId]);
       const isBatch1 = Boolean(BATCH1_SPRITE_DATA[res.spriteId]);
       const sourceFile = isStoneStardew
         ? 'src/ui/components/civilization/stoneStardewSpriteData.ts'
@@ -418,6 +422,10 @@ export function runSpriteExport(): ExportSummary {
         ? 'src/ui/components/civilization/ironStardewSpriteData.ts'
         : isClassicalStardew
         ? 'src/ui/components/civilization/classicalStardewSpriteData.ts'
+        : isMedievalStardew
+        ? 'src/ui/components/civilization/medievalStardewSpriteData.ts'
+        : isRenaissanceStardew
+        ? 'src/ui/components/civilization/renaissanceStardewSpriteData.ts'
         : isBatch1
         ? 'src/ui/components/civilization/spriteDataBatch1.ts'
         : res.spriteId.startsWith('bronze_')
@@ -451,6 +459,10 @@ export function runSpriteExport(): ExportSummary {
           ? 'Project original pixel art — Iron Age Neo-Assyrian Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
           : isClassicalStardew
           ? 'Project original pixel art — Classical Age Greco-Roman Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
+          : isMedievalStardew
+          ? 'Project original pixel art — Medieval Age European Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
+          : isRenaissanceStardew
+          ? 'Project original pixel art — Renaissance Age European Stardew (BUILDING_PALETTE_V2 + OVERFLOW)'
           : isBatch1
           ? 'Project original pixel art — Batch 1 (Tiny Town CC0 palette)'
           : 'Project original pixel art (Tiny Town CC0 palette)',

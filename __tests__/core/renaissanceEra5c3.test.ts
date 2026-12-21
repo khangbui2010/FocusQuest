@@ -301,8 +301,7 @@ test('ERA-5c-3 Chặng 1: line_printing_press, line_observatory, lights, Renaiss
   assert.deepStrictEqual(press.footprint, { width: 2, height: 2 });
   assert.equal(press.baseCost, 280);
   assert.equal(press.maxLevel, 9);
-  assert.ok(press.lightSource, 'line_printing_press must have warm Renaissance lightSource');
-  assert.equal(press.lightSource!.activeFromPhase, 'dusk');
+  assert.equal(press.lightSource, undefined, 'P8.3: line_printing_press sprite has no exterior flame/lantern and stays unlit');
   assert.equal(getBuildingPlacementLimit(press, 'MEDIEVAL'), 0);
   assert.equal(getBuildingPlacementLimit(press, 'RENAISSANCE'), 2);
   assert.deepStrictEqual(getPlaceJobSpec('line_printing_press'), { crew: 2, durationSeconds: 16800 });
@@ -327,7 +326,7 @@ test('ERA-5c-3 Chặng 1: line_printing_press, line_observatory, lights, Renaiss
   assert.equal(getLineEffectRateAtLevel(obs.lineEffects![1], 1), 0.01);
   assert.equal(getLineEffectRateAtLevel(obs.lineEffects![2], 1), 0.01);
 
-  // Building lights resolver checks
+  // Building lights resolver checks (P8.3: printing press unlit; observatory has 1 door + 4 window anchors from evening)
   const defaultChunks = new GridMap().toSnapshot().chunks;
   const completedLights = resolveActiveBuildingLights({
     buildings: [
@@ -340,8 +339,7 @@ test('ERA-5c-3 Chặng 1: line_printing_press, line_observatory, lights, Renaiss
     skyPhase: 'dusk',
     lightFactor: 0.8,
   });
-  assert.equal(completedLights.length, 1);
-  assert.equal(completedLights[0].buildingId, 'pp1');
+  assert.equal(completedLights.length, 0);
 
   const eveningLights = resolveActiveBuildingLights({
     buildings: [
@@ -354,7 +352,8 @@ test('ERA-5c-3 Chặng 1: line_printing_press, line_observatory, lights, Renaiss
     skyPhase: 'evening',
     lightFactor: 0.9,
   });
-  assert.equal(eveningLights.length, 2);
+  assert.equal(eveningLights.length, 5);
+  assert.ok(eveningLights.every((l) => l.buildingId === 'ob1'));
 
   // Renaissance villager registry: 230 * 1.10^n -> [230..542], sum 3664
   const spec = VILLAGER_ERA_REGISTRY.RENAISSANCE;

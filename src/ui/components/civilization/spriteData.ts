@@ -176,10 +176,37 @@ export const CLASSICAL_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Obje
 });
 
 /**
- * Expanded Palette V2 for Stardew-style oblique buildings (82 entries total):
+ * 8 additional opaque hex colors introduced by the European Medieval Stardew sprites (P8.19 / ART-8).
+ * Covers slate roof tones, dressed stone blues, and ironwork grays without collisions.
+ * Only 3 printable ASCII keys remain unused in BUILDING_PALETTE_V2 after this addition ("'", "`", "\").
+ */
+export const MEDIEVAL_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.freeze({
+  ',': '#34414e',
+  '[': '#4a5a6a',
+  ']': '#666d72',
+  '_': '#66798a',
+  '{': '#8396a6',
+  '|': '#8c9396',
+  '}': '#b4b9bc',
+  '"': '#d3d6d6',
+});
+
+/**
+ * 3 additional opaque hex colors introduced by the European Renaissance Stardew sprites (P8.3 / ART-9).
+ * Covers verdigris copper dome tones using the final 3 unused printable ASCII keys ("'", "`", "\").
+ * BUILDING_PALETTE_V2 is now at 93/93 single-ASCII capacity (excluding '.' and space).
+ */
+export const RENAISSANCE_V2_EXTRA_PALETTE: Readonly<Record<string, string>> = Object.freeze({
+  "'": '#2f6a5c',
+  '`': '#4f9a86',
+  '\\': '#8ccab0',
+});
+
+/**
+ * Expanded Palette V2 for Stardew-style oblique buildings (93 entries total — FULL single-ASCII capacity):
  * - Reserves 'S' strictly for semi-transparent ground shadow RGBA(34, 60, 26, 90)
  * - Preserves all 26 TINY_TOWN_PALETTE colors (with Tiny Town's 'S' '#5a6988' remapped to 'Z')
- * - Includes 37 opaque Stone pilot hexes + 3 opaque Bronze V2 hexes + 6 opaque Iron V2 hexes + 9 opaque Classical V2 hexes
+ * - Includes 37 opaque Stone pilot hexes + 3 Bronze + 6 Iron + 9 Classical + 8 Medieval + 3 Renaissance V2 hexes
  */
 export const BUILDING_PALETTE_V2: Readonly<Record<string, string>> = Object.freeze({
   ...(() => {
@@ -198,6 +225,8 @@ export const BUILDING_PALETTE_V2: Readonly<Record<string, string>> = Object.free
   ...BRONZE_V2_EXTRA_PALETTE,
   ...IRON_V2_EXTRA_PALETTE,
   ...CLASSICAL_V2_EXTRA_PALETTE,
+  ...MEDIEVAL_V2_EXTRA_PALETTE,
+  ...RENAISSANCE_V2_EXTRA_PALETTE,
 });
 
 export interface ReusedTileReference {

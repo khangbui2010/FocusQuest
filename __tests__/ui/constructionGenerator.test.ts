@@ -142,8 +142,8 @@ test('ART-3 Registry Integration: all 12 Batch 1 slots (including Bronze/Iron li
     });
   }
 
-  // Every placeholder (30 across Medieval & Renaissance) now gets 4 stages derived from its fallback sprite
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 30);
+  // All 65/65 building skin bands now have final sprites (0 placeholders remain)
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
   for (const ph of PLACEHOLDER_BUILDING_SKINS) {
     const line = UNIFIED_BUILDING_LINES.find((l) => l.id === ph.lineId);
     assert.ok(line);
