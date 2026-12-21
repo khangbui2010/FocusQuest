@@ -4,6 +4,7 @@ import {
   LOCKED_TREE_DARKEN_FACTOR,
   TERRAIN_DECOR_SEED,
 } from './terrainDecor.ts';
+import { SunState } from '../../../core/visuals/sunModel.ts';
 import {
   buildTerrainBitmapPlan,
   getCachedTinyTownTileSheet,
@@ -21,6 +22,8 @@ export interface TerrainBitmapCanvasProps {
   seed?: number;
   darkenOpacity?: number;
   treeDarkenFactor?: number;
+  sunState?: SunState | null;
+  shadowsEnabled?: boolean;
   testId?: string;
   className?: string;
 }
@@ -42,10 +45,13 @@ export const TerrainBitmapCanvas: React.FC<TerrainBitmapCanvasProps> = ({
   seed = TERRAIN_DECOR_SEED,
   darkenOpacity = LOCKED_FOREST_DARKEN_OPACITY,
   treeDarkenFactor = LOCKED_TREE_DARKEN_FACTOR,
+  sunState = null,
+  shadowsEnabled = false,
   testId = 'map-terrain-bitmap',
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const shadowBufferRef = useRef<HTMLCanvasElement | null>(null);
   const lastRenderSignatureRef = useRef<string | null>(null);
 
   const [sheetState, setSheetState] = useState<SheetState>(() =>
@@ -91,15 +97,27 @@ export const TerrainBitmapCanvas: React.FC<TerrainBitmapCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    if (shadowsEnabled && sunState && !shadowBufferRef.current && typeof document !== 'undefined') {
+      const buf = document.createElement('canvas');
+      buf.width = plan.bitmapWidth;
+      buf.height = plan.bitmapHeight;
+      shadowBufferRef.current = buf;
+    }
+
     const tileSheet = sheetState === 'loaded' ? getCachedTinyTownTileSheet() : null;
     const result = renderTerrainBitmapIfNeeded(
       ctx,
       plan,
       tileSheet,
-      lastRenderSignatureRef.current
+      lastRenderSignatureRef.current,
+      {
+        sunState,
+        shadowsEnabled,
+        shadowOffscreenBuffer: shadowBufferRef.current,
+      }
     );
     lastRenderSignatureRef.current = result.renderSignature;
-  }, [plan, sheetState]);
+  }, [plan, sheetState, sunState, shadowsEnabled]);
 
   const cssWidth = cols * cellSize;
   const cssHeight = rows * cellSize;

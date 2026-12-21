@@ -501,4 +501,21 @@ html.dark body {
   }
 }
 
-
+/* P8.20 / VIS-2: Lightweight DOM ground shadow for moving villagers (zero canvas redraws) */
+.fq-villager-ground-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 12px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #111b14;
+  opacity: var(--shadow-alpha, 0);
+  transform: translate(
+      calc(-50% + var(--shadow-dx, 0px) * 2),
+      calc(var(--shadow-dy, 0px) * 2)
+    )
+    scaleX(calc(0.85 + var(--shadow-len, 0) * 0.35));
+  pointer-events: none;
+  z-index: 0;
+}

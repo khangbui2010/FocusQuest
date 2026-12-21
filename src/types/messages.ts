@@ -25,6 +25,7 @@ import { AnyVillager } from '../core/civilization/villager.ts';
 import { ConstructionJob } from '../core/civilization/jobs.ts';
 import { AnyVillagerRole, VillagerRole } from '../ui/components/civilization/spriteRegistry.ts';
 import { ThemeMode } from '../core/theme/themeMode.ts';
+import { GraphicsSettings } from '../core/graphics/graphicsSettings.ts';
 
 export type MessageAction =
   | 'START_SESSION'
@@ -70,6 +71,7 @@ export type MessageAction =
   | 'SET_CHIME_ENABLED'
   | 'SET_MUSIC_PLAYER_EXPANDED'
   | 'SET_THEME_MODE'
+  | 'SET_GRAPHICS_SETTINGS'
   | 'MUSIC_GET_STATE'
   | 'MUSIC_PLAY'
   | 'MUSIC_PAUSE'
@@ -206,6 +208,10 @@ export interface SetMusicPlayerExpandedPayload {
 
 export interface SetThemeModePayload {
   themeMode: ThemeMode;
+}
+
+export interface SetGraphicsSettingsPayload {
+  graphics: GraphicsSettings;
 }
 
 export interface MusicPlayPayload {
@@ -448,6 +454,7 @@ export type ExtensionMessage =
   | { action: 'SET_CHIME_ENABLED'; payload: SetChimeEnabledPayload }
   | { action: 'SET_MUSIC_PLAYER_EXPANDED'; payload: SetMusicPlayerExpandedPayload }
   | { action: 'SET_THEME_MODE'; payload: SetThemeModePayload }
+  | { action: 'SET_GRAPHICS_SETTINGS'; payload: SetGraphicsSettingsPayload }
   | { action: 'MUSIC_GET_STATE' }
   | { action: 'MUSIC_PLAY'; payload?: MusicPlayPayload }
   | { action: 'MUSIC_PAUSE' }

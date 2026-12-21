@@ -159,6 +159,12 @@ export interface CivilizationScreenProps {
   refreshTrigger?: number;
   onStateMutated?: () => void | Promise<void>;
   skyState?: SkyState;
+  shadowLevel?: import('../../../core/graphics/graphicsSettings.ts').ShadowEffectLevel;
+  onShadowRenderDuration?: (
+    durationMs: number,
+    level: import('../../../core/graphics/graphicsSettings.ts').ShadowEffectLevel
+  ) => void;
+  isMapVisible?: boolean;
   onTutorialSignalsChange?: (signals: CivilizationTutorialSignals) => void;
   closeModalsSignal?: number;
 }
@@ -178,6 +184,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   refreshTrigger = 0,
   onStateMutated,
   skyState,
+  shadowLevel = 'full',
+  onShadowRenderDuration,
+  isMapVisible = true,
   onTutorialSignalsChange,
   closeModalsSignal = 0,
 }) => {
@@ -2553,6 +2562,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           onVillagerExitComplete={handleVillagerExitComplete}
           cameraViewportRef={mapCameraStateRef}
           skyState={skyState}
+          shadowLevel={shadowLevel}
+          onShadowRenderDuration={onShadowRenderDuration}
+          isMapVisible={isMapVisible}
           draftPaths={draftPaths}
           isPathBrushActive={isPathBrushActive}
           isPathEraserActive={isPathEraserActive}

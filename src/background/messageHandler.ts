@@ -28,6 +28,7 @@ import { AwardsCoordinator } from './awardsCoordinator.ts';
 import { BackupCoordinator } from './backupCoordinator.ts';
 import { AppError, ErrorCode, extractCodedError } from '../types/errors.ts';
 import { isValidThemeMode } from '../core/theme/themeMode.ts';
+import { isValidGraphicsSettings, sanitizeGraphicsSettings } from '../core/graphics/graphicsSettings.ts';
 import { recordDiagnosticError } from '../core/diagnostics/errorRingBuffer.ts';
 
 export class MessageHandler {
@@ -961,6 +962,20 @@ export class MessageHandler {
             };
           }
           const updated = await this.storage.updateSettings({ themeMode: msg.payload.themeMode });
+          return { success: true, data: updated };
+        }
+
+        case 'SET_GRAPHICS_SETTINGS': {
+          if (!msg.payload || typeof msg.payload !== 'object' || !isValidGraphicsSettings(msg.payload.graphics)) {
+            return {
+              success: false,
+              error: 'SET_GRAPHICS_SETTINGS requires valid graphics settings payload.',
+              errorCode: 'INVALID_GRAPHICS_SETTINGS',
+            };
+          }
+          const updated = await this.storage.updateSettings({
+            graphics: sanitizeGraphicsSettings(msg.payload.graphics),
+          });
           return { success: true, data: updated };
         }
 

@@ -80,6 +80,14 @@ import {
 import { TERRAIN_DECOR_SEED } from './terrainDecor.ts';
 import { TerrainBitmapCanvas } from './TerrainBitmapCanvas.tsx';
 import { PathBitmapCanvas } from './PathBitmapCanvas.tsx';
+import { MapShadowsCanvas } from './MapShadowsCanvas.tsx';
+import { BuildingShadowInput } from './shadowRenderer.ts';
+import { ShadowEffectLevel } from '../../../core/graphics/graphicsSettings.ts';
+import {
+  computeVillagerShadowCssVars,
+  getFractionalGameMinutesFromSkyState,
+  getSunState,
+} from '../../../core/visuals/sunModel.ts';
 import { ConstructionFence } from './ConstructionFence.tsx';
 import {
   ActiveExpansionReveal,
@@ -154,6 +162,9 @@ export interface MapGridViewProps {
   onVillagerExitComplete?: (villagerId: string) => void;
   cameraViewportRef?: React.MutableRefObject<MapCameraViewportState | null>;
   skyState?: SkyState;
+  shadowLevel?: ShadowEffectLevel;
+  onShadowRenderDuration?: (durationMs: number, level: ShadowEffectLevel) => void;
+  isMapVisible?: boolean;
   isBuildBarOpen?: boolean;
   hasClosedBuildTrigger?: boolean;
   draftGhosts?: readonly DraftBuildingGhost[];
@@ -406,6 +417,9 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   onVillagerExitComplete,
   cameraViewportRef,
   skyState,
+  shadowLevel = 'full',
+  onShadowRenderDuration,
+  isMapVisible = true,
   isBuildBarOpen = false,
   hasClosedBuildTrigger = false,
   draftGhosts = EMPTY_DRAFT_GHOSTS,
@@ -430,6 +444,25 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   const effectiveJobs = projectedJobs ?? civilizationState.jobs ?? EMPTY_JOBS;
   const effectiveSkyState = skyState ?? resolveSkyState(DEFAULT_SKY_CLOCK_MS);
   const placedPaths = civilizationState.paths ?? EMPTY_PATHS;
+  const shadowsEnabled = shadowLevel !== 'off';
+  const sunState = useMemo(
+    () => getSunState(getFractionalGameMinutesFromSkyState(effectiveSkyState)),
+    [effectiveSkyState.cycleProgress, effectiveSkyState.gameMinutes]
+  );
+  const villagerShadowVars = useMemo(
+    () => computeVillagerShadowCssVars(sunState, shadowsEnabled),
+    [sunState, shadowsEnabled]
+  );
+  const villagerShadowCssStyle = useMemo(
+    () =>
+      ({
+        ['--shadow-dx' as string]: villagerShadowVars['--shadow-dx'],
+        ['--shadow-dy' as string]: villagerShadowVars['--shadow-dy'],
+        ['--shadow-len' as string]: villagerShadowVars['--shadow-len'],
+        ['--shadow-alpha' as string]: villagerShadowVars['--shadow-alpha'],
+      }) as React.CSSProperties,
+    [villagerShadowVars]
+  );
 
   const effectiveFlowState: ExpansionFlowState =
     expansionFlowState ?? (isExpansionMode ? 'EXPANSION_SELECTING' : 'NORMAL');
@@ -1204,6 +1237,18 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     [buildingRenderEntries]
   );
 
+  const buildingShadowInputs = useMemo<readonly BuildingShadowInput[]>(
+    () =>
+      buildingRenderEntries.map((entry) => ({
+        id: entry.inst.id,
+        gridX: entry.inst.position.x,
+        gridY: entry.inst.position.y,
+        footprint: entry.footprint,
+        sprite: entry.sprite,
+      })),
+    [buildingRenderEntries]
+  );
+
   const clientToMapPixel = useCallback(
     (clientX: number, clientY: number): { mapX: number; mapY: number } | null => {
       const stageEl = stageRef.current;
@@ -1734,7 +1779,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               : 'relative w-full h-full'
           }
         >
-        {/* Single Composite Terrain Bitmap (Zero Inter-Tile Seams Across All DPR/Zoom/Pan) */}
+        {/* Single Composite Terrain Bitmap (ground -> dynamic tree/bush shadows -> trees/canopy) */}
         <TerrainBitmapCanvas
           testId="map-terrain-bitmap"
           minX={renderBox.minX}
@@ -1744,10 +1789,12 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           cellSize={CELL_SIZE}
           seed={TERRAIN_DECOR_SEED}
           isCellUnlocked={isCellUnlockedFn}
+          sunState={sunState}
+          shadowsEnabled={shadowsEnabled}
           className="absolute inset-0 block pointer-events-none select-none"
         />
 
-        {/* P7.9 Composite 4-bit Auto-Tiled Road/Path Bitmap (above terrain, below buildings/villagers) */}
+        {/* P7.9 Composite 4-bit Auto-Tiled Road/Path Bitmap (above terrain, below shadows/buildings/villagers) */}
         <PathBitmapCanvas
           testId="map-path-bitmap"
           minX={renderBox.minX}
@@ -1759,6 +1806,22 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           draftPaths={combinedDraftPathsForRender}
           currentEra={civilizationState.era}
           className="absolute inset-0 z-[1] block pointer-events-none select-none"
+        />
+
+        {/* P8.20 / VIS-2 Dynamic Sun-Shadow Canvas (above paths z-[1], below buildings & villagers z>=10) */}
+        <MapShadowsCanvas
+          testId="map-shadows-canvas"
+          minX={renderBox.minX}
+          minY={renderBox.minY}
+          cols={renderBox.width}
+          rows={renderBox.height}
+          cellSize={CELL_SIZE}
+          buildings={buildingShadowInputs}
+          sunState={sunState}
+          effectLevel={shadowLevel}
+          isActive={isMapVisible}
+          onRenderDuration={onShadowRenderDuration}
+          className="absolute inset-0 z-[2] block pointer-events-none select-none"
         />
 
         {/* Transparent Interactive Cell Layer (Hover / Placement Click / Expansion Cursor Only) */}
@@ -2097,7 +2160,12 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                     sprite={sprite}
                     width={rect.spriteWidthPx}
                     height={rect.spriteHeightPx}
-                    className="block w-full h-full pointer-events-none drop-shadow-[0_1px_1px_rgba(38,43,68,0.45)]"
+                    hideGroundShadow={shadowsEnabled}
+                    className={
+                      shadowsEnabled
+                        ? 'block w-full h-full pointer-events-none'
+                        : 'block w-full h-full pointer-events-none drop-shadow-[0_1px_1px_rgba(38,43,68,0.45)]'
+                    }
                   />
                 </div>
               ) : (
@@ -2228,11 +2296,20 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                     isLit && effectiveSkyState.darkness > 0.2 ? 'brightness-105' : ''
                   }`}
                 >
+                  {villagerShadowVars.visible && (
+                    <span
+                      data-testid="villager-ground-shadow"
+                      aria-hidden="true"
+                      style={villagerShadowCssStyle}
+                      className="fq-villager-ground-shadow"
+                    />
+                  )}
                   <VillagerSprite
                     role={v.role}
                     animation={v.animation}
                     scale={MAP_RENDER_MULTIPLIER}
                     reducedMotion={reducedMotion}
+                    className="relative z-[1]"
                   />
                 </div>
               );
@@ -2268,11 +2345,20 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                   }}
                   className="fq-villager-entry-sprite absolute pointer-events-none flex items-end justify-center"
                 >
+                  {villagerShadowVars.visible && (
+                    <span
+                      data-testid="villager-ground-shadow"
+                      aria-hidden="true"
+                      style={villagerShadowCssStyle}
+                      className="fq-villager-ground-shadow"
+                    />
+                  )}
                   <VillagerSprite
                     role={entry.villager.role}
                     animation={frame.animation}
                     scale={MAP_RENDER_MULTIPLIER}
                     reducedMotion={reducedMotion}
+                    className="relative z-[1]"
                   />
                 </div>
               );
@@ -2308,11 +2394,20 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                   }}
                   className="fq-villager-exit-sprite absolute pointer-events-none flex items-end justify-center"
                 >
+                  {villagerShadowVars.visible && (
+                    <span
+                      data-testid="villager-ground-shadow"
+                      aria-hidden="true"
+                      style={villagerShadowCssStyle}
+                      className="fq-villager-ground-shadow"
+                    />
+                  )}
                   <VillagerSprite
                     role={exit.record.role}
                     animation={frame.animation}
                     scale={MAP_RENDER_MULTIPLIER}
                     reducedMotion={reducedMotion}
+                    className="relative z-[1]"
                   />
                 </div>
               );

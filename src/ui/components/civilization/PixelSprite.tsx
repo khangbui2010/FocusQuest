@@ -8,20 +8,29 @@ export interface SpriteRectRun {
   readonly fill: string;
 }
 
+export interface ComputeSpriteRectsOptions {
+  /** When true, omit V2 semi-transparent ground shadow pixels ('S') so dynamic sun shadows replace them. */
+  readonly hideGroundShadow?: boolean;
+}
+
 /**
  * Pure run-length encoder that groups horizontally adjacent same-color pixels
  * in each row into single <rect> segments. Zero DOM/canvas access (SSR safe).
  */
-export function computeSpriteRects(sprite: PixelSpriteMatrix): readonly SpriteRectRun[] {
+export function computeSpriteRects(
+  sprite: PixelSpriteMatrix,
+  options?: ComputeSpriteRectsOptions
+): readonly SpriteRectRun[] {
   const runs: SpriteRectRun[] = [];
   const palette = getSpritePalette(sprite);
+  const omitV2Shadow = Boolean(options?.hideGroundShadow && sprite.palette === 'v2');
 
   for (let y = 0; y < sprite.rows.length; y++) {
     const row = sprite.rows[y];
     let x = 0;
     while (x < row.length) {
       const ch = row[x];
-      if (ch === '.' || !palette[ch]) {
+      if (ch === '.' || (omitV2Shadow && ch === 'S') || !palette[ch]) {
         x++;
         continue;
       }
@@ -49,6 +58,7 @@ export interface PixelSpriteProps {
   className?: string;
   title?: string;
   ariaLabel?: string;
+  hideGroundShadow?: boolean;
 }
 
 /**
@@ -62,8 +72,12 @@ export const PixelSprite: React.FC<PixelSpriteProps> = ({
   className,
   title,
   ariaLabel,
+  hideGroundShadow = false,
 }) => {
-  const runs = useMemo(() => computeSpriteRects(sprite), [sprite]);
+  const runs = useMemo(
+    () => computeSpriteRects(sprite, { hideGroundShadow }),
+    [sprite, hideGroundShadow]
+  );
 
   return (
     <svg

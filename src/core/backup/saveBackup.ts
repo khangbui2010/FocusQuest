@@ -25,6 +25,7 @@ import { sanitizeSkyClockRecord } from '../visuals/skyClock.ts';
 import { sanitizeTutorialState } from '../tutorial/tutorialStateMachine.ts';
 import { isValidDateKey, calculateCompletedLifetimeFocusMinutes } from '../stats/statsAggregator.ts';
 import { isValidThemeMode } from '../theme/themeMode.ts';
+import { sanitizeGraphicsSettings } from '../graphics/graphicsSettings.ts';
 import { isSupportedLocale } from '../../i18n/locale.ts';
 import { AppError } from '../../types/errors.ts';
 import { PlayerEconomy } from '../../types/economy.ts';
@@ -445,6 +446,9 @@ function sanitizeImportedSettings(raw: unknown): UserSettings {
   }
   if (isValidThemeMode(raw.themeMode)) {
     settings.themeMode = raw.themeMode;
+  }
+  if (raw.graphics !== undefined) {
+    settings.graphics = sanitizeGraphicsSettings(raw.graphics);
   }
   return settings;
 }

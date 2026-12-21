@@ -17,12 +17,27 @@ import {
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import { ThemeMode } from '../../core/theme/themeMode.ts';
+import {
+  DEFAULT_GRAPHICS_SETTINGS,
+  GRAPHICS_EFFECTS,
+  GRAPHICS_EFFECT_IDS,
+  GRAPHICS_PRESET_ORDER,
+  GraphicsEffectId,
+  GraphicsEffectLevel,
+  GraphicsPresetId,
+  GraphicsSettings,
+  ShadowEffectLevel,
+  applyGraphicsEffectOverride,
+  applyGraphicsPreset,
+  setGraphicsAutoQuality,
+} from '../../core/graphics/graphicsSettings.ts';
 import { TutorialStatus } from '../../core/tutorial/tutorialTypes.ts';
-import { SupportedLocale } from '../../i18n/types.ts';
+import { SupportedLocale, TranslationKey } from '../../i18n/types.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { MusicTrack } from '../../types/music.ts';
 import {
@@ -43,6 +58,20 @@ import { CURRENT_CIVILIZATION_SCHEMA_VERSION } from '../../core/civilization/civ
 const KENNEY_SITE_URL = 'https://kenney.nl/';
 const CC0_LICENSE_URL = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const FALLBACK_EXTENSION_VERSION = '1.0.0';
+
+const GRAPHICS_PRESET_LABEL_KEYS: Readonly<Record<GraphicsPresetId, TranslationKey>> = {
+  off: 'settings.graphics.preset.off',
+  low: 'settings.graphics.preset.low',
+  medium: 'settings.graphics.preset.medium',
+  high: 'settings.graphics.preset.high',
+  custom: 'settings.graphics.preset.custom',
+};
+
+const GRAPHICS_LEVEL_LABEL_KEYS: Readonly<Record<GraphicsEffectLevel, TranslationKey>> = {
+  off: 'settings.graphics.level.off',
+  simple: 'settings.graphics.level.simple',
+  full: 'settings.graphics.level.full',
+};
 
 export function getExtensionVersion(): string {
   try {
@@ -94,6 +123,10 @@ export interface SettingsModalProps {
   readonly onChangeLanguage?: (locale: SupportedLocale) => void | Promise<void>;
   readonly themeMode?: ThemeMode;
   readonly onChangeThemeMode?: (mode: ThemeMode) => void | Promise<void>;
+  readonly graphicsSettings?: GraphicsSettings;
+  readonly onChangeGraphicsSettings?: (next: GraphicsSettings) => void | Promise<void>;
+  readonly autoReducedShadowLevel?: ShadowEffectLevel | null;
+  readonly onRestoreAutoReducedShadows?: () => void;
   readonly musicCatalog?: readonly MusicTrack[];
   readonly onRefreshCatalog?: () => Promise<void> | void;
   readonly initialSection?: SettingsModalSection;
@@ -118,6 +151,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeLanguage,
   themeMode = 'system',
   onChangeThemeMode,
+  graphicsSettings = DEFAULT_GRAPHICS_SETTINGS,
+  onChangeGraphicsSettings,
+  autoReducedShadowLevel = null,
+  onRestoreAutoReducedShadows,
   musicCatalog = [],
   onRefreshCatalog,
   initialSection = 'main',
@@ -394,6 +431,165 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span>{t('settings.modal.themeDark')}</span>
                 </button>
               </div>
+            </section>
+
+            {/* Graphics (P8.20 / VIS-2 — extensible effect registry) */}
+            <section
+              data-testid="settings-graphics-section"
+              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5"
+            >
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>{t('settings.graphics.heading')}</span>
+                </div>
+                <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {t('settings.graphics.desc')}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">
+                  {t('settings.graphics.presetLabel')}
+                </div>
+                <div
+                  role="group"
+                  aria-label={t('settings.graphics.presetLabel')}
+                  className="grid grid-cols-5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 gap-0.5"
+                >
+                  {GRAPHICS_PRESET_ORDER.map((presetId: GraphicsPresetId) => {
+                    const isSelected = graphicsSettings.preset === presetId;
+                    const isCustom = presetId === 'custom';
+                    return (
+                      <button
+                        key={presetId}
+                        type="button"
+                        data-testid={`settings-graphics-preset-${presetId}-btn`}
+                        aria-pressed={isSelected}
+                        disabled={isCustom}
+                        onClick={() => {
+                          if (presetId === 'custom') return;
+                          void onChangeGraphicsSettings?.(
+                            applyGraphicsPreset(graphicsSettings, presetId)
+                          );
+                        }}
+                        className={`px-1 py-1 rounded-md text-[10px] font-bold transition-colors truncate ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : isCustom
+                              ? 'text-slate-400 dark:text-slate-500 cursor-default'
+                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 cursor-pointer'
+                        }`}
+                      >
+                        {t(GRAPHICS_PRESET_LABEL_KEYS[presetId])}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Render ONLY implemented effects registered in GRAPHICS_EFFECTS */}
+              {GRAPHICS_EFFECT_IDS.map((effectId: GraphicsEffectId) => {
+                const def = GRAPHICS_EFFECTS[effectId];
+                const currentLevel = graphicsSettings.effects[effectId];
+                return (
+                  <div
+                    key={effectId}
+                    data-testid={`settings-graphics-effect-${effectId}`}
+                    className="space-y-1.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-200">
+                        {t(def.labelKey as TranslationKey)}
+                      </div>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {t(def.descKey as TranslationKey)}
+                      </p>
+                    </div>
+                    <div
+                      role="group"
+                      aria-label={t(def.labelKey as TranslationKey)}
+                      className="grid grid-cols-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 gap-0.5"
+                    >
+                      {def.levels.map((level: GraphicsEffectLevel) => {
+                        const isActive = currentLevel === level;
+                        return (
+                          <button
+                            key={level}
+                            type="button"
+                            data-testid={`settings-graphics-${effectId}-${level}-btn`}
+                            aria-pressed={isActive}
+                            onClick={() =>
+                              void onChangeGraphicsSettings?.(
+                                applyGraphicsEffectOverride(graphicsSettings, effectId, level)
+                              )
+                            }
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-indigo-600 text-white shadow-2xs'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                            }`}
+                          >
+                            {t(GRAPHICS_LEVEL_LABEL_KEYS[level])}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-200">
+                    {t('settings.graphics.autoQualityLabel')}
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {t('settings.graphics.autoQualityDesc')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="settings-graphics-auto-quality-btn"
+                  aria-pressed={graphicsSettings.autoQuality}
+                  onClick={() =>
+                    void onChangeGraphicsSettings?.(
+                      setGraphicsAutoQuality(graphicsSettings, !graphicsSettings.autoQuality)
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-semibold shrink-0 transition-colors cursor-pointer ${
+                    graphicsSettings.autoQuality
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                      : 'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {graphicsSettings.autoQuality ? t('settings.modal.chimeOn') : t('settings.modal.chimeOff')}
+                </button>
+              </div>
+
+              {autoReducedShadowLevel && (
+                <div
+                  data-testid="settings-graphics-auto-reduced-notice"
+                  role="status"
+                  className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-2 text-[10px] text-amber-800 dark:text-amber-200 space-y-1.5"
+                >
+                  <p className="leading-snug">
+                    {t('settings.graphics.autoReducedNotice', {
+                      level: t(GRAPHICS_LEVEL_LABEL_KEYS[autoReducedShadowLevel]),
+                    })}
+                  </p>
+                  {onRestoreAutoReducedShadows && (
+                    <button
+                      type="button"
+                      data-testid="settings-graphics-restore-btn"
+                      onClick={onRestoreAutoReducedShadows}
+                      className="px-2 py-1 rounded border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer"
+                    >
+                      {t('settings.graphics.reenableBtn')}
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* Language */}

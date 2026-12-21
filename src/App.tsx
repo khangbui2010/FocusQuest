@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import { Header } from './ui/components/Header.tsx';
 import { Navbar, ActiveTab } from './ui/components/Navbar.tsx';
@@ -89,6 +89,13 @@ import {
   subscribeSystemDarkPreference,
   writeCachedThemeMode,
 } from './core/theme/themeMode.ts';
+import {
+  DEFAULT_GRAPHICS_SETTINGS,
+  GraphicsSettings,
+  ShadowEffectLevel,
+  ShadowPerformanceMonitor,
+  sanitizeGraphicsSettings,
+} from './core/graphics/graphicsSettings.ts';
 
 interface AwardUnlockToastData {
   readonly key: string;
@@ -140,6 +147,11 @@ interface PopupShellProps {
   onToggleLanguage: (language: SupportedLocale) => Promise<void>;
   themeMode?: ThemeMode;
   onChangeThemeMode?: (themeMode: ThemeMode) => Promise<void>;
+  graphicsSettings?: GraphicsSettings;
+  onChangeGraphicsSettings?: (next: GraphicsSettings) => Promise<void>;
+  autoReducedShadowLevel?: ShadowEffectLevel | null;
+  onShadowRenderDuration?: (durationMs: number, level: ShadowEffectLevel) => void;
+  onRestoreAutoReducedShadows?: () => void;
   session: SessionSnapshot | null;
   economy: PlayerEconomy;
   activeProfile: FocusProfile | null;
@@ -230,6 +242,11 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   onToggleLanguage,
   themeMode = 'system',
   onChangeThemeMode,
+  graphicsSettings = DEFAULT_GRAPHICS_SETTINGS,
+  onChangeGraphicsSettings,
+  autoReducedShadowLevel = null,
+  onShadowRenderDuration,
+  onRestoreAutoReducedShadows,
   session,
   economy,
   activeProfile,
@@ -485,6 +502,9 @@ export const PopupShell: React.FC<PopupShellProps> = ({
                 refreshTrigger={civStateVersion}
                 onStateMutated={refreshState}
                 skyState={skyState}
+                shadowLevel={autoReducedShadowLevel ?? graphicsSettings.effects.shadows}
+                onShadowRenderDuration={onShadowRenderDuration}
+                isMapVisible={effectiveTab === 'map'}
                 onTutorialSignalsChange={onTutorialSignalsChange}
                 closeModalsSignal={civCloseModalsSignal}
               />
@@ -604,6 +624,10 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         onChangeLanguage={onToggleLanguage}
         themeMode={themeMode}
         onChangeThemeMode={onChangeThemeMode}
+        graphicsSettings={graphicsSettings}
+        onChangeGraphicsSettings={onChangeGraphicsSettings}
+        autoReducedShadowLevel={autoReducedShadowLevel}
+        onRestoreAutoReducedShadows={onRestoreAutoReducedShadows}
         musicCatalog={musicCatalog}
         onRefreshCatalog={handleRefreshMusicCatalog}
         initialSection={resolvedSettingsSection}
@@ -679,6 +703,11 @@ export const App: React.FC<AppProps> = ({
   const awardToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readCachedThemeMode());
+  const [autoReducedShadowLevel, setAutoReducedShadowLevel] = useState<ShadowEffectLevel | null>(null);
+  const shadowPerfMonitorRef = useRef<ShadowPerformanceMonitor | null>(null);
+  if (!shadowPerfMonitorRef.current) {
+    shadowPerfMonitorRef.current = new ShadowPerformanceMonitor();
+  }
   const { skyState } = useSkyClock({ session });
   const [musicState, setMusicState] = useState<MusicPlayerState>(DEFAULT_MUSIC_STATE);
   const [musicCatalog, setMusicCatalog] = useState<readonly MusicTrack[]>([]);
@@ -1492,6 +1521,48 @@ export const App: React.FC<AppProps> = ({
     await refreshState();
   };
 
+  const graphicsSettings = useMemo(
+    () => sanitizeGraphicsSettings(settings?.graphics),
+    [settings?.graphics]
+  );
+
+  const handleSetGraphicsSettings = async (nextGraphics: GraphicsSettings) => {
+    const sanitized = sanitizeGraphicsSettings(nextGraphics);
+    setAutoReducedShadowLevel(null);
+    shadowPerfMonitorRef.current?.reset();
+    setSettings((prev) =>
+      prev
+        ? { ...prev, graphics: sanitized }
+        : { soundEnabled: false, notificationsEnabled: true, graphics: sanitized }
+    );
+    const res = await sendExtensionMessage<UserSettings>({
+      action: 'SET_GRAPHICS_SETTINGS',
+      payload: { graphics: sanitized },
+    });
+    if (res.success && res.data) {
+      setSettings(res.data);
+    }
+    await refreshState();
+  };
+
+  const handleShadowRenderDuration = useCallback(
+    (durationMs: number, renderedLevel: ShadowEffectLevel) => {
+      const monitor = shadowPerfMonitorRef.current;
+      if (!monitor) return;
+      const outcome = monitor.record(durationMs, renderedLevel, graphicsSettings.autoQuality);
+      if (outcome.steppedDown) {
+        // Session-only downgrade: NEVER persist over the user's saved graphics preset
+        setAutoReducedShadowLevel(outcome.nextLevel);
+      }
+    },
+    [graphicsSettings.autoQuality]
+  );
+
+  const handleRestoreAutoReducedShadows = useCallback(() => {
+    setAutoReducedShadowLevel(null);
+    shadowPerfMonitorRef.current?.reset();
+  }, []);
+
   const handleToggleChime = async (enabled: boolean) => {
     const res = await sendExtensionMessage<UserSettings>({
       action: 'SET_CHIME_ENABLED',
@@ -1662,6 +1733,11 @@ export const App: React.FC<AppProps> = ({
       onToggleLanguage={handleSetLanguage}
       themeMode={themeMode}
       onChangeThemeMode={handleSetThemeMode}
+      graphicsSettings={graphicsSettings}
+      onChangeGraphicsSettings={handleSetGraphicsSettings}
+      autoReducedShadowLevel={autoReducedShadowLevel}
+      onShadowRenderDuration={handleShadowRenderDuration}
+      onRestoreAutoReducedShadows={handleRestoreAutoReducedShadows}
       session={session}
       economy={economy}
       activeProfile={activeProfile}

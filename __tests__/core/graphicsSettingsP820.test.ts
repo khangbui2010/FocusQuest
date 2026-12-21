@@ -1,0 +1,212 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  AUTO_QUALITY_MIN_SAMPLES,
+  DEFAULT_GRAPHICS_SETTINGS,
+  GRAPHICS_EFFECTS,
+  GRAPHICS_EFFECT_IDS,
+  GRAPHICS_PRESETS,
+  SHADOW_BUDGET_MS,
+  ShadowPerformanceMonitor,
+  applyGraphicsEffectOverride,
+  applyGraphicsPreset,
+  isValidGraphicsSettings,
+  sanitizeGraphicsSettings,
+  setGraphicsAutoQuality,
+  stepDownShadowLevel,
+} from '../../src/core/graphics/graphicsSettings.ts';
+import {
+  createBackupEnvelope,
+  validateAndPrepareBackupImport,
+} from '../../src/core/backup/saveBackup.ts';
+import { STORAGE_KEYS } from '../../src/storage/storageKeys.ts';
+import { MemoryStorageAdapter } from '../../src/storage/memoryStorageAdapter.ts';
+import { StorageManager } from '../../src/storage/storageManager.ts';
+import { CURRENT_SCHEMA_VERSION } from '../../src/storage/migrations/migrationRunner.ts';
+import { CURRENT_CIVILIZATION_SCHEMA_VERSION } from '../../src/core/civilization/civilizationState.ts';
+import { ProfileManager } from '../../src/core/profiles/profileManager.ts';
+import { MessageHandler } from '../../src/background/messageHandler.ts';
+import { SessionCoordinator } from '../../src/background/sessionCoordinator.ts';
+import { BlockingCoordinator } from '../../src/background/blockingCoordinator.ts';
+import { sendExtensionMessage } from '../../src/ui/services/extensionClient.ts';
+import {
+  MockAlarmsAdapter,
+  MockBadgeAdapter,
+  MockDNRAdapter,
+  MockNotificationsAdapter,
+} from '../mocks/chromeMock.ts';
+import { EN_MESSAGES } from '../../src/i18n/locales/en.ts';
+import { VI_MESSAGES } from '../../src/i18n/locales/vi.ts';
+
+test('P8.20 graphicsSettings: registry only contains implemented effects; default is medium', () => {
+  assert.deepEqual(GRAPHICS_EFFECT_IDS, ['shadows']);
+  assert.deepEqual(GRAPHICS_EFFECTS.shadows.levels, ['off', 'simple', 'full']);
+  assert.equal(DEFAULT_GRAPHICS_SETTINGS.preset, 'medium');
+  assert.equal(DEFAULT_GRAPHICS_SETTINGS.effects.shadows, 'full');
+  assert.equal(DEFAULT_GRAPHICS_SETTINGS.autoQuality, true);
+  assert.equal(GRAPHICS_PRESETS.off.shadows, 'off');
+  assert.equal(GRAPHICS_PRESETS.low.shadows, 'simple');
+  assert.equal(GRAPHICS_PRESETS.medium.shadows, 'full');
+  assert.equal(GRAPHICS_PRESETS.high.shadows, 'full');
+});
+
+test('P8.20 graphicsSettings: preset <-> effect override <-> custom transitions', () => {
+  const start = DEFAULT_GRAPHICS_SETTINGS;
+  const low = applyGraphicsPreset(start, 'low');
+  assert.equal(low.preset, 'low');
+  assert.equal(low.effects.shadows, 'simple');
+
+  const off = applyGraphicsPreset(low, 'off');
+  assert.equal(off.preset, 'off');
+  assert.equal(off.effects.shadows, 'off');
+
+  const custom = applyGraphicsEffectOverride(off, 'shadows', 'full');
+  assert.equal(custom.preset, 'custom');
+  assert.equal(custom.effects.shadows, 'full');
+
+  const autoOff = setGraphicsAutoQuality(custom, false);
+  assert.equal(autoOff.autoQuality, false);
+  assert.equal(autoOff.preset, 'custom');
+});
+
+test('P8.20 graphicsSettings: missing/corrupt data defaults cleanly to medium', () => {
+  assert.deepEqual(sanitizeGraphicsSettings(undefined), DEFAULT_GRAPHICS_SETTINGS);
+  assert.deepEqual(sanitizeGraphicsSettings(null), DEFAULT_GRAPHICS_SETTINGS);
+  assert.deepEqual(sanitizeGraphicsSettings('bad'), DEFAULT_GRAPHICS_SETTINGS);
+  assert.deepEqual(
+    sanitizeGraphicsSettings({ preset: 'ultra', effects: { shadows: 'raytraced' }, autoQuality: 'yes' }),
+    DEFAULT_GRAPHICS_SETTINGS
+  );
+  assert.equal(isValidGraphicsSettings({ preset: 'ultra', effects: { shadows: 'full' }, autoQuality: true }), false);
+  assert.equal(isValidGraphicsSettings(DEFAULT_GRAPHICS_SETTINGS), true);
+});
+
+test('P8.20 graphicsSettings: ShadowPerformanceMonitor steps down full -> simple -> off when median > 4ms', () => {
+  const monitor = new ShadowPerformanceMonitor({
+    windowSize: 60,
+    minSamples: AUTO_QUALITY_MIN_SAMPLES,
+    budgetMs: SHADOW_BUDGET_MS,
+  });
+
+  // Fast frames never step down
+  for (let i = 0; i < 60; i++) {
+    const res = monitor.record(1.2, 'full', true);
+    assert.equal(res.steppedDown, false);
+  }
+  assert.ok(monitor.getMedianMs() < SHADOW_BUDGET_MS);
+
+  // Slow frames sustained above budget step down full -> simple
+  monitor.reset();
+  let steppedTo: string | null = null;
+  for (let i = 0; i < AUTO_QUALITY_MIN_SAMPLES; i++) {
+    const res = monitor.record(6.5, 'full', true);
+    if (res.steppedDown) steppedTo = res.nextLevel;
+  }
+  assert.equal(steppedTo, 'simple');
+
+  // Slow frames at simple step down simple -> off
+  steppedTo = null;
+  for (let i = 0; i < AUTO_QUALITY_MIN_SAMPLES; i++) {
+    const res = monitor.record(7.2, 'simple', true);
+    if (res.steppedDown) steppedTo = res.nextLevel;
+  }
+  assert.equal(steppedTo, 'off');
+
+  // Auto-quality disabled never steps down
+  monitor.reset();
+  for (let i = 0; i < 30; i++) {
+    const res = monitor.record(12.0, 'full', false);
+    assert.equal(res.steppedDown, false);
+  }
+
+  assert.equal(stepDownShadowLevel('full'), 'simple');
+  assert.equal(stepDownShadowLevel('simple'), 'off');
+  assert.equal(stepDownShadowLevel('off'), 'off');
+});
+
+test('P8.20 graphicsSettings: backup export/import round-trip and old saves default to medium', async () => {
+  const customSettings = applyGraphicsEffectOverride(DEFAULT_GRAPHICS_SETTINGS, 'shadows', 'simple');
+  const envelope = await createBackupEnvelope(
+    {
+      [STORAGE_KEYS.SCHEMA_VERSION]: CURRENT_SCHEMA_VERSION,
+      [STORAGE_KEYS.SETTINGS]: {
+        soundEnabled: false,
+        notificationsEnabled: true,
+        graphics: customSettings,
+      },
+    },
+    '1.0.0-beta.1'
+  );
+  const imported = await validateAndPrepareBackupImport(JSON.stringify(envelope));
+  const importedSettings = imported.data[STORAGE_KEYS.SETTINGS] as { graphics?: typeof customSettings };
+  assert.deepEqual(importedSettings.graphics, customSettings);
+
+  // Old save without `graphics` key imports cleanly and sanitizes to medium default
+  const oldEnvelope = await createBackupEnvelope(
+    {
+      [STORAGE_KEYS.SCHEMA_VERSION]: CURRENT_SCHEMA_VERSION,
+      [STORAGE_KEYS.SETTINGS]: {
+        soundEnabled: false,
+        notificationsEnabled: true,
+      },
+    },
+    '1.0.0-beta.1'
+  );
+  const oldImported = await validateAndPrepareBackupImport(JSON.stringify(oldEnvelope));
+  const oldSettings = oldImported.data[STORAGE_KEYS.SETTINGS] as { graphics?: unknown };
+  assert.deepEqual(sanitizeGraphicsSettings(oldSettings.graphics), DEFAULT_GRAPHICS_SETTINGS);
+});
+
+test('P8.20 graphicsSettings: schema stays v14 / civ v9; MessageHandler & extensionClient parity', async () => {
+  assert.equal(CURRENT_SCHEMA_VERSION, 14);
+  assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 9);
+
+  const adapter = new MemoryStorageAdapter();
+  const storage = new StorageManager(adapter);
+  const profileManager = new ProfileManager(storage);
+  const blocking = new BlockingCoordinator(new MockDNRAdapter());
+  const sessions = new SessionCoordinator(
+    storage,
+    profileManager,
+    new MockAlarmsAdapter(),
+    new MockNotificationsAdapter(),
+    new MockBadgeAdapter(),
+    blocking
+  );
+  const handler = new MessageHandler(sessions, profileManager, storage);
+
+  const badRes = await handler.handleMessage({
+    action: 'SET_GRAPHICS_SETTINGS',
+    payload: { graphics: { preset: 'bad' } as never },
+  });
+  assert.equal(badRes.success, false);
+  assert.equal(badRes.errorCode, 'INVALID_GRAPHICS_SETTINGS');
+
+  const okSettings = applyGraphicsPreset(DEFAULT_GRAPHICS_SETTINGS, 'low');
+  const okRes = await handler.handleMessage({
+    action: 'SET_GRAPHICS_SETTINGS',
+    payload: { graphics: okSettings },
+  });
+  assert.equal(okRes.success, true);
+  assert.deepEqual((await storage.getSettings()).graphics, okSettings);
+
+  const clientBad = await sendExtensionMessage({
+    action: 'SET_GRAPHICS_SETTINGS',
+    payload: { graphics: { preset: 'invalid' } as never },
+  });
+  assert.equal(clientBad.success, false);
+  assert.equal(clientBad.errorCode, 'INVALID_GRAPHICS_SETTINGS');
+
+  const clientOk = await sendExtensionMessage({
+    action: 'SET_GRAPHICS_SETTINGS',
+    payload: { graphics: okSettings },
+  });
+  assert.equal(clientOk.success, true);
+});
+
+test('P8.20 graphicsSettings: EN/VI i18n parity for all settings.graphics.* keys', () => {
+  const enKeys = Object.keys(EN_MESSAGES).filter((k) => k.startsWith('settings.graphics.')).sort();
+  const viKeys = Object.keys(VI_MESSAGES).filter((k) => k.startsWith('settings.graphics.')).sort();
+  assert.ok(enKeys.length >= 15);
+  assert.deepEqual(enKeys, viKeys);
+});

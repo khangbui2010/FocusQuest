@@ -185,6 +185,7 @@ export const ALL_KNOWN_ERROR_CODES: readonly ErrorCode[] = [
   'INVALID_CHIME_FLAG',
   'INVALID_MUSIC_PLAYER_EXPANDED_FLAG',
   'INVALID_THEME_MODE',
+  'INVALID_GRAPHICS_SETTINGS',
   'MUSIC_COORDINATOR_NOT_INITIALIZED',
   'MUSIC_INVALID_SEEK_POSITION',
   'MUSIC_INVALID_VOLUME',
@@ -397,6 +398,8 @@ const EXACT_VI_ERROR_MAP: Record<string, string> = {
   'SET_MUSIC_PLAYER_EXPANDED requires boolean expanded flag.': 'Trạng thái thu phóng trình phát nhạc không hợp lệ.',
   "SET_THEME_MODE requires valid themeMode ('system' | 'light' | 'dark').":
     "Chế độ giao diện không hợp lệ (chỉ hỗ trợ 'system', 'light' hoặc 'dark').",
+  'SET_GRAPHICS_SETTINGS requires valid graphics settings payload.':
+    'Cấu hình đồ họa không hợp lệ.',
   'Failed to exit session.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Could not exit the session. Please try again.': 'Không thể thoát phiên tập trung. Vui lòng thử lại.',
   'Background worker unreachable.': 'Không thể kết nối tiến trình nền. Vui lòng thử lại.',
@@ -1417,6 +1420,10 @@ function translateByErrorCode(
       return isVi
         ? "Chế độ giao diện không hợp lệ (chỉ hỗ trợ 'system', 'light' hoặc 'dark')."
         : "SET_THEME_MODE requires valid themeMode ('system' | 'light' | 'dark').";
+    case 'INVALID_GRAPHICS_SETTINGS':
+      return isVi
+        ? 'Cấu hình đồ họa không hợp lệ.'
+        : 'SET_GRAPHICS_SETTINGS requires valid graphics settings payload.';
     case 'MUSIC_COORDINATOR_NOT_INITIALIZED':
       return isVi ? 'Trình điều phối nhạc chưa được khởi tạo.' : 'Music coordinator is not initialized.';
     case 'MUSIC_INVALID_SEEK_POSITION':

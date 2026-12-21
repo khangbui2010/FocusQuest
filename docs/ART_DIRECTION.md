@@ -156,4 +156,26 @@
 
 - **Bảng đóng gói chuẩn (`PATH_ERA_SPRITESHEET_HOOKS`):** Mỗi Era 2–6 (`BRONZE_AGE`, `IRON_AGE`, `CLASSICAL`, `MEDIEVAL`, `RENAISSANCE`) dùng **1 PNG `64×64 px`** gồm **`4×4 = 16` ô `16×16 px`** không có Row 4 phụ trợ (`N=1, E=2, S=4, W=8`, ánh xạ `0..15` theo `PATH_BITMASK_VARIANTS`).
 - **Tỷ lệ nét đường mảnh `8px`:** Thân đường rộng **`8px` (`[4..11]` — `6px` lòng đường + `1px` viền tối 2 bên)**, chừa `4px` cỏ trong suốt ở mỗi cạnh không nối → khi rải 2 đường song song kề nhau luôn lộ **`8px` khe cỏ (`50%` ô)** phân tách rõ ràng.
-- **Bảng màu:** Thuần **`26` màu `TINY_TOWN_PALETTE`**, dựng trực tiếp vào `<PathBitmapCanvas />` (`z-[1]`, dưới mọi công trình/dân đã Y-sort ở `map-shake-layer` và dưới `MapLightingOverlay` `z-[800]`).
+- **Bảng màu:** Thuần **`26` màu `TINY_TOWN_PALETTE`**, dựng trực tiếp vào `<PathBitmapCanvas />` (`z-[1]`, dưới lớp bóng động `<MapShadowsCanvas />` `z-[2]`, dưới mọi công trình/dân đã Y-sort ở `map-shake-layer` và dưới `MapLightingOverlay` `z-[800]`).
+
+---
+
+## 6. Ánh sáng và Bóng đổ Động (`VIS-2` / `P8.20`)
+
+- **Kiến trúc bản đồ Hybrid (Canvas 2D + DOM/SVG):**
+  - `TerrainBitmapCanvas` (`z: auto/0`): vẽ đất nền → **bóng cây/bụi** → thân/tán cây/bụi → top scrim (bóng không bao giờ đè tối tán cây).
+  - `PathBitmapCanvas` (`z-[1]`): đường ray `8px`.
+  - `MapShadowsCanvas` (`z-[2]`, `pointer-events-none`, bên trong `map-shake-layer`, độ phân giải pixel nghệ thuật nguyên `cols×16 × rows×16`, `image-rendering: pixelated`): **TRÊN** đường ray, **DƯỚI** mọi công trình và dân làng.
+  - `map-interaction-grid` (`z-[2]`, sau `MapShadowsCanvas`).
+  - Công trình & dân làng (`computeYSortZIndex`, `zIndex >= 10`).
+  - `MapLightingOverlay` (`z-[800]`), Clearing chunks (`z-[850]`), Draft ghosts (`z-[900]`), Expansion candidates (`z-[950]`).
+- **Đồng hồ mặt trời liên tục (`sunModel.ts`):** Đạo hàm trực tiếp từ `SKY_PHASE_SCHEDULE` (`05:00–19:00` từ `fq_sky_clock` dạng phút thực `getFractionalGameMinutesFromSkyState`). Không dùng pha/bậc: hướng bóng, độ dài (trần `96 px` nghệ thuật), và độ mờ (`alpha = sun.intensity`) biến thiên trơn; ban đêm và đúng mốc `05:00`/`19:00` có `intensity = 0`.
+- **Chế độ đồ họa (`graphicsSettings.ts`):** Registry `GRAPHICS_EFFECTS` hiện chỉ chứa hiệu ứng đã cài đặt (`shadows`: `'off' | 'simple' | 'full'`), preset `'off' | 'low' | 'medium' | 'high' | 'custom'` (mặc định **`medium`**, `autoQuality: true`). Cơ chế tự hạ mức theo phiên (`ShadowPerformanceMonitor`, trung vị `60` khung, ngưỡng `4 ms`) **không ghi đè** cấu hình đã lưu.
+- **Công trình (`shadowRenderer.ts`):** Cache mặt nạ RLE từ sprite thật (bỏ `'.'` và dòng `'S'` của Palette V2); chế độ `full` quét tối đa `6` lớp phủ `0..D`, `simple` vẽ `1` lớp + hình đế; trường hợp suy biến `|dir.y| <= 0.05` giữ độ sâu đế bằng hình chữ nhật footprint. Gộp toàn bộ vào **1 offscreen buffer** rồi composite **1 lần** lên canvas ở `globalAlpha = sun.intensity` để bóng chồng không bị đậm gấp đôi.
+- **Cây/bụi (`terrainBitmapRenderer.ts`):** Đổ bóng cho `15/16` (cây cao M1/M2), `30/32/33/35` (cụm 2×2 M3/M4), `31/34` (chữ thập 3×3 M5/M6), `5` (bụi); các chi tiết phẳng (`0/1` cỏ, `2` hoa, đất, `43` đá nhỏ, `17` mầm cây, `29` nấm) không đổ bóng.
+- **Dân làng (`.fq-villager-ground-shadow`):** Phần tử DOM con dưới mỗi dân `wander`/`entry`/`exit`, cập nhật bằng biến CSS `--shadow-dx`, `--shadow-dy`, `--shadow-len`, `--shadow-alpha` (không vẽ lại canvas khi dân di chuyển).
+- **Dòng bóng gốc `'S'`:** Khi bóng động đang bật, `PixelSprite` truyền `hideGroundShadow={true}` để ẩn `'S'` **chỉ** cho `palette === 'v2'` (giữ nguyên `tiny_town`) và bỏ CSS `drop-shadow` nhằm tránh bóng kép. Dữ liệu sprite gốc và mã SHA-256 **không thay đổi**.
+- **Giới hạn hình ảnh đã biết:**
+  - Chưa hỗ trợ bóng công trình đổ ngược lên tường đứng của công trình khác.
+  - Buổi sáng sớm hướng bóng đổ về Tây hơi ngược với ánh sáng baked top-left vốn có trên sprite V2.
+

@@ -108,16 +108,17 @@
 | 97 | *(xoay vòng từ `docs/reports/`)* | `report_p8_10_pre_qa.md` | Milestone P8.10 (`2026-12-13`) | Dọn gọn Pre-QA, `12` tên Classical La Mã, Header 2 hàng, `formatCoins` 12 chữ số, `QA_ERA_ADVANCE.md`, `1,059` tests |
 | 98 | *(xoay vòng từ `docs/reports/`)* | `report_p8_12_audit_followup.md` | Milestone P8.12 (`2026-12-15`) | Hậu kiểm P8.11: allowlist `localhost`, suy luận `v14`, `\`/`@`, 6 kịch bản sleep/clock, `1,103` tests |
 | 99 | *(xoay vòng từ `docs/reports/`)* | `report_p8_13_sleep_errorboundary.md` | Milestone P8.13 (`2026-12-15`) | Stopwatch Sleep Mode dung sai `120m` + banner `SLEEP_GAP`, React `ErrorBoundary`, `1,114` tests |
+| 100 | *(xoay vòng từ `docs/reports/`)* | `report_p8_14_tutorial.md` | Milestone P8.14 (`2026-12-16`) | Guided Tutorial tương tác 18 bước Phương án A (`5m`, `Campfire 6C 0s`, `Standing Stone 25m` / `Rock Shelter 50m`, `Lv.1→2 = 7C`), `1,123` tests |
 
 ---
 
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.3`):**
-  1. [`docs/reports/report_p8_14_tutorial.md`](../reports/report_p8_14_tutorial.md) (`P8.14` — Guided Tutorial tương tác 18 bước Phương án A: `5m`, `Campfire 6C 0s`, `Standing Stone 25m` / `Rock Shelter 50m`, `Lv.1→2 = 7C`, `1,123` tests)
-  2. [`docs/reports/report_p8_15_tutorial_theme.md`](../reports/report_p8_15_tutorial_theme.md) (`P8.15` — Hoàn thiện Tutorial `19` bước + tự cuộn + `c2_active_profiles` + khóa `7` bước & Theme Mode `System|Light|Dark`, `1,135` tests)
-  3. [`docs/reports/report_p8_15_fix.md`](../reports/report_p8_15_fix.md) (`P8.15-FIX` — Khóa cứng `c2_finish_session` tới khi phiên kết thúc, chống softlock & khớp thưởng động `+5%` `7.88C`, `1,141` tests)
-  4. [`docs/reports/report_p8_17_qa_fixes.md`](../reports/report_p8_17_qa_fixes.md) (`P8.17` — Vá `QA-001`, `QA-002`, chuẩn hóa `Ca 24`, perf median & E1/E2, `1,153` tests)
-  5. [`docs/reports/report_p8_18_beta_readiness.md`](../reports/report_p8_18_beta_readiness.md) (`P8.18` — Beta Readiness: trần `CLASSICAL`, `backup.html`, ID ổn định, `1.0.0-beta.1`, `release/*.zip`, `1,169` tests)
-  6. [`docs/reports/report_p8_19_medieval.md`](../reports/report_p8_19_medieval.md) (`P8.19` — `14` sprite Medieval châu Âu Trung Cổ Stardew V2, `90` màu Palette V2, `1,176` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.20`):**
+  1. [`docs/reports/report_p8_15_tutorial_theme.md`](../reports/report_p8_15_tutorial_theme.md) (`P8.15` — Hoàn thiện Tutorial `19` bước + tự cuộn + `c2_active_profiles` + khóa `7` bước & Theme Mode `System|Light|Dark`, `1,135` tests)
+  2. [`docs/reports/report_p8_15_fix.md`](../reports/report_p8_15_fix.md) (`P8.15-FIX` — Khóa cứng `c2_finish_session` tới khi phiên kết thúc, chống softlock & khớp thưởng động `+5%` `7.88C`, `1,141` tests)
+  3. [`docs/reports/report_p8_17_qa_fixes.md`](../reports/report_p8_17_qa_fixes.md) (`P8.17` — Vá `QA-001`, `QA-002`, chuẩn hóa `Ca 24`, perf median & E1/E2, `1,153` tests)
+  4. [`docs/reports/report_p8_18_beta_readiness.md`](../reports/report_p8_18_beta_readiness.md) (`P8.18` — Beta Readiness: trần `CLASSICAL`, `backup.html`, ID ổn định, `1.0.0-beta.1`, `release/*.zip`, `1,169` tests)
+  5. [`docs/reports/report_p8_19_medieval.md`](../reports/report_p8_19_medieval.md) (`P8.19` — `14` sprite Medieval châu Âu Trung Cổ Stardew V2, `90` màu Palette V2, `1,176` tests)
+  6. [`docs/reports/report_p8_3_renaissance.md`](../reports/report_p8_3_renaissance.md) (`P8.3` — `16` sprite Renaissance Phục Hưng châu Âu Stardew V2, `93/93` màu Palette V2, `0` placeholders, `1,184` tests)

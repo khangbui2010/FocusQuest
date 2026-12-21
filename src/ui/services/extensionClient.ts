@@ -88,6 +88,7 @@ import { SessionSnapshot } from '../../types/session.ts';
 import { PlayerEconomy } from '../../types/economy.ts';
 import { DailyStatRecord, UserSettings } from '../../types/storageSchema.ts';
 import { isValidThemeMode, writeCachedThemeMode } from '../../core/theme/themeMode.ts';
+import { isValidGraphicsSettings, sanitizeGraphicsSettings } from '../../core/graphics/graphicsSettings.ts';
 import { MultiplierRules } from '../../core/reward/multiplierRules.ts';
 import { evaluateRunningStopwatchGap } from '../../core/timer/stopwatchSleep.ts';
 import {
@@ -4741,6 +4742,25 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       };
       mockState.settings = nextSettings;
       writeCachedThemeMode(payload.themeMode);
+      return { success: true, data: { ...nextSettings } as unknown as T };
+    }
+
+    case 'SET_GRAPHICS_SETTINGS': {
+      const payload = (message as { payload?: { graphics?: unknown } }).payload;
+      if (!payload || !isValidGraphicsSettings(payload.graphics)) {
+        return {
+          success: false,
+          error: 'SET_GRAPHICS_SETTINGS requires valid graphics settings payload.',
+          errorCode: 'INVALID_GRAPHICS_SETTINGS',
+        };
+      }
+      const nextSettings: UserSettings = {
+        soundEnabled: false,
+        notificationsEnabled: true,
+        ...(mockState.settings ?? {}),
+        graphics: sanitizeGraphicsSettings(payload.graphics),
+      };
+      mockState.settings = nextSettings;
       return { success: true, data: { ...nextSettings } as unknown as T };
     }
 

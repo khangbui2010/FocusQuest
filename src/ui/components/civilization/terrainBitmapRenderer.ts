@@ -1,5 +1,5 @@
 import { PACKED_TILE_PX, getTileSourceCoords } from './TileImage.tsx';
-import { TINY_TOWN_SHEET_PATH } from './spriteData.ts';
+import { REUSED_TINY_TOWN_TILES, TINY_TOWN_SHEET_PATH } from './spriteData.ts';
 import {
   CellDecor,
   LOCKED_FOREST_DARKEN_OPACITY,
@@ -8,6 +8,13 @@ import {
   computeLockedForestOpacities,
   getCellDecor,
 } from './terrainDecor.ts';
+import {
+  SUN_TUNING,
+  SunState,
+  clampShadowLengthForHeight,
+  getSunShadowQuantizedKey,
+} from '../../../core/visuals/sunModel.ts';
+import { DYNAMIC_SHADOW_COLOR } from './shadowRenderer.ts';
 
 /** Tailwind slate-950 hex matching bg-slate-950 in TerrainCellLayers */
 export const LOCKED_FOREST_SCRIM_COLOR = '#020617';
@@ -18,6 +25,109 @@ export const FALLBACK_TERRAIN_COLORS = Object.freeze({
   stone: '#8b9bb4',
   overlay: '#479f4a',
 });
+
+export interface TreeShadowAnchorSpec {
+  readonly kind: 'tall_tree' | 'canopy_cluster' | 'canopy_cross' | 'bush';
+  /** Center X offset within the 16x16 anchor cell (art px). */
+  readonly anchorOffsetX: number;
+  /** Contact Y offset within the 16x16 anchor cell (art px). */
+  readonly anchorOffsetY: number;
+  /** Approximate shadow base width (art px). */
+  readonly widthPx: number;
+  /** Approximate vertical height above ground anchor (art px). */
+  readonly heightPx: number;
+  /** Base depth thickness on the ground (art px). */
+  readonly baseThicknessPx: number;
+}
+
+/**
+ * Reliable bottom-anchor specifications for terrain vegetation overlays.
+ * Flat ground micro-decor (grass, flowers, dirt, mossy stone 43, sprout 17, mushroom 29)
+ * intentionally have no cast shadow.
+ */
+export const TREE_SHADOW_ANCHORS: Readonly<Record<number, TreeShadowAnchorSpec>> = Object.freeze({
+  // M1 & M2 bottom trunk tiles (15, 16) of tall 1x2 trees
+  [REUSED_TINY_TOWN_TILES.TREE_ROUND_ORANGE]: Object.freeze({
+    kind: 'tall_tree',
+    anchorOffsetX: 8,
+    anchorOffsetY: 14,
+    widthPx: 12,
+    heightPx: 26,
+    baseThicknessPx: 6,
+  }),
+  [REUSED_TINY_TOWN_TILES.TREE_ROUND_GREEN]: Object.freeze({
+    kind: 'tall_tree',
+    anchorOffsetX: 8,
+    anchorOffsetY: 14,
+    widthPx: 12,
+    heightPx: 26,
+    baseThicknessPx: 6,
+  }),
+  // M3 & M4 bottom row tiles (30, 32, 33, 35) of 2x2 canopy clusters
+  [REUSED_TINY_TOWN_TILES.CANOPY_GREEN_BL]: Object.freeze({
+    kind: 'canopy_cluster',
+    anchorOffsetX: 10,
+    anchorOffsetY: 14,
+    widthPx: 14,
+    heightPx: 24,
+    baseThicknessPx: 8,
+  }),
+  [REUSED_TINY_TOWN_TILES.CANOPY_GREEN_BR]: Object.freeze({
+    kind: 'canopy_cluster',
+    anchorOffsetX: 6,
+    anchorOffsetY: 14,
+    widthPx: 14,
+    heightPx: 24,
+    baseThicknessPx: 8,
+  }),
+  [REUSED_TINY_TOWN_TILES.CANOPY_ORANGE_BL]: Object.freeze({
+    kind: 'canopy_cluster',
+    anchorOffsetX: 10,
+    anchorOffsetY: 14,
+    widthPx: 14,
+    heightPx: 24,
+    baseThicknessPx: 8,
+  }),
+  [REUSED_TINY_TOWN_TILES.CANOPY_ORANGE_BR]: Object.freeze({
+    kind: 'canopy_cluster',
+    anchorOffsetX: 6,
+    anchorOffsetY: 14,
+    widthPx: 14,
+    heightPx: 24,
+    baseThicknessPx: 8,
+  }),
+  // M5 & M6 bottom center tiles (31, 34) of 3x3 cross clusters
+  [REUSED_TINY_TOWN_TILES.CANOPY_GREEN_B]: Object.freeze({
+    kind: 'canopy_cross',
+    anchorOffsetX: 8,
+    anchorOffsetY: 14,
+    widthPx: 18,
+    heightPx: 30,
+    baseThicknessPx: 10,
+  }),
+  [REUSED_TINY_TOWN_TILES.CANOPY_ORANGE_B]: Object.freeze({
+    kind: 'canopy_cross',
+    anchorOffsetX: 8,
+    anchorOffsetY: 14,
+    widthPx: 18,
+    heightPx: 30,
+    baseThicknessPx: 10,
+  }),
+  // Standalone 1x1 green bush (5) — used both in unlocked grass and locked forest filler
+  [REUSED_TINY_TOWN_TILES.GREEN_BUSH]: Object.freeze({
+    kind: 'bush',
+    anchorOffsetX: 8,
+    anchorOffsetY: 13,
+    widthPx: 12,
+    heightPx: 10,
+    baseThicknessPx: 5,
+  }),
+});
+
+export function getTreeShadowAnchorSpec(overlayTile: number | null): TreeShadowAnchorSpec | null {
+  if (overlayTile === null) return null;
+  return TREE_SHADOW_ANCHORS[overlayTile] ?? null;
+}
 
 export interface TerrainCanvasContext2D {
   imageSmoothingEnabled: boolean;
@@ -37,6 +147,17 @@ export interface TerrainCanvasContext2D {
   ): void;
   fillRect(x: number, y: number, w: number, h: number): void;
   clearRect?(x: number, y: number, w: number, h: number): void;
+  beginPath?(): void;
+  ellipse?(
+    x: number,
+    y: number,
+    radiusX: number,
+    radiusY: number,
+    rotation: number,
+    startAngle: number,
+    endAngle: number
+  ): void;
+  fill?(): void;
 }
 
 export interface TerrainBitmapCellSpec {
@@ -71,6 +192,12 @@ export interface BuildTerrainBitmapPlanOptions {
   readonly darkenOpacity?: number;
   readonly treeDarkenFactor?: number;
   readonly isCellUnlocked: (cx: number, cy: number) => boolean;
+}
+
+export interface TerrainShadowRenderOptions {
+  readonly sunState?: SunState | null;
+  readonly shadowsEnabled?: boolean;
+  readonly shadowOffscreenBuffer?: HTMLCanvasElement | null;
 }
 
 /**
@@ -139,26 +266,86 @@ function getFallbackGroundColor(decor: CellDecor): string {
   return FALLBACK_TERRAIN_COLORS.grass;
 }
 
+function drawTreeShadowShapes(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  sun: SunState
+): void {
+  ctx.fillStyle = DYNAMIC_SHADOW_COLOR;
+  const canEllipse =
+    typeof ctx.beginPath === 'function' &&
+    typeof ctx.ellipse === 'function' &&
+    typeof ctx.fill === 'function';
+
+  for (const cell of plan.cells) {
+    const spec = getTreeShadowAnchorSpec(cell.decor.overlayTile);
+    if (!spec) continue;
+
+    const effLen = clampShadowLengthForHeight(
+      sun.length,
+      spec.heightPx,
+      SUN_TUNING.MAX_SHADOW_SPAN_PX
+    );
+    const shiftX = effLen * sun.shadowDir.x * spec.heightPx * 0.45;
+    const shiftY = effLen * sun.shadowDir.y * spec.heightPx * 0.45;
+    const baseCx = cell.col * PACKED_TILE_PX + spec.anchorOffsetX;
+    const baseCy = cell.row * PACKED_TILE_PX + spec.anchorOffsetY;
+
+    // Projected shadow center moves opposite sun while remaining tethered to trunk/bush base
+    const centerX = Math.round(baseCx + shiftX * 0.55);
+    const centerY = Math.round(baseCy + shiftY * 0.55);
+    const radiusX = Math.max(
+      2,
+      Math.round(spec.widthPx * 0.5 + Math.abs(shiftX) * 0.42)
+    );
+    const radiusY = Math.max(
+      2,
+      Math.round(spec.baseThicknessPx * 0.5 + Math.abs(shiftY) * 0.35)
+    );
+
+    if (canEllipse) {
+      ctx.beginPath!();
+      ctx.ellipse!(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
+      ctx.fill!();
+    } else {
+      ctx.fillRect(
+        centerX - radiusX,
+        centerY - radiusY,
+        radiusX * 2,
+        radiusY * 2
+      );
+    }
+  }
+}
+
 /**
- * Draws the entire map terrain (ground, optional ground compensation, trees/canopy overlays,
- * and locked-forest dark scrim) into a single integer-aligned 16px-per-tile bitmap buffer.
- * Layer order matches TerrainCellLayers (UX-3) deterministically.
+ * Draws the entire map terrain (ground -> optional dynamic tree/bush shadows -> trees/canopy overlays
+ * -> locked-forest dark scrim) into a single integer-aligned 16px-per-tile bitmap buffer.
+ * Tree shadows are drawn strictly BEFORE tree/bush overlays so they never darken trunks or canopies.
  */
 export function renderTerrainBitmap(
   ctx: TerrainCanvasContext2D,
   plan: TerrainBitmapPlan,
-  tileSheet: CanvasImageSource | unknown | null
+  tileSheet: CanvasImageSource | unknown | null,
+  shadowOptions?: TerrainShadowRenderOptions
 ): void {
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = 1;
   ctx.clearRect?.(0, 0, plan.bitmapWidth, plan.bitmapHeight);
 
+  const sun = shadowOptions?.sunState ?? null;
+  const shouldDrawTreeShadows = Boolean(
+    shadowOptions?.shadowsEnabled !== false &&
+      sun &&
+      sun.intensity > SUN_TUNING.INTENSITY_SKIP_THRESHOLD
+  );
+
+  // Pass 1: Base ground tiles (+ optional ground compensation scrim under trees)
   for (const cell of plan.cells) {
     const dx = cell.col * PACKED_TILE_PX;
     const dy = cell.row * PACKED_TILE_PX;
     const { decor } = cell;
 
-    // 1. Base ground tile at exact (col*16, row*16, 16, 16)
     if (tileSheet !== null) {
       const srcBase = getTileSourceCoords(decor.baseTile);
       ctx.globalAlpha = 1;
@@ -187,15 +374,62 @@ export function renderTerrainBitmap(
         )
       : null;
 
-    // 2. Optional ground compensation scrim under trees when treeDarkenFactor < 1.0
     if (opacities && opacities.groundUnderOverlayOpacity > 0) {
       ctx.fillStyle = LOCKED_FOREST_SCRIM_COLOR;
       ctx.globalAlpha = opacities.groundUnderOverlayOpacity;
       ctx.fillRect(dx, dy, PACKED_TILE_PX, PACKED_TILE_PX);
       ctx.globalAlpha = 1;
     }
+  }
 
-    // 3. Tree / canopy / bush / micro-decor overlay tile
+  // Pass 2: Dynamic tree/bush shadows strictly on ground BEFORE any tree/bush overlays
+  if (shouldDrawTreeShadows && sun) {
+    const treeShadowAlpha = Math.min(1, Math.max(0, sun.intensity * SUN_TUNING.TREE_SHADOW_SCALE));
+    const offscreen = shadowOptions?.shadowOffscreenBuffer ?? null;
+    const offCtx = offscreen ? offscreen.getContext('2d') : null;
+    if (offscreen && offCtx) {
+      if (offscreen.width !== plan.bitmapWidth) offscreen.width = plan.bitmapWidth;
+      if (offscreen.height !== plan.bitmapHeight) offscreen.height = plan.bitmapHeight;
+      offCtx.imageSmoothingEnabled = false;
+      offCtx.globalAlpha = 1;
+      offCtx.clearRect(0, 0, plan.bitmapWidth, plan.bitmapHeight);
+      drawTreeShadowShapes(offCtx, plan, sun);
+
+      // Single composite prevents overlapping forest shadows from double-darkening
+      ctx.globalAlpha = treeShadowAlpha;
+      ctx.drawImage(
+        offscreen,
+        0,
+        0,
+        plan.bitmapWidth,
+        plan.bitmapHeight,
+        0,
+        0,
+        plan.bitmapWidth,
+        plan.bitmapHeight
+      );
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = treeShadowAlpha;
+      drawTreeShadowShapes(ctx, plan, sun);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Pass 3 & 4: Tree / canopy / bush / micro-decor overlays + locked-forest top scrim
+  for (const cell of plan.cells) {
+    const dx = cell.col * PACKED_TILE_PX;
+    const dy = cell.row * PACKED_TILE_PX;
+    const { decor } = cell;
+
+    const opacities = decor.isDarkened
+      ? computeLockedForestOpacities(
+          decor.overlayTile !== null,
+          plan.darkenOpacity,
+          plan.treeDarkenFactor
+        )
+      : null;
+
     if (decor.overlayTile !== null) {
       if (tileSheet !== null) {
         const hasFilterProp = 'filter' in ctx;
@@ -227,7 +461,6 @@ export function renderTerrainBitmap(
       }
     }
 
-    // 4. Top dark scrim above BOTH ground and tree overlay on locked cells
     if (opacities && opacities.topScrimOpacity > 0) {
       ctx.fillStyle = LOCKED_FOREST_SCRIM_COLOR;
       ctx.globalAlpha = opacities.topScrimOpacity;
@@ -245,16 +478,21 @@ export interface RenderTerrainIfNeededResult {
 }
 
 /**
- * Redraws the terrain bitmap ONLY when `contentKey` or sheet availability (`sheet` vs `fallback`) changes.
+ * Redraws the terrain bitmap ONLY when `contentKey`, sheet availability, or quantized sun state changes.
  */
 export function renderTerrainBitmapIfNeeded(
   ctx: TerrainCanvasContext2D,
   plan: TerrainBitmapPlan,
   tileSheet: CanvasImageSource | unknown | null,
-  prevRenderSignature: string | null
+  prevRenderSignature: string | null,
+  shadowOptions?: TerrainShadowRenderOptions
 ): RenderTerrainIfNeededResult {
   const sheetMode = tileSheet !== null ? 'sheet' : 'fallback';
-  const renderSignature = `${plan.contentKey}:${sheetMode}`;
+  const sunKey =
+    shadowOptions?.shadowsEnabled !== false && shadowOptions?.sunState
+      ? getSunShadowQuantizedKey(shadowOptions.sunState)
+      : 'off';
+  const renderSignature = `${plan.contentKey}:${sheetMode}:${sunKey}`;
 
   if (prevRenderSignature === renderSignature) {
     return {
@@ -263,7 +501,7 @@ export function renderTerrainBitmapIfNeeded(
     };
   }
 
-  renderTerrainBitmap(ctx, plan, tileSheet);
+  renderTerrainBitmap(ctx, plan, tileSheet, shadowOptions);
   return {
     drawn: true,
     renderSignature,

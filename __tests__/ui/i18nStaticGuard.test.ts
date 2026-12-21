@@ -136,6 +136,10 @@ test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ e
     'b.titleKey as TranslationKey', // awardFormatting.sortAwardsForDisplay verified across ALL_AWARDS_CATALOG below
     'CATEGORY_HEADING_KEYS[group.category]', // AwardsView typed Record<AwardCategory, TranslationKey> verified below
     'awardToast.titleKey as TranslationKey', // App award unlock toast ALL_AWARDS_CATALOG verified below
+    'GRAPHICS_PRESET_LABEL_KEYS[presetId]', // SettingsModal typed Record<GraphicsPresetId, TranslationKey> verified below
+    'GRAPHICS_LEVEL_LABEL_KEYS[level]', // SettingsModal typed Record<GraphicsEffectLevel, TranslationKey> verified below
+    'def.labelKey as TranslationKey', // SettingsModal GRAPHICS_EFFECTS verified below
+    'def.descKey as TranslationKey', // SettingsModal GRAPHICS_EFFECTS verified below
   ]);
 
   const staticCallRe = /(?:^|[^.\w$])(?:t\(|translate\(\s*[^,]+,)\s*(['"])([a-zA-Z0-9_.-]+)\1/gm;
@@ -242,6 +246,29 @@ test('i18n Static Key-Usage Guard: every t(...) and translate(...) key in src/ e
     const key = `stats.weekdayShort.${wd}`;
     if (!enSet.has(key) || !viSet.has(key)) {
       missingKeys.push(`Weekdays -> '${key}'`);
+    }
+  }
+  const { GRAPHICS_EFFECTS, GRAPHICS_EFFECT_IDS, GRAPHICS_PRESET_ORDER } = await import(
+    '../../src/core/graphics/graphicsSettings.ts'
+  );
+  for (const presetId of GRAPHICS_PRESET_ORDER) {
+    const key = `settings.graphics.preset.${presetId}`;
+    if (!enSet.has(key) || !viSet.has(key)) {
+      missingKeys.push(`GRAPHICS_PRESET_ORDER(${presetId}) -> '${key}'`);
+    }
+  }
+  for (const effectId of GRAPHICS_EFFECT_IDS) {
+    const def = GRAPHICS_EFFECTS[effectId];
+    for (const key of [def.labelKey, def.descKey]) {
+      if (!enSet.has(key) || !viSet.has(key)) {
+        missingKeys.push(`GRAPHICS_EFFECTS(${effectId}) -> '${key}'`);
+      }
+    }
+    for (const level of def.levels) {
+      const key = `settings.graphics.level.${level}`;
+      if (!enSet.has(key) || !viSet.has(key)) {
+        missingKeys.push(`GRAPHICS_EFFECTS(${effectId}.levels.${level}) -> '${key}'`);
+      }
     }
   }
 
