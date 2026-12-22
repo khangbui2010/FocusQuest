@@ -3,6 +3,8 @@
  * STRICT PRIVACY: Never includes Allowlist domains, URLs, profile names, or raw save data.
  */
 
+import type { GraphicsDiagnosticSnapshot, ShadowEffectLevel } from '../graphics/graphicsSettings.ts';
+
 export const MAX_DIAGNOSTIC_ERRORS = 20;
 
 export interface DiagnosticErrorEntry {
@@ -22,6 +24,7 @@ export interface DiagnosticReportInput {
   readonly storageBytesUsed: number;
   readonly userAgent: string;
   readonly recentErrors?: readonly DiagnosticErrorEntry[];
+  readonly graphics?: GraphicsDiagnosticSnapshot;
 }
 
 const errorBuffer: DiagnosticErrorEntry[] = [];
@@ -74,8 +77,30 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
     `Villagers: ${Math.max(0, Math.floor(input.villagerCount))}`,
     `Storage Used: ${Math.max(0, Math.floor(input.storageBytesUsed))} bytes`,
     `Browser/OS: ${input.userAgent || 'unknown'}`,
-    `Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`,
   ];
+
+  if (input.graphics) {
+    const g = input.graphics;
+    const safeLevel: ShadowEffectLevel =
+      g.shadowLevel === 'off' || g.shadowLevel === 'simple' || g.shadowLevel === 'full'
+        ? g.shadowLevel
+        : 'full';
+    const num = (v: number): number => (Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0);
+    const int = (v: number): number => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+    lines.push('graphics:');
+    lines.push(`  shadowLevel: ${safeLevel}`);
+    lines.push(`  autoQuality: ${g.autoQuality ? 'true' : 'false'}`);
+    lines.push(`  autoReduced: ${g.autoReduced ? 'true' : 'false'}`);
+    lines.push(`  budgetMs: ${num(g.budgetMs)}`);
+    lines.push(`  sampleCount: ${int(g.sampleCount)}`);
+    lines.push(`  buildingMedianMs: ${num(g.buildingMedianMs)}`);
+    lines.push(`  treeMedianMs: ${num(g.treeMedianMs)}`);
+    lines.push(`  totalMedianMs: ${num(g.totalMedianMs)}`);
+    lines.push(`  redrawsPerMin: ${int(g.redrawsPerMin)}`);
+    lines.push(`  longTaskCount: ${int(g.longTaskCount)}`);
+  }
+
+  lines.push(`Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`);
 
   if (errors.length === 0) {
     lines.push('  (none)');

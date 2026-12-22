@@ -1,72 +1,112 @@
-PHASE 8.20 — Graphics settings + dynamic sun shadows (VIS-2)
+PHASE 8.20b — Terrain shadow split + shadow telemetry + academy shadow row (VIS-2b)
 
-## 1. Tóm tắt kết quả
-- **Trạng thái:** ✅ Hoàn tất triển khai **Phương án A + 5 bổ sung** (kiến trúc bản đồ **Hybrid Canvas 2D + DOM/SVG**):
-  1. Thêm mục **Graphics** vào `SettingsModal` thiết kế theo registry mở rộng (`GRAPHICS_EFFECTS`), hiện chỉ hiển thị hiệu ứng đã cài đặt (`shadows`: `'off' | 'simple' | 'full'`), preset `'off' | 'low' | 'medium' | 'high' | 'custom'` (mặc định **`medium`**, `autoQuality: true`), và cảnh báo + nút khôi phục khi tự hạ chất lượng trong phiên.
-  2. Thêm **bóng đổ động liên tục theo mặt trời** bám đúng `fq_sky_clock` (`05:00–19:00`, đạo hàm trực tiếp từ `SKY_PHASE_SCHEDULE`, `0` pha/bậc cứng) cho công trình, cây/bụi, và dân làng.
-- **Bảo toàn bất biến:** `0` thay đổi kinh tế (`simulatePacing`: **`10/10 +0.0%`, `RetireDip = 0%`**), `0` đổi footprint/hit-test, `0` đổi dữ liệu hay SHA-256 sprite Stone → Renaissance, `0` tăng schema chính (**`v14 / fq_civilization v9`**), `0` thêm quyền manifest (**`5` quyền gốc**), `0` mạng/telemetry.
-
----
-
-## 2. Thứ tự lớp (`z-index`) & Kiến trúc bóng đổ
-
-| Lớp | Thành phần | `z-index` | Vai trò & ghi chú |
-|---|---|---:|---|
-| 1 | `TerrainBitmapCanvas` | `auto / 0` | Pass 1 đất nền → **Pass 2 bóng cây/bụi** → Pass 3–4 thân/tán cây/bụi → top scrim (bóng **không bao giờ** đè tối chính tán/thân cây) |
-| 2 | `PathBitmapCanvas` | `1` | Đường ray `8px` |
-| 3 | `MapShadowsCanvas` | `2` | `pointer-events-none`, đặt **bên trong `map-shake-layer`**, độ phân giải pixel nghệ thuật nguyên (`cols×16 × rows×16`, `image-rendering: pixelated`), nằm **TRÊN** đường ray và **DƯỚI** mọi công trình/dân |
-| 4 | `map-interaction-grid` | `2` | Sau `MapShadowsCanvas`, giữ nguyên tương tác/hit-test |
-| 5 | Công trình & Dân làng | `>= 10` | Chung stacking context (`computeYSortZIndex`) |
-| 6 | `MapLightingOverlay` | `800` | Đèn ban đêm & quầng sáng |
-| 7 | Clearing chunks / Draft ghosts / Expansion | `850 / 900 / 950` | Các lớp phủ tương tác |
-
-- **Bóng dân làng (`.fq-villager-ground-shadow`):** Phần tử DOM con dưới mỗi dân `wander`/`entry`/`exit` điều khiển qua biến CSS `--shadow-dx`, `--shadow-dy`, `--shadow-len`, `--shadow-alpha` (không vẽ lại canvas khi dân di chuyển).
-- **Bóng gốc `'S'` trên sprite:** Khi bóng động đang bật, `PixelSprite` nhận `hideGroundShadow={true}` để bỏ qua `'S'` **chỉ** khi `palette === 'v2'` (giữ nguyên `tiny_town`) và gỡ CSS `drop-shadow-[0_1px_1px_rgba(38,43,68,0.45)]`. Dữ liệu ma trận gốc và SHA-256 không đổi.
+## 0. Mốc nền & Kết quả kiểm định sau chỉnh sửa
+| Hạng mục | Trước (Chặng 0) | Sau P8.20b (đo thật) |
+|---|---|---|
+| Số tệp test | `219` | **`219`** |
+| Tổng ca test (full `npm test`) | `1,204` | **`1,208 / 1,208 PASS`** (`0` fail, `0` skipped, `144.9s`) |
+| `npm run lint` (`tsc --noEmit`) | PASS | **PASS (`0` lỗi)** |
+| `simulatePacing.ts` | `10/10 +0.0%` | **`10/10 +0.0%` (`RetireDip = 0%`)** |
+| Build QA (`VITE_ERA_ADVANCE=true`) | — | **PASS** |
+| Build Production (`dist/`, cờ OFF) | missing | **`40` tệp / `2,427,716 B` (`ERA_ADVANCE_ENABLED=true`, `RELEASE_MAX_ERA='CLASSICAL'`)** |
+| Schema | `v14 / fq_civilization v9` | **`v14 / fq_civilization v9` (không đổi)** |
+| Khóa i18n EN / VI | `1,597 / 1,597` | **`1,597 / 1,597` (không đổi)** |
+| `ErrorCode`s | `178` | **`178` (không đổi)** |
+| Quyền manifest | `5` | **`5` (không đổi)** |
+| `public/assets/aistudio/` | có tệp tạm đính kèm | **Đã dọn sạch (`0` lọt vào `dist/`)** |
 
 ---
 
-## 3. Phạm vi bóng cây/bụi & Thiết kế Graphics
+## 1. Chặng A — Tách 3 lớp địa hình & Trần chu kỳ vẽ lại mặt trời
 
-- **Cây/bụi có neo bóng (`TREE_SHADOW_ANCHORS` trong `terrainBitmapRenderer.ts`):** `15/16` (cây cao M1/M2), `30/32/33/35` (cụm 2×2 M3/M4), `31/34` (chữ thập 3×3 M5/M6), `5` (bụi).
-- **Đồ trang trí phẳng không đổ bóng:** `0/1` (cỏ), `2` (hoa), đất, `43` (đá nhỏ), `17` (mầm cây), `29` (nấm).
-- **Registry & lưu trữ (`src/core/graphics/graphicsSettings.ts`):**
-  - `GRAPHICS_PRESETS`: `off` → `off`, `low` → `simple`, `medium` → `full`, `high` → `full`. Chỉnh tay hiệu ứng tự chuyển preset sang `'custom'`.
-  - `UserSettings.graphics?` (tùy chọn trong `src/types/storageSchema.ts`, sanitized ở `storageManager.ts` và `saveBackup.ts`; save cũ mặc định `medium`).
-  - Giao thức mới: `SET_GRAPHICS_SETTINGS` + mã lỗi `INVALID_GRAPHICS_SETTINGS` (`ALL_KNOWN_ERROR_CODES`: **`178`**).
-  - `ShadowPerformanceMonitor`: trung vị trượt `60` khung (`minSamples = 20`, ngân sách **`4 ms`**), tự hạ `full → simple → off` **theo phiên** và không ghi đè lựa chọn đã lưu.
+### Thứ tự lớp & `z-index` (trong `map-shake-layer`, độ phân giải pixel nghệ thuật nguyên `cols×16 × rows×16`, `image-rendering: pixelated`)
+1. **Nền đất tĩnh** (`<canvas data-testid="map-terrain-bitmap" data-terrain-layer="ground">`, `z: auto`): chỉ vẽ lại khi `contentKey` hoặc `sheetState` đổi.
+2. **Bóng cây/bụi động** (`<canvas data-testid="map-terrain-bitmap-tree-shadows" data-terrain-layer="tree-shadows">`, `z: auto`, `absolute inset-0`): **chỉ được mount và cấp buffer offscreen khi `shadowsEnabled === true`**. Khi bóng OFF, component unmount canvas và xóa `shadowBufferRef.current = null`.
+3. **Tán cây/bụi & lớp phủ tối rừng** (`<canvas data-testid="map-terrain-bitmap-canopy" data-terrain-layer="canopy">`, `z: auto`, `absolute inset-0`): chỉ vẽ lại khi `contentKey` hoặc `sheetState` đổi. Nằm **trên** bóng cây nên bóng cây **không bao giờ** làm tối thân hoặc tán cây.
+4. **Đường ray** (`<PathBitmapCanvas data-testid="map-path-bitmap">`, **`z-[1]`**).
+5. **Bóng công trình** (`<MapShadowsCanvas data-testid="map-shadows-canvas">`, **`z-[2]`**).
+6. **Lưới tương tác** (`map-interaction-grid`, **`z-[2]`**).
+7. **Công trình & dân làng DOM** (Y-sort **`zIndex >= 10`**; bóng dân dùng CSS vars `--shadow-dx/dy/len/alpha`).
+8. **Ánh sáng đêm** (`MapLightingOverlay`, **`z-[800]`**).
 
----
+### Kết quả đếm lượt vẽ (`TerrainLayerDrawCounters`, không mock timer)
+Trong test `P8.20b split terrain layers`:
+- Vẽ lần đầu: `{ ground: 1, treeShadows: 1, canopy: 1 }`.
+- Sau **5 lần đổi khóa mặt trời lượng tử** (`540, 660, 780, 900, 1020`): **`{ ground: 1, treeShadows: 6, canopy: 1 }`** (`0` lượt vẽ lại nền đất, `0` lượt vẽ lại tán cây).
+- Sau **1 lần đổi nội dung bản đồ** (mở rộng vùng đất): **`{ ground: 2, treeShadows: 7, canopy: 2 }`**.
 
-## 4. Benchmark hiệu năng
-
-| Kịch bản | Trung vị (`median`) | Ngân sách | Draw calls | Cached masks | Bộ nhớ mask |
-|---|---:|---:|---:|---:|---:|
-| `40` công trình (`full`, Node mock-canvas CPU) | **`0.530 ms`** *(lần đo trước: `0.345 ms`)* | `4.000 ms` | `240` | `12` | `73,728 B` |
-
-- *Lưu ý:* Số liệu trên đo chi phí CPU với mock canvas trong Node (không bao gồm raster GPU thực tế của Chromium). Trong trình duyệt thật, `ShadowPerformanceMonitor` sẽ tự bảo vệ mượt khung hình nếu trung vị vượt `4 ms`.
-
----
-
-## 5. Kiểm thử & Cổng xác minh
-
-| Cổng | Kết quả thực đo |
-|---|---|
-| `npm run lint` (`tsc --noEmit`) | **`PASS` (`0` lỗi)** |
-| `npx tsx scripts/simulatePacing.ts` | **`PASS` (`10/10` Era `+0.0%`, `RetireDip = 0%`)** |
-| `VITE_ERA_ADVANCE=true npm run build` | **`PASS` (`1.97s`)** |
-| `npm run clean && npm run build` (flag OFF, `dist/` cuối) | **`PASS`, `40` tệp / `2,417,476 B`**, `version: "1.0.0"`, `version_name: "1.0.0-beta.1"`, `5` quyền (`storage, alarms, notifications, declarativeNetRequest, offscreen`) |
-| `i18n` & `ErrorCode` | **`1,597 / 1,597`** khóa EN/VI (`+17` khóa `settings.graphics.*`), **`178`** `ErrorCode`s |
-| Automated tests (`node:test`) | **`219` tệp / `1,204` ca** (`+3` tệp mới / `+20` ca: `sunModelP820` `5`, `graphicsSettingsP820` `7`, `shadowProjectionP820` `8`). Lần chạy full `npm test` ghi nhận `1,203/1,204` (`1` lỗi `i18nStaticGuard` ở `SettingsModal.tsx`); sau khi chuẩn hóa static allowlist & domain-verify trong `i18nStaticGuard.test.ts` đã re-pass **`25/25`** (`i18nStaticGuard` + 3 suite P8.20) và **`28/28`** (`i18nStaticGuard` + 6 suite liên quan: `betaReadinessP818`, `creditsSettingsP89`, `themeModeUiP815`, `tutorialOverlayP814`, `spriteAssetsDistP817`, `errorCodesAndTranslator`). |
+### Throttle vẽ lại theo mặt trời (`SHADOW_MIN_REDRAW_INTERVAL_MS = 400`)
+- Khai báo trong `SUN_TUNING` (`src/core/visuals/sunModel.ts`) + hàm thuần `evaluateShadowRedrawGate`.
+- Trong `MapGridView.tsx`, chỉ áp dụng cho thay đổi do mặt trời; thay đổi cấu trúc (xây/phá công trình, đổi mức bóng, đổi kích thước bản đồ/chunk) bypass ngay lập tức.
+- Khi bị hoãn trong cửa sổ `400 ms`, `setTimeout(delayMs)` vẽ bù luôn đọc `latestSunStateRef.current` (áp trạng thái mặt trời mới nhất).
 
 ---
 
-## 6. Giới hạn hình ảnh & Checklist kiểm tay Chrome (`P9.3`)
-- **Giới hạn đã biết (đã ghi vào `docs/ART_DIRECTION.md`):**
-  1. Chưa hỗ trợ bóng công trình đổ lên tường đứng của công trình khác.
-  2. Buổi sáng sớm hướng bóng đổ về Tây hơi ngược nhẹ với ánh sáng baked top-left trên sprite V2.
-- **Checklist kiểm tay trên Chrome:**
-  1. Mở **Settings → Graphics**: thử `Off / Low / Medium / High`, chỉnh tay về `Custom`, reload popup xác nhận lưu bền vững.
-  2. Kéo đồng hồ `fq_sky_clock` (bản QA) qua `05:00`, `08:00`, `12:00`, `16:00`, `19:00`, `22:00`: xác minh bóng xoay/dài/mờ trơn liên tục, tắt hẳn vào ban đêm.
-  3. Kiểm tra thứ tự lớp: bóng công trình nằm **trên** đường ray và **dưới** công trình/dân làng; bóng cây **không** đè tối thân/tán cây; bóng chồng không đậm gấp đôi.
-  4. Kiểm tra hit-test 3 tầng (`P8.16`) và xác nhận `backup.html` xuất/nhập vẫn chạy sạch với save cũ thiếu `graphics`.
-- **Xoay vòng báo cáo (`docs/WORKFLOW.md`):** Lưu trữ `report_p8_14_tutorial.md` → `docs/reports_archive/`, chuyển `P8.3` → `docs/reports/report_p8_3_renaissance.md`, giữ `/respond.md` (`P8.20`).
+## 2. Chặng B — Đo hiệu năng bóng đầy đủ & Copy diagnostics
+
+### Công thức tổng chi phí & Auto-quality
+- `MapGridView.tsx` gom thời gian của 2 lượt bóng trong cùng commit (microtask coalescing) và gửi một mẫu duy nhất `{ buildingMs, treeMs, level, atMs }`.
+- **`totalMs = buildingMs + treeMs`** — `ShadowPerformanceMonitor` áp ngưỡng `SHADOW_BUDGET_MS = 4 ms` cho **tổng chi phí**, giữ nguyên hạ mức **chỉ theo phiên** `full → simple → off` (không ghi vào `chrome.storage`).
+- Thống kê chỉ lưu RAM: trung vị trượt `60` mẫu cho `building`, `tree`, `total`; `redrawsPerMin` (cửa sổ `60s`); `shadowLevel` hiệu lực; `autoReduced`; và `longTaskCount` (`> 50 ms` khi tab Bản đồ đang mở, qua `PerformanceObserver({ type: 'longtask' })` có feature detection, tự bỏ qua nếu trình duyệt không hỗ trợ).
+
+### Mẫu khối `graphics:` trong Copy diagnostics (chỉ số/boolean/enum, `0` URL/allowlist/profile/PII)
+```text
+graphics:
+  shadowLevel: full
+  autoQuality: true
+  autoReduced: false
+  budgetMs: 4
+  sampleCount: 30
+  buildingMedianMs: 0.42
+  treeMedianMs: 0.18
+  totalMedianMs: 0.6
+  redrawsPerMin: 24
+  longTaskCount: 0
+```
+
+### Benchmark (Node mock canvas — **không thay thế đo Chromium thật**)
+```text
+[P8.20b BENCHMARK — Node mock canvas] 40 buildings + 83 tree/bush anchors (24x24):
+  buildingMedian = 0.522 ms
+  treeMedian     = 0.170 ms
+  totalMedian    = 0.692 ms
+  budget         = 4 ms
+  drawCalls      = 240, cachedMasks = 12, maskMemBytes = 73,728
+```
+> **Lưu ý:** Kết quả `0.692 ms` trên canvas giả lập trong Node **không phản ánh** chi phí rasterize/composite thật của Skia/GPU trên Chromium. Cần đo xác nhận bằng DevTools Performance + Copy diagnostics trong Chrome thật.
+
+---
+
+## 3. Chặng C — Sửa `renaissance_line_academy_l16_24` (CHỈ 1 SPRITE)
+
+| Sprite | Kích thước | `overflowTop` | Footprint | Màu mới | SHA-256 RGBA (8 ký tự đầu) cũ → mới |
+|---|---|---|---|---|---|
+| `renaissance_line_academy_l16_24` | `48×48` | `16` | `3×2` | **`0`** | `153b5380` → **`4205ed8e`** |
+
+- Chỉ 2 dòng đáy đổi (`y=46`: viền tối `E`, `y=47`: dải bóng `'S'`).
+- Đã cập nhật `art_src/renaissance_stardew/renaissance_matrices.md`, `src/ui/components/civilization/renaissanceStardewSpriteData.ts`, `__tests__/ui/renaissanceStardewP83.test.ts` (bỏ ngoại lệ không có `'S'`), `docs/ART_DIRECTION.md`, `docs/MILESTONE_DIGEST.md`.
+- Đã xóa tệp tạm `public/assets/aistudio/renaissance_academy_fix_matrix_14408663.md` và thư mục rỗng `public/assets/aistudio/`.
+- `15/15` sprite Renaissance còn lại và toàn bộ Stone/Bronze/Iron/Classical/Medieval **giữ nguyên hash** (đã xác nhận bằng `renaissanceStardewP83.test.ts`).
+
+---
+
+## 4. Tệp thay đổi chính
+- `src/core/visuals/sunModel.ts`
+- `src/core/graphics/graphicsSettings.ts`
+- `src/core/diagnostics/errorRingBuffer.ts`
+- `src/ui/components/civilization/{terrainBitmapRenderer.ts,TerrainBitmapCanvas.tsx,MapShadowsCanvas.tsx,MapGridView.tsx,CivilizationScreen.tsx,renaissanceStardewSpriteData.ts}`
+- `src/ui/components/SettingsModal.tsx`
+- `src/App.tsx`
+- `art_src/renaissance_stardew/renaissance_matrices.md`
+- `__tests__/ui/{shadowProjectionP820.test.ts,renaissanceStardewP83.test.ts}`
+- `__tests__/core/graphicsSettingsP820.test.ts`
+- Tài liệu xoay vòng: `report_p8_15_tutorial_theme.md` → `docs/reports_archive/`, `respond.md` (`P8.20`) → `docs/reports/report_p8_20_graphics_shadows.md`, cập nhật `INDEX.md`, `PROJECT_STATUS.md`, `ROADMAP.md`, `MILESTONE_DIGEST.md`, `ART_DIRECTION.md`, `test_inventory.md`.
+
+## 5. Rủi ro & Checklist kiểm tay Chrome thật
+- **Rủi ro nhẹ:** Nếu người dùng bật `shadows` rồi đổi nhanh giữa `full`/`simple`/`off`, `tree-shadows` canvas unmount/remount theo state; đã giải phóng `shadowBufferRef` và reset signature để tránh rò rỉ bộ nhớ hoặc khung hình cũ.
+- **Checklist Chrome thật (chủ dự án):**
+  1. Load unpacked `dist/` (`>= 116`), mở tab Bản đồ ban ngày (vd. `09:00` → `12:00` → `16:00`), xác nhận nền đất & tán cây **không nháy/tối đè** khi mặt trời di chuyển, bóng cây đổ dưới tán cây.
+  2. Vào **Settings → Graphics → Off**: kiểm tra DevTools Elements thấy không còn `<canvas data-testid="map-terrain-bitmap-tree-shadows">`.
+  3. Mở **DevTools Performance** ghi ~10 giây ở tab Bản đồ ban ngày để đo chi phí rasterize/composite thật của 2 lượt bóng + kiểm tra `longtask`.
+  4. Bấm **Copy diagnostics** và kiểm tra khối `graphics:` chỉ có số/boolean/enum (không chứa domain/allowlist/profile/PII).
+  5. Ở bản QA (`VITE_ERA_ADVANCE=true`), kiểm tra **University College (`academy_l16_24`)** của Renaissance có dải bóng chân chuẩn khi bóng động tắt (`shadows: off`) và ẩn sạch khi bóng động bật.

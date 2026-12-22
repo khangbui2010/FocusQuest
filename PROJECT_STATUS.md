@@ -2,24 +2,24 @@
 
 - **Cập nhật lần cuối:** `2026-12-21`
 - **Mốc hiện tại & Trạng thái duyệt:**
-  - **`P8.20` (`Graphics settings + dynamic sun shadows / VIS-2`) ✅🧪:** Bổ sung mục **Graphics** trong `SettingsModal` (registry `GRAPHICS_EFFECTS` mở rộng được, preset `off|low|medium|high|custom`, mặc định `medium`, tự hạ mức theo phiên `ShadowPerformanceMonitor` ngưỡng `4 ms`) và **bóng đổ động liên tục theo mặt trời** theo Phương án A (Hybrid Canvas 2D + DOM/SVG: bóng công trình `MapShadowsCanvas` `z-[2]` trên đường ray `z-[1]` & dưới công trình/dân `>= 10`, bóng cây vẽ trước tán cây trong `terrainBitmapRenderer`, bóng dân DOM CSS vars, ẩn `'S'` chỉ với `palette === 'v2'` khi bóng động bật, `0` đổi dữ liệu/SHA-256 sprite, `0` đổi kinh tế/schema/`5` quyền manifest).
-  - **Các mốc kế cận đã hoàn tất:** **`P8.3` (`Renaissance Age sprites`)**, **`P8.19` (`Medieval Age sprites`)**, **`P8.18` (`Beta Readiness`)**, **`P8.17` (`QA Round 1 Fixes`)**, **`P8.16` (`Hit-test 3 tầng & Tutorial Action Whitelist`)**, **`P8.15-FIX` (`Tutorial Soft-lock & Reward Accuracy`)**, **`P8.15` (`Tutorial Polish & Theme Mode`)**.
-  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'CLASSICAL'`** trong `dist/` production (`40` tệp / **`2,417,476 B`**, `5` quyền manifest, build QA `VITE_ERA_ADVANCE=true` `PASS`); **`65/65` band hoàn tất**, **`0` placeholders**.
-  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.20`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p8_15_tutorial_theme`, `p8_15_fix`, `p8_17_qa_fixes`, `p8_18_beta_readiness`, `p8_19_medieval`, `p8_3_renaissance`) + **`100` báo cáo** lưu trữ tại `docs/reports_archive/`.
+  - **`P8.20b` (`Terrain shadow split + shadow telemetry + academy shadow row / VIS-2b`) ✅🧪:** Tách địa hình thành **3 canvas độc lập** (`ground` tĩnh → `tree-shadows` động chỉ mount khi bóng bật → `canopy` + top scrim tĩnh) kèm trần chu kỳ vẽ lại theo mặt trời **`SHADOW_MIN_REDRAW_INTERVAL_MS = 400`** (thay đổi cấu trúc bypass ngay, vẽ bù dùng `sunState` mới nhất); đo hiệu năng bóng đầy đủ **`totalMs = buildingMs + treeMs`** trong `ShadowPerformanceMonitor` (`budgetMs = 4`), bổ sung khối **`graphics`** chỉ gồm số/boolean/enum vào **Copy diagnostics** + `PerformanceObserver('longtask')` khi tab Bản đồ đang mở; sửa duy nhất **`renaissance_line_academy_l16_24`** từ tệp chuẩn (`153b5380 → 4205ed8e`, `0` màu mới).
+  - **Các mốc kế cận đã hoàn tất:** **`P8.20` (`Graphics settings + dynamic sun shadows`)**, **`P8.3` (`Renaissance Age sprites`)**, **`P8.19` (`Medieval Age sprites`)**, **`P8.18` (`Beta Readiness`)**, **`P8.17` (`QA Round 1 Fixes`)**, **`P8.16` (`Hit-test 3 tầng & Tutorial Action Whitelist`)**, **`P8.15-FIX`**.
+  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'CLASSICAL'`** trong `dist/` production (`40` tệp / **`2,427,716 B`**, `5` quyền manifest, build QA `VITE_ERA_ADVANCE=true` `PASS`); **`65/65` band hoàn tất**, **`0` placeholders**.
+  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.20b`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p8_15_fix`, `p8_17_qa_fixes`, `p8_18_beta_readiness`, `p8_19_medieval`, `p8_3_renaissance`, `p8_20_graphics_shadows`) + **`101` báo cáo** lưu trữ tại `docs/reports_archive/`.
 
 ---
 
 ## 1. KẾT QUẢ KIỂM ĐỊNH THỰC ĐO TRÊN ĐĨA HIỆN TẠI
 
-| Hạng mục | Thực tế đo sau P8.20 | Ghi chú |
+| Hạng mục | Thực tế đo sau P8.20b | Ghi chú |
 |---|---|---|
-| **Automated Tests (`node:test`)** | **`219` tệp / `1,204` ca** (`1,203/1,204` full run + đã vá & re-pass `i18nStaticGuard` + `28/28` & `25/25` suite liên quan) | Thêm **`+3` tệp / `+20` ca `P8.20`** (`sunModelP820` `5`, `graphicsSettingsP820` `7`, `shadowProjectionP820` `8`). |
+| **Automated Tests (`node:test`)** | **`219` tệp / `1,208` ca (`1,208/1,208` FULL PASS)** | Thêm **`+4` ca `P8.20b`** (`shadowProjectionP820` `+2`, `graphicsSettingsP820` `+2`) + benchmark đo cả lớp bóng cây. |
 | **Typecheck & Lint (`npm run lint`)** | **`PASS` (`0` lỗi `tsc --noEmit`)** | Toàn repo + `scripts/` + `tools/` + `__tests__/` đều xanh. |
-| **Production Build & Manifest** | **`40` tệp / `2,417,476 B`** | **`ERA_ADVANCE_ENABLED = true`**, **`RELEASE_MAX_ERA = 'CLASSICAL'`**, `5` quyền, `"version_name": "1.0.0-beta.1"`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
+| **Production Build & Manifest** | **`40` tệp / `2,427,716 B`** | **`ERA_ADVANCE_ENABLED = true`**, **`RELEASE_MAX_ERA = 'CLASSICAL'`**, `5` quyền, `"version_name": "1.0.0-beta.1"`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
 | **Pacing (`scripts/simulatePacing.ts`)** | **`EXIT 0` (`10/10` Era `+0.0%`)** | `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` (`357d` tổng, **`RetireDip = 0%`** toàn bộ 10 chặng). |
-| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | Thêm `UserSettings.graphics?` tùy chọn (`0` tăng version schema). |
-| **Bản địa hóa & Lỗi** | **`1,597` khóa EN/VI · `178` `ErrorCode`s** | `i18nStaticGuard` (`+domain verify Graphics`), `fullBilingual` & `errorCodesAndTranslator` **100% PASS**. |
-| **Chrome Unpacked (`>= 116`)** | **Sẵn sàng nghiệm thu `P8.20` + Beta `1.0.0-beta.1`** | Kiểm tay Graphics preset, bóng sáng/trưa/chiều/đêm, bóng cây/dân, hiệu năng GPU thực tế. |
+| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` đổi schema; telemetry bóng chỉ giữ trong bộ nhớ. |
+| **Bản địa hóa & Lỗi** | **`1,597` khóa EN/VI · `178` `ErrorCode`s** | `i18nStaticGuard`, `fullBilingual` & `errorCodesAndTranslator` **100% PASS**. |
+| **Chrome Unpacked (`>= 116`)** | **Sẵn sàng nghiệm thu `P8.20b` + Beta `1.0.0-beta.1`** | Kiểm tay hiệu năng DevTools Performance thật + Copy diagnostics khối `graphics:` + `academy` Renaissance. |
 
 ---
 
@@ -64,7 +64,7 @@
 | [`docs/design_path_rail.md`](./docs/design_path_rail.md) | **Đặc tả Đường kiểu "ray" (`P7.9c-DESIGN` → đã cài ở `P7.9d`, `6` Điểm quyết Phương án A)** |
 | [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md) | **Hướng dẫn Nghệ thuật V2 (`P8.5` + `P8.6` + `P8.7-FIX` + `P8.8` Classical Hy–La `82` màu + `P7.9d` Rail `64×64` `8px`)** |
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | **Roadmap chuẩn `P1..P11`** (nguồn sự thật thứ tự phát triển, trạng thái, số test/schema) |
-| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.20 — Graphics settings + dynamic sun shadows (VIS-2)`** |
+| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.20b — Terrain shadow split + shadow telemetry + academy shadow row (VIS-2b)`** |
 | [`docs/AUDIT_P8_11.md`](./docs/AUDIT_P8_11.md) | **Nhật ký kiểm toán toàn repo `P8.11–P8.17` (`AUD-001..AUD-031`, `QA-001..QA-002`, Phụ lục phạm vi)** |
 | [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) | **Danh sách hạng mục còn mở (`P8.4`, `P9–P11`, hoãn pre-migration snapshot)** |
 | [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) | **Checklist QA toàn diện trên Chrome MV3 thật (`Ca 1–46`)** |
@@ -72,9 +72,9 @@
 | [`docs/design_pacing_v2.md`](./docs/design_pacing_v2.md) | **Đặc tả nhịp Era 1–11 (`P6.10 / P6.11 / P6.12`)** & [`scripts/simulatePacing.ts`](./scripts/simulatePacing.ts) |
 | [`docs/design_shop_inventory_build.md`](./docs/design_shop_inventory_build.md) | **Đặc tả Shop / Kho / Build Bar / Đường & Nền (`P7.7..P7.9d`)** |
 | [`docs/design_day_night.md`](./docs/design_day_night.md) | **Đặc tả Chu kỳ Ngày Đêm `HH:MM` & Nguồn sáng (`P8.1 / P8.1b`)** |
-| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định & hằng số chốt từ Phase 1 → **`P8.20`** |
+| [`docs/MILESTONE_DIGEST.md`](./docs/MILESTONE_DIGEST.md) | Lịch sử quyết định & hằng số chốt từ Phase 1 → **`P8.20b`** |
 | [`docs/WORKFLOW.md`](./docs/WORKFLOW.md) | Quy ước quản lý `respond.md`, `docs/reports/` (`6` bản gần nhất), `docs/reports_archive/` & digest |
-| [`docs/reports/`](./docs/reports/) | `6` báo cáo gần nhất (`p8_15_tutorial_theme`, `p8_15_fix`, `p8_17_qa_fixes`, `p8_18_beta_readiness`, `p8_19_medieval`, `p8_3_renaissance`) |
-| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ `100` báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
+| [`docs/reports/`](./docs/reports/) | `6` báo cáo gần nhất (`p8_15_fix`, `p8_17_qa_fixes`, `p8_18_beta_readiness`, `p8_19_medieval`, `p8_3_renaissance`, `p8_20_graphics_shadows`) |
+| [`docs/reports_archive/INDEX.md`](./docs/reports_archive/INDEX.md) | Mục lục ánh xạ `101` báo cáo lịch sử cũ & bản lưu `PROJECT_STATUS_full_2026-12-02.md` |
 | [`PRODUCT_SPEC.md`](./PRODUCT_SPEC.md) & [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Đặc tả sản phẩm, kiến trúc Chrome MV3, Schema **`v14`**, Message Protocol |
 | [`docs/design_numbers.json`](./docs/design_numbers.json) & [`docs/ERA_ASSET_PLAN.md`](./docs/ERA_ASSET_PLAN.md) | Nguồn chân lý số liệu hiện hành & kế hoạch sprite |

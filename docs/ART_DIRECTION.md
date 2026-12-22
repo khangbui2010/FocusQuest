@@ -91,7 +91,7 @@
 
 - **Renaissance — tham chiếu lịch sử (`renaissanceStardewSpriteData.ts`, `P8.3 / ART-9`):**
   - Kiến trúc Phục Hưng châu Âu: mặt tiền đá/vôi đối xứng palazzo (*Palazzo*, *Palazzo Comunale*), mái vòm đồng xanh verdigris (`#2f6a5c`, `#4f9a86`, `#8ccab0`), tháp chuông *Campanile*, đài phun nước quảng trường, hội quán kiểu Hà Lan (*Dutch Guildhall*), nhà hát gỗ (*Playhouse*), cối xay gió tháp (*Tower Mill*), pháo đài có góc phòng thủ (*Bastioned Fortress*), xưởng in và đài thiên văn mái vòm.
-  - `16/16` sprite trích xuất **nguyên bản pixel** từ `art_src/renaissance_stardew/renaissance_matrices.md` (0 pixel tự sinh, `'S'` **chỉ** là bóng đổ mặt đất — không có va chạm ký tự; riêng `academy_l16_24` giữ đúng nguồn gốc không có dòng bóng `'S'`):
+  - `16/16` sprite trích xuất **nguyên bản pixel** từ `art_src/renaissance_stardew/renaissance_matrices.md` (0 pixel tự sinh, `'S'` **chỉ** là bóng đổ mặt đất ở dòng đáy `y === height - 1` cho cả `16/16` sprite sau bản vá `P8.20b` sửa `academy_l16_24`: `153b5380 → 4205ed8e`):
     - `line_provisions:RENAISSANCE` (*Kho thóc Phục Hưng* / *Granary*): `2×2`, `32×40`, `ov=8` (tối).
     - `line_dwelling:RENAISSANCE` (*Dinh thự palazzo* / *Palazzo*): `3×3`, `48×64`, `ov=16` (sáng `(31,47)`, `r=0.5`).
     - `line_wisdom:RENAISSANCE` (*Thư viện Phục Hưng* / *Renaissance Library*): `2×2`, `32×48`, `ov=16` (tối).

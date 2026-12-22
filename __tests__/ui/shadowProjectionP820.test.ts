@@ -23,8 +23,17 @@ import {
   buildTerrainBitmapPlan,
   getTreeShadowAnchorSpec,
   renderTerrainBitmap,
+  renderTerrainCanopyLayerIfNeeded,
+  renderTerrainGroundLayerIfNeeded,
+  renderTreeShadowLayer,
+  renderTreeShadowLayerIfNeeded,
+  type TerrainLayerDrawCounters,
 } from '../../src/ui/components/civilization/terrainBitmapRenderer.ts';
-import { getSunState, SUN_TUNING } from '../../src/core/visuals/sunModel.ts';
+import {
+  evaluateShadowRedrawGate,
+  getSunState,
+  SUN_TUNING,
+} from '../../src/core/visuals/sunModel.ts';
 import { DEFAULT_GRAPHICS_SETTINGS, SHADOW_BUDGET_MS } from '../../src/core/graphics/graphicsSettings.ts';
 import { getTimeOfDay } from '../../src/core/visuals/dayNightCycle.ts';
 import {
@@ -340,15 +349,25 @@ test('P8.20 MapGridView layer order, villager CSS shadow vars, hit-test unchange
     )
   );
   const terrainIdx = baseHtml.indexOf('data-testid="map-terrain-bitmap"');
+  const treeShadowIdx = baseHtml.indexOf('data-testid="map-terrain-bitmap-tree-shadows"');
+  const canopyIdx = baseHtml.indexOf('data-testid="map-terrain-bitmap-canopy"');
   const pathIdx = baseHtml.indexOf('data-testid="map-path-bitmap"');
   const shadowIdx = baseHtml.indexOf('data-testid="map-shadows-canvas"');
   const gridIdx = baseHtml.indexOf('data-testid="map-interaction-grid"');
-  assert.ok(terrainIdx > 0 && pathIdx > terrainIdx && shadowIdx > pathIdx && gridIdx > shadowIdx);
+  assert.ok(
+    terrainIdx > 0 &&
+      treeShadowIdx > terrainIdx &&
+      canopyIdx > treeShadowIdx &&
+      pathIdx > canopyIdx &&
+      shadowIdx > pathIdx &&
+      gridIdx > shadowIdx,
+    'Layer order must be ground -> tree-shadows -> canopy -> paths -> building-shadows -> interaction grid'
+  );
   assert.ok(baseHtml.includes('data-shadow-active="true"'));
   assert.ok(baseHtml.includes('pointer-events-none'));
   assert.ok(baseHtml.includes('z-[2]'));
 
-  // Shadow level off disables canvas shadow and restores CSS drop-shadow
+  // Shadow level off disables building shadow canvas AND completely omits tree-shadow canvas
   const offHtml = renderToStaticMarkup(
     React.createElement(
       I18nProvider,
@@ -364,6 +383,13 @@ test('P8.20 MapGridView layer order, villager CSS shadow vars, hit-test unchange
     )
   );
   assert.ok(offHtml.includes('data-shadow-active="false"'));
+  assert.equal(
+    offHtml.includes('data-testid="map-terrain-bitmap-tree-shadows"'),
+    false,
+    'tree-shadow canvas must not be mounted when shadows are OFF'
+  );
+  assert.ok(offHtml.includes('data-testid="map-terrain-bitmap"'));
+  assert.ok(offHtml.includes('data-testid="map-terrain-bitmap-canopy"'));
 
   // Hit-test remains unchanged (footprint fallback works identically)
   const b = civ.buildings[0];
@@ -452,12 +478,159 @@ test('P8.20 benchmark: 40 buildings + trees in full mode completes well under 4m
   }
 
   durations.sort((a, b) => a - b);
-  const medianMs = durations[Math.floor(durations.length / 2)];
+  const buildingMedianMs = durations[Math.floor(durations.length / 2)];
   const cacheStats = getShadowMaskCacheStats();
+
+  // Also measure the separated tree-shadow layer (24x24 terrain with forest margin)
+  const treePlan = buildTerrainBitmapPlan({
+    minX: -8,
+    minY: -8,
+    cols: 24,
+    rows: 24,
+    isCellUnlocked: (x, y) => x >= 0 && x < 8 && y >= 0 && y < 8,
+  });
+  const treeTarget = createRecordingCanvas(treePlan.bitmapWidth, treePlan.bitmapHeight);
+  const treeOffscreen = createRecordingCanvas(treePlan.bitmapWidth, treePlan.bitmapHeight);
+  const noopCtx = {
+    imageSmoothingEnabled: false,
+    fillStyle: '#000',
+    globalAlpha: 1,
+    clearRect: () => {},
+    drawImage: () => {},
+    fillRect: () => {},
+    beginPath: () => {},
+    ellipse: () => {},
+    fill: () => {},
+  };
+  const treeDurations: number[] = [];
+  let treeAnchors = 0;
+  for (let frame = 0; frame < 60; frame++) {
+    const tRes = renderTreeShadowLayer(noopCtx, treePlan, {
+      sunState: getSunState(450 + frame * 5),
+      shadowsEnabled: true,
+      shadowOffscreenBuffer: treeOffscreen.canvas as unknown as HTMLCanvasElement,
+    });
+    treeDurations.push(tRes.durationMs);
+    treeAnchors = tRes.anchorCount;
+  }
+  treeDurations.sort((a, b) => a - b);
+  const treeMedianMs = treeDurations[Math.floor(treeDurations.length / 2)];
+  const totalMedianMs = buildingMedianMs + treeMedianMs;
+  void treeTarget;
+
   console.log(
-    `[P8.20 BENCHMARK] 40 buildings (full): median=${medianMs.toFixed(3)}ms, budget=${SHADOW_BUDGET_MS}ms, drawCalls=${totalDraws}, cachedMasks=${cacheStats.canvasCount}, maskMemBytes=${cacheStats.approxMaskBytes}`
+    `[P8.20b BENCHMARK — Node mock canvas] 40 buildings + ${treeAnchors} tree/bush anchors (24x24): buildingMedian=${buildingMedianMs.toFixed(3)}ms, treeMedian=${treeMedianMs.toFixed(3)}ms, totalMedian=${totalMedianMs.toFixed(3)}ms, budget=${SHADOW_BUDGET_MS}ms, drawCalls=${totalDraws}, cachedMasks=${cacheStats.canvasCount}, maskMemBytes=${cacheStats.approxMaskBytes}`
   );
-  assert.ok(medianMs < SHADOW_BUDGET_MS, `Expected median < ${SHADOW_BUDGET_MS}ms, got ${medianMs}ms`);
+  assert.ok(
+    totalMedianMs < SHADOW_BUDGET_MS,
+    `Expected combined median < ${SHADOW_BUDGET_MS}ms, got ${totalMedianMs}ms`
+  );
+});
+
+test('P8.20b split terrain layers: sun-key-only change redraws 0 ground and 0 canopy; content change redraws all 3', () => {
+  const planA = buildTerrainBitmapPlan({
+    minX: -4,
+    minY: -4,
+    cols: 12,
+    rows: 12,
+    isCellUnlocked: (x, y) => x >= 0 && x < 4 && y >= 0 && y < 4,
+  });
+  const planB = buildTerrainBitmapPlan({
+    minX: -4,
+    minY: -4,
+    cols: 12,
+    rows: 12,
+    isCellUnlocked: (x, y) => x >= 0 && x < 6 && y >= 0 && y < 4,
+  });
+  const makeNoopCtx = () => ({
+    imageSmoothingEnabled: false,
+    fillStyle: '#000',
+    globalAlpha: 1,
+    clearRect: () => {},
+    drawImage: () => {},
+    fillRect: () => {},
+    beginPath: () => {},
+    ellipse: () => {},
+    fill: () => {},
+  });
+
+  const groundCtx = makeNoopCtx();
+  const shadowCtx = makeNoopCtx();
+  const canopyCtx = makeNoopCtx();
+  const counters: TerrainLayerDrawCounters = { ground: 0, treeShadows: 0, canopy: 0 };
+
+  // Initial draw renders all 3 layers once
+  let gSig: string | null = renderTerrainGroundLayerIfNeeded(groundCtx, planA, { mock: true }, null, counters).renderSignature;
+  let sSig: string | null = renderTreeShadowLayerIfNeeded(shadowCtx, planA, null, { sunState: getSunState(480), shadowsEnabled: true }, counters).renderSignature;
+  let cSig: string | null = renderTerrainCanopyLayerIfNeeded(canopyCtx, planA, { mock: true }, null, counters).renderSignature;
+  assert.deepEqual(counters, { ground: 1, treeShadows: 1, canopy: 1 });
+
+  // Sun-key-only changes: ground & canopy MUST stay at 1 (0 extra redraws)
+  for (const mins of [540, 660, 780, 900, 1020]) {
+    gSig = renderTerrainGroundLayerIfNeeded(groundCtx, planA, { mock: true }, gSig, counters).renderSignature;
+    sSig = renderTreeShadowLayerIfNeeded(shadowCtx, planA, sSig, { sunState: getSunState(mins), shadowsEnabled: true }, counters).renderSignature;
+    cSig = renderTerrainCanopyLayerIfNeeded(canopyCtx, planA, { mock: true }, cSig, counters).renderSignature;
+  }
+  assert.equal(counters.ground, 1, 'ground layer must NOT redraw on sun shifts');
+  assert.equal(counters.canopy, 1, 'canopy layer must NOT redraw on sun shifts');
+  assert.equal(counters.treeShadows, 6, 'tree shadow layer must redraw on each distinct quantized sun state');
+
+  // Content change (unlocked area expands): all 3 layers redraw
+  renderTerrainGroundLayerIfNeeded(groundCtx, planB, { mock: true }, gSig, counters);
+  renderTreeShadowLayerIfNeeded(shadowCtx, planB, sSig, { sunState: getSunState(1020), shadowsEnabled: true }, counters);
+  renderTerrainCanopyLayerIfNeeded(canopyCtx, planB, { mock: true }, cSig, counters);
+  assert.deepEqual(counters, { ground: 2, treeShadows: 7, canopy: 2 });
+});
+
+test('P8.20b throttle gate: SHADOW_MIN_REDRAW_INTERVAL_MS=400 defers sun draws and bypasses structural changes', () => {
+  assert.equal(SUN_TUNING.SHADOW_MIN_REDRAW_INTERVAL_MS, 400);
+
+  // First sun draw runs immediately
+  const first = evaluateShadowRedrawGate({
+    nowMs: 1000,
+    lastSunDrawAtMs: null,
+    structuralChanged: false,
+    sunChanged: true,
+  });
+  assert.deepEqual(first, { shouldDrawNow: true, delayMs: 0, reason: 'sun' });
+
+  // Sun change within 400 ms is deferred with remaining delay
+  const deferred = evaluateShadowRedrawGate({
+    nowMs: 1150,
+    lastSunDrawAtMs: 1000,
+    structuralChanged: false,
+    sunChanged: true,
+  });
+  assert.equal(deferred.shouldDrawNow, false);
+  assert.equal(deferred.reason, 'deferred');
+  assert.equal(deferred.delayMs, 250);
+
+  // Structural change inside the cooldown MUST bypass immediately
+  const structural = evaluateShadowRedrawGate({
+    nowMs: 1150,
+    lastSunDrawAtMs: 1000,
+    structuralChanged: true,
+    sunChanged: true,
+  });
+  assert.deepEqual(structural, { shouldDrawNow: true, delayMs: 0, reason: 'structural' });
+
+  // Once 400 ms elapses, sun redraw runs immediately
+  const afterInterval = evaluateShadowRedrawGate({
+    nowMs: 1400,
+    lastSunDrawAtMs: 1000,
+    structuralChanged: false,
+    sunChanged: true,
+  });
+  assert.deepEqual(afterInterval, { shouldDrawNow: true, delayMs: 0, reason: 'sun' });
+
+  // No change = idle
+  const idle = evaluateShadowRedrawGate({
+    nowMs: 1450,
+    lastSunDrawAtMs: 1400,
+    structuralChanged: false,
+    sunChanged: false,
+  });
+  assert.deepEqual(idle, { shouldDrawNow: false, delayMs: 0, reason: 'idle' });
 });
 
 test('P8.20 manifest permissions unchanged (exact 5 permissions)', () => {
@@ -467,4 +640,5 @@ test('P8.20 manifest permissions unchanged (exact 5 permissions)', () => {
   };
   assert.equal(manifest.permissions?.length, 5);
   assert.ok(SUN_TUNING.SHADOW_BUDGET_MS === 4);
+  assert.ok(SUN_TUNING.SHADOW_MIN_REDRAW_INTERVAL_MS === 400);
 });

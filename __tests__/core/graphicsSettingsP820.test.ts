@@ -37,6 +37,7 @@ import {
 } from '../mocks/chromeMock.ts';
 import { EN_MESSAGES } from '../../src/i18n/locales/en.ts';
 import { VI_MESSAGES } from '../../src/i18n/locales/vi.ts';
+import { buildDiagnosticReportText } from '../../src/core/diagnostics/errorRingBuffer.ts';
 
 test('P8.20 graphicsSettings: registry only contains implemented effects; default is medium', () => {
   assert.deepEqual(GRAPHICS_EFFECT_IDS, ['shadows']);
@@ -209,4 +210,105 @@ test('P8.20 graphicsSettings: EN/VI i18n parity for all settings.graphics.* keys
   const viKeys = Object.keys(VI_MESSAGES).filter((k) => k.startsWith('settings.graphics.')).sort();
   assert.ok(enKeys.length >= 15);
   assert.deepEqual(enKeys, viKeys);
+});
+
+test('P8.20b telemetry: combined building+tree cost drives 4ms budget, 60-sample medians, redraws/min, and longtasks', () => {
+  const monitor = new ShadowPerformanceMonitor({
+    windowSize: 60,
+    minSamples: AUTO_QUALITY_MIN_SAMPLES,
+    budgetMs: SHADOW_BUDGET_MS,
+  });
+
+  // Neither pass alone exceeds 4 ms (2.6 + 2.1 = 4.7 > 4.0) -> MUST step down!
+  let steppedTo: string | null = null;
+  for (let i = 0; i < AUTO_QUALITY_MIN_SAMPLES; i++) {
+    const res = monitor.recordBreakdown(
+      { buildingMs: 2.6, treeMs: 2.1, atMs: 100_000 + i * 500 },
+      'full',
+      true
+    );
+    if (res.steppedDown) {
+      steppedTo = res.nextLevel;
+      assert.equal(res.buildingMedianMs, 2.6);
+      assert.equal(res.treeMedianMs, 2.1);
+      assert.equal(res.totalMedianMs, 4.7);
+    }
+  }
+  assert.equal(steppedTo, 'simple');
+
+  // Verify 60s rolling redraws/min window prunes old entries
+  monitor.recordBreakdown({ buildingMs: 0.4, treeMs: 0.2, atMs: 200_000 }, 'simple', true);
+  assert.equal(monitor.getRedrawsPerMinute(200_000), 1);
+
+  monitor.recordLongTask();
+  monitor.recordLongTask();
+  const snap = monitor.getDiagnosticsSnapshot({
+    shadowLevel: 'simple',
+    autoQuality: true,
+    autoReduced: true,
+    nowMs: 200_000,
+  });
+  assert.deepEqual(snap, {
+    shadowLevel: 'simple',
+    autoQuality: true,
+    autoReduced: true,
+    budgetMs: 4,
+    sampleCount: 1,
+    buildingMedianMs: 0.4,
+    treeMedianMs: 0.2,
+    totalMedianMs: 0.6,
+    redrawsPerMin: 1,
+    longTaskCount: 2,
+  });
+});
+
+test('P8.20b diagnostics: graphics block contains strictly numbers/booleans/enums (zero URLs/allowlist/PII)', () => {
+  const report = buildDiagnosticReportText({
+    appVersion: '1.0.0-beta.1',
+    buildMode: 'production',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    civilizationSchemaVersion: CURRENT_CIVILIZATION_SCHEMA_VERSION,
+    era: 'CLASSICAL_AGE',
+    buildingCount: 12,
+    villagerCount: 6,
+    storageBytesUsed: 4096,
+    userAgent: 'TestAgent',
+    recentErrors: [],
+    graphics: {
+      shadowLevel: 'full',
+      autoQuality: true,
+      autoReduced: false,
+      budgetMs: 4,
+      sampleCount: 30,
+      buildingMedianMs: 0.42,
+      treeMedianMs: 0.18,
+      totalMedianMs: 0.6,
+      redrawsPerMin: 24,
+      longTaskCount: 0,
+    },
+  });
+
+  const blockStart = report.indexOf('graphics:');
+  const blockEnd = report.indexOf('Recent Errors');
+  assert.ok(blockStart > 0 && blockEnd > blockStart);
+  const blockLines = report
+    .slice(blockStart, blockEnd)
+    .trim()
+    .split('\n')
+    .slice(1);
+  assert.equal(blockLines.length, 10);
+
+  for (const line of blockLines) {
+    const m = line.match(/^\s+([A-Za-z]+):\s+(.+)$/);
+    assert.ok(m, `Unexpected graphics diagnostic line: ${line}`);
+    const [, key, rawValue] = m;
+    if (key === 'shadowLevel') {
+      assert.ok(['off', 'simple', 'full'].includes(rawValue));
+    } else if (key === 'autoQuality' || key === 'autoReduced') {
+      assert.ok(rawValue === 'true' || rawValue === 'false');
+    } else {
+      assert.match(rawValue, /^\d+(\.\d+)?$/, `${key} must be plain non-negative number`);
+    }
+  }
+  assert.ok(!/https?:\/\/|allowlist|profile|gmail|@/i.test(report.slice(blockStart, blockEnd)));
 });

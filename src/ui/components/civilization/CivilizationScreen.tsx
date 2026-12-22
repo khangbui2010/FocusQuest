@@ -164,6 +164,9 @@ export interface CivilizationScreenProps {
     durationMs: number,
     level: import('../../../core/graphics/graphicsSettings.ts').ShadowEffectLevel
   ) => void;
+  onShadowUpdateMetrics?: (
+    metrics: import('../../../core/graphics/graphicsSettings.ts').ShadowUpdateMetrics
+  ) => void;
   isMapVisible?: boolean;
   onTutorialSignalsChange?: (signals: CivilizationTutorialSignals) => void;
   closeModalsSignal?: number;
@@ -186,6 +189,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   skyState,
   shadowLevel = 'full',
   onShadowRenderDuration,
+  onShadowUpdateMetrics,
   isMapVisible = true,
   onTutorialSignalsChange,
   closeModalsSignal = 0,
@@ -2564,6 +2568,7 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           skyState={skyState}
           shadowLevel={shadowLevel}
           onShadowRenderDuration={onShadowRenderDuration}
+          onShadowUpdateMetrics={onShadowUpdateMetrics}
           isMapVisible={isMapVisible}
           draftPaths={draftPaths}
           isPathBrushActive={isPathBrushActive}

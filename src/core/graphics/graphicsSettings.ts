@@ -225,19 +225,61 @@ export function computeMedian(values: readonly number[]): number {
   return (sorted[mid - 1] + sorted[mid]) * 0.5;
 }
 
+export const DIAGNOSTICS_RATE_WINDOW_MS = 60_000;
+
+export interface ShadowUpdateMetrics {
+  readonly buildingMs: number;
+  readonly treeMs: number;
+  readonly level: ShadowEffectLevel;
+  readonly atMs?: number;
+}
+
+export interface GraphicsDiagnosticSnapshot {
+  readonly shadowLevel: ShadowEffectLevel;
+  readonly autoQuality: boolean;
+  readonly autoReduced: boolean;
+  readonly budgetMs: number;
+  readonly sampleCount: number;
+  readonly buildingMedianMs: number;
+  readonly treeMedianMs: number;
+  readonly totalMedianMs: number;
+  readonly redrawsPerMin: number;
+  readonly longTaskCount: number;
+}
+
 export interface AutoQualityStepResult {
   readonly steppedDown: boolean;
   readonly nextLevel: ShadowEffectLevel;
   readonly medianMs: number;
+  readonly buildingMedianMs: number;
+  readonly treeMedianMs: number;
+  readonly totalMedianMs: number;
   readonly sampleCount: number;
 }
 
+function sanitizeNonNegativeMs(value: number): number {
+  return Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+function roundDiagMs(value: number): number {
+  if (!Number.isFinite(value) || value < 0) return 0;
+  return Math.round(value * 100) / 100;
+}
+
 /**
- * Rolling median frame-duration monitor for session-only auto-quality step-down.
- * Never persists changes to storage; the user's saved preset remains intact.
+ * In-memory rolling median frame-duration monitor for session-only auto-quality step-down
+ * and privacy-safe graphics diagnostics. Never persists changes to storage; the user's
+ * saved preset remains intact.
+ *
+ * `budgetMs` (default 4 ms) applies to the combined cost of one shadow update:
+ *   totalMs = buildingMs + treeMs
  */
 export class ShadowPerformanceMonitor {
-  private readonly samples: number[] = [];
+  private readonly buildingSamples: number[] = [];
+  private readonly treeSamples: number[] = [];
+  private readonly totalSamples: number[] = [];
+  private readonly redrawTimestampsMs: number[] = [];
+  private longTaskCount = 0;
   private readonly windowSize: number;
   private readonly minSamples: number;
   private readonly budgetMs: number;
@@ -248,52 +290,162 @@ export class ShadowPerformanceMonitor {
     budgetMs?: number;
   }) {
     this.windowSize = Math.max(1, options?.windowSize ?? AUTO_QUALITY_WINDOW_SIZE);
-    this.minSamples = Math.max(1, Math.min(this.windowSize, options?.minSamples ?? AUTO_QUALITY_MIN_SAMPLES));
+    this.minSamples = Math.max(
+      1,
+      Math.min(this.windowSize, options?.minSamples ?? AUTO_QUALITY_MIN_SAMPLES)
+    );
     this.budgetMs = options?.budgetMs ?? SHADOW_BUDGET_MS;
   }
 
-  record(durationMs: number, currentLevel: ShadowEffectLevel, autoQualityEnabled: boolean): AutoQualityStepResult {
-    if (Number.isFinite(durationMs) && durationMs >= 0) {
-      this.samples.push(durationMs);
-      if (this.samples.length > this.windowSize) {
-        this.samples.shift();
-      }
+  private pruneRedrawTimestamps(nowMs: number): void {
+    const cutoff = nowMs - DIAGNOSTICS_RATE_WINDOW_MS;
+    while (this.redrawTimestampsMs.length > 0 && this.redrawTimestampsMs[0] < cutoff) {
+      this.redrawTimestampsMs.shift();
+    }
+  }
+
+  /**
+   * Records one shadow update consisting of building shadow pass + tree shadow pass.
+   * Auto-quality step-down evaluates the rolling median of `totalMs = buildingMs + treeMs`.
+   */
+  recordBreakdown(
+    input: { readonly buildingMs: number; readonly treeMs: number; readonly atMs?: number },
+    currentLevel: ShadowEffectLevel,
+    autoQualityEnabled: boolean
+  ): AutoQualityStepResult {
+    const buildingMs = sanitizeNonNegativeMs(input.buildingMs);
+    const treeMs = sanitizeNonNegativeMs(input.treeMs);
+    const totalMs = buildingMs + treeMs;
+    const atMs = Number.isFinite(input.atMs) ? (input.atMs as number) : Date.now();
+
+    this.buildingSamples.push(buildingMs);
+    this.treeSamples.push(treeMs);
+    this.totalSamples.push(totalMs);
+    if (this.totalSamples.length > this.windowSize) {
+      this.buildingSamples.shift();
+      this.treeSamples.shift();
+      this.totalSamples.shift();
     }
 
-    const medianMs = computeMedian(this.samples);
+    this.redrawTimestampsMs.push(atMs);
+    this.pruneRedrawTimestamps(atMs);
+
+    const buildingMedianMs = computeMedian(this.buildingSamples);
+    const treeMedianMs = computeMedian(this.treeSamples);
+    const totalMedianMs = computeMedian(this.totalSamples);
+
     if (
       !autoQualityEnabled ||
       currentLevel === 'off' ||
-      this.samples.length < this.minSamples ||
-      medianMs <= this.budgetMs
+      this.totalSamples.length < this.minSamples ||
+      totalMedianMs <= this.budgetMs
     ) {
       return {
         steppedDown: false,
         nextLevel: currentLevel,
-        medianMs,
-        sampleCount: this.samples.length,
+        medianMs: totalMedianMs,
+        buildingMedianMs,
+        treeMedianMs,
+        totalMedianMs,
+        sampleCount: this.totalSamples.length,
       };
     }
 
     const nextLevel = stepDownShadowLevel(currentLevel);
-    this.samples.length = 0; // Reset window so the new quality tier is measured cleanly
+    // Reset sample windows so the new quality tier is measured cleanly
+    this.buildingSamples.length = 0;
+    this.treeSamples.length = 0;
+    this.totalSamples.length = 0;
     return {
       steppedDown: nextLevel !== currentLevel,
       nextLevel,
-      medianMs,
+      medianMs: totalMedianMs,
+      buildingMedianMs,
+      treeMedianMs,
+      totalMedianMs,
       sampleCount: 0,
     };
   }
 
+  /** Backward-compatible single-duration entry point (treats duration as building pass). */
+  record(
+    durationMs: number,
+    currentLevel: ShadowEffectLevel,
+    autoQualityEnabled: boolean
+  ): AutoQualityStepResult {
+    return this.recordBreakdown(
+      { buildingMs: durationMs, treeMs: 0 },
+      currentLevel,
+      autoQualityEnabled
+    );
+  }
+
+  recordLongTask(): void {
+    this.longTaskCount += 1;
+  }
+
+  getBuildingMedianMs(): number {
+    return computeMedian(this.buildingSamples);
+  }
+
+  getTreeMedianMs(): number {
+    return computeMedian(this.treeSamples);
+  }
+
+  getTotalMedianMs(): number {
+    return computeMedian(this.totalSamples);
+  }
+
   getMedianMs(): number {
-    return computeMedian(this.samples);
+    return this.getTotalMedianMs();
   }
 
   getSampleCount(): number {
-    return this.samples.length;
+    return this.totalSamples.length;
   }
 
-  reset(): void {
-    this.samples.length = 0;
+  getRedrawsPerMinute(nowMs: number = Date.now()): number {
+    this.pruneRedrawTimestamps(nowMs);
+    return this.redrawTimestampsMs.length;
+  }
+
+  getLongTaskCount(): number {
+    return this.longTaskCount;
+  }
+
+  getDiagnosticsSnapshot(opts: {
+    readonly shadowLevel: ShadowEffectLevel;
+    readonly autoQuality: boolean;
+    readonly autoReduced: boolean;
+    readonly nowMs?: number;
+  }): GraphicsDiagnosticSnapshot {
+    const safeLevel: ShadowEffectLevel =
+      opts.shadowLevel === 'off' || opts.shadowLevel === 'simple' || opts.shadowLevel === 'full'
+        ? opts.shadowLevel
+        : 'full';
+    return {
+      shadowLevel: safeLevel,
+      autoQuality: Boolean(opts.autoQuality),
+      autoReduced: Boolean(opts.autoReduced),
+      budgetMs: roundDiagMs(this.budgetMs),
+      sampleCount: Math.max(0, Math.floor(this.totalSamples.length)),
+      buildingMedianMs: roundDiagMs(this.getBuildingMedianMs()),
+      treeMedianMs: roundDiagMs(this.getTreeMedianMs()),
+      totalMedianMs: roundDiagMs(this.getTotalMedianMs()),
+      redrawsPerMin: Math.max(0, Math.floor(this.getRedrawsPerMinute(opts.nowMs))),
+      longTaskCount: Math.max(0, Math.floor(this.longTaskCount)),
+    };
+  }
+
+  reset(options?: { readonly clearLongTasks?: boolean; readonly clearRedrawHistory?: boolean }): void {
+    this.buildingSamples.length = 0;
+    this.treeSamples.length = 0;
+    this.totalSamples.length = 0;
+    if (options?.clearRedrawHistory) {
+      this.redrawTimestampsMs.length = 0;
+    }
+    if (options?.clearLongTasks) {
+      this.longTaskCount = 0;
+    }
   }
 }

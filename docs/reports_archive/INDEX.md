@@ -115,10 +115,11 @@
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.20`):**
-  1. [`docs/reports/report_p8_15_tutorial_theme.md`](../reports/report_p8_15_tutorial_theme.md) (`P8.15` — Hoàn thiện Tutorial `19` bước + tự cuộn + `c2_active_profiles` + khóa `7` bước & Theme Mode `System|Light|Dark`, `1,135` tests)
-  2. [`docs/reports/report_p8_15_fix.md`](../reports/report_p8_15_fix.md) (`P8.15-FIX` — Khóa cứng `c2_finish_session` tới khi phiên kết thúc, chống softlock & khớp thưởng động `+5%` `7.88C`, `1,141` tests)
-  3. [`docs/reports/report_p8_17_qa_fixes.md`](../reports/report_p8_17_qa_fixes.md) (`P8.17` — Vá `QA-001`, `QA-002`, chuẩn hóa `Ca 24`, perf median & E1/E2, `1,153` tests)
-  4. [`docs/reports/report_p8_18_beta_readiness.md`](../reports/report_p8_18_beta_readiness.md) (`P8.18` — Beta Readiness: trần `CLASSICAL`, `backup.html`, ID ổn định, `1.0.0-beta.1`, `release/*.zip`, `1,169` tests)
-  5. [`docs/reports/report_p8_19_medieval.md`](../reports/report_p8_19_medieval.md) (`P8.19` — `14` sprite Medieval châu Âu Trung Cổ Stardew V2, `90` màu Palette V2, `1,176` tests)
-  6. [`docs/reports/report_p8_3_renaissance.md`](../reports/report_p8_3_renaissance.md) (`P8.3` — `16` sprite Renaissance Phục Hưng châu Âu Stardew V2, `93/93` màu Palette V2, `0` placeholders, `1,184` tests)
+- **6 báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P8.20b`):**
+  1. [`docs/reports/report_p8_15_fix.md`](../reports/report_p8_15_fix.md) (`P8.15-FIX` — Khóa cứng `c2_finish_session` tới khi phiên kết thúc, chống softlock & khớp thưởng động `+5%` `7.88C`, `1,141` tests)
+  2. [`docs/reports/report_p8_17_qa_fixes.md`](../reports/report_p8_17_qa_fixes.md) (`P8.17` — Vá `QA-001`, `QA-002`, chuẩn hóa `Ca 24`, perf median & E1/E2, `1,153` tests)
+  3. [`docs/reports/report_p8_18_beta_readiness.md`](../reports/report_p8_18_beta_readiness.md) (`P8.18` — Beta Readiness: trần `CLASSICAL`, `backup.html`, ID ổn định, `1.0.0-beta.1`, `release/*.zip`, `1,169` tests)
+  4. [`docs/reports/report_p8_19_medieval.md`](../reports/report_p8_19_medieval.md) (`P8.19` — `14` sprite Medieval châu Âu Trung Cổ Stardew V2, `90` màu Palette V2, `1,176` tests)
+  5. [`docs/reports/report_p8_3_renaissance.md`](../reports/report_p8_3_renaissance.md) (`P8.3` — `16` sprite Renaissance Phục Hưng châu Âu Stardew V2, `93/93` màu Palette V2, `0` placeholders, `1,184` tests)
+  6. [`docs/reports/report_p8_20_graphics_shadows.md`](../reports/report_p8_20_graphics_shadows.md) (`P8.20` — Graphics settings + bóng đổ động theo mặt trời Phương án A, `1,204` tests)
+- **Mục xoay vòng bổ sung:** `#101` `report_p8_15_tutorial_theme.md` (`P8.15` — Tutorial `19` bước + Theme Mode `System|Light|Dark`, `1,135` tests).

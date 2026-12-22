@@ -91,9 +91,12 @@ import {
 } from './core/theme/themeMode.ts';
 import {
   DEFAULT_GRAPHICS_SETTINGS,
+  GraphicsDiagnosticSnapshot,
   GraphicsSettings,
+  SHADOW_BUDGET_MS,
   ShadowEffectLevel,
   ShadowPerformanceMonitor,
+  ShadowUpdateMetrics,
   sanitizeGraphicsSettings,
 } from './core/graphics/graphicsSettings.ts';
 
@@ -151,6 +154,8 @@ interface PopupShellProps {
   onChangeGraphicsSettings?: (next: GraphicsSettings) => Promise<void>;
   autoReducedShadowLevel?: ShadowEffectLevel | null;
   onShadowRenderDuration?: (durationMs: number, level: ShadowEffectLevel) => void;
+  onShadowUpdateMetrics?: (metrics: ShadowUpdateMetrics) => void;
+  getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
   onRestoreAutoReducedShadows?: () => void;
   session: SessionSnapshot | null;
   economy: PlayerEconomy;
@@ -246,6 +251,8 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   onChangeGraphicsSettings,
   autoReducedShadowLevel = null,
   onShadowRenderDuration,
+  onShadowUpdateMetrics,
+  getGraphicsDiagnostics,
   onRestoreAutoReducedShadows,
   session,
   economy,
@@ -504,6 +511,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
                 skyState={skyState}
                 shadowLevel={autoReducedShadowLevel ?? graphicsSettings.effects.shadows}
                 onShadowRenderDuration={onShadowRenderDuration}
+                onShadowUpdateMetrics={onShadowUpdateMetrics}
                 isMapVisible={effectiveTab === 'map'}
                 onTutorialSignalsChange={onTutorialSignalsChange}
                 closeModalsSignal={civCloseModalsSignal}
@@ -628,6 +636,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         onChangeGraphicsSettings={onChangeGraphicsSettings}
         autoReducedShadowLevel={autoReducedShadowLevel}
         onRestoreAutoReducedShadows={onRestoreAutoReducedShadows}
+        getGraphicsDiagnostics={getGraphicsDiagnostics}
         musicCatalog={musicCatalog}
         onRefreshCatalog={handleRefreshMusicCatalog}
         initialSection={resolvedSettingsSection}
@@ -708,6 +717,7 @@ export const App: React.FC<AppProps> = ({
   if (!shadowPerfMonitorRef.current) {
     shadowPerfMonitorRef.current = new ShadowPerformanceMonitor();
   }
+  const isMapVisibleForLongTasksRef = useRef<boolean>(false);
   const { skyState } = useSkyClock({ session });
   const [musicState, setMusicState] = useState<MusicPlayerState>(DEFAULT_MUSIC_STATE);
   const [musicCatalog, setMusicCatalog] = useState<readonly MusicTrack[]>([]);
@@ -1558,6 +1568,78 @@ export const App: React.FC<AppProps> = ({
     [graphicsSettings.autoQuality]
   );
 
+  const handleShadowUpdateMetrics = useCallback(
+    (metrics: ShadowUpdateMetrics) => {
+      const monitor = shadowPerfMonitorRef.current;
+      if (!monitor) return;
+      const outcome = monitor.recordBreakdown(
+        metrics,
+        metrics.level,
+        graphicsSettings.autoQuality
+      );
+      if (outcome.steppedDown) {
+        // Session-only downgrade: NEVER persist over the user's saved graphics preset
+        setAutoReducedShadowLevel(outcome.nextLevel);
+      }
+    },
+    [graphicsSettings.autoQuality]
+  );
+
+  const getGraphicsDiagnostics = useCallback((): GraphicsDiagnosticSnapshot => {
+    const effectiveLevel = autoReducedShadowLevel ?? graphicsSettings.effects.shadows;
+    const monitor = shadowPerfMonitorRef.current;
+    if (!monitor) {
+      return {
+        shadowLevel: effectiveLevel,
+        autoQuality: graphicsSettings.autoQuality,
+        autoReduced: autoReducedShadowLevel !== null,
+        budgetMs: SHADOW_BUDGET_MS,
+        sampleCount: 0,
+        buildingMedianMs: 0,
+        treeMedianMs: 0,
+        totalMedianMs: 0,
+        redrawsPerMin: 0,
+        longTaskCount: 0,
+      };
+    }
+    return monitor.getDiagnosticsSnapshot({
+      shadowLevel: effectiveLevel,
+      autoQuality: graphicsSettings.autoQuality,
+      autoReduced: autoReducedShadowLevel !== null,
+    });
+  }, [autoReducedShadowLevel, graphicsSettings.autoQuality, graphicsSettings.effects.shadows]);
+
+  isMapVisibleForLongTasksRef.current = resolveEffectiveTab(activeTab, session) === 'map';
+
+  useEffect(() => {
+    if (
+      typeof PerformanceObserver === 'undefined' ||
+      !Array.isArray(PerformanceObserver.supportedEntryTypes) ||
+      !PerformanceObserver.supportedEntryTypes.includes('longtask')
+    ) {
+      return;
+    }
+    let observer: PerformanceObserver | null = null;
+    try {
+      observer = new PerformanceObserver((list) => {
+        if (!isMapVisibleForLongTasksRef.current) return;
+        const monitor = shadowPerfMonitorRef.current;
+        if (!monitor) return;
+        for (const entry of list.getEntries()) {
+          if (entry.duration > 50) {
+            monitor.recordLongTask();
+          }
+        }
+      });
+      observer.observe({ type: 'longtask', buffered: false });
+    } catch {
+      observer = null;
+    }
+    return () => {
+      observer?.disconnect();
+    };
+  }, []);
+
   const handleRestoreAutoReducedShadows = useCallback(() => {
     setAutoReducedShadowLevel(null);
     shadowPerfMonitorRef.current?.reset();
@@ -1737,6 +1819,8 @@ export const App: React.FC<AppProps> = ({
       onChangeGraphicsSettings={handleSetGraphicsSettings}
       autoReducedShadowLevel={autoReducedShadowLevel}
       onShadowRenderDuration={handleShadowRenderDuration}
+      onShadowUpdateMetrics={handleShadowUpdateMetrics}
+      getGraphicsDiagnostics={getGraphicsDiagnostics}
       onRestoreAutoReducedShadows={handleRestoreAutoReducedShadows}
       session={session}
       economy={economy}

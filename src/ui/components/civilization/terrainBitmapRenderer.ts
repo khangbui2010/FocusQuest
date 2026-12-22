@@ -266,20 +266,45 @@ function getFallbackGroundColor(decor: CellDecor): string {
   return FALLBACK_TERRAIN_COLORS.grass;
 }
 
+function nowPerfMs(): number {
+  if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+    return performance.now();
+  }
+  return Date.now();
+}
+
+export interface TerrainLayerDrawCounters {
+  ground: number;
+  treeShadows: number;
+  canopy: number;
+}
+
+export interface TerrainLayerRenderResult {
+  readonly drawn: boolean;
+  readonly renderSignature: string;
+  readonly durationMs: number;
+}
+
+export interface TreeShadowRenderResult extends TerrainLayerRenderResult {
+  readonly anchorCount: number;
+}
+
 function drawTreeShadowShapes(
   ctx: TerrainCanvasContext2D,
   plan: TerrainBitmapPlan,
   sun: SunState
-): void {
+): number {
   ctx.fillStyle = DYNAMIC_SHADOW_COLOR;
   const canEllipse =
     typeof ctx.beginPath === 'function' &&
     typeof ctx.ellipse === 'function' &&
     typeof ctx.fill === 'function';
 
+  let anchorCount = 0;
   for (const cell of plan.cells) {
     const spec = getTreeShadowAnchorSpec(cell.decor.overlayTile);
     if (!spec) continue;
+    anchorCount += 1;
 
     const effLen = clampShadowLengthForHeight(
       sun.length,
@@ -316,31 +341,14 @@ function drawTreeShadowShapes(
       );
     }
   }
+  return anchorCount;
 }
 
-/**
- * Draws the entire map terrain (ground -> optional dynamic tree/bush shadows -> trees/canopy overlays
- * -> locked-forest dark scrim) into a single integer-aligned 16px-per-tile bitmap buffer.
- * Tree shadows are drawn strictly BEFORE tree/bush overlays so they never darken trunks or canopies.
- */
-export function renderTerrainBitmap(
+function drawGroundPass(
   ctx: TerrainCanvasContext2D,
   plan: TerrainBitmapPlan,
-  tileSheet: CanvasImageSource | unknown | null,
-  shadowOptions?: TerrainShadowRenderOptions
+  tileSheet: CanvasImageSource | unknown | null
 ): void {
-  ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = 1;
-  ctx.clearRect?.(0, 0, plan.bitmapWidth, plan.bitmapHeight);
-
-  const sun = shadowOptions?.sunState ?? null;
-  const shouldDrawTreeShadows = Boolean(
-    shadowOptions?.shadowsEnabled !== false &&
-      sun &&
-      sun.intensity > SUN_TUNING.INTENSITY_SKIP_THRESHOLD
-  );
-
-  // Pass 1: Base ground tiles (+ optional ground compensation scrim under trees)
   for (const cell of plan.cells) {
     const dx = cell.col * PACKED_TILE_PX;
     const dy = cell.row * PACKED_TILE_PX;
@@ -381,42 +389,62 @@ export function renderTerrainBitmap(
       ctx.globalAlpha = 1;
     }
   }
+}
 
-  // Pass 2: Dynamic tree/bush shadows strictly on ground BEFORE any tree/bush overlays
-  if (shouldDrawTreeShadows && sun) {
-    const treeShadowAlpha = Math.min(1, Math.max(0, sun.intensity * SUN_TUNING.TREE_SHADOW_SCALE));
-    const offscreen = shadowOptions?.shadowOffscreenBuffer ?? null;
-    const offCtx = offscreen ? offscreen.getContext('2d') : null;
-    if (offscreen && offCtx) {
-      if (offscreen.width !== plan.bitmapWidth) offscreen.width = plan.bitmapWidth;
-      if (offscreen.height !== plan.bitmapHeight) offscreen.height = plan.bitmapHeight;
-      offCtx.imageSmoothingEnabled = false;
-      offCtx.globalAlpha = 1;
-      offCtx.clearRect(0, 0, plan.bitmapWidth, plan.bitmapHeight);
-      drawTreeShadowShapes(offCtx, plan, sun);
-
-      // Single composite prevents overlapping forest shadows from double-darkening
-      ctx.globalAlpha = treeShadowAlpha;
-      ctx.drawImage(
-        offscreen,
-        0,
-        0,
-        plan.bitmapWidth,
-        plan.bitmapHeight,
-        0,
-        0,
-        plan.bitmapWidth,
-        plan.bitmapHeight
-      );
-      ctx.globalAlpha = 1;
-    } else {
-      ctx.globalAlpha = treeShadowAlpha;
-      drawTreeShadowShapes(ctx, plan, sun);
-      ctx.globalAlpha = 1;
-    }
+function drawTreeShadowPass(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  shadowOptions?: TerrainShadowRenderOptions
+): number {
+  const sun = shadowOptions?.sunState ?? null;
+  const shouldDrawTreeShadows = Boolean(
+    shadowOptions?.shadowsEnabled !== false &&
+      sun &&
+      sun.intensity > SUN_TUNING.INTENSITY_SKIP_THRESHOLD
+  );
+  if (!shouldDrawTreeShadows || !sun) {
+    return 0;
   }
 
-  // Pass 3 & 4: Tree / canopy / bush / micro-decor overlays + locked-forest top scrim
+  const treeShadowAlpha = Math.min(1, Math.max(0, sun.intensity * SUN_TUNING.TREE_SHADOW_SCALE));
+  const offscreen = shadowOptions?.shadowOffscreenBuffer ?? null;
+  const offCtx = offscreen ? offscreen.getContext('2d') : null;
+  if (offscreen && offCtx) {
+    if (offscreen.width !== plan.bitmapWidth) offscreen.width = plan.bitmapWidth;
+    if (offscreen.height !== plan.bitmapHeight) offscreen.height = plan.bitmapHeight;
+    offCtx.imageSmoothingEnabled = false;
+    offCtx.globalAlpha = 1;
+    offCtx.clearRect(0, 0, plan.bitmapWidth, plan.bitmapHeight);
+    const anchorCount = drawTreeShadowShapes(offCtx, plan, sun);
+
+    // Single composite prevents overlapping forest shadows from double-darkening
+    ctx.globalAlpha = treeShadowAlpha;
+    ctx.drawImage(
+      offscreen,
+      0,
+      0,
+      plan.bitmapWidth,
+      plan.bitmapHeight,
+      0,
+      0,
+      plan.bitmapWidth,
+      plan.bitmapHeight
+    );
+    ctx.globalAlpha = 1;
+    return anchorCount;
+  }
+
+  ctx.globalAlpha = treeShadowAlpha;
+  const anchorCount = drawTreeShadowShapes(ctx, plan, sun);
+  ctx.globalAlpha = 1;
+  return anchorCount;
+}
+
+function drawCanopyAndScrimPass(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  tileSheet: CanvasImageSource | unknown | null
+): void {
   for (const cell of plan.cells) {
     const dx = cell.col * PACKED_TILE_PX;
     const dy = cell.row * PACKED_TILE_PX;
@@ -468,7 +496,135 @@ export function renderTerrainBitmap(
       ctx.globalAlpha = 1;
     }
   }
+}
 
+/**
+ * Layer 1 (static): base ground tiles + under-tree compensation scrim.
+ * Redraws only when `contentKey` or tileSheet availability changes (never on sun shifts).
+ */
+export function renderTerrainGroundLayer(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  tileSheet: CanvasImageSource | unknown | null
+): number {
+  const start = nowPerfMs();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 1;
+  ctx.clearRect?.(0, 0, plan.bitmapWidth, plan.bitmapHeight);
+  drawGroundPass(ctx, plan, tileSheet);
+  ctx.globalAlpha = 1;
+  return Math.max(0, nowPerfMs() - start);
+}
+
+/**
+ * Layer 2 (dynamic): tree/bush cast shadows ONLY.
+ * Drawn strictly ABOVE ground and strictly BELOW tree/canopy overlays so trunks/canopies are never darkened.
+ */
+export function renderTreeShadowLayer(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  shadowOptions?: TerrainShadowRenderOptions
+): { readonly durationMs: number; readonly anchorCount: number } {
+  const start = nowPerfMs();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 1;
+  ctx.clearRect?.(0, 0, plan.bitmapWidth, plan.bitmapHeight);
+  const anchorCount = drawTreeShadowPass(ctx, plan, shadowOptions);
+  ctx.globalAlpha = 1;
+  return {
+    durationMs: Math.max(0, nowPerfMs() - start),
+    anchorCount,
+  };
+}
+
+/**
+ * Layer 3 (static): tree/canopy/bush/micro-decor overlays + locked-forest top scrim.
+ * Redraws only when `contentKey` or tileSheet availability changes (never on sun shifts).
+ */
+export function renderTerrainCanopyLayer(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  tileSheet: CanvasImageSource | unknown | null
+): number {
+  const start = nowPerfMs();
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 1;
+  ctx.clearRect?.(0, 0, plan.bitmapWidth, plan.bitmapHeight);
+  drawCanopyAndScrimPass(ctx, plan, tileSheet);
+  ctx.globalAlpha = 1;
+  return Math.max(0, nowPerfMs() - start);
+}
+
+export function renderTerrainGroundLayerIfNeeded(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  tileSheet: CanvasImageSource | unknown | null,
+  prevRenderSignature: string | null,
+  counters?: TerrainLayerDrawCounters
+): TerrainLayerRenderResult {
+  const sheetMode = tileSheet !== null ? 'sheet' : 'fallback';
+  const renderSignature = `${plan.contentKey}:${sheetMode}`;
+  if (prevRenderSignature === renderSignature) {
+    return { drawn: false, renderSignature, durationMs: 0 };
+  }
+  const durationMs = renderTerrainGroundLayer(ctx, plan, tileSheet);
+  if (counters) counters.ground += 1;
+  return { drawn: true, renderSignature, durationMs };
+}
+
+export function renderTreeShadowLayerIfNeeded(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  prevRenderSignature: string | null,
+  shadowOptions?: TerrainShadowRenderOptions,
+  counters?: TerrainLayerDrawCounters
+): TreeShadowRenderResult {
+  const sunKey =
+    shadowOptions?.shadowsEnabled !== false && shadowOptions?.sunState
+      ? getSunShadowQuantizedKey(shadowOptions.sunState)
+      : 'off';
+  const renderSignature = `${plan.contentKey}:${sunKey}`;
+  if (prevRenderSignature === renderSignature) {
+    return { drawn: false, renderSignature, durationMs: 0, anchorCount: 0 };
+  }
+  const { durationMs, anchorCount } = renderTreeShadowLayer(ctx, plan, shadowOptions);
+  if (counters) counters.treeShadows += 1;
+  return { drawn: true, renderSignature, durationMs, anchorCount };
+}
+
+export function renderTerrainCanopyLayerIfNeeded(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  tileSheet: CanvasImageSource | unknown | null,
+  prevRenderSignature: string | null,
+  counters?: TerrainLayerDrawCounters
+): TerrainLayerRenderResult {
+  const sheetMode = tileSheet !== null ? 'sheet' : 'fallback';
+  const renderSignature = `${plan.contentKey}:${sheetMode}`;
+  if (prevRenderSignature === renderSignature) {
+    return { drawn: false, renderSignature, durationMs: 0 };
+  }
+  const durationMs = renderTerrainCanopyLayer(ctx, plan, tileSheet);
+  if (counters) counters.canopy += 1;
+  return { drawn: true, renderSignature, durationMs };
+}
+
+/**
+ * Convenience composite renderer (ground -> optional dynamic tree/bush shadows -> trees/canopy overlays
+ * -> locked-forest dark scrim) into a single buffer for previews and legacy unit tests.
+ */
+export function renderTerrainBitmap(
+  ctx: TerrainCanvasContext2D,
+  plan: TerrainBitmapPlan,
+  tileSheet: CanvasImageSource | unknown | null,
+  shadowOptions?: TerrainShadowRenderOptions
+): void {
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = 1;
+  ctx.clearRect?.(0, 0, plan.bitmapWidth, plan.bitmapHeight);
+  drawGroundPass(ctx, plan, tileSheet);
+  drawTreeShadowPass(ctx, plan, shadowOptions);
+  drawCanopyAndScrimPass(ctx, plan, tileSheet);
   ctx.globalAlpha = 1;
 }
 
@@ -478,7 +634,7 @@ export interface RenderTerrainIfNeededResult {
 }
 
 /**
- * Redraws the terrain bitmap ONLY when `contentKey`, sheet availability, or quantized sun state changes.
+ * Redraws the composite terrain bitmap ONLY when `contentKey`, sheet availability, or quantized sun state changes.
  */
 export function renderTerrainBitmapIfNeeded(
   ctx: TerrainCanvasContext2D,

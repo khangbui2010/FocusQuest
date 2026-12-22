@@ -48,6 +48,8 @@ export interface SunTuning {
   readonly TREE_SHADOW_SCALE: number;
   /** Target CPU frame budget (ms) for full-quality shadow rendering (40 buildings + trees). */
   readonly SHADOW_BUDGET_MS: number;
+  /** Minimum interval (ms) between sun-driven shadow redraws; structural changes bypass this gate. */
+  readonly SHADOW_MIN_REDRAW_INTERVAL_MS: number;
 }
 
 /**
@@ -68,6 +70,7 @@ export const SUN_TUNING: SunTuning = Object.freeze({
   VILLAGER_SHADOW_SCALE: 0.72,
   TREE_SHADOW_SCALE: 0.85,
   SHADOW_BUDGET_MS: 4,
+  SHADOW_MIN_REDRAW_INTERVAL_MS: 400,
 });
 
 export interface SunSchedule {
@@ -310,6 +313,52 @@ export function getSunShadowQuantizedKey(sun: SunState): string {
   const len = Math.round(sun.length / SUN_TUNING.REDRAW_LENGTH_DELTA);
   const alpha = Math.round(sun.intensity / SUN_TUNING.REDRAW_ALPHA_DELTA);
   return `${dx},${dy},${len},${alpha}`;
+}
+
+export interface ShadowRedrawGateInput {
+  readonly nowMs: number;
+  readonly lastSunDrawAtMs: number | null;
+  readonly structuralChanged: boolean;
+  readonly sunChanged: boolean;
+  readonly minIntervalMs?: number;
+}
+
+export interface ShadowRedrawGateDecision {
+  readonly shouldDrawNow: boolean;
+  readonly delayMs: number;
+  readonly reason: 'structural' | 'sun' | 'deferred' | 'idle';
+}
+
+/**
+ * Pure throttle gate for dynamic shadow updates.
+ * - Structural changes (building add/remove, shadow level change, map resize) always redraw immediately.
+ * - Sun-driven redraws wait until `minIntervalMs` (default 400 ms) has elapsed since the previous sun draw.
+ */
+export function evaluateShadowRedrawGate(
+  input: ShadowRedrawGateInput
+): ShadowRedrawGateDecision {
+  if (input.structuralChanged) {
+    return { shouldDrawNow: true, delayMs: 0, reason: 'structural' };
+  }
+  if (!input.sunChanged) {
+    return { shouldDrawNow: false, delayMs: 0, reason: 'idle' };
+  }
+  const minIntervalMs = Math.max(
+    0,
+    input.minIntervalMs ?? SUN_TUNING.SHADOW_MIN_REDRAW_INTERVAL_MS
+  );
+  if (input.lastSunDrawAtMs === null || minIntervalMs === 0) {
+    return { shouldDrawNow: true, delayMs: 0, reason: 'sun' };
+  }
+  const elapsed = input.nowMs - input.lastSunDrawAtMs;
+  if (elapsed >= minIntervalMs) {
+    return { shouldDrawNow: true, delayMs: 0, reason: 'sun' };
+  }
+  return {
+    shouldDrawNow: false,
+    delayMs: Math.max(1, Math.ceil(minIntervalMs - elapsed)),
+    reason: 'deferred',
+  };
 }
 
 /**

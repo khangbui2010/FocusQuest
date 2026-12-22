@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.20)
+# TEST INVENTORY — FOCUS QUEST (P8.20b)
 
 > **Nguồn đo thực tế:** Thu thập từ toàn bộ **`219`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`219`** tệp | **`1,200`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,204`** ca kiểm thử thực thi (`1,203/1,204` full run + đã vá & re-pass `i18nStaticGuard` + `28/28` & `25/25` suite liên quan).
+> **Tổng hợp hiện tại:** **`219`** tệp | **`1,204`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,208`** ca kiểm thử thực thi (**`1,208 / 1,208` FULL `npm test` PASS**).
 
 ---
 
@@ -10,11 +10,11 @@
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
 | `__tests__/background/` | `47` | `294` | `298` | `+4` | `298 / 298 PASS` |
-| `__tests__/core/` | `65` | `415` | `415` | `0` | `415 / 415 PASS` |
+| `__tests__/core/` | `65` | `417` | `417` | `0` | `417 / 417 PASS` |
 | `__tests__/storage/` | `21` | `63` | `63` | `0` | `63 / 63 PASS` |
 | `__tests__/integration/` | `5` | `10` | `10` | `0` | `10 / 10 PASS` |
-| `__tests__/ui/` | `81` | `418` | `418` | `0` | `418 / 418 PASS` *(đã vá & re-pass `i18nStaticGuard`)* |
-| **Tổng toàn repo** | **`219`** | **`1,200`** | **`1,204`** | **`+4`** | **`1,204` ca (`0` lỗi đã biết)** |
+| `__tests__/ui/` | `81` | `420` | `420` | `0` | `420 / 420 PASS` |
+| **Tổng toàn repo** | **`219`** | **`1,204`** | **`1,208`** | **`+4`** | **`1,208 / 1,208 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.
@@ -71,7 +71,8 @@
 | **P8.18** | `214` | `1,165` | `1,169` | `1,169 PASS` | Thêm `3` tệp `+16` ca: `__tests__/core/betaEraCapP818.test.ts` (`+5`), `__tests__/storage/backupImportExportP818.test.ts` (`+6`), `__tests__/ui/betaReadinessP818.test.ts` (`+5`); nâng `setMockEraAdvanceEnabledForTest` thành tri-state `boolean \| null` và cập nhật assertion contract P8.18 (`ERA_ADVANCE_ENABLED=true`, trần `CLASSICAL`) trên các suite cũ (`0` bỏ logic test) → **`1,169 / 1,169 PASS`** |
 | **P8.19** | `215` | `1,172` | `1,176` | `1,176 PASS` | Thêm `__tests__/ui/medievalStardewP819.test.ts` (`+7`: Palette V2 `90` + `3` ASCII key còn lại, `14/14` SHA-256 RGBA & `'S'` collision rule, bảo toàn hash Stone/Bronze/Iron/Classical + `16` placeholders, đèn đêm đúng `6` sáng / `8` tối + Beacon Tower lớn nhất, EN/VI parity & tên chuẩn, 3-tier hit-test/bottom-anchor `keep`/`survey`/`council`/`windmill`, `_c0.._c3` ở `ov=24/32`); đồng bộ `5` suite cũ (`spriteBatch1Art2`, `bronzeStardewP86`, `ironStardewP87`, `classicalStardewP88`, `constructionGenerator`, `buildingLights`) → **`1,176 / 1,176 PASS`** |
 | **P8.3** | `216` | `1,180` | `1,184` | `1,184 PASS` | Thêm `__tests__/ui/renaissanceStardewP83.test.ts` (`+8`: Palette V2 `93/93` đầy ASCII, `16/16` SHA-256 RGBA & shadow-only `'S'`, bảo toàn hash Stone/Bronze/Iron/Classical/Medieval + `0` placeholders / `65/65` band, đèn đêm đúng `7` sáng / `9` tối kèm `survey` lớn nhất & `observatory` 5 điểm bán kính riêng, EN/VI parity & 16 tên chuẩn, 3-tier hit-test/bottom-anchor 5 sprite cao, `_c0.._c3` ở `ov=24/32`, schema v9 / `RELEASE_MAX_ERA` / `5` quyền manifest); đồng bộ `8` suite cũ (`medievalStardewP819`, `classicalStardewP88`, `ironStardewP87`, `bronzeStardewP86`, `constructionGenerator`, `spriteBatch1Art2`, `buildingLights`, `renaissanceEra5c3`) → **`1,184 / 1,184 PASS`** |
-| **P8.20 (Hiện tại)** | **`219`** | **`1,200`** | **`1,204`** | **`219 / 1,204`** | Thêm `3` tệp `+20` ca: `__tests__/core/sunModelP820.test.ts` (`+5`), `__tests__/core/graphicsSettingsP820.test.ts` (`+7`), `__tests__/ui/shadowProjectionP820.test.ts` (`+8` gồm benchmark & 5 quyền manifest); cập nhật `i18nStaticGuard.test.ts` allowlist + domain-verify toàn bộ khóa `settings.graphics.*` (`1,203/1,204` full run trước khi vá guard → re-pass `28/28` + `25/25`) |
+| **P8.20** | `219` | `1,200` | `1,204` | `219 / 1,204` | Thêm `3` tệp `+20` ca: `__tests__/core/sunModelP820.test.ts` (`+5`), `__tests__/core/graphicsSettingsP820.test.ts` (`+7`), `__tests__/ui/shadowProjectionP820.test.ts` (`+8` gồm benchmark & 5 quyền manifest); cập nhật `i18nStaticGuard.test.ts` allowlist + domain-verify toàn bộ khóa `settings.graphics.*` |
+| **P8.20b (Hiện tại)** | **`219`** | **`1,204`** | **`1,208`** | **`1,208 / 1,208 PASS`** | Thêm **`+4` ca**: `shadowProjectionP820.test.ts` (`+2`: split-layer draw counters & throttle gate 400 ms; mở rộng benchmark đo cả lớp bóng cây; assert shadows-off không mount tree-shadow canvas), `graphicsSettingsP820.test.ts` (`+2`: combined `building+tree` 4 ms step-down & 60s redraws/min & `longtask`, kiểm privacy khối `graphics:` diagnostics); cập nhật `renaissanceStardewP83.test.ts` (`academy_l16_24` `4205ed8e` + bỏ ngoại lệ không có `'S'`) |
 
 ---
 

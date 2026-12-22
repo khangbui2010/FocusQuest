@@ -23,6 +23,11 @@ export interface MapShadowsCanvasProps {
   readonly effectLevel: ShadowEffectLevel;
   readonly isActive?: boolean;
   readonly onRenderDuration?: (durationMs: number, level: ShadowEffectLevel) => void;
+  readonly onRenderComplete?: (result: {
+    readonly durationMs: number;
+    readonly skipped: boolean;
+    readonly level: ShadowEffectLevel;
+  }) => void;
   readonly testId?: string;
   readonly className?: string;
 }
@@ -33,8 +38,8 @@ export interface MapShadowsCanvasProps {
  *
  * - Pan/zoom never trigger redraws because this canvas shares `map-shake-layer` transforms.
  * - Uses native 16 px/tile art resolution scaled via CSS `image-rendering: pixelated`.
- * - Redraws only when sun shifts past threshold, shadow level changes, map bounds change,
- *   or building/construction list signature changes.
+ * - Redraws only when sun shifts past threshold (throttled upstream), shadow level changes,
+ *   map bounds change, or building/construction list signature changes.
  */
 export const MapShadowsCanvas: React.FC<MapShadowsCanvasProps> = ({
   minX,
@@ -47,6 +52,7 @@ export const MapShadowsCanvas: React.FC<MapShadowsCanvasProps> = ({
   effectLevel,
   isActive = true,
   onRenderDuration,
+  onRenderComplete,
   testId = 'map-shadows-canvas',
   className = '',
 }) => {
@@ -109,6 +115,13 @@ export const MapShadowsCanvas: React.FC<MapShadowsCanvasProps> = ({
     });
 
     lastSignatureRef.current = renderSignature;
+    if (onRenderComplete) {
+      onRenderComplete({
+        durationMs: result.durationMs,
+        skipped: result.skipped,
+        level: effectLevel,
+      });
+    }
     if (!result.skipped && onRenderDuration) {
       onRenderDuration(result.durationMs, effectLevel);
     }
@@ -123,6 +136,7 @@ export const MapShadowsCanvas: React.FC<MapShadowsCanvasProps> = ({
     sunState,
     effectLevel,
     onRenderDuration,
+    onRenderComplete,
   ]);
 
   return (

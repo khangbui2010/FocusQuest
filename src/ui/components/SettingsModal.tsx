@@ -31,6 +31,7 @@ import {
   GraphicsEffectLevel,
   GraphicsPresetId,
   GraphicsSettings,
+  GraphicsDiagnosticSnapshot,
   ShadowEffectLevel,
   applyGraphicsEffectOverride,
   applyGraphicsPreset,
@@ -127,6 +128,7 @@ export interface SettingsModalProps {
   readonly onChangeGraphicsSettings?: (next: GraphicsSettings) => void | Promise<void>;
   readonly autoReducedShadowLevel?: ShadowEffectLevel | null;
   readonly onRestoreAutoReducedShadows?: () => void;
+  readonly getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
   readonly musicCatalog?: readonly MusicTrack[];
   readonly onRefreshCatalog?: () => Promise<void> | void;
   readonly initialSection?: SettingsModalSection;
@@ -155,6 +157,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeGraphicsSettings,
   autoReducedShadowLevel = null,
   onRestoreAutoReducedShadows,
+  getGraphicsDiagnostics,
   musicCatalog = [],
   onRefreshCatalog,
   initialSection = 'main',
@@ -263,6 +266,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         storageBytesUsed: info?.storageBytesUsed ?? 0,
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
         recentErrors: getRecentDiagnosticErrors(),
+        graphics: getGraphicsDiagnostics?.(),
       });
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);

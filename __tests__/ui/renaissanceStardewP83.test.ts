@@ -72,7 +72,7 @@ const RENAISSANCE_SLOT_SPECS: readonly RenaissanceSlotSpec[] = Object.freeze([
   { lineId: 'line_aqueduct', matrixId: 'aqueduct_l21_29', spriteId: 'renaissance_line_aqueduct_l21_29', width: 48, height: 40, overflowTop: 8, footprintW: 3, footprintH: 2, minLevel: 21, maxLevel: 29, sha8: '5c32864f', expectedEn: 'Grand Fountain', expectedVi: 'Đài phun nước lớn', expectedLightCount: 0 },
   { lineId: 'line_guildhouse', matrixId: 'guildhouse_l21_29', spriteId: 'renaissance_line_guildhouse_l21_29', width: 48, height: 72, overflowTop: 24, footprintW: 3, footprintH: 3, minLevel: 21, maxLevel: 29, sha8: '0c96a46d', expectedEn: 'Dutch Guildhall', expectedVi: 'Hội quán kiểu Hà Lan', expectedLightCount: 0 },
   { lineId: 'line_amphitheater', matrixId: 'amphitheater_l16_24', spriteId: 'renaissance_line_amphitheater_l16_24', width: 32, height: 64, overflowTop: 16, footprintW: 2, footprintH: 3, minLevel: 16, maxLevel: 24, sha8: '95978b77', expectedEn: 'Playhouse', expectedVi: 'Nhà hát gỗ', expectedLightCount: 0 },
-  { lineId: 'line_academy', matrixId: 'academy_l16_24', spriteId: 'renaissance_line_academy_l16_24', width: 48, height: 48, overflowTop: 16, footprintW: 3, footprintH: 2, minLevel: 16, maxLevel: 24, sha8: '153b5380', expectedEn: 'University College', expectedVi: 'Trường đại học', expectedLightCount: 0 },
+  { lineId: 'line_academy', matrixId: 'academy_l16_24', spriteId: 'renaissance_line_academy_l16_24', width: 48, height: 48, overflowTop: 16, footprintW: 3, footprintH: 2, minLevel: 16, maxLevel: 24, sha8: '4205ed8e', expectedEn: 'University College', expectedVi: 'Trường đại học', expectedLightCount: 0 },
   { lineId: 'line_council', matrixId: 'council_l5', spriteId: 'renaissance_line_council_l5', width: 64, height: 80, overflowTop: 32, footprintW: 4, footprintH: 3, minLevel: 5, maxLevel: 5, sha8: '4402ee75', expectedEn: 'Palazzo Comunale', expectedVi: 'Tòa thị chính Phục Hưng', expectedLightCount: 2 },
   { lineId: 'line_windmill', matrixId: 'windmill_l9_17', spriteId: 'renaissance_line_windmill_l9_17', width: 32, height: 64, overflowTop: 32, footprintW: 2, footprintH: 2, minLevel: 9, maxLevel: 17, sha8: '342f6a18', expectedEn: 'Tower Mill', expectedVi: 'Cối xay gió tháp', expectedLightCount: 0 },
   { lineId: 'line_keep', matrixId: 'keep_l9_17', spriteId: 'renaissance_line_keep_l9_17', width: 48, height: 72, overflowTop: 24, footprintW: 3, footprintH: 3, minLevel: 9, maxLevel: 17, sha8: 'dddcb9b7', expectedEn: 'Bastioned Fortress', expectedVi: 'Pháo đài có tháp', expectedLightCount: 2 },
@@ -177,15 +177,11 @@ test('P8.3 Renaissance Matrices: all 16 sprites match authoritative SHA-256 RGBA
     assert.equal(sp.height - (sp.overflowTop ?? 0), spec.footprintH * 16);
     assert.equal(sp.rows.length, spec.height);
 
-    // Shadow 'S' must never appear on interior rows; only academy_l16_24 omits shadow S on bottom row in source matrix
+    // Shadow 'S' must never appear on interior rows; all 16 Renaissance sprites carry shadow 'S' on bottom row
     for (let y = 0; y < sp.height - 1; y++) {
       assert.equal(sp.rows[y].includes('S'), false, `${spec.spriteId} interior row ${y} must not use shadow key S`);
     }
-    if (spec.spriteId === 'renaissance_line_academy_l16_24') {
-      assert.equal(sp.rows[sp.height - 1].includes('S'), false, `${spec.spriteId} matches source matrix with zero shadow pixels`);
-    } else {
-      assert.equal(sp.rows[sp.height - 1].includes('S'), true, `${spec.spriteId} bottom row should carry shadow S`);
-    }
+    assert.equal(sp.rows[sp.height - 1].includes('S'), true, `${spec.spriteId} bottom row should carry shadow S`);
 
     assert.equal(
       computeSpriteSha8(sp),

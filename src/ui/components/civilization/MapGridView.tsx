@@ -82,10 +82,18 @@ import { TerrainBitmapCanvas } from './TerrainBitmapCanvas.tsx';
 import { PathBitmapCanvas } from './PathBitmapCanvas.tsx';
 import { MapShadowsCanvas } from './MapShadowsCanvas.tsx';
 import { BuildingShadowInput } from './shadowRenderer.ts';
-import { ShadowEffectLevel } from '../../../core/graphics/graphicsSettings.ts';
+import { TreeShadowRenderResult } from './terrainBitmapRenderer.ts';
 import {
+  ShadowEffectLevel,
+  ShadowUpdateMetrics,
+} from '../../../core/graphics/graphicsSettings.ts';
+import {
+  SUN_TUNING,
+  SunState,
   computeVillagerShadowCssVars,
+  evaluateShadowRedrawGate,
   getFractionalGameMinutesFromSkyState,
+  getSunShadowQuantizedKey,
   getSunState,
 } from '../../../core/visuals/sunModel.ts';
 import { ConstructionFence } from './ConstructionFence.tsx';
@@ -164,6 +172,7 @@ export interface MapGridViewProps {
   skyState?: SkyState;
   shadowLevel?: ShadowEffectLevel;
   onShadowRenderDuration?: (durationMs: number, level: ShadowEffectLevel) => void;
+  onShadowUpdateMetrics?: (metrics: ShadowUpdateMetrics) => void;
   isMapVisible?: boolean;
   isBuildBarOpen?: boolean;
   hasClosedBuildTrigger?: boolean;
@@ -419,6 +428,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   skyState,
   shadowLevel = 'full',
   onShadowRenderDuration,
+  onShadowUpdateMetrics,
   isMapVisible = true,
   isBuildBarOpen = false,
   hasClosedBuildTrigger = false,
@@ -448,20 +458,6 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   const sunState = useMemo(
     () => getSunState(getFractionalGameMinutesFromSkyState(effectiveSkyState)),
     [effectiveSkyState.cycleProgress, effectiveSkyState.gameMinutes]
-  );
-  const villagerShadowVars = useMemo(
-    () => computeVillagerShadowCssVars(sunState, shadowsEnabled),
-    [sunState, shadowsEnabled]
-  );
-  const villagerShadowCssStyle = useMemo(
-    () =>
-      ({
-        ['--shadow-dx' as string]: villagerShadowVars['--shadow-dx'],
-        ['--shadow-dy' as string]: villagerShadowVars['--shadow-dy'],
-        ['--shadow-len' as string]: villagerShadowVars['--shadow-len'],
-        ['--shadow-alpha' as string]: villagerShadowVars['--shadow-alpha'],
-      }) as React.CSSProperties,
-    [villagerShadowVars]
   );
 
   const effectiveFlowState: ExpansionFlowState =
@@ -1249,6 +1245,163 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
     [buildingRenderEntries]
   );
 
+  // Coordinated sun-driven shadow throttle (400 ms min interval; structural changes bypass immediately)
+  const [effectiveShadowSunState, setEffectiveShadowSunState] = useState<SunState>(() => sunState);
+  const latestSunStateRef = useRef<SunState>(sunState);
+  latestSunStateRef.current = sunState;
+  const lastShadowSunKeyRef = useRef<string>(getSunShadowQuantizedKey(sunState));
+  const lastShadowSunDrawAtRef = useRef<number | null>(null);
+  const deferredShadowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const shadowStructuralSignature = useMemo(() => {
+    const bSig = buildingShadowInputs
+      .map(
+        (b) =>
+          `${b.id}:${b.gridX},${b.gridY}:${b.footprint.width}x${b.footprint.height}:${b.sprite?.id ?? 'none'}`
+      )
+      .join('|');
+    return `${renderBox.minX}:${renderBox.minY}:${renderBox.width}x${renderBox.height}:${shadowLevel}:${civilizationState.grid.chunks.length}:${bSig}`;
+  }, [renderBox.minX, renderBox.minY, renderBox.width, renderBox.height, shadowLevel, civilizationState.grid.chunks.length, buildingShadowInputs]);
+  const lastShadowStructuralSigRef = useRef<string>(shadowStructuralSignature);
+
+  useEffect(() => {
+    const nowMs = Date.now();
+    const nextSunKey = getSunShadowQuantizedKey(sunState);
+    const structuralChanged = lastShadowStructuralSigRef.current !== shadowStructuralSignature;
+    const sunChanged = lastShadowSunKeyRef.current !== nextSunKey;
+
+    const decision = evaluateShadowRedrawGate({
+      nowMs,
+      lastSunDrawAtMs: lastShadowSunDrawAtRef.current,
+      structuralChanged,
+      sunChanged,
+      minIntervalMs: SUN_TUNING.SHADOW_MIN_REDRAW_INTERVAL_MS,
+    });
+
+    if (decision.shouldDrawNow) {
+      if (deferredShadowTimerRef.current !== null) {
+        clearTimeout(deferredShadowTimerRef.current);
+        deferredShadowTimerRef.current = null;
+      }
+      lastShadowStructuralSigRef.current = shadowStructuralSignature;
+      lastShadowSunKeyRef.current = nextSunKey;
+      if (decision.reason === 'sun') {
+        lastShadowSunDrawAtRef.current = nowMs;
+      }
+      setEffectiveShadowSunState(sunState);
+      return;
+    }
+
+    if (decision.reason === 'deferred' && deferredShadowTimerRef.current === null) {
+      deferredShadowTimerRef.current = setTimeout(() => {
+        deferredShadowTimerRef.current = null;
+        const latest = latestSunStateRef.current;
+        lastShadowSunKeyRef.current = getSunShadowQuantizedKey(latest);
+        lastShadowSunDrawAtRef.current = Date.now();
+        setEffectiveShadowSunState(latest);
+      }, decision.delayMs);
+    }
+  }, [sunState, shadowStructuralSignature]);
+
+  useEffect(() => {
+    return () => {
+      if (deferredShadowTimerRef.current !== null) {
+        clearTimeout(deferredShadowTimerRef.current);
+        deferredShadowTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Coalesce building + tree shadow pass timings within the same commit into one combined sample
+  const pendingShadowTimingRef = useRef<{
+    buildingMs: number;
+    treeMs: number;
+    hasAnyDraw: boolean;
+    scheduled: boolean;
+    level: ShadowEffectLevel;
+  }>({
+    buildingMs: 0,
+    treeMs: 0,
+    hasAnyDraw: false,
+    scheduled: false,
+    level: shadowLevel,
+  });
+  const onShadowUpdateMetricsRef = useRef(onShadowUpdateMetrics);
+  onShadowUpdateMetricsRef.current = onShadowUpdateMetrics;
+  const onShadowRenderDurationRef = useRef(onShadowRenderDuration);
+  onShadowRenderDurationRef.current = onShadowRenderDuration;
+
+  const scheduleShadowTimingFlush = useCallback(() => {
+    const pending = pendingShadowTimingRef.current;
+    if (pending.scheduled) return;
+    pending.scheduled = true;
+    const flush = () => {
+      const p = pendingShadowTimingRef.current;
+      p.scheduled = false;
+      if (!p.hasAnyDraw) return;
+      const buildingMs = p.buildingMs;
+      const treeMs = p.treeMs;
+      const level = p.level;
+      p.buildingMs = 0;
+      p.treeMs = 0;
+      p.hasAnyDraw = false;
+      if (onShadowUpdateMetricsRef.current) {
+        onShadowUpdateMetricsRef.current({
+          buildingMs,
+          treeMs,
+          level,
+          atMs: Date.now(),
+        });
+      } else if (onShadowRenderDurationRef.current) {
+        onShadowRenderDurationRef.current(buildingMs + treeMs, level);
+      }
+    };
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(flush);
+    } else {
+      void Promise.resolve().then(flush);
+    }
+  }, []);
+
+  const handleTreeShadowRender = useCallback(
+    (result: TreeShadowRenderResult) => {
+      if (!result.drawn) return;
+      const pending = pendingShadowTimingRef.current;
+      pending.treeMs += result.durationMs;
+      pending.level = shadowLevel;
+      pending.hasAnyDraw = true;
+      scheduleShadowTimingFlush();
+    },
+    [shadowLevel, scheduleShadowTimingFlush]
+  );
+
+  const handleBuildingShadowRenderComplete = useCallback(
+    (result: { readonly durationMs: number; readonly skipped: boolean; readonly level: ShadowEffectLevel }) => {
+      if (result.skipped) return;
+      const pending = pendingShadowTimingRef.current;
+      pending.buildingMs += result.durationMs;
+      pending.level = result.level;
+      pending.hasAnyDraw = true;
+      scheduleShadowTimingFlush();
+    },
+    [scheduleShadowTimingFlush]
+  );
+
+  const villagerShadowVars = useMemo(
+    () => computeVillagerShadowCssVars(effectiveShadowSunState, shadowsEnabled),
+    [effectiveShadowSunState, shadowsEnabled]
+  );
+  const villagerShadowCssStyle = useMemo(
+    () =>
+      ({
+        ['--shadow-dx' as string]: villagerShadowVars['--shadow-dx'],
+        ['--shadow-dy' as string]: villagerShadowVars['--shadow-dy'],
+        ['--shadow-len' as string]: villagerShadowVars['--shadow-len'],
+        ['--shadow-alpha' as string]: villagerShadowVars['--shadow-alpha'],
+      }) as React.CSSProperties,
+    [villagerShadowVars]
+  );
+
   const clientToMapPixel = useCallback(
     (clientX: number, clientY: number): { mapX: number; mapY: number } | null => {
       const stageEl = stageRef.current;
@@ -1779,7 +1932,7 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
               : 'relative w-full h-full'
           }
         >
-        {/* Single Composite Terrain Bitmap (ground -> dynamic tree/bush shadows -> trees/canopy) */}
+        {/* 3-Layer Split Terrain Bitmaps (ground -> optional dynamic tree shadows -> canopy/top-scrim) */}
         <TerrainBitmapCanvas
           testId="map-terrain-bitmap"
           minX={renderBox.minX}
@@ -1789,8 +1942,9 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           cellSize={CELL_SIZE}
           seed={TERRAIN_DECOR_SEED}
           isCellUnlocked={isCellUnlockedFn}
-          sunState={sunState}
+          sunState={effectiveShadowSunState}
           shadowsEnabled={shadowsEnabled}
+          onTreeShadowRender={handleTreeShadowRender}
           className="absolute inset-0 block pointer-events-none select-none"
         />
 
@@ -1817,10 +1971,10 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           rows={renderBox.height}
           cellSize={CELL_SIZE}
           buildings={buildingShadowInputs}
-          sunState={sunState}
+          sunState={effectiveShadowSunState}
           effectLevel={shadowLevel}
           isActive={isMapVisible}
-          onRenderDuration={onShadowRenderDuration}
+          onRenderComplete={handleBuildingShadowRenderComplete}
           className="absolute inset-0 z-[2] block pointer-events-none select-none"
         />
 
