@@ -85,6 +85,14 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
       g.shadowLevel === 'off' || g.shadowLevel === 'simple' || g.shadowLevel === 'full'
         ? g.shadowLevel
         : 'full';
+    const safeSkyLevel =
+      g.skyLevel === 'off' || g.skyLevel === 'simple' || g.skyLevel === 'full'
+        ? g.skyLevel
+        : undefined;
+    const safeSkyBackend =
+      g.skyBackend === 'webgl2' || g.skyBackend === 'canvas2d' || g.skyBackend === 'css'
+        ? g.skyBackend
+        : undefined;
     const num = (v: number): number => (Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0);
     const int = (v: number): number => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
     lines.push('graphics:');
@@ -98,6 +106,24 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
     lines.push(`  totalMedianMs: ${num(g.totalMedianMs)}`);
     lines.push(`  redrawsPerMin: ${int(g.redrawsPerMin)}`);
     lines.push(`  longTaskCount: ${int(g.longTaskCount)}`);
+    if (safeSkyLevel !== undefined) {
+      lines.push(`  sky: ${safeSkyLevel}`);
+    }
+    if (safeSkyBackend !== undefined) {
+      lines.push(`  skyBackend: ${safeSkyBackend}`);
+    }
+    if (g.skyAvgMs !== undefined) {
+      lines.push(`  skyAvgMs: ${num(g.skyAvgMs)}`);
+    }
+    if (g.skyFps !== undefined) {
+      lines.push(`  skyFps: ${num(g.skyFps)}`);
+    }
+    if (g.skyContextLost !== undefined) {
+      lines.push(`  skyContextLost: ${int(g.skyContextLost)}`);
+    }
+    if (g.webgl2Available !== undefined) {
+      lines.push(`  webgl2Available: ${g.webgl2Available ? 'yes' : 'no'}`);
+    }
   }
 
   lines.push(`Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`);

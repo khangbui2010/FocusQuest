@@ -51,6 +51,8 @@ import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import { FocusSceneArea, resolveFocusSceneState } from './FocusSceneArea.tsx';
 import { SkyState } from '../../core/visuals/dayNightCycle.ts';
+import type { SkyEffectLevel } from '../../core/graphics/graphicsSettings.ts';
+import type { SkyBackendKind } from '../../core/graphics/shader/skyPerformanceMonitor.ts';
 import { FocusJobAssignmentCard } from './FocusJobAssignmentCard.tsx';
 import { computeLiveSessionElapsedFocusSeconds } from './civilization/jobProjection.ts';
 import {
@@ -175,6 +177,11 @@ interface TimerViewProps {
   chimeEnabled?: boolean;
   onToggleChime?: (enabled: boolean) => Promise<void> | void;
   skyState?: SkyState;
+  skyLevel?: SkyEffectLevel;
+  isSkyActive?: boolean;
+  onSkyBackendChange?: (backend: SkyBackendKind) => void;
+  onSkyFrameRendered?: (durationMs: number, atMs: number) => void;
+  onSkyContextLost?: () => void;
   suggestedTargetMinutes?: number | null;
 }
 
@@ -201,6 +208,11 @@ export const TimerView: React.FC<TimerViewProps> = ({
   chimeEnabled: propChimeEnabled,
   onToggleChime,
   skyState,
+  skyLevel = 'off',
+  isSkyActive = true,
+  onSkyBackendChange,
+  onSkyFrameRendered,
+  onSkyContextLost,
   suggestedTargetMinutes = null,
 }) => {
   const { locale, t } = useTranslation();
@@ -800,6 +812,11 @@ export const TimerView: React.FC<TimerViewProps> = ({
           session={session}
           liveFocusSeconds={liveFocusSeconds}
           skyState={skyState}
+          skyLevel={skyLevel}
+          isSkyActive={isSkyActive}
+          onSkyBackendChange={onSkyBackendChange}
+          onSkyFrameRendered={onSkyFrameRendered}
+          onSkyContextLost={onSkyContextLost}
         />
 
         {/* Sleep Mode Auto-Pause Banner (shown when Stopwatch auto-paused after >120m gap) */}

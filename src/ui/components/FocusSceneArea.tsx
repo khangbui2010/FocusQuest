@@ -1,9 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import { SessionSnapshot } from '../../types/session.ts';
 import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from '../../core/visuals/dayNightCycle.ts';
+import type { SkyEffectLevel } from '../../core/graphics/graphicsSettings.ts';
+import type { SkyBackendKind } from '../../core/graphics/shader/skyPerformanceMonitor.ts';
+import { DynamicSkyBackdrop } from './graphics/DynamicSkyBackdrop.tsx';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
 import { REUSED_TINY_TOWN_TILES } from './civilization/spriteData.ts';
@@ -111,6 +114,11 @@ export interface FocusSceneAreaProps {
   liveFocusSeconds?: number;
   alreadyProjected?: boolean;
   skyState?: SkyState;
+  skyLevel?: SkyEffectLevel;
+  isSkyActive?: boolean;
+  onSkyBackendChange?: (backend: SkyBackendKind) => void;
+  onSkyFrameRendered?: (durationMs: number, atMs: number) => void;
+  onSkyContextLost?: () => void;
 }
 
 export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
@@ -127,9 +135,28 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
   liveFocusSeconds = 0,
   alreadyProjected = false,
   skyState,
+  skyLevel = 'off',
+  isSkyActive = true,
+  onSkyBackendChange,
+  onSkyFrameRendered,
+  onSkyContextLost,
 }) => {
   const { locale, t } = useTranslation();
   const effectiveSky = skyState ?? resolveSkyState(DEFAULT_SKY_CLOCK_MS);
+  const defaultBackend: SkyBackendKind =
+    skyLevel === 'off' ? 'css' : skyLevel === 'full' ? 'webgl2' : 'canvas2d';
+  const [skyBackend, setSkyBackend] = useState<SkyBackendKind>(defaultBackend);
+  useEffect(() => {
+    setSkyBackend(defaultBackend);
+  }, [defaultBackend]);
+  const handleSkyBackendChange = useCallback(
+    (backend: SkyBackendKind) => {
+      setSkyBackend(backend);
+      onSkyBackendChange?.(backend);
+    },
+    [onSkyBackendChange]
+  );
+  const showDynamicSkyLayer = skyLevel !== 'off' && skyBackend !== 'css';
   const palette = getFocusSceneConfig(era);
   const resolvedEra = palette.era;
   const toolEra = civilizationState?.era ?? era ?? 'STONE_AGE';
@@ -228,12 +255,14 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
       data-scene-state={sceneState}
       data-era={resolvedEra}
       data-sky-phase={effectiveSky.phase}
+      data-sky-level={skyLevel}
+      data-sky-backend={skyBackend}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-scene-empty={!hasWorkScenes && sceneModel.isEmpty ? 'true' : 'false'}
       data-work-scenes={hasWorkScenes ? workSubScenes.length : 0}
       className={`relative w-full flex-1 min-h-[160px] flex flex-col rounded-xl overflow-hidden border border-sky-200/80 dark:border-slate-700/80 bg-gradient-to-b ${skyGradient} select-none`}
     >
-      {/* Synced Day/Night Sky Gradient Backdrop (pure CSS inline tint, keeps LOFI-2 chips crisp at z-10) */}
+      {/* Synced Day/Night Sky Gradient Backdrop (z-0 CSS fallback, keeps LOFI-2 chips crisp at z-10) */}
       {applyDynamicSky && (
         <div
           aria-hidden="true"
@@ -245,6 +274,20 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
               ? Math.min(0.65, effectiveSky.darkness * 0.85 + 0.15)
               : Math.min(0.92, effectiveSky.darkness * 1.15 + 0.2),
           }}
+        />
+      )}
+      {/* P8.21 Dynamic Sky Shader / Canvas 2D Fallback (z-[1]; renders 0 canvases when skyLevel='off') */}
+      {skyLevel !== 'off' && (
+        <DynamicSkyBackdrop
+          skyLevel={skyLevel}
+          skyState={effectiveSky}
+          sceneMood={sceneState}
+          reducedMotion={reducedMotion}
+          isActive={isSkyActive && !isDocumentHidden}
+          className="absolute inset-0 w-full h-full pointer-events-none z-[1]"
+          onBackendChange={handleSkyBackendChange}
+          onFrameRendered={onSkyFrameRendered}
+          onContextLost={onSkyContextLost}
         />
       )}
       {applyDynamicSky && effectiveSky.darkness > 0.02 && (
@@ -290,7 +333,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
         <div
           data-testid="focus-work-grid"
           data-work-count={workSubScenes.length}
-          className={`flex-1 w-full h-full grid ${getWorkSceneGridClass(workSubScenes.length)} gap-[2px] bg-slate-900/20`}
+          className={`relative z-[2] flex-1 w-full h-full grid ${getWorkSceneGridClass(workSubScenes.length)} gap-[2px] bg-slate-900/20`}
         >
           {workSubScenes.map((sub) => {
             const count = workSubScenes.length;
@@ -424,9 +467,9 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                 data-villager-px={layout.villagerSizePx}
                 data-subject-width-px={layout.subjectWidthPx}
                 data-subject-height-px={layout.subjectHeightPx}
-                className={`relative overflow-hidden flex flex-col justify-end items-center pb-1 px-1 bg-gradient-to-b ${skyGradient} ${
-                  !reducedMotion ? 'fq-work-subscene-enter' : ''
-                }`}
+                className={`relative overflow-hidden flex flex-col justify-end items-center pb-1 px-1 ${
+                  showDynamicSkyLayer ? 'bg-transparent' : `bg-gradient-to-b ${skyGradient}`
+                } ${!reducedMotion ? 'fq-work-subscene-enter' : ''}`}
               >
                 {/* Deterministic per-job sky & hills backdrop */}
                 <svg
@@ -435,20 +478,24 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                   aria-hidden="true"
                   className="absolute inset-0 w-full h-full block pointer-events-none"
                 >
-                  <circle
-                    cx={sub.sunX}
-                    cy={isResting ? 36 : 26}
-                    r={isWorking ? 11 : isResting ? 12 : 9}
-                    fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
-                    opacity={isPaused ? '0.55' : '0.68'}
-                  />
-                  <circle
-                    cx={sub.sunX}
-                    cy={isResting ? 36 : 26}
-                    r={7}
-                    fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
-                    opacity={isPaused ? '0.8' : '0.95'}
-                  />
+                  {!showDynamicSkyLayer && (
+                    <>
+                      <circle
+                        cx={sub.sunX}
+                        cy={isResting ? 36 : 26}
+                        r={isWorking ? 11 : isResting ? 12 : 9}
+                        fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
+                        opacity={isPaused ? '0.55' : '0.68'}
+                      />
+                      <circle
+                        cx={sub.sunX}
+                        cy={isResting ? 36 : 26}
+                        r={7}
+                        fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
+                        opacity={isPaused ? '0.8' : '0.95'}
+                      />
+                    </>
+                  )}
                   <path
                     d={`M0 ${68 + sub.hillShift} Q50 ${54 - sub.hillShift} 95 66 T180 ${62 + sub.hillShift} L180 110 L0 110 Z`}
                     fill={hillBackFill}
@@ -598,36 +645,40 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
             viewBox="0 0 360 220"
             preserveAspectRatio="xMidYMax slice"
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full block pointer-events-none"
+            className="absolute inset-0 w-full h-full block pointer-events-none z-[2]"
           >
-            {/* Bright Daytime / Sunset Sun & Halo */}
-            <circle
-              cx="272"
-              cy={isResting ? 98 : 70}
-              r={isWorking ? 20 : isResting ? 22 : 16}
-              fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
-              opacity={isPaused ? '0.55' : '0.65'}
-            />
-            <circle
-              cx="272"
-              cy={isResting ? 98 : 70}
-              r={isResting ? 13 : 12}
-              fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
-              opacity={isPaused ? '0.8' : '0.95'}
-            />
+            {/* Static SVG Sun & Clouds only when dynamic sky canvas is off or fallen back to CSS */}
+            {!showDynamicSkyLayer && (
+              <>
+                <circle
+                  cx="272"
+                  cy={isResting ? 98 : 70}
+                  r={isWorking ? 20 : isResting ? 22 : 16}
+                  fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
+                  opacity={isPaused ? '0.55' : '0.65'}
+                />
+                <circle
+                  cx="272"
+                  cy={isResting ? 98 : 70}
+                  r={isResting ? 13 : 12}
+                  fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
+                  opacity={isPaused ? '0.8' : '0.95'}
+                />
 
-            {/* Deterministic White Clouds */}
-            <g
-              className={allowAnimation ? 'fq-scene-cloud' : undefined}
-              opacity={isPaused ? '0.82' : isResting ? '0.78' : '0.9'}
-              fill={isResting ? '#fff1f2' : '#ffffff'}
-            >
-              <rect x="64" y="60" width="28" height="7" rx="3" />
-              <rect x="70" y="54" width="14" height="6" rx="3" />
-              <rect x="192" y="48" width="24" height="6" rx="3" />
-              <rect x="198" y="43" width="12" height="5" rx="2.5" />
-              {isPaused && <rect x="128" y="66" width="26" height="6" rx="3" />}
-            </g>
+                {/* Deterministic White Clouds */}
+                <g
+                  className={allowAnimation ? 'fq-scene-cloud' : undefined}
+                  opacity={isPaused ? '0.82' : isResting ? '0.78' : '0.9'}
+                  fill={isResting ? '#fff1f2' : '#ffffff'}
+                >
+                  <rect x="64" y="60" width="28" height="7" rx="3" />
+                  <rect x="70" y="54" width="14" height="6" rx="3" />
+                  <rect x="192" y="48" width="24" height="6" rx="3" />
+                  <rect x="198" y="43" width="12" height="5" rx="2.5" />
+                  {isPaused && <rect x="128" y="66" width="26" height="6" rx="3" />}
+                </g>
+              </>
+            )}
 
             {/* Distant Hill Ridge (spans full width down to y=220) */}
             <path
@@ -671,7 +722,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
           <div
             aria-hidden={sceneModel.isEmpty ? undefined : true}
             data-testid="focus-scene-stage"
-            className="absolute inset-x-0 bottom-0 h-[120px] flex justify-center items-end pointer-events-none"
+            className="absolute inset-x-0 bottom-0 z-[3] h-[120px] flex justify-center items-end pointer-events-none"
           >
             <div className="relative w-[336px] h-[120px] shrink-0">
               {sceneModel.isEmpty ? (

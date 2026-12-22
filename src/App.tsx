@@ -97,8 +97,14 @@ import {
   ShadowEffectLevel,
   ShadowPerformanceMonitor,
   ShadowUpdateMetrics,
+  SkyEffectLevel,
   sanitizeGraphicsSettings,
 } from './core/graphics/graphicsSettings.ts';
+import {
+  SkyBackendKind,
+  SkyPerformanceMonitor,
+} from './core/graphics/shader/skyPerformanceMonitor.ts';
+import { isWebGL2Supported } from './core/graphics/shader/webglContext.ts';
 
 interface AwardUnlockToastData {
   readonly key: string;
@@ -155,6 +161,11 @@ interface PopupShellProps {
   autoReducedShadowLevel?: ShadowEffectLevel | null;
   onShadowRenderDuration?: (durationMs: number, level: ShadowEffectLevel) => void;
   onShadowUpdateMetrics?: (metrics: ShadowUpdateMetrics) => void;
+  autoReducedSkyLevel?: SkyEffectLevel | null;
+  onSkyBackendChange?: (backend: SkyBackendKind) => void;
+  onSkyFrameRendered?: (durationMs: number, atMs: number) => void;
+  onSkyContextLost?: () => void;
+  onRestoreAutoReducedSky?: () => void;
   getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
   onRestoreAutoReducedShadows?: () => void;
   session: SessionSnapshot | null;
@@ -252,6 +263,11 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   autoReducedShadowLevel = null,
   onShadowRenderDuration,
   onShadowUpdateMetrics,
+  autoReducedSkyLevel = null,
+  onSkyBackendChange,
+  onSkyFrameRendered,
+  onSkyContextLost,
+  onRestoreAutoReducedSky,
   getGraphicsDiagnostics,
   onRestoreAutoReducedShadows,
   session,
@@ -550,6 +566,11 @@ export const PopupShell: React.FC<PopupShellProps> = ({
             chimeEnabled={settings?.chimeEnabled}
             onToggleChime={handleToggleChime}
             skyState={skyState}
+            skyLevel={autoReducedSkyLevel ?? graphicsSettings.effects.sky}
+            isSkyActive={effectiveTab === 'focus'}
+            onSkyBackendChange={onSkyBackendChange}
+            onSkyFrameRendered={onSkyFrameRendered}
+            onSkyContextLost={onSkyContextLost}
             suggestedTargetMinutes={suggestedFocusMinutesForTutorial}
           />
         )}
@@ -636,6 +657,8 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         onChangeGraphicsSettings={onChangeGraphicsSettings}
         autoReducedShadowLevel={autoReducedShadowLevel}
         onRestoreAutoReducedShadows={onRestoreAutoReducedShadows}
+        autoReducedSkyLevel={autoReducedSkyLevel}
+        onRestoreAutoReducedSky={onRestoreAutoReducedSky}
         getGraphicsDiagnostics={getGraphicsDiagnostics}
         musicCatalog={musicCatalog}
         onRefreshCatalog={handleRefreshMusicCatalog}
@@ -717,6 +740,13 @@ export const App: React.FC<AppProps> = ({
   if (!shadowPerfMonitorRef.current) {
     shadowPerfMonitorRef.current = new ShadowPerformanceMonitor();
   }
+  const [autoReducedSkyLevel, setAutoReducedSkyLevel] = useState<SkyEffectLevel | null>(null);
+  const skyPerfMonitorRef = useRef<SkyPerformanceMonitor | null>(null);
+  if (!skyPerfMonitorRef.current) {
+    skyPerfMonitorRef.current = new SkyPerformanceMonitor();
+  }
+  const skyBackendRef = useRef<SkyBackendKind>('css');
+  const webgl2AvailableRef = useRef<boolean | null>(null);
   const isMapVisibleForLongTasksRef = useRef<boolean>(false);
   const { skyState } = useSkyClock({ session });
   const [musicState, setMusicState] = useState<MusicPlayerState>(DEFAULT_MUSIC_STATE);
@@ -1540,6 +1570,8 @@ export const App: React.FC<AppProps> = ({
     const sanitized = sanitizeGraphicsSettings(nextGraphics);
     setAutoReducedShadowLevel(null);
     shadowPerfMonitorRef.current?.reset();
+    setAutoReducedSkyLevel(null);
+    skyPerfMonitorRef.current?.reset();
     setSettings((prev) =>
       prev
         ? { ...prev, graphics: sanitized }
@@ -1585,8 +1617,51 @@ export const App: React.FC<AppProps> = ({
     [graphicsSettings.autoQuality]
   );
 
+  const handleSkyBackendChange = useCallback((backend: SkyBackendKind) => {
+    skyBackendRef.current = backend;
+  }, []);
+
+  const handleSkyContextLost = useCallback(() => {
+    skyPerfMonitorRef.current?.recordContextLost();
+  }, []);
+
+  const handleSkyFrameRendered = useCallback(
+    (durationMs: number, atMs: number) => {
+      const monitor = skyPerfMonitorRef.current;
+      if (!monitor) return;
+      const currentLevel = autoReducedSkyLevel ?? graphicsSettings.effects.sky;
+      const outcome = monitor.recordFrame(
+        durationMs,
+        currentLevel,
+        graphicsSettings.autoQuality,
+        atMs
+      );
+      if (outcome.steppedDown) {
+        // Session-only downgrade: independent of shadow auto-quality & never persisted
+        setAutoReducedSkyLevel(outcome.nextLevel);
+      }
+    },
+    [autoReducedSkyLevel, graphicsSettings.autoQuality, graphicsSettings.effects.sky]
+  );
+
   const getGraphicsDiagnostics = useCallback((): GraphicsDiagnosticSnapshot => {
     const effectiveLevel = autoReducedShadowLevel ?? graphicsSettings.effects.shadows;
+    const effectiveSkyLevel = autoReducedSkyLevel ?? graphicsSettings.effects.sky;
+    if (webgl2AvailableRef.current === null) {
+      webgl2AvailableRef.current = isWebGL2Supported();
+    }
+    const skySnap = skyPerfMonitorRef.current?.getDiagnosticsSnapshot({
+      skyLevel: effectiveSkyLevel,
+      skyBackend: skyBackendRef.current,
+      webgl2Available: webgl2AvailableRef.current,
+    }) ?? {
+      skyLevel: effectiveSkyLevel,
+      skyBackend: 'css' as SkyBackendKind,
+      skyAvgMs: 0,
+      skyFps: 0,
+      skyContextLost: 0,
+      webgl2Available: false,
+    };
     const monitor = shadowPerfMonitorRef.current;
     if (!monitor) {
       return {
@@ -1600,14 +1675,24 @@ export const App: React.FC<AppProps> = ({
         totalMedianMs: 0,
         redrawsPerMin: 0,
         longTaskCount: 0,
+        ...skySnap,
       };
     }
-    return monitor.getDiagnosticsSnapshot({
-      shadowLevel: effectiveLevel,
-      autoQuality: graphicsSettings.autoQuality,
-      autoReduced: autoReducedShadowLevel !== null,
-    });
-  }, [autoReducedShadowLevel, graphicsSettings.autoQuality, graphicsSettings.effects.shadows]);
+    return {
+      ...monitor.getDiagnosticsSnapshot({
+        shadowLevel: effectiveLevel,
+        autoQuality: graphicsSettings.autoQuality,
+        autoReduced: autoReducedShadowLevel !== null,
+      }),
+      ...skySnap,
+    };
+  }, [
+    autoReducedShadowLevel,
+    autoReducedSkyLevel,
+    graphicsSettings.autoQuality,
+    graphicsSettings.effects.shadows,
+    graphicsSettings.effects.sky,
+  ]);
 
   isMapVisibleForLongTasksRef.current = resolveEffectiveTab(activeTab, session) === 'map';
 
@@ -1643,6 +1728,11 @@ export const App: React.FC<AppProps> = ({
   const handleRestoreAutoReducedShadows = useCallback(() => {
     setAutoReducedShadowLevel(null);
     shadowPerfMonitorRef.current?.reset();
+  }, []);
+
+  const handleRestoreAutoReducedSky = useCallback(() => {
+    setAutoReducedSkyLevel(null);
+    skyPerfMonitorRef.current?.reset();
   }, []);
 
   const handleToggleChime = async (enabled: boolean) => {
@@ -1820,6 +1910,11 @@ export const App: React.FC<AppProps> = ({
       autoReducedShadowLevel={autoReducedShadowLevel}
       onShadowRenderDuration={handleShadowRenderDuration}
       onShadowUpdateMetrics={handleShadowUpdateMetrics}
+      autoReducedSkyLevel={autoReducedSkyLevel}
+      onSkyBackendChange={handleSkyBackendChange}
+      onSkyFrameRendered={handleSkyFrameRendered}
+      onSkyContextLost={handleSkyContextLost}
+      onRestoreAutoReducedSky={handleRestoreAutoReducedSky}
       getGraphicsDiagnostics={getGraphicsDiagnostics}
       onRestoreAutoReducedShadows={handleRestoreAutoReducedShadows}
       session={session}

@@ -33,6 +33,7 @@ import {
   GraphicsSettings,
   GraphicsDiagnosticSnapshot,
   ShadowEffectLevel,
+  SkyEffectLevel,
   applyGraphicsEffectOverride,
   applyGraphicsPreset,
   setGraphicsAutoQuality,
@@ -128,6 +129,8 @@ export interface SettingsModalProps {
   readonly onChangeGraphicsSettings?: (next: GraphicsSettings) => void | Promise<void>;
   readonly autoReducedShadowLevel?: ShadowEffectLevel | null;
   readonly onRestoreAutoReducedShadows?: () => void;
+  readonly autoReducedSkyLevel?: SkyEffectLevel | null;
+  readonly onRestoreAutoReducedSky?: () => void;
   readonly getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
   readonly musicCatalog?: readonly MusicTrack[];
   readonly onRefreshCatalog?: () => Promise<void> | void;
@@ -157,6 +160,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeGraphicsSettings,
   autoReducedShadowLevel = null,
   onRestoreAutoReducedShadows,
+  autoReducedSkyLevel = null,
+  onRestoreAutoReducedSky,
   getGraphicsDiagnostics,
   musicCatalog = [],
   onRefreshCatalog,
@@ -587,6 +592,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       data-testid="settings-graphics-restore-btn"
                       onClick={onRestoreAutoReducedShadows}
+                      className="px-2 py-1 rounded border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer"
+                    >
+                      {t('settings.graphics.reenableBtn')}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {autoReducedSkyLevel && (
+                <div
+                  data-testid="settings-graphics-sky-auto-reduced-notice"
+                  role="status"
+                  className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-2 text-[10px] text-amber-800 dark:text-amber-200 space-y-1.5"
+                >
+                  <p className="leading-snug">
+                    {t('settings.graphics.autoReducedSkyNotice', {
+                      level: t(GRAPHICS_LEVEL_LABEL_KEYS[autoReducedSkyLevel]),
+                    })}
+                  </p>
+                  {onRestoreAutoReducedSky && (
+                    <button
+                      type="button"
+                      data-testid="settings-graphics-sky-restore-btn"
+                      onClick={onRestoreAutoReducedSky}
                       className="px-2 py-1 rounded border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer"
                     >
                       {t('settings.graphics.reenableBtn')}

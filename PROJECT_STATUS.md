@@ -1,25 +1,25 @@
 # FOCUS QUEST — PROJECT STATUS (SNAPSHOT)
 
-- **Cập nhật lần cuối:** `2026-12-21`
+- **Cập nhật lần cuối:** `2026-12-22`
 - **Mốc hiện tại & Trạng thái duyệt:**
-  - **`P8.20b` (`Terrain shadow split + shadow telemetry + academy shadow row / VIS-2b`) ✅🧪:** Tách địa hình thành **3 canvas độc lập** (`ground` tĩnh → `tree-shadows` động chỉ mount khi bóng bật → `canopy` + top scrim tĩnh) kèm trần chu kỳ vẽ lại theo mặt trời **`SHADOW_MIN_REDRAW_INTERVAL_MS = 400`** (thay đổi cấu trúc bypass ngay, vẽ bù dùng `sunState` mới nhất); đo hiệu năng bóng đầy đủ **`totalMs = buildingMs + treeMs`** trong `ShadowPerformanceMonitor` (`budgetMs = 4`), bổ sung khối **`graphics`** chỉ gồm số/boolean/enum vào **Copy diagnostics** + `PerformanceObserver('longtask')` khi tab Bản đồ đang mở; sửa duy nhất **`renaissance_line_academy_l16_24`** từ tệp chuẩn (`153b5380 → 4205ed8e`, `0` màu mới).
-  - **Các mốc kế cận đã hoàn tất:** **`P8.20` (`Graphics settings + dynamic sun shadows`)**, **`P8.3` (`Renaissance Age sprites`)**, **`P8.19` (`Medieval Age sprites`)**, **`P8.18` (`Beta Readiness`)**, **`P8.17` (`QA Round 1 Fixes`)**, **`P8.16` (`Hit-test 3 tầng & Tutorial Action Whitelist`)**, **`P8.15-FIX`**.
-  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'CLASSICAL'`** trong `dist/` production (`40` tệp / **`2,427,716 B`**, `5` quyền manifest, build QA `VITE_ERA_ADVANCE=true` `PASS`); **`65/65` band hoàn tất**, **`0` placeholders**.
-  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.20b`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p8_15_fix`, `p8_17_qa_fixes`, `p8_18_beta_readiness`, `p8_19_medieval`, `p8_3_renaissance`, `p8_20_graphics_shadows`) + **`101` báo cáo** lưu trữ tại `docs/reports_archive/`.
+  - **`P8.21` (`Shader foundation + dynamic sky`) ✅🧪:** Xây dựng nền tảng shader WebGL2 dùng lại được cho P8.22 (`webglContext.ts`, `ShaderOverlay.tsx`), bầu trời động GLSL ES 3.00 (`skyRenderModel.ts`, `skyShaderSource.ts`) đồng bộ cung mọc phải/lặn trái với `sunModel.ts` (mặt trời, mặt trăng lệch 12h có hố, sao nhấp nháy theo `darkness`, mây fBM `<= 4` tầng trôi chậm, dithering Bayer `4×4` + lượng tử màu), fallback Canvas 2D (`SkyFallbackCanvas.tsx`) → CSS gradient gốc, đăng ký `sky` trong `GRAPHICS_EFFECTS` (mặc định `medium → sky:full`, `off` tạo `0` canvas / `0` rAF), `SkyPerformanceMonitor` độc lập (`2 ms @ 30 FPS`), mở rộng khối `graphics:` trong Copy diagnostics (chỉ số/boolean/enum, không đọc GPU renderer string). **Lưu ý môi trường:** container không có `.git` và không có Playwright/Chromium nên phần runtime WebGL2 & ảnh 6 mốc cần Khang kiểm tay trên Chrome MV3 thật.
+  - **Các mốc kế cận đã hoàn tất:** **`P8.20b` (`Terrain shadow split + shadow telemetry + academy shadow row`)**, **`P8.20` (`Graphics settings + dynamic sun shadows`)**, **`P8.3` (`Renaissance Age sprites`)**, **`P8.19` (`Medieval Age sprites`)**, **`P8.18` (`Beta Readiness`)**, **`P8.17` (`QA Round 1 Fixes`)**.
+  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'CLASSICAL'`** trong `dist/` production (`40` tệp / **`2,457,453 B`**, `5` quyền manifest, build QA `VITE_ERA_ADVANCE=true` `PASS`); **`65/65` band hoàn tất**, **`0` placeholders**.
+  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.21`) ở gốc + **`6` báo cáo** tại `docs/reports/` (`p8_17_qa_fixes`, `p8_18_beta_readiness`, `p8_19_medieval`, `p8_3_renaissance`, `p8_20_graphics_shadows`, `p8_20b_shadow_split`) + **`102` báo cáo** lưu trữ tại `docs/reports_archive/`.
 
 ---
 
 ## 1. KẾT QUẢ KIỂM ĐỊNH THỰC ĐO TRÊN ĐĨA HIỆN TẠI
 
-| Hạng mục | Thực tế đo sau P8.20b | Ghi chú |
+| Hạng mục | Thực tế đo sau P8.21 | Ghi chú |
 |---|---|---|
-| **Automated Tests (`node:test`)** | **`219` tệp / `1,208` ca (`1,208/1,208` FULL PASS)** | Thêm **`+4` ca `P8.20b`** (`shadowProjectionP820` `+2`, `graphicsSettingsP820` `+2`) + benchmark đo cả lớp bóng cây. |
+| **Automated Tests (`node:test`)** | **`221` tệp / `1,223` ca (`1,223/1,223` FULL PASS)** | Thêm **`+2` tệp (`+15` ca)** `skyShaderModelP821` (`9`) & `dynamicSkyP821` (`6`). |
 | **Typecheck & Lint (`npm run lint`)** | **`PASS` (`0` lỗi `tsc --noEmit`)** | Toàn repo + `scripts/` + `tools/` + `__tests__/` đều xanh. |
-| **Production Build & Manifest** | **`40` tệp / `2,427,716 B`** | **`ERA_ADVANCE_ENABLED = true`**, **`RELEASE_MAX_ERA = 'CLASSICAL'`**, `5` quyền, `"version_name": "1.0.0-beta.1"`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
+| **Production Build & Manifest** | **`40` tệp / `2,457,453 B`** | **`ERA_ADVANCE_ENABLED = true`**, **`RELEASE_MAX_ERA = 'CLASSICAL'`**, `5` quyền, `"version_name": "1.0.0-beta.1"`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
 | **Pacing (`scripts/simulatePacing.ts`)** | **`EXIT 0` (`10/10` Era `+0.0%`)** | `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` (`357d` tổng, **`RetireDip = 0%`** toàn bộ 10 chặng). |
-| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` đổi schema; telemetry bóng chỉ giữ trong bộ nhớ. |
-| **Bản địa hóa & Lỗi** | **`1,597` khóa EN/VI · `178` `ErrorCode`s** | `i18nStaticGuard`, `fullBilingual` & `errorCodesAndTranslator` **100% PASS**. |
-| **Chrome Unpacked (`>= 116`)** | **Sẵn sàng nghiệm thu `P8.20b` + Beta `1.0.0-beta.1`** | Kiểm tay hiệu năng DevTools Performance thật + Copy diagnostics khối `graphics:` + `academy` Renaissance. |
+| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` đổi schema; `effects.sky` tùy chọn tương thích ngược bản lưu cũ. |
+| **Bản địa hóa & Lỗi** | **`1,600` khóa EN/VI · `178` `ErrorCode`s** | `+3` khóa `settings.graphics.*` EN/VI parity; `i18nStaticGuard` **100% PASS**. |
+| **Chrome Unpacked (`>= 116`)** | **Chờ kiểm tay WebGL2 trên Chrome thật** | Kiểm tra bầu trời 6 mốc giờ, fallback `simple`/`off`, `reducedMotion`, paused/resting, Copy diagnostics khối `graphics:`. |
 
 ---
 

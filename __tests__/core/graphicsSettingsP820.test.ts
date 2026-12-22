@@ -40,15 +40,21 @@ import { VI_MESSAGES } from '../../src/i18n/locales/vi.ts';
 import { buildDiagnosticReportText } from '../../src/core/diagnostics/errorRingBuffer.ts';
 
 test('P8.20 graphicsSettings: registry only contains implemented effects; default is medium', () => {
-  assert.deepEqual(GRAPHICS_EFFECT_IDS, ['shadows']);
+  assert.deepEqual(GRAPHICS_EFFECT_IDS, ['shadows', 'sky']);
   assert.deepEqual(GRAPHICS_EFFECTS.shadows.levels, ['off', 'simple', 'full']);
+  assert.deepEqual(GRAPHICS_EFFECTS.sky.levels, ['off', 'simple', 'full']);
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.preset, 'medium');
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.effects.shadows, 'full');
+  assert.equal(DEFAULT_GRAPHICS_SETTINGS.effects.sky, 'full');
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.autoQuality, true);
   assert.equal(GRAPHICS_PRESETS.off.shadows, 'off');
   assert.equal(GRAPHICS_PRESETS.low.shadows, 'simple');
   assert.equal(GRAPHICS_PRESETS.medium.shadows, 'full');
   assert.equal(GRAPHICS_PRESETS.high.shadows, 'full');
+  assert.equal(GRAPHICS_PRESETS.off.sky, 'off');
+  assert.equal(GRAPHICS_PRESETS.low.sky, 'simple');
+  assert.equal(GRAPHICS_PRESETS.medium.sky, 'full');
+  assert.equal(GRAPHICS_PRESETS.high.sky, 'full');
 });
 
 test('P8.20 graphicsSettings: preset <-> effect override <-> custom transitions', () => {
@@ -56,29 +62,47 @@ test('P8.20 graphicsSettings: preset <-> effect override <-> custom transitions'
   const low = applyGraphicsPreset(start, 'low');
   assert.equal(low.preset, 'low');
   assert.equal(low.effects.shadows, 'simple');
+  assert.equal(low.effects.sky, 'simple');
 
   const off = applyGraphicsPreset(low, 'off');
   assert.equal(off.preset, 'off');
   assert.equal(off.effects.shadows, 'off');
+  assert.equal(off.effects.sky, 'off');
 
   const custom = applyGraphicsEffectOverride(off, 'shadows', 'full');
   assert.equal(custom.preset, 'custom');
   assert.equal(custom.effects.shadows, 'full');
+  assert.equal(custom.effects.sky, 'off');
 
-  const autoOff = setGraphicsAutoQuality(custom, false);
+  const customSky = applyGraphicsEffectOverride(custom, 'sky', 'simple');
+  assert.equal(customSky.preset, 'custom');
+  assert.equal(customSky.effects.shadows, 'full');
+  assert.equal(customSky.effects.sky, 'simple');
+
+  const autoOff = setGraphicsAutoQuality(customSky, false);
   assert.equal(autoOff.autoQuality, false);
   assert.equal(autoOff.preset, 'custom');
 });
 
-test('P8.20 graphicsSettings: missing/corrupt data defaults cleanly to medium', () => {
+test('P8.20 graphicsSettings: missing/corrupt data defaults cleanly to medium and old saves missing sky sanitize cleanly', () => {
   assert.deepEqual(sanitizeGraphicsSettings(undefined), DEFAULT_GRAPHICS_SETTINGS);
   assert.deepEqual(sanitizeGraphicsSettings(null), DEFAULT_GRAPHICS_SETTINGS);
   assert.deepEqual(sanitizeGraphicsSettings('bad'), DEFAULT_GRAPHICS_SETTINGS);
   assert.deepEqual(
-    sanitizeGraphicsSettings({ preset: 'ultra', effects: { shadows: 'raytraced' }, autoQuality: 'yes' }),
+    sanitizeGraphicsSettings({ preset: 'ultra', effects: { shadows: 'raytraced', sky: 'hdr' }, autoQuality: 'yes' }),
     DEFAULT_GRAPHICS_SETTINGS
   );
-  assert.equal(isValidGraphicsSettings({ preset: 'ultra', effects: { shadows: 'full' }, autoQuality: true }), false);
+  // Old P8.20 saves missing `effects.sky` fall back to preset default
+  const oldLow = sanitizeGraphicsSettings({ preset: 'low', effects: { shadows: 'simple' }, autoQuality: true });
+  assert.equal(oldLow.effects.sky, 'simple');
+  const oldOff = sanitizeGraphicsSettings({ preset: 'off', effects: { shadows: 'off' }, autoQuality: true });
+  assert.equal(oldOff.effects.sky, 'off');
+  const oldCustom = sanitizeGraphicsSettings({ preset: 'custom', effects: { shadows: 'simple' }, autoQuality: false });
+  assert.equal(oldCustom.effects.shadows, 'simple');
+  assert.equal(oldCustom.effects.sky, 'full');
+  assert.equal(isValidGraphicsSettings({ preset: 'ultra', effects: { shadows: 'full', sky: 'full' }, autoQuality: true }), false);
+  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'raytraced' }, autoQuality: true }), false);
+  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full' }, autoQuality: true }), false);
   assert.equal(isValidGraphicsSettings(DEFAULT_GRAPHICS_SETTINGS), true);
 });
 
@@ -183,6 +207,15 @@ test('P8.20 graphicsSettings: schema stays v14 / civ v9; MessageHandler & extens
   assert.equal(badRes.success, false);
   assert.equal(badRes.errorCode, 'INVALID_GRAPHICS_SETTINGS');
 
+  const badSkyRes = await handler.handleMessage({
+    action: 'SET_GRAPHICS_SETTINGS',
+    payload: {
+      graphics: { preset: 'custom', effects: { shadows: 'full', sky: 'ultra' }, autoQuality: true } as never,
+    },
+  });
+  assert.equal(badSkyRes.success, false);
+  assert.equal(badSkyRes.errorCode, 'INVALID_GRAPHICS_SETTINGS');
+
   const okSettings = applyGraphicsPreset(DEFAULT_GRAPHICS_SETTINGS, 'low');
   const okRes = await handler.handleMessage({
     action: 'SET_GRAPHICS_SETTINGS',
@@ -285,6 +318,12 @@ test('P8.20b diagnostics: graphics block contains strictly numbers/booleans/enum
       totalMedianMs: 0.6,
       redrawsPerMin: 24,
       longTaskCount: 0,
+      skyLevel: 'full',
+      skyBackend: 'webgl2',
+      skyAvgMs: 0.35,
+      skyFps: 30,
+      skyContextLost: 0,
+      webgl2Available: true,
     },
   });
 
@@ -296,19 +335,23 @@ test('P8.20b diagnostics: graphics block contains strictly numbers/booleans/enum
     .trim()
     .split('\n')
     .slice(1);
-  assert.equal(blockLines.length, 10);
+  assert.equal(blockLines.length, 16);
 
   for (const line of blockLines) {
-    const m = line.match(/^\s+([A-Za-z]+):\s+(.+)$/);
+    const m = line.match(/^\s+([A-Za-z0-9]+):\s+(.+)$/);
     assert.ok(m, `Unexpected graphics diagnostic line: ${line}`);
     const [, key, rawValue] = m;
-    if (key === 'shadowLevel') {
+    if (key === 'shadowLevel' || key === 'sky') {
       assert.ok(['off', 'simple', 'full'].includes(rawValue));
+    } else if (key === 'skyBackend') {
+      assert.ok(['webgl2', 'canvas2d', 'css'].includes(rawValue));
     } else if (key === 'autoQuality' || key === 'autoReduced') {
       assert.ok(rawValue === 'true' || rawValue === 'false');
+    } else if (key === 'webgl2Available') {
+      assert.ok(rawValue === 'yes' || rawValue === 'no');
     } else {
       assert.match(rawValue, /^\d+(\.\d+)?$/, `${key} must be plain non-negative number`);
     }
   }
-  assert.ok(!/https?:\/\/|allowlist|profile|gmail|@/i.test(report.slice(blockStart, blockEnd)));
+  assert.ok(!/https?:\/\/|allowlist|profile|gmail|renderer|nvidia|amd|intel|@/i.test(report.slice(blockStart, blockEnd)));
 });

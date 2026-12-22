@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.20b)
+# TEST INVENTORY — FOCUS QUEST (P8.21)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`219`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`219`** tệp | **`1,204`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,208`** ca kiểm thử thực thi (**`1,208 / 1,208` FULL `npm test` PASS**).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`221`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`221`** tệp | **`1,219`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,223`** ca kiểm thử thực thi (**`1,223 / 1,223` FULL `npm test` PASS**).
 
 ---
 
@@ -10,11 +10,11 @@
 | Suite | Số tệp | Đếm tĩnh (`^\s*test\(`) | Chạy thực tế (Runtime) | Chênh lệch (`Runtime - Static`) | Kết quả |
 |---|---:|---:|---:|---:|---|
 | `__tests__/background/` | `47` | `294` | `298` | `+4` | `298 / 298 PASS` |
-| `__tests__/core/` | `65` | `417` | `417` | `0` | `417 / 417 PASS` |
+| `__tests__/core/` | `66` | `426` | `426` | `0` | `426 / 426 PASS` |
 | `__tests__/storage/` | `21` | `63` | `63` | `0` | `63 / 63 PASS` |
 | `__tests__/integration/` | `5` | `10` | `10` | `0` | `10 / 10 PASS` |
-| `__tests__/ui/` | `81` | `420` | `420` | `0` | `420 / 420 PASS` |
-| **Tổng toàn repo** | **`219`** | **`1,204`** | **`1,208`** | **`+4`** | **`1,208 / 1,208 PASS`** |
+| `__tests__/ui/` | `82` | `426` | `426` | `0` | `426 / 426 PASS` |
+| **Tổng toàn repo** | **`221`** | **`1,219`** | **`1,223`** | **`+4`** | **`1,223 / 1,223 PASS`** |
 
 ### Giải trình chênh lệch tĩnh vs thực tế (`+4`)
 - **Lệch duy nhất tại `__tests__/background/lifecycleRecovery.test.ts` (`16` tĩnh → `20` thực tế, `+4`):** Dòng `719–769` dùng vòng lặp `for (const tc of downtimeCases) { test(...); }` trên mảng `downtimeCases` gồm `5` phần tử (`1m`, `3m`, `4m59s`, `5m`, `15m`) nên `1` lệnh `test(` sinh `5` ca chạy thực tế.

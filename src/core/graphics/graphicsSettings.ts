@@ -9,8 +9,9 @@
  */
 
 export type ShadowEffectLevel = 'off' | 'simple' | 'full';
-export type GraphicsEffectId = 'shadows';
-export type GraphicsEffectLevel = ShadowEffectLevel;
+export type SkyEffectLevel = 'off' | 'simple' | 'full';
+export type GraphicsEffectId = 'shadows' | 'sky';
+export type GraphicsEffectLevel = ShadowEffectLevel | SkyEffectLevel;
 export type GraphicsPresetId = 'off' | 'low' | 'medium' | 'high' | 'custom';
 
 export interface GraphicsEffectDefinition<TLevel extends string = GraphicsEffectLevel> {
@@ -34,6 +35,13 @@ export const GRAPHICS_EFFECTS: Readonly<Record<GraphicsEffectId, GraphicsEffectD
       labelKey: 'settings.graphics.effect.shadows.label',
       descKey: 'settings.graphics.effect.shadows.desc',
     }),
+    sky: Object.freeze({
+      id: 'sky',
+      levels: Object.freeze(['off', 'simple', 'full'] as const),
+      defaultLevel: 'full',
+      labelKey: 'settings.graphics.effect.sky.label',
+      descKey: 'settings.graphics.effect.sky.desc',
+    }),
   });
 
 export const GRAPHICS_EFFECT_IDS: readonly GraphicsEffectId[] = Object.freeze(
@@ -56,10 +64,10 @@ export type GraphicsEffectsState = Record<GraphicsEffectId, GraphicsEffectLevel>
 export const GRAPHICS_PRESETS: Readonly<
   Record<Exclude<GraphicsPresetId, 'custom'>, Readonly<GraphicsEffectsState>>
 > = Object.freeze({
-  off: Object.freeze({ shadows: 'off' }),
-  low: Object.freeze({ shadows: 'simple' }),
-  medium: Object.freeze({ shadows: 'full' }),
-  high: Object.freeze({ shadows: 'full' }),
+  off: Object.freeze({ shadows: 'off', sky: 'off' }),
+  low: Object.freeze({ shadows: 'simple', sky: 'simple' }),
+  medium: Object.freeze({ shadows: 'full', sky: 'full' }),
+  high: Object.freeze({ shadows: 'full', sky: 'full' }),
 });
 
 export interface GraphicsSettings {
@@ -245,6 +253,12 @@ export interface GraphicsDiagnosticSnapshot {
   readonly totalMedianMs: number;
   readonly redrawsPerMin: number;
   readonly longTaskCount: number;
+  readonly skyLevel?: SkyEffectLevel;
+  readonly skyBackend?: 'webgl2' | 'canvas2d' | 'css';
+  readonly skyAvgMs?: number;
+  readonly skyFps?: number;
+  readonly skyContextLost?: number;
+  readonly webgl2Available?: boolean;
 }
 
 export interface AutoQualityStepResult {
