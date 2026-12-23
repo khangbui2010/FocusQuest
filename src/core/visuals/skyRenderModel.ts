@@ -367,3 +367,199 @@ export function getSkyUniformQuantizedKey(u: SkyRenderUniforms): string {
     u.daySeed,
   ].join('|');
 }
+
+/* -------------------------------------------------------------------------- */
+/* P8.23b — Work Grid Per-Cell Skies (pure deterministic helpers)             */
+/* -------------------------------------------------------------------------- */
+
+export interface SkyGridTopology {
+  readonly cols: number;
+  readonly rows: number;
+}
+
+/** Normalized cell rectangle inside container CSS box (origin top-left, [0..1]). */
+export interface SkyCellRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly subIndex: number;
+}
+
+/** Resolved integer buffer-space viewport for a single cell. */
+export interface SkyCellViewport {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly subIndex: number;
+  readonly aspect: number;
+}
+
+/**
+ * Deterministic horizontal celestial-body offsets per work sub-scene cell.
+ * Magnitudes stay strictly inside [0.08, 0.15] so each cell shows a distinct
+ * framing of the same East->West solar/lunar arc without leaving any cell empty.
+ */
+export const CELL_BODY_X_OFFSETS: readonly number[] = Object.freeze([
+  -0.14,
+  0.12,
+  -0.08,
+  0.15,
+  -0.12,
+  0.09,
+]);
+
+/** Matches `getWorkSceneGridClass` in `focusWorkSceneModel.ts`. */
+export function computeWorkGridTopology(count: number): SkyGridTopology {
+  if (count <= 1) return { cols: 1, rows: 1 };
+  if (count === 2) return { cols: 2, rows: 1 };
+  if (count === 3) return { cols: 3, rows: 1 };
+  if (count <= 4) return { cols: 2, rows: 2 };
+  return { cols: 3, rows: 2 };
+}
+
+/**
+ * Returns a deterministic per-cell seed derived from `daySeed + subIndex`.
+ * Single-cell scenes (`cellCount <= 1`) strictly preserve `daySeed` untouched.
+ */
+export function computeCellSkySeed(
+  daySeed: number,
+  subIndex: number,
+  cellCount: number
+): number {
+  const safeDay = Number.isFinite(daySeed) ? Math.floor(daySeed) : 0;
+  if (cellCount <= 1) return safeDay;
+  const idx = Math.max(0, Math.floor(Number.isFinite(subIndex) ? subIndex : 0));
+  return safeDay + (idx + 1) * 101 + idx * idx * 37;
+}
+
+function shiftBodyIntoSafeCellFrame(
+  body: CelestialBodyState,
+  offsetX: number,
+  cellAspect: number
+): CelestialBodyState {
+  const safeAspect = Math.max(0.5, Number.isFinite(cellAspect) ? cellAspect : 1);
+  // Ensure sun/moon disk radius (~0.072 in normalized height) fits comfortably inside narrow 3x1 cells
+  const safeMarginX = Math.max(0.10, Math.min(0.20, 0.09 / safeAspect));
+  const shifted = body.x + offsetX;
+  const clampedX =
+    shifted < safeMarginX ? safeMarginX : shifted > 1 - safeMarginX ? 1 - safeMarginX : shifted;
+  return {
+    ...body,
+    x: clampedX,
+  };
+}
+
+/**
+ * Derives a per-cell `SkyRenderUniforms` packet sharing exact time-of-day colors,
+ * brightness, and mood while giving each cell its own cloud/star seed, slight cloud
+ * density variation, and safely framed horizontal sun/moon offset.
+ *
+ * Regression invariant: when `cellCount <= 1`, returns `base` unchanged (exact identity).
+ */
+export function resolveCellSkyUniforms(
+  base: SkyRenderUniforms,
+  subIndex: number,
+  cellCount: number,
+  cellAspect: number = 1
+): SkyRenderUniforms {
+  if (cellCount <= 1) {
+    return base;
+  }
+  const idx = Math.max(0, Math.floor(Number.isFinite(subIndex) ? subIndex : 0));
+  const cellSeed = computeCellSkySeed(base.daySeed, idx, cellCount);
+  const densityJitter = (hashDaySeed(cellSeed + 17) - 0.5) * 0.16;
+  const cloudDensity = Math.max(0.30, Math.min(0.74, base.cloudDensity + densityJitter));
+  const offsetX = CELL_BODY_X_OFFSETS[idx % CELL_BODY_X_OFFSETS.length];
+
+  return {
+    ...base,
+    daySeed: cellSeed,
+    cloudDensity,
+    sun: shiftBodyIntoSafeCellFrame(base.sun, offsetX, cellAspect),
+    moon: shiftBodyIntoSafeCellFrame(base.moon, offsetX, cellAspect),
+  };
+}
+
+/**
+ * Computes integer pixel viewports for all work-grid cells inside the shared sky buffer.
+ * - For `origin === 'bottom-left'` (WebGL2 `gl.viewport` / `gl.scissor`), flips Y cleanly.
+ * - For `origin === 'top-left'` (Canvas 2D `clip`), keeps Y top-down.
+ * - When `measuredRects` is absent or count mismatches (e.g. SSR/first mount), computes
+ *   deterministic equal-grid rectangles honoring `gapCssPx` (default `2px`).
+ */
+export function computeSkyCellViewports(params: {
+  readonly bufferWidth: number;
+  readonly bufferHeight: number;
+  readonly cssWidth: number;
+  readonly cssHeight: number;
+  readonly cellCount: number;
+  readonly origin: 'bottom-left' | 'top-left';
+  readonly measuredRects?: readonly SkyCellRect[] | null;
+  readonly gapCssPx?: number;
+}): readonly SkyCellViewport[] {
+  const bufW = Math.max(1, Math.round(params.bufferWidth));
+  const bufH = Math.max(1, Math.round(params.bufferHeight));
+  const cssW = Math.max(1, params.cssWidth);
+  const cssH = Math.max(1, params.cssHeight);
+  const count = Math.max(1, Math.floor(params.cellCount));
+
+  if (count <= 1) {
+    return [
+      {
+        x: 0,
+        y: 0,
+        width: bufW,
+        height: bufH,
+        subIndex: 0,
+        aspect: bufW / bufH,
+      },
+    ];
+  }
+
+  let rects: readonly SkyCellRect[];
+  if (params.measuredRects && params.measuredRects.length === count) {
+    rects = params.measuredRects;
+  } else {
+    const topo = computeWorkGridTopology(count);
+    const gapX = (params.gapCssPx ?? 2) / cssW;
+    const gapY = (params.gapCssPx ?? 2) / cssH;
+    const cellW = Math.max(0.01, (1 - gapX * (topo.cols - 1)) / topo.cols);
+    const cellH = Math.max(0.01, (1 - gapY * (topo.rows - 1)) / topo.rows);
+    const generated: SkyCellRect[] = [];
+    for (let i = 0; i < count; i++) {
+      const col = i % topo.cols;
+      const row = Math.floor(i / topo.cols);
+      generated.push({
+        x: col * (cellW + gapX),
+        y: row * (cellH + gapY),
+        width: cellW,
+        height: cellH,
+        subIndex: i,
+      });
+    }
+    rects = generated;
+  }
+
+  const out: SkyCellViewport[] = [];
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    const x0 = Math.max(0, Math.min(bufW - 1, Math.round(r.x * bufW)));
+    const x1 = Math.max(x0 + 1, Math.min(bufW, Math.round((r.x + r.width) * bufW)));
+    const topY0 = Math.max(0, Math.min(bufH - 1, Math.round(r.y * bufH)));
+    const topY1 = Math.max(topY0 + 1, Math.min(bufH, Math.round((r.y + r.height) * bufH)));
+    const width = x1 - x0;
+    const height = topY1 - topY0;
+    const y = params.origin === 'bottom-left' ? bufH - topY1 : topY0;
+    out.push({
+      x: x0,
+      y,
+      width,
+      height,
+      subIndex: r.subIndex,
+      aspect: width / Math.max(1, height),
+    });
+  }
+  return out;
+}

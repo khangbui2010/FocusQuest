@@ -28,14 +28,18 @@ export interface ShaderOverlayProps {
   readonly vertexShader: string;
   readonly fragmentShader: string;
   readonly uniformNames: readonly string[];
-  /** Invoked per rendered frame with active GL context, compiled program, buffer size & elapsed seconds. */
+  /** Invoked per rendered frame with active GL context, compiled program, buffer size, elapsed seconds & CSS size. */
   readonly onDraw: (
     gl: WebGL2RenderingContext,
     program: CompiledWebGL2Program,
     width: number,
     height: number,
-    timeSeconds: number
+    timeSeconds: number,
+    cssWidth?: number,
+    cssHeight?: number
   ) => void;
+  /** When true, `onDraw` performs its own viewport/scissor/drawArrays calls (single-context multi-cell). */
+  readonly manualDraw?: boolean;
   /** False stops the rAF loop immediately (e.g. when owning tab is inactive). */
   readonly isActive?: boolean;
   /** When true, draws a single static frame and pauses rAF until `staticDrawKey` changes. */
@@ -54,6 +58,8 @@ export interface ShaderOverlayProps {
   readonly style?: React.CSSProperties;
   readonly testId?: string;
   readonly backendAttr?: string;
+  /** Optional diagnostic attribute emitted only for multi-cell work grids (> 1). */
+  readonly cellCountAttr?: number;
   readonly onReady?: () => void;
   readonly onFallback?: (reason: WebGL2FailureReason) => void;
   readonly onContextLost?: () => void;
@@ -88,6 +94,7 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
   fragmentShader,
   uniformNames,
   onDraw,
+  manualDraw = false,
   isActive = true,
   reducedMotion = false,
   staticDrawKey = '',
@@ -99,6 +106,7 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
   style,
   testId = 'shader-overlay-canvas',
   backendAttr = 'webgl2',
+  cellCountAttr,
   onReady,
   onFallback,
   onContextLost,
@@ -106,6 +114,7 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onDrawRef = useRef(onDraw);
+  const manualDrawRef = useRef(manualDraw);
   const onReadyRef = useRef(onReady);
   const onFallbackRef = useRef(onFallback);
   const onContextLostRef = useRef(onContextLost);
@@ -116,6 +125,7 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
   const drawSingleFrameRef = useRef<(() => void) | null>(null);
 
   onDrawRef.current = onDraw;
+  manualDrawRef.current = manualDraw;
   onReadyRef.current = onReady;
   onFallbackRef.current = onFallback;
   onContextLostRef.current = onContextLost;
@@ -187,7 +197,9 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
         updateSize();
         const w = canvas.width || 120;
         const h = canvas.height || 60;
-        gl.viewport(0, 0, w, h);
+        if (!manualDrawRef.current) {
+          gl.viewport(0, 0, w, h);
+        }
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.useProgram(activeProgram.program);
@@ -195,8 +207,10 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
           gl.bindVertexArray(vao);
         }
         const elapsedSec = getSharedSkyTimeSeconds();
-        onDrawRef.current(gl, activeProgram, w, h, elapsedSec);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        onDrawRef.current(gl, activeProgram, w, h, elapsedSec, cssWidth, cssHeight);
+        if (!manualDrawRef.current) {
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
         const t1 = nowPerfMs();
         onFrameRenderedRef.current?.(Math.max(0, t1 - t0), t1);
       } catch {
@@ -381,6 +395,7 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
       aria-hidden="true"
       data-testid={testId}
       data-sky-backend={backendAttr}
+      data-sky-cells={cellCountAttr && cellCountAttr > 1 ? cellCountAttr : undefined}
       className={className}
       style={{
         imageRendering: 'pixelated',

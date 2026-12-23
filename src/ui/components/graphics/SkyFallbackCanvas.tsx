@@ -13,15 +13,23 @@
 import React, { useEffect, useRef } from 'react';
 import {
   SKY_RENDER_TUNING,
+  SkyCellRect,
   SkyRenderUniforms,
   SkyRgb,
   computeSkyBufferSize,
+  computeSkyCellViewports,
   getSkyUniformQuantizedKey,
+  hashDaySeed,
+  resolveCellSkyUniforms,
 } from '../../../core/visuals/skyRenderModel.ts';
 import { getSharedSkyTimeSeconds } from './ShaderOverlay.tsx';
 
 export interface SkyFallbackCanvasProps {
   readonly uniforms: SkyRenderUniforms;
+  /** Number of work-grid sub-scene cells (<= 1 preserves exact legacy single-sky output). */
+  readonly workCellCount?: number;
+  /** Optional mutable ref holding normalized CSS cell rectangles measured by ResizeObserver. */
+  readonly workCellRectsRef?: React.RefObject<readonly SkyCellRect[] | null>;
   readonly isActive?: boolean;
   readonly reducedMotion?: boolean;
   readonly className?: string;
@@ -91,7 +99,8 @@ function drawSimpleSky(
   w: number,
   h: number,
   u: SkyRenderUniforms,
-  timeSeconds: number
+  timeSeconds: number,
+  cellSeedOffset: number = 0
 ): void {
   const top = applyMood(u.topColor, u);
   const bottom = applyMood(u.bottomColor, u);
@@ -103,15 +112,26 @@ function drawSimpleSky(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Twinkling night stars
+  // 2. Twinkling night stars (per-cell shifted pattern & twinkle phase when cellSeedOffset != 0)
   if (u.starIntensity > 0.004) {
-    for (const s of SIMPLE_STARS) {
-      const twinkle = 0.68 + 0.32 * Math.sin(timeSeconds * 1.6 + s.phase);
+    for (let i = 0; i < SIMPLE_STARS.length; i++) {
+      const s = SIMPLE_STARS[i];
+      const sxNorm =
+        cellSeedOffset === 0
+          ? s.x
+          : 0.06 + hashDaySeed(cellSeedOffset + i * 31 + 3) * 0.88;
+      const syNorm =
+        cellSeedOffset === 0
+          ? s.y
+          : 0.08 + hashDaySeed(cellSeedOffset + i * 31 + 19) * 0.36;
+      const phase =
+        cellSeedOffset === 0 ? s.phase : s.phase + hashDaySeed(cellSeedOffset + i * 17) * Math.PI * 2;
+      const twinkle = 0.68 + 0.32 * Math.sin(timeSeconds * 1.6 + phase);
       const alpha = u.starIntensity * twinkle;
       if (alpha <= 0.02) continue;
       ctx.fillStyle = rgbCss(applyMood([0.95, 0.96, 1.0], u), alpha);
-      const sx = Math.round(s.x * w);
-      const sy = Math.round(s.y * h);
+      const sx = Math.round(sxNorm * w);
+      const sy = Math.round(syNorm * h);
       const size = Math.max(1, Math.round(s.r));
       ctx.fillRect(sx, sy, size, size);
     }
@@ -174,10 +194,19 @@ function drawSimpleSky(
     cloudAlpha
   );
   const drift = (timeSeconds / SKY_RENDER_TUNING.CLOUD_CYCLE_SECONDS) % 1;
-  for (const c of SIMPLE_CLOUDS) {
-    const cx = ((c.baseX + drift * 1.2) % 1.25) - 0.12;
+  for (let i = 0; i < SIMPLE_CLOUDS.length; i++) {
+    const c = SIMPLE_CLOUDS[i];
+    const baseX =
+      cellSeedOffset === 0
+        ? c.baseX
+        : hashDaySeed(cellSeedOffset + i * 53 + 7);
+    const yNorm =
+      cellSeedOffset === 0
+        ? c.y
+        : 0.15 + hashDaySeed(cellSeedOffset + i * 53 + 29) * 0.24;
+    const cx = ((baseX + drift * 1.2) % 1.25) - 0.12;
     const x = Math.round(cx * w);
-    const y = Math.round(c.y * h);
+    const y = Math.round(yNorm * h);
     const cw = Math.max(8, Math.round(c.w * w));
     const ch = Math.max(3, Math.round(c.h * h));
     ctx.fillRect(x, y, cw, ch);
@@ -193,6 +222,8 @@ function nowPerfMs(): number {
 
 export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
   uniforms,
+  workCellCount = 1,
+  workCellRectsRef,
   isActive = true,
   reducedMotion = false,
   className = 'absolute inset-0 w-full h-full pointer-events-none',
@@ -202,8 +233,11 @@ export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
   onError,
   onFrameRendered,
 }) => {
+  const safeCellCount = Math.max(1, Math.floor(workCellCount));
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const uniformsRef = useRef(uniforms);
+  const cellCountRef = useRef(safeCellCount);
+  const cellRectsPropRef = useRef(workCellRectsRef);
   const onReadyRef = useRef(onReady);
   const onErrorRef = useRef(onError);
   const onFrameRenderedRef = useRef(onFrameRendered);
@@ -212,11 +246,16 @@ export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
   const drawOnceRef = useRef<(() => void) | null>(null);
 
   uniformsRef.current = uniforms;
+  cellCountRef.current = safeCellCount;
+  cellRectsPropRef.current = workCellRectsRef;
   onReadyRef.current = onReady;
   onErrorRef.current = onError;
   onFrameRenderedRef.current = onFrameRendered;
 
-  const staticKey = getSkyUniformQuantizedKey(uniforms);
+  const staticKey =
+    safeCellCount > 1
+      ? `${getSkyUniformQuantizedKey(uniforms)}|cells:${safeCellCount}`
+      : getSkyUniformQuantizedKey(uniforms);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -256,7 +295,44 @@ export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
       try {
         updateSize();
         const elapsedSec = getSharedSkyTimeSeconds();
-        drawSimpleSky(ctx, canvas.width || 120, canvas.height || 60, uniformsRef.current, elapsedSec);
+        const bufW = canvas.width || 120;
+        const bufH = canvas.height || 60;
+        const count = cellCountRef.current;
+
+        if (count <= 1) {
+          drawSimpleSky(ctx, bufW, bufH, uniformsRef.current, elapsedSec, 0);
+        } else {
+          ctx.clearRect(0, 0, bufW, bufH);
+          const rect = canvas.getBoundingClientRect?.();
+          const cssW = rect && rect.width > 0 ? rect.width : canvas.clientWidth || 360;
+          const cssH = rect && rect.height > 0 ? rect.height : canvas.clientHeight || 180;
+          const viewports = computeSkyCellViewports({
+            bufferWidth: bufW,
+            bufferHeight: bufH,
+            cssWidth: cssW,
+            cssHeight: cssH,
+            cellCount: count,
+            origin: 'top-left',
+            measuredRects: cellRectsPropRef.current?.current ?? null,
+            gapCssPx: 2,
+          });
+          for (let i = 0; i < viewports.length; i++) {
+            const vp = viewports[i];
+            const cellUniforms = resolveCellSkyUniforms(
+              uniformsRef.current,
+              vp.subIndex,
+              count,
+              vp.aspect
+            );
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(vp.x, vp.y, vp.width, vp.height);
+            ctx.clip();
+            ctx.translate(vp.x, vp.y);
+            drawSimpleSky(ctx, vp.width, vp.height, cellUniforms, elapsedSec, cellUniforms.daySeed);
+            ctx.restore();
+          }
+        }
         const t1 = nowPerfMs();
         onFrameRenderedRef.current?.(Math.max(0, t1 - t0), t1);
       } catch {
@@ -371,6 +447,7 @@ export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
       aria-hidden="true"
       data-testid={testId}
       data-sky-backend="canvas2d"
+      data-sky-cells={safeCellCount > 1 ? safeCellCount : undefined}
       className={className}
       style={{
         imageRendering: 'pixelated',

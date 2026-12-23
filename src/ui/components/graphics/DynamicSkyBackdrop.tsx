@@ -11,8 +11,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SkyState } from '../../../core/visuals/dayNightCycle.ts';
 import {
   SKY_RENDER_TUNING,
+  SkyCellRect,
   SkySceneMood,
+  computeSkyCellViewports,
   getSkyUniformQuantizedKey,
+  resolveCellSkyUniforms,
   resolveSkyRenderUniforms,
 } from '../../../core/visuals/skyRenderModel.ts';
 import {
@@ -33,6 +36,10 @@ export interface DynamicSkyBackdropProps {
   readonly reducedMotion?: boolean;
   readonly isActive?: boolean;
   readonly daySeed?: number;
+  /** Number of work-grid sub-scene cells (<= 1 preserves exact legacy single-sky path). */
+  readonly workCellCount?: number;
+  /** Optional mutable ref holding normalized CSS cell rectangles measured by ResizeObserver. */
+  readonly workCellRectsRef?: React.RefObject<readonly SkyCellRect[] | null>;
   readonly className?: string;
   /** Reports active backend (`webgl2` | `canvas2d` | `css`) for diagnostics. */
   readonly onBackendChange?: (backend: SkyBackendKind) => void;
@@ -81,6 +88,8 @@ export const DynamicSkyBackdrop: React.FC<DynamicSkyBackdropProps> = ({
   reducedMotion = false,
   isActive = true,
   daySeed = 0,
+  workCellCount = 1,
+  workCellRectsRef,
   className = 'absolute inset-0 w-full h-full pointer-events-none z-[1]',
   onBackendChange,
   onFrameRendered,
@@ -88,6 +97,8 @@ export const DynamicSkyBackdrop: React.FC<DynamicSkyBackdropProps> = ({
 }) => {
   const [webglFailed, setWebglFailed] = useState<boolean>(false);
   const [canvas2dFailed, setCanvas2dFailed] = useState<boolean>(false);
+  const safeCellCount = Math.max(1, Math.floor(workCellCount));
+  const isMultiCell = safeCellCount > 1;
 
   // Reset fallback latches when user changes sky quality tier back up
   useEffect(() => {
@@ -121,23 +132,31 @@ export const DynamicSkyBackdrop: React.FC<DynamicSkyBackdropProps> = ({
     [skyState, sceneMood, daySeed]
   );
 
-  const staticDrawKey = useMemo(() => getSkyUniformQuantizedKey(uniforms), [uniforms]);
+  const staticDrawKey = useMemo(
+    () =>
+      isMultiCell
+        ? `${getSkyUniformQuantizedKey(uniforms)}|cells:${safeCellCount}`
+        : getSkyUniformQuantizedKey(uniforms),
+    [uniforms, isMultiCell, safeCellCount]
+  );
   const uniformsRef = useRef(uniforms);
+  const cellCountRef = useRef(safeCellCount);
+  const cellRectsPropRef = useRef(workCellRectsRef);
   uniformsRef.current = uniforms;
+  cellCountRef.current = safeCellCount;
+  cellRectsPropRef.current = workCellRectsRef;
 
-  const handleDrawWebGL = useCallback(
+  const uploadCellUniforms = useCallback(
     (
       gl: WebGL2RenderingContext,
-      compiled: CompiledWebGL2Program,
-      width: number,
-      height: number,
+      locs: ReadonlyMap<string, WebGLUniformLocation | null>,
+      u: typeof uniforms,
+      vpW: number,
+      vpH: number,
       timeSeconds: number
     ) => {
-      const u = uniformsRef.current;
-      const locs = compiled.uniformLocations;
       const cloudDrift = (timeSeconds / SKY_RENDER_TUNING.CLOUD_CYCLE_SECONDS) % 1000;
-
-      setUniform2f(gl, locs, 'uResolution', width, height);
+      setUniform2f(gl, locs, 'uResolution', vpW, vpH);
       setUniform3f(gl, locs, 'uTopColor', u.topColor[0], u.topColor[1], u.topColor[2]);
       setUniform3f(gl, locs, 'uBottomColor', u.bottomColor[0], u.bottomColor[1], u.bottomColor[2]);
       setUniform1f(gl, locs, 'uDarknessNorm', u.darknessNorm);
@@ -166,6 +185,53 @@ export const DynamicSkyBackdrop: React.FC<DynamicSkyBackdropProps> = ({
     []
   );
 
+  const handleDrawWebGL = useCallback(
+    (
+      gl: WebGL2RenderingContext,
+      compiled: CompiledWebGL2Program,
+      width: number,
+      height: number,
+      timeSeconds: number,
+      cssWidth?: number,
+      cssHeight?: number
+    ) => {
+      const base = uniformsRef.current;
+      const locs = compiled.uniformLocations;
+      const count = cellCountRef.current;
+
+      if (count <= 1) {
+        uploadCellUniforms(gl, locs, base, width, height, timeSeconds);
+        return;
+      }
+
+      const viewports = computeSkyCellViewports({
+        bufferWidth: width,
+        bufferHeight: height,
+        cssWidth: cssWidth ?? width,
+        cssHeight: cssHeight ?? height,
+        cellCount: count,
+        origin: 'bottom-left',
+        measuredRects: cellRectsPropRef.current?.current ?? null,
+        gapCssPx: 2,
+      });
+
+      gl.enable(gl.SCISSOR_TEST);
+      try {
+        for (let i = 0; i < viewports.length; i++) {
+          const vp = viewports[i];
+          const cellUniforms = resolveCellSkyUniforms(base, vp.subIndex, count, vp.aspect);
+          gl.viewport(vp.x, vp.y, vp.width, vp.height);
+          gl.scissor(vp.x, vp.y, vp.width, vp.height);
+          uploadCellUniforms(gl, locs, cellUniforms, vp.width, vp.height, timeSeconds);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+      } finally {
+        gl.disable(gl.SCISSOR_TEST);
+      }
+    },
+    [uploadCellUniforms]
+  );
+
   const handleWebGLFallback = useCallback(() => {
     setWebglFailed(true);
   }, []);
@@ -183,11 +249,13 @@ export const DynamicSkyBackdrop: React.FC<DynamicSkyBackdropProps> = ({
       <ShaderOverlay
         testId="focus-scene-sky-canvas"
         backendAttr="webgl2"
+        cellCountAttr={safeCellCount}
         className={className}
         vertexShader={SKY_VERTEX_SHADER}
         fragmentShader={SKY_FRAGMENT_SHADER}
         uniformNames={SKY_UNIFORM_NAMES}
         onDraw={handleDrawWebGL}
+        manualDraw={isMultiCell}
         isActive={isActive}
         reducedMotion={reducedMotion}
         staticDrawKey={staticDrawKey}
@@ -206,6 +274,8 @@ export const DynamicSkyBackdrop: React.FC<DynamicSkyBackdropProps> = ({
       testId="focus-scene-sky-canvas"
       className={className}
       uniforms={uniforms}
+      workCellCount={safeCellCount}
+      workCellRectsRef={workCellRectsRef}
       isActive={isActive}
       reducedMotion={reducedMotion}
       onError={handleCanvas2dError}

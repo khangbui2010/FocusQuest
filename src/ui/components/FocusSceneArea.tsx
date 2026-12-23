@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
 import { CivilizationEra } from '../../core/civilization/buildingTypes.ts';
 import { CivilizationState } from '../../core/civilization/civilizationState.ts';
 import { SessionSnapshot } from '../../types/session.ts';
 import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from '../../core/visuals/dayNightCycle.ts';
+import { SkyCellRect, computeWorkGridTopology } from '../../core/visuals/skyRenderModel.ts';
 import type { SkyEffectLevel } from '../../core/graphics/graphicsSettings.ts';
 import type { SkyBackendKind } from '../../core/graphics/shader/skyPerformanceMonitor.ts';
 import { DynamicSkyBackdrop } from './graphics/DynamicSkyBackdrop.tsx';
@@ -187,6 +188,58 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
 
   const workSubScenes = workBundle.activeSubScenes;
   const hasWorkScenes = workSubScenes.length > 0;
+  const workCellCount = hasWorkScenes ? workSubScenes.length : 1;
+  const workGridTopology = useMemo(
+    () => computeWorkGridTopology(workCellCount),
+    [workCellCount]
+  );
+  const workGridRef = useRef<HTMLDivElement | null>(null);
+  const workCellRectsRef = useRef<readonly SkyCellRect[] | null>(null);
+
+  useEffect(() => {
+    const gridEl = workGridRef.current;
+    if (!gridEl || workCellCount <= 1 || typeof ResizeObserver === 'undefined') {
+      workCellRectsRef.current = null;
+      return;
+    }
+
+    const measure = () => {
+      const parentRect = gridEl.getBoundingClientRect?.();
+      if (!parentRect || parentRect.width <= 0 || parentRect.height <= 0) {
+        workCellRectsRef.current = null;
+        return;
+      }
+      const cells = gridEl.querySelectorAll('[data-job-id]');
+      if (!cells || cells.length === 0) {
+        workCellRectsRef.current = null;
+        return;
+      }
+      const rects: SkyCellRect[] = [];
+      for (let i = 0; i < cells.length; i++) {
+        const cr = (cells[i] as HTMLElement).getBoundingClientRect();
+        rects.push({
+          x: Math.max(0, Math.min(1, (cr.left - parentRect.left) / parentRect.width)),
+          y: Math.max(0, Math.min(1, (cr.top - parentRect.top) / parentRect.height)),
+          width: Math.max(0.01, Math.min(1, cr.width / parentRect.width)),
+          height: Math.max(0.01, Math.min(1, cr.height / parentRect.height)),
+          subIndex: i,
+        });
+      }
+      workCellRectsRef.current = rects;
+    };
+
+    measure();
+    let ro: ResizeObserver | null = null;
+    try {
+      ro = new ResizeObserver(measure);
+      ro.observe(gridEl);
+    } catch {
+      ro = null;
+    }
+    return () => {
+      ro?.disconnect();
+    };
+  }, [workCellCount]);
 
   const sceneModel = useMemo(
     () => buildFocusSceneModel(civilizationState),
@@ -285,7 +338,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
           }}
         />
       )}
-      {/* P8.21 Dynamic Sky Shader / Canvas 2D Fallback (z-[1]; renders 0 canvases when skyLevel='off') */}
+      {/* P8.21 Dynamic Sky Shader / Canvas 2D Fallback (z-[1]; single context for multi-cell work grid in P8.23b) */}
       {skyLevel !== 'off' && (
         <DynamicSkyBackdrop
           skyLevel={skyLevel}
@@ -293,6 +346,8 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
           sceneMood={sceneState}
           reducedMotion={reducedMotion}
           isActive={isSkyActive && !isDocumentHidden}
+          workCellCount={workCellCount}
+          workCellRectsRef={workCellRectsRef}
           className="absolute inset-0 w-full h-full pointer-events-none z-[1]"
           onBackendChange={handleSkyBackendChange}
           onFrameRendered={onSkyFrameRendered}
@@ -308,6 +363,59 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
             backgroundColor: `rgba(11, 19, 43, ${Math.min(0.46, effectiveSky.darkness * 0.72).toFixed(3)})`,
           }}
         />
+      )}
+      {/* P8.23b High-contrast double-line dividers (z-[7]: crisp above scrim at night, below top chips z-10, applies to all sky levels) */}
+      {hasWorkScenes && workCellCount >= 2 && (
+        <div
+          aria-hidden="true"
+          data-testid="focus-work-dividers"
+          data-divider-cols={workGridTopology.cols}
+          data-divider-rows={workGridTopology.rows}
+          className="absolute inset-0 pointer-events-none z-[7]"
+        >
+          {Array.from({ length: Math.max(0, workGridTopology.rows - 1) }, (_, idx) => {
+            const row = idx + 1;
+            const topPct = (row / workGridTopology.rows) * 100;
+            return (
+              <div
+                key={`div-h-${row}`}
+                data-testid={`focus-work-divider-h-${row}`}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: `${topPct}%`,
+                  height: '3px',
+                  marginTop: '-1px',
+                  backgroundColor: '#0b132b',
+                  borderTop: '1px solid rgba(255, 250, 235, 0.86)',
+                  borderBottom: '1px solid rgba(255, 250, 235, 0.86)',
+                }}
+              />
+            );
+          })}
+          {Array.from({ length: Math.max(0, workGridTopology.cols - 1) }, (_, idx) => {
+            const col = idx + 1;
+            const leftPct = (col / workGridTopology.cols) * 100;
+            return (
+              <div
+                key={`div-v-${col}`}
+                data-testid={`focus-work-divider-v-${col}`}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: `${leftPct}%`,
+                  width: '3px',
+                  marginLeft: '-1px',
+                  backgroundColor: '#0b132b',
+                  borderLeft: '1px solid rgba(255, 250, 235, 0.86)',
+                  borderRight: '1px solid rgba(255, 250, 235, 0.86)',
+                }}
+              />
+            );
+          })}
+        </div>
       )}
       {/* Top Corner Overlay Chips: Left = Status, Right = Chime Toggle */}
       <div className="absolute top-2.5 inset-x-2.5 z-10 flex items-center justify-between pointer-events-none">
@@ -340,9 +448,12 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
 
       {hasWorkScenes ? (
         <div
+          ref={workGridRef}
           data-testid="focus-work-grid"
           data-work-count={workSubScenes.length}
-          className={`relative z-[2] flex-1 w-full h-full grid ${getWorkSceneGridClass(workSubScenes.length)} gap-[2px] bg-slate-900/20`}
+          className={`relative z-[2] flex-1 w-full h-full grid ${getWorkSceneGridClass(workSubScenes.length)} gap-[2px] ${
+            workSubScenes.length >= 2 ? 'bg-[#0b132b]/90' : 'bg-slate-900/20'
+          }`}
         >
           {workSubScenes.map((sub, subIndex) => {
             const count = workSubScenes.length;

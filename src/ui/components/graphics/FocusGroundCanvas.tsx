@@ -134,7 +134,7 @@ export const FocusGroundCanvas: React.FC<FocusGroundCanvasProps> = ({
         width={bitmap.width}
         height={bitmap.height}
         data-testid={`${testId}-canvas`}
-        className="absolute inset-0 w-full h-full block object-cover"
+        className="absolute inset-0 w-full h-full block object-cover object-bottom"
         style={{
           imageRendering: 'pixelated',
           filter: lighting.cssFilter,

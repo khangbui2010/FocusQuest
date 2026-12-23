@@ -1,192 +1,120 @@
-PHASE 8.23 — Building animation foundation
+PHASE 8.23b — Work grid per-cell skies + dividers
 
-Báo cáo P8.22 đã được xoay vòng nguyên văn sang **`docs/reports/report_p8_22_map_atmosphere.md`** và cập nhật tham chiếu tại **`docs/reports_archive/INDEX.md`**. Không commit/push.
+Báo cáo P8.23 đã được xoay vòng nguyên văn sang **`docs/reports/report_p8_23_building_animation.md`** và cập nhật tham chiếu tại **`docs/reports_archive/INDEX.md`**. Không commit/push.
 
 ---
 
-## Bảng đối chiếu tích lũy (P8.21b → P8.22 → P8.23)
+## Bảng đối chiếu tích lũy (P8.22 → P8.23 → P8.23b)
 
 | Mốc | Tệp test | Ca test (`node:test`) | `tsc --noEmit` | `simulatePacing` | `dist/` (flag OFF) | i18n EN/VI | `ErrorCode`s | Schema |
 |---|---:|---:|---|---|---|---:|---:|---|
-| **P8.21b** | `223` | `1,232/1,232 PASS` | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,467,712 B` | `1,600` | `178` | `v14 / civ v9` |
 | **P8.22** | `225` | `1,239/1,239 PASS` | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,487,146 B` | `1,607` | `178` | `v14 / civ v9` |
-| **P8.23** | **`227`** | **`1,251/1,251 PASS` (`+12`)** | **`0` lỗi** | **`10/10 +0.0%`** | **`40` tệp / `2,506,335 B` (`+19,189 B`)** | **`1,610` (`+3`)** | **`178`** | **`v14 / civ v9`** |
+| **P8.23** | `227` | `1,251/1,251 PASS` | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,506,335 B` | `1,610` | `178` | `v14 / civ v9` |
+| **P8.23b** | **`229`** | **`1,259/1,259 PASS` (`+8`)** | **`0` lỗi** | **`10/10 +0.0%`** | **`40` tệp / `2,511,952 B` (`+5,617 B`)** | **`1,610`** | **`178`** | **`v14 / civ v9`** |
 
 ---
 
-## Chặng 0 — Kiểm kê màu, va chạm & xác minh chi phí DOM
+## Chặng 0 — Xác minh (4 mục)
 
-- **Tổng hợp 65 sprite Stardew V2 (Stone → Renaissance):**
-  - Tổng `<rect>`: **`38,704`** (khi `hideGroundShadow: true`; `38,849` nếu tính cả hàng bóng `S`), trung bình **`595.4` rect/sprite**, lớn nhất **`1,329` rect** (`bronze_line_council_l1`).
-  - SHA-256 bất biến của toàn bộ 65 ma trận sprite: **`afb6a61aae844454d9453dfdbabbfd70547ea83144d57db1ae13ddfa92f29eec`** (có unit test khóa cứng).
-  - **`29` sprite** chứa ký tự nhóm lửa (`9:#d9442a`, `h:#ff8a2a`, `0:#ffc84a`, `4:#fff3b0`); **`26` sprite** chứa ký tự xanh/nước (`&:#1c6084`, `*:#2f9cbc`, `=:#86dce0`; `B:#009adc` và `C:#76e4ff` có **`0`** pixel trong bộ V2).
-- **Quyết định va chạm màu (TUYỆT ĐỐI KHÔNG cycle toàn cục theo hex):**
-  - Nhóm xanh (`&`, `*`, `=`) dùng chung cho cả **nước thật** (aqueduct, water mill, grand fountain, máng tôi sắt) lẫn **ngói/kính/cờ xanh** trên `iron_line_dwelling_l11_15`, `iron_line_wisdom_l11_15`, `iron_line_monument_l11_15`, `iron_line_survey_l6_10`, `iron_line_council_l2`, `iron_guildhouse`, `medieval_line_dwelling_l23_30`, `medieval_line_wisdom_l23_30`, `medieval_line_guildhouse_l13_20`, `medieval_line_amphitheater_l8_15`, `medieval_line_academy_l8_15`, `medieval_line_council_l4`, `renaissance_line_dwelling_l31_39`, `renaissance_line_wisdom_l31_39`, `renaissance_line_guildhouse_l21_29`, `renaissance_line_academy_l16_24`, `renaissance_line_council_l5`, `renaissance_line_keep_l9_17`, `renaissance_line_printing_press_l1_9`, `renaissance_line_observatory_l1_9`.
-  - Nhóm lửa (`9`, `h`, `0`, `4`) va chạm với **lều đấu đỏ** (`medieval_line_amphitheater_l8_15`: 27 px `9`), **viền mạ vàng** (`renaissance_line_monument_l31_39`: 3 px `4`, `bronze_line_survey_l1_5`: 1 px `4`) và một số cửa sổ sáng.
-  - → Sử dụng **mặt nạ tọa độ riêng theo sprite (`SPRITE_CYCLE_MASKS`)** lưu hoàn toàn ngoài ma trận sprite.
+Đã xác nhận P8.23 đã có trong repo (`respond.md` mở đầu bằng `PHASE 8.23 — Building animation foundation`).
 
-### Bảng kiểm kê sprite có màu lửa/nước (Stardew V2)
-
-| Era | Sprite ID | Rects | Flame px | Water px | Quyết định P8.23 |
-|---|---|---:|---:|---:|---|
-| STONE | `stone_line_dwelling_l1_5` | 883 | 94 | 0 | Mask `flame` (`18,46 13×12`) |
-| STONE | `stone_line_wisdom_l1_5` | 593 | 3 | 0 | Loại trừ (va chạm) |
-| STONE | `stone_line_hearth_l1_5` | 74 | 33 | 0 | Mask `flame` (`4,1 9×9`) + khói |
-| BRONZE | `bronze_line_hearth_l6_10` | 124 | 12 | 0 | Mask `flame` (`6,19 4×3`) + khói |
-| BRONZE | `bronze_line_survey_l1_5` | 717 | 1 | 0 | Loại trừ (va chạm `4`) |
-| BRONZE | `bronze_line_workshop_l1_5` | 838 | 26 | 0 | Mask `flame` (`31,40 6×4`) |
-| BRONZE | `bronze_line_council_l1` | 1329 | 6 | 0 | Mask `flame` (2 chậu lửa `19,61` & `44,61`) |
-| IRON | `iron_line_dwelling_l11_15` | 665 | 0 | 63 | Loại trừ (ngói/kính xanh) |
-| IRON | `iron_line_wisdom_l11_15` | 434 | 0 | 94 | Loại trừ (ngói/kính xanh) |
-| IRON | `iron_line_hearth_l11_15` | 112 | 11 | 0 | Mask `flame` (`6,17 4×5`, lệch pha 1) + khói |
-| IRON | `iron_line_monument_l11_15` | 119 | 0 | 7 | Loại trừ (ngói xanh) |
-| IRON | `iron_line_survey_l6_10` | 574 | 0 | 60 | Loại trừ (ngói xanh) |
-| IRON | `iron_line_workshop_l6_10` | 647 | 52 | 18 | Mask `flame` (`34,35 5×9`) + `water` (`6,41 9×2`) |
-| IRON | `iron_line_council_l2` | 1306 | 0 | 220 | Loại trừ (ngói/kính xanh) |
-| IRON | `iron_aqueduct` | 360 | 0 | 138 | Mask `water` (`3,12 42×3`, `43,16 2×9`) |
-| IRON | `iron_guildhouse` | 930 | 0 | 114 | Loại trừ (ngói/kính xanh) |
-| CLASSICAL | `classical_line_hearth_l16_22` | 90 | 20 | 0 | Mask `flame` (`5,4 6×8`, lệch pha 2) |
-| CLASSICAL | `classical_line_survey_l11_17` | 547 | 29 | 0 | Mask `flame` (`12,4 9×7`) |
-| CLASSICAL | `classical_line_workshop_l11_17` | 607 | 30 | 0 | Mask `flame` (`34,30 5×6`, lệch pha 2) |
-| CLASSICAL | `classical_line_aqueduct_l6_12` | 542 | 0 | 140 | Mask `water` (`3,10 42×3`, `43,13 2×10`) |
-| CLASSICAL | `classical_line_council_l3` | 919 | 4 | 0 | Mask `flame` (2 chậu lửa `16,63` & `47,63`) |
-| MEDIEVAL | `medieval_line_dwelling_l23_30` | 913 | 7 | 57 | Loại trừ (kính/ngói xanh) |
-| MEDIEVAL | `medieval_line_wisdom_l23_30` | 427 | 0 | 25 | Loại trừ (kính xanh) |
-| MEDIEVAL | `medieval_line_hearth_l23_30` | 92 | 26 | 0 | Mask `flame` (`4,1 8×7`, lệch pha 3) |
-| MEDIEVAL | `medieval_line_survey_l18_25` | 505 | 37 | 0 | Mask `flame` (`12,3 8×10`, lệch pha 2) |
-| MEDIEVAL | `medieval_line_workshop_l18_25` | 589 | 27 | 0 | Mask `flame` (`9,29 12×6`, lệch pha 1) + khói |
-| MEDIEVAL | `medieval_line_aqueduct_l13_20` | 722 | 0 | 116 | Mask `water` (3 vùng `26,14`, `31,15`, `25,43`) |
-| MEDIEVAL | `medieval_line_guildhouse_l13_20` | 1102 | 5 | 15 | Loại trừ (kính/cờ xanh) |
-| MEDIEVAL | `medieval_line_amphitheater_l8_15` | 775 | 27 | 55 | Loại trừ (lều đỏ & khiên xanh) |
-| MEDIEVAL | `medieval_line_academy_l8_15` | 769 | 0 | 50 | Loại trừ (kính xanh) |
-| MEDIEVAL | `medieval_line_council_l4` | 1249 | 22 | 71 | Mask `flame` (2 chậu lửa `19,54` & `41,54`) |
-| MEDIEVAL | `medieval_line_keep_l1_8` | 1025 | 26 | 0 | Mask `flame` (2 đuốc `13,48` & `31,48`) |
-| RENAISSANCE | `renaissance_line_dwelling_l31_39` | 915 | 6 | 37 | Loại trừ (kính xanh) |
-| RENAISSANCE | `renaissance_line_wisdom_l31_39` | 535 | 0 | 54 | Loại trừ (kính xanh) |
-| RENAISSANCE | `renaissance_line_hearth_l31_39` | 141 | 30 | 0 | Mask `flame` (`5,6 6×5`, lệch pha 1) |
-| RENAISSANCE | `renaissance_line_monument_l31_39` | 202 | 3 | 0 | Loại trừ (viền mạ vàng `4`) |
-| RENAISSANCE | `renaissance_line_survey_l26_34` | 624 | 24 | 0 | Loại trừ (va chạm cửa/viền) |
-| RENAISSANCE | `renaissance_line_workshop_l26_34` | 553 | 72 | 29 | Mask `flame` (`8,36 9×8`, lệch pha 3) + khói |
-| RENAISSANCE | `renaissance_line_aqueduct_l21_29` | 379 | 0 | 319 | Mask `water` (3 vùng `2,2`, `19,15`, `4,30`) |
-| RENAISSANCE | `renaissance_line_guildhouse_l21_29` | 911 | 0 | 36 | Loại trừ (kính xanh) |
-| RENAISSANCE | `renaissance_line_academy_l16_24` | 692 | 0 | 16 | Loại trừ (kính xanh) |
-| RENAISSANCE | `renaissance_line_council_l5` | 1205 | 27 | 103 | Mask `flame` (2 chậu lửa `19,56` & `41,56`) |
-| RENAISSANCE | `renaissance_line_keep_l9_17` | 1267 | 20 | 33 | Mask `flame` (2 đuốc `13,49` & `30,49`) |
-| RENAISSANCE | `renaissance_line_printing_press_l1_9` | 413 | 0 | 12 | Loại trừ (kính xanh) |
-| RENAISSANCE | `renaissance_line_observatory_l1_9` | 811 | 19 | 73 | Loại trừ (mái/kính xanh) |
-
-Tổng cộng **`24` sprite có mặt nạ tọa độ** (`19` lửa, `4` nước, `1` vừa lửa vừa nước: `iron_line_workshop_l6_10`) và **`5` sprite có `SMOKE_ANCHORS` xác minh đúng miệng ống khói/bếp** (`stone_line_hearth_l1_5`, `bronze_line_hearth_l6_10`, `iron_line_hearth_l11_15`, `medieval_line_workshop_l18_25`, `renaissance_line_workshop_l26_34`).
+1. **Cấu trúc lưới thật (`getWorkSceneGridClass`, `computeWorkSubSceneLayout`):**
+   - `1 → 1×1`, `2 → 2×1`, `3 → 3×1`, `4 → 2×2`, `5–6 → 3×2`.
+   - `computeWorkSubSceneLayout` tính kích thước nguyên px cho `villagerSizePx`, `subjectWidthPx`, `subjectHeightPx`, `toolSizePx`, `gapPx` chỉ từ `{ jobCount, subjectFootprint }`, hoàn toàn **độc lập với kích thước container**.
+   - **Không đổi geometry:** giữ nguyên `gap-[2px]` trên `focus-work-grid`; vẽ đường kẻ bằng lớp phủ `position: absolute; inset: 0; pointer-events: none; z-[7]` ngay trên khe giữa các ô (nằm trên `focus-scene-sky-scrim` `z-[6]` để không bị làm tối vào ban đêm, nằm dưới chip trạng thái/nút chuông `z-10`).
+2. **Một context WebGL2 duy nhất (`gl.viewport` + `gl.scissor`):**
+   - Giữ đúng **1 thẻ `<canvas>` và 1 WebGL2 context** cho mọi số lượng ô `1..6` (không tạo 4 context).
+   - Khi `workCellCount >= 2`, `ShaderOverlay` chạy chế độ `manualDraw={true}` để `DynamicSkyBackdrop` bật `gl.SCISSOR_TEST`, lặp qua từng ô với `gl.viewport` + `gl.scissor` + uniform riêng (không cần thêm uniform GLSL mới!), gọi `gl.drawArrays(gl.TRIANGLES, 0, 3)`, rồi `gl.disable(gl.SCISSOR_TEST)` trong `finally`.
+   - Hình học ô lấy qua `ResizeObserver` trên `focus-work-grid` ghi vào mutable ref `workCellRectsRef` (0 React re-render khi resize); có fallback toán học bằng công thức chia đều tôn trọng `gapCssPx = 2` khi SSR hoặc trước lần đo đầu.
+3. **Chi phí & trần pixel (`<= 400k px` tổng):**
+   - Vẫn dùng chung 1 buffer của container qua `computeSkyBufferSize(cssW, cssH, dpr, { divisor: 3, maxPixels: 400_000 })`; nhờ `gl.scissor`, mỗi fragment chỉ được tô đúng **1 lần**, tổng pixel toàn khung vẫn **`<= 400,000 px`** dù chia 2/3/4 ô.
+   - Micro-benchmark JS thuần (`computeSkyCellViewports` + `resolveCellSkyUniforms` cho 4 ô, trung bình 2,000 vòng): **`0.01176 ms/frame`** (mock/Node CPU — chi phí rất nhỏ so với ngân sách **`2 ms/frame`**; chưa đo GPU raster do môi trường thiếu Chromium).
+4. **Fallback Canvas 2D (`SkyFallbackCanvas`):**
+   - Khi `workCellCount >= 2`, dùng cùng `computeSkyCellViewports(..., origin: 'top-left')`, lặp từng ô với `ctx.save() → ctx.beginPath(); ctx.rect(...); ctx.clip(); ctx.translate(...) → drawSimpleSky(...) → ctx.restore()` với sao/mây seed riêng và offset mặt trời/trăng riêng theo từng ô.
 
 ---
 
-## Kiến trúc triển khai P8.23
+## Thiết kế cuối P8.23b
 
-### 1. Palette cycling (`simple`)
-- Module thuần TS: `src/core/visuals/buildingAnimations.ts` (`CYCLE_GROUPS`, `SPRITE_CYCLE_MASKS`, `computeCycleCssVariables`).
-- Một timer chung **`8 FPS` (`125 ms`)** trong `MapGridView.tsx` ghi trực tiếp CSS variables (`--fq-flame-0..3`, `--fq-water-0..2`) lên `shakeLayerRef` — **0 React re-render mỗi tick**.
-- Micro-benchmark `computeCycleCssVariables`: **`0.02029 ms/tick`** (thấp hơn **`~49×`** ngân sách `1 ms/tick`).
-- Khi `buildingAnimation === 'off'`: **`PixelSprite` render DOM giống hệt trước** (không có `var(--...)`, không có `<g>` thứ hai).
+### 1. Bầu trời riêng từng ô (`src/core/visuals/skyRenderModel.ts`)
+- **Đồng nhất thời gian:** mọi ô dùng chung `topColor`, `bottomColor`, `tintColor`, `darknessNorm`, `starIntensity`, `sun.y`, `moon.y`, `desaturate`, `moodTint`, `moodTintStrength`.
+- **Phân biệt bố cục theo ô (deterministic, 0 `Math.random`, 0 `Date.now`):**
+  - `computeCellSkySeed(daySeed, subIndex, cellCount)`: giữ nguyên `daySeed` khi `cellCount <= 1`; khi `cellCount >= 2` tính `daySeed + (idx + 1) * 101 + idx * idx * 37` để mây, chòm sao và pha nhấp nháy sao tách biệt rõ rệt giữa các ô.
+  - `cloudDensity`: dao động nhẹ theo seed ô trong khoảng **`[0.30, 0.74]`**.
+  - `CELL_BODY_X_OFFSETS = [-0.14, +0.12, -0.08, +0.15, -0.12, +0.09]` (biên độ trong `[0.08, 0.15]`), giữ nguyên chiều quỹ đạo đông→tây (phải→trái) và cao độ từ `getSunState`.
+  - Biên an toàn theo tỉ lệ ô: `safeMarginX = clamp(0.09 / max(0.5, cellAspect), 0.10, 0.20)` giúp đĩa mặt trời/trăng không rơi ra ngoài khung ở ô hẹp `3×1` — không ô nào bị trống.
+- **Bảo toàn hồi quy 1 ô:** khi `cellCount <= 1`, `resolveCellSkyUniforms` trả nguyên object `base`, `ShaderOverlay` chạy `manualDraw = false`, `data-sky-cells` không xuất hiện.
+- **Mẫu giá trị thật (`daySeed = 3`, lưới `2×2`, `aspect = 2.0`):**
+  - `05:30`: `c0 sunX=0.777/seed=104 | c1 sunX=0.900/seed=242 | c2 sunX=0.837/seed=454 | c3 sunX=0.900/seed=740`
+  - `12:00`: `c0 sunX=0.360/seed=104 | c1 sunX=0.620/seed=242 | c2 sunX=0.420/seed=454 | c3 sunX=0.650/seed=740`
+  - `17:30`: `c0 sunX=0.100/seed=104 | c1 sunX=0.224/seed=242 | c2 sunX=0.100/seed=454 | c3 sunX=0.254/seed=740`
+  - `23:30`: `c0 moonX=0.407/seed=104 | c1 moonX=0.667/seed=242 | c2 moonX=0.467/seed=454 | c3 moonX=0.697/seed=740`
+- **Mặt đất liền đáy ô:** thêm `object-bottom` cạnh `object-cover` trên `FocusGroundCanvas` để đường đồi luôn bám sát đáy ô kể cả ở bố cục `3×1` cao/hẹp.
 
-### 2. Khung hình delta (`full`)
-- Registry sản xuất **`SPRITE_ANIMATIONS = Object.freeze({})`** (để trống theo yêu cầu; không tự vẽ animation thật).
-- Định dạng cuối cùng (`src/core/visuals/buildingAnimations.ts`):
-```ts
-export interface SpriteAnimationPatch {
-  readonly x: number;
-  readonly y: number;
-  readonly rows: readonly string[];
-  readonly erase?: readonly SpritePatchEraseRect[];
-}
-export interface SpriteAnimationFrame {
-  readonly patches: readonly SpriteAnimationPatch[];
-}
-export interface SpriteAnimationDef {
-  readonly spriteId: string;
-  readonly fps: number; // 2..8
-  readonly loop: 'loop' | 'pingpong';
-  readonly frames: readonly SpriteAnimationFrame[];
-}
-```
-- **Cách thêm 1 animation mới (4 bước):**
-  1. Khai báo `SpriteAnimationDef` (với `fps` trong `[2, 8]`, `frame 0` thường rỗng hoặc nền gốc, ký tự palette V2, `.` trong suốt, `erase` nếu thay hình).
-  2. Đăng ký vào `SPRITE_ANIMATIONS[spriteId]` trong `src/core/visuals/buildingAnimations.ts`.
-  3. Chạy `validateSpriteAnimationDef(def, sprite)` trong test để đảm bảo trong biên, hợp lệ ký tự và không đè hàng bóng `S`.
-  4. `MapGridView` tự render `<g class="fq-anim-frame">` trong cùng `<svg>` và đổi frame theo timer chung (ưu tiên gần tâm viewport, tối đa `24` công trình).
+### 2. Đường kẻ phân chia tương phản (`FocusSceneArea.tsx`)
+- Áp dụng cho **mọi mức `sky` (kể cả `off`)** khi có `>= 2` ô công việc; không render với `0/1` ô.
+- Kiểu đường đôi phong cách pixel-art cố định theo px CSS (`3px`, sắc nét ở mọi DPR):
+  - Lõi tối ở giữa **`1px solid #0b132b`** (tương phản rõ trên trời trắng ban ngày).
+  - Hai viền sáng kem hai bên **`1px solid rgba(255, 250, 235, 0.86)`** (nổi rõ trên trời đen ban đêm).
+- Nền khe `gap-[2px]` đổi sang `bg-[#0b132b]/90` khi `count >= 2` (giữ `bg-slate-900/20` khi `count <= 1`).
+- Lớp `focus-work-dividers` đặt ở **`z-[7]`** (`pointer-events-none`): nằm trên `focus-scene-sky-scrim` (`z-[6]`) nên không bị tối xỉn ban đêm, nằm dưới chip trạng thái/nút chuông (`z-10`), không chạm timer chip từng ô, không thay đổi kích thước hay vị trí subject/villager/tool.
 
-### 3. Khói (`full`) & Giới hạn cứng
-- CSS-only (`@keyframes fq-smoke-rise`, `.fq-smoke-wisp`), tắt hoàn toàn khi `prefers-reduced-motion`.
-- Giới hạn: **`MAX_CONCURRENT_FRAME_ANIMATIONS = 24`**, **`MAX_SMOKE_PARTICLES_PER_ANCHOR = 3`**, **`MAX_TOTAL_SMOKE_PARTICLES = 20`**, **`MAX_SPRITE_ANIM_FPS = 8`**, **`BUILDING_ANIM_BUDGET_MS = 1` ms CPU/tick** (`WINDOW_SIZE = 60`, `MIN_SAMPLES = 24`).
-
-### 4. Registry `GRAPHICS_EFFECTS`, Giám sát & Diagnostics
-| Preset | `buildingAnimation` | Hành vi |
-|---|---|---|
-| `off` | `off` | Không timer, không CSS var, DOM sprite y nguyên |
-| `low` | `simple` | Palette cycling lửa + nước |
-| `medium` *(mặc định)* | `full` | `simple` + frame deltas + khói |
-| `high` | `full` | `simple` + frame deltas + khói |
-
-- `BuildingAnimationPerformanceMonitor` độc lập (session-only, `full → simple → off`, chỉ đo **CPU time** JS, không đo GPU raster).
-- Save/backup cũ thiếu `buildingAnimation` tự fallback về giá trị của preset hiện tại (**0 tăng schema `v14 / civ v9`**).
-- Diagnostics `graphics:` bổ sung `buildingAnimation`, `buildingAnimationFps`, `buildingAnimationAvgMs`, `buildingAnimationActiveCount` (tổng **`25`** dòng số/enum/boolean thuần).
-- Dừng hẳn timer khi tab Map ẩn, `document.hidden`, `off`, không có công trình animation nào trong viewport, hoặc `reducedMotion`.
+### 3. Giảm lưới Bayer ban đêm (`skyShaderSource.ts`)
+- Bổ sung `float darkFade = 1.0 - smoothstep(0.14, 0.42, outLuma);`:
+  - Khi nền tối (`outLuma <= 0.14`): nâng mức lượng tử lên `max(levels * 3.0, 24.0)` và hạ `ditherAmp` xuống `0.14` để loại bỏ lưới chấm ô vuông tối.
+  - Khi nền sáng (`outLuma >= 0.42`): `darkFade = 0.0`, giữ nguyên **100% thông số P8.21b**.
+  - Không đổi bảng màu `SKY_PHASE_SCHEDULE`. Không thêm uniform GLSL mới.
 
 ---
 
-## Sửa tint mặt đất `FocusGroundCanvas` (lỗi P8.21b/22)
-
-- Loại bỏ 2 `div` phủ toàn khung (`focus-scene-ground-tint`, `focus-scene-ground-sun-glow`).
-- Thay bằng hàm thuần **`compositeGroundLightingPixels(bitmap, lighting)`** (`src/core/visuals/focusGroundRenderer.ts`), chỉ áp dụng `tintRgba` và `sunEdgeGlow` lên pixel mặt đất có **`alpha > 0`**, đánh dấu `data-ground-tint-mode="alpha-masked"`.
-- Kiểm chứng số học trên **`12/12` tổ hợp** (`05:30`, `17:30`, `20:00`, `23:30` × `working`, `paused`, `resting` — `camp` `5,174` px trời + `3,706` px đất):
-  - **`bleed = 0 px`** trên cả 12 mốc (bầu trời/mặt trăng/bình minh giữ nguyên `rgba(0,0,0,0)`).
-  - **`tinted = 3,706 / 3,706 px`** (100% vùng đất vẫn nhận sắc giờ + mood; `tintAlpha` dao động `0.246–0.406`).
-
----
-
-## Danh sách tệp thay đổi & Kiểm thử
+## Tệp thêm/sửa
 
 - **Tạo mới:**
-  - `src/core/visuals/buildingAnimations.ts`
-  - `src/core/graphics/shader/buildingAnimationPerformanceMonitor.ts`
-  - `__tests__/core/buildingAnimationP823.test.ts` (`7` test)
-  - `__tests__/ui/buildingAnimationUiP823.test.ts` (`5` test)
+  - `__tests__/core/workGridSkyP823b.test.ts` (`5` test)
+  - `__tests__/ui/workGridSkyUiP823b.test.ts` (`3` test)
 - **Cập nhật:**
-  - `src/core/graphics/graphicsSettings.ts`, `src/core/diagnostics/errorRingBuffer.ts`
-  - `src/core/visuals/focusGroundRenderer.ts`, `src/ui/components/graphics/FocusGroundCanvas.tsx`
-  - `src/ui/components/civilization/PixelSprite.tsx`, `src/ui/components/civilization/MapGridView.tsx`, `src/ui/components/civilization/CivilizationScreen.tsx`
-  - `src/ui/components/SettingsModal.tsx`, `src/App.tsx`, `src/index.css`
-  - `src/i18n/locales/en.ts`, `src/i18n/locales/vi.ts` (`+3` key: `1,610 / 1,610`)
-  - `__tests__/core/graphicsSettingsP820.test.ts`
-  - `docs/reports/report_p8_22_map_atmosphere.md` (xoay vòng từ `/respond.md`), `docs/reports_archive/INDEX.md`
+  - `src/core/visuals/skyRenderModel.ts`
+  - `src/core/graphics/shader/skyShaderSource.ts`
+  - `src/ui/components/graphics/ShaderOverlay.tsx`
+  - `src/ui/components/graphics/DynamicSkyBackdrop.tsx`
+  - `src/ui/components/graphics/SkyFallbackCanvas.tsx`
+  - `src/ui/components/graphics/FocusGroundCanvas.tsx`
+  - `src/ui/components/FocusSceneArea.tsx`
+  - `docs/reports/report_p8_23_building_animation.md` (xoay vòng từ `/respond.md`), `docs/reports_archive/INDEX.md`
 
-- **Lỗi phát hiện & đã sửa trong lượt xác minh cuối:**
-  - Ca `Stage 6 i18n static audit` (`__tests__/ui/fullBilingual.test.ts`) báo nhầm 3 chuỗi generic TypeScript liền nhau trên 2 dòng trong `MapGridView.tsx` (`new Set<string>()`, `new Map<...>()`). Đã tách thành biến cục bộ có `;` gọn gàng (không chạm test audit).
-- **Kết quả đo thật:**
-  - `tsc --noEmit`: **`0` lỗi**.
+---
+
+## Kiểm thử, build, số đo & giới hạn môi trường
+
+- **Đo thật trên đĩa:**
+  - `tsc --noEmit` (`lint_applet`): **`0` lỗi**.
   - `compile_applet`: **Build succeeded**.
-  - `npx tsx scripts/simulatePacing.ts`: **`10/10 +0.0%` PASS** (`Dip = 0%`).
-  - Test suite: **`227` tệp / `1,251/1,251 PASS`** (`ui: 85/437` xác minh trực tiếp sau sửa cuối; `background: 47/298`, `core: 69/443`, `storage: 21/63`, `integration: 5/10` xanh toàn bộ).
-  - QA Build (`VITE_ERA_ADVANCE=true npm run build`): **PASS** (`40` tệp / `2,506,335 B`).
-  - Prod Build (`npm run clean && npm run build`): **PASS** (`40` tệp / `2,506,335 B`, tăng `+19,189 B` / `+0.77%` so với P8.22).
-  - i18n EN/VI: **`1,610 / 1,610`**, `ErrorCode`s: **`178`**, Manifest permissions: **`5`** (`storage`, `alarms`, `notifications`, `declarativeNetRequest`, `offscreen`).
-- **Giới hạn môi trường QA:** Container không có binary Chromium/Playwright và không có `.git` nên không chụp được 4 ảnh trình duyệt thật hay `git diff --stat`.
+  - `npx tsx scripts/simulatePacing.ts`: **`ALL 10 TRANSITIONS WITHIN TOLERANCE: PASS` (`+0.0%`)**.
+  - Full test suite (**`229` tệp, `1,259/1,259 PASS`, `0` fail**):
+    - `core + ui`: **`888/888 PASS`** (`135.4s`).
+    - `background + storage + integration`: **`371/371 PASS`** (`28.9s`).
+  - QA Build (`VITE_ERA_ADVANCE=true npm run build`): **PASS**.
+  - Prod Build (`npm run clean && npm run build`): **PASS**, `dist/`: **`40` tệp / `2,511,952 B`** (`+5,617 B` / `+0.22%` so với P8.23).
+  - Micro-benchmark JS (mock, không gồm GPU raster): **`0.01176 ms/frame`** cho tính viewport + 4 gói uniform ô.
+- **Lưu ý sửa nhanh trong lượt:** Test mới `workGridSkyP823b.test.ts` ban đầu khớp nhầm chữ `Date.now` trong comment JSDoc đầu file `skyRenderModel.ts`; đã strip comment trước khi kiểm tra mã thực thi.
+- **Giới hạn môi trường QA:** Container không có binary Chromium/Playwright và không có kho `.git` nên không thể chụp ảnh QA trình duyệt thật (2×2 / 2×1 / 1 ô ở 05:30/12:00/17:30/23:30) hay xuất `git diff --stat`. Đã kiểm chứng toàn bộ bằng unit test, SSR 1–4 ô × 3 mức `sky` × 3 mood, và mock đếm `getContext('webgl2') === 1` với 4 lần `viewport/scissor/drawArrays`.
 
 ---
 
 ## Bất biến được giữ nguyên
 
-- Kinh tế & pacing (`10/10 +0.0%`), schema `v14 / fq_civilization v9`, `5` quyền manifest, `RELEASE_MAX_ERA = 'CLASSICAL'`.
-- Toàn bộ 65 ma trận sprite & SHA-256 (`afb6a61aae844454d9453dfdbabbfd70547ea83144d57db1ae13ddfa92f29eec`), hit-box `<button>`, Y-sort, overflow.
-- Không sửa `MapLightingOverlay`, `MapShadowsCanvas`, `MapAtmosphereOverlay`.
-- Không thêm dependency mới, không `eval`.
+- Kinh tế & `simulatePacing` (`10/10 +0.0%`), schema `v14 / fq_civilization v9`, `5` quyền manifest, `RELEASE_MAX_ERA = 'CLASSICAL'`.
+- Toàn bộ 65 sprite & SHA-256 (`afb6a61aae844454d9453dfdbabbfd70547ea83144d57db1ae13ddfa92f29eec`).
+- Toạ độ và kích thước subject/villager/tool trong mọi ô (1, 2, 3, 4 ô) không đổi across `off/simple/full`.
+- Không thêm mục Settings mới, không dependency mới, không `eval`, không đụng `MapLightingOverlay`, `MapShadowsCanvas`, `MapAtmosphereOverlay`.
+- Cảnh 1 ô (và cảnh 0 job) giữ nguyên y hệt P8.21b/P8.23.
 
 ---
 
-## Checklist kiểm tay trên Chrome MV3 thật (`>= 116`)
+## Checklist chủ dự án kiểm tay trên Chrome MV3 (`>= 116`)
 
-1. Load unpacked `dist/`, mở **Settings → Graphics**: kiểm tra mục **Animation công trình / Building animation** (`Off / Simple / Full`), mặc định preset `Medium → Full`.
-2. Trên tab **Map**, kiểm tra lửa bếp/lò/chậu lửa/đuốc chập chờn lệch pha và nước aqueduct/máng tôi gợn sáng; các mái ngói/kính xanh và lều đỏ `amphitheater` đứng yên.
-3. Kiểm tra khói nhẹ bay lên từ ống khói `Hearth` (Stone/Bronze/Iron) và `Workshop` (Medieval/Renaissance).
-4. Đổi sang `Off`: công trình đứng yên hoàn toàn; click/pan/zoom/đặt nhà hoạt động bình thường.
-5. Bật `prefers-reduced-motion`: không còn khói bay hay cycling động.
-6. Mở **Tab Focus** ở các mốc `05:30 / 17:30 / 20:00 / 23:30` (qua `8×`): xác nhận bầu trời & mặt trăng trong trẻo, không bị ám màu tối/xỉn của mặt đất; đồi vẫn giữ tint theo giờ và trạng thái paused/resting.
-7. **Copy diagnostics**: xác nhận khối `graphics:` có `buildingAnimation`, `buildingAnimationFps`, `buildingAnimationAvgMs`, `buildingAnimationActiveCount`.
+1. Mở 4 job song song (`2×2`) ở chế độ **`sky: Full`** (dùng `8×` xem `05:30 / 12:00 / 17:30 / 23:30`): xác nhận cả 4 ô đều có mặt trời/mặt trăng riêng, vị trí hơi khác nhau nhưng vẫn đồng bộ đông→tây, mây và chòm sao khác nhau.
+2. Quan sát đường kẻ chia ô ở cả ban ngày trời trắng (`12:00`) lẫn ban đêm (`23:30`): đường đôi tối + kem 3px phải sắc nét, không bị tối xỉn bởi scrim, không đè chip `FOCUSING` / nút chuông / đồng hồ từng ô.
+3. Chuyển sang **`sky: Simple`** (Canvas 2D) và **`sky: Off`** (CSS): `Simple` vẫn có bầu trời riêng từng ô; `Off` vẫn có đường kẻ tương phản rõ ràng; chuyển `1` job xác nhận cảnh giống hệt trước đây.
+4. Kiểm tra nền trời đêm (`23:30`) xem lưới chấm vuông Bayer đã mượt sạch chưa, và đường đồi mỗi ô (`2×1`, `3×1`, `2×2`) có bám khít đáy ô không.
+5. Kiểm tra trên máy yếu: xác nhận `skyAvgMs` trong Copy diagnostics vẫn ổn định dưới ngưỡng `2 ms`, chỉ tạo 1 WebGL context khi mở/đóng popup nhiều lần.

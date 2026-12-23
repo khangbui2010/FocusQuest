@@ -249,12 +249,16 @@ void main() {
   }
 
   // 7. Luminance-aware Bayer 4x4 dithering + channel quantization
-  // Attenuates dot pattern and raises effective levels in bright morning sky.
+  // Attenuates dot pattern in bright morning sky (P8.21b) and deep night sky (P8.23b)
+  // so neither end of the luminance range shows a harsh checkerboard grid.
   float levels = max(4.0, uQuantizeLevels);
   float outLuma = dot(color, vec3(0.299, 0.587, 0.114));
   float brightFade = smoothstep(0.55, 0.92, outLuma);
+  float darkFade = 1.0 - smoothstep(0.14, 0.42, outLuma);
   float effLevels = mix(levels, max(levels * 2.5, 20.0), brightFade);
+  effLevels = mix(effLevels, max(levels * 3.0, 24.0), darkFade);
   float ditherAmp = mix(0.65, 0.16, brightFade);
+  ditherAmp = mix(ditherAmp, 0.14, darkFade);
   float dither = (bayer4x4(gl_FragCoord.xy) - 0.5) / effLevels;
   color = clamp(color + dither * ditherAmp, 0.0, 1.0);
   color = floor(color * effLevels + 0.5) / effLevels;
