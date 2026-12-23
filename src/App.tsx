@@ -90,6 +90,7 @@ import {
   writeCachedThemeMode,
 } from './core/theme/themeMode.ts';
 import {
+  BuildingAnimationEffectLevel,
   DEFAULT_GRAPHICS_SETTINGS,
   DEFAULT_SKY_CLOCK_SPEED,
   GraphicsDiagnosticSnapshot,
@@ -110,6 +111,7 @@ import {
   MapAtmosphereBackendKind,
   MapAtmospherePerformanceMonitor,
 } from './core/graphics/shader/mapAtmospherePerformanceMonitor.ts';
+import { BuildingAnimationPerformanceMonitor } from './core/graphics/shader/buildingAnimationPerformanceMonitor.ts';
 import { isWebGL2Supported } from './core/graphics/shader/webglContext.ts';
 
 interface AwardUnlockToastData {
@@ -176,6 +178,9 @@ interface PopupShellProps {
   onMapAtmosphereFrameRendered?: (durationMs: number, atMs: number) => void;
   onMapAtmosphereBackendChange?: (backend: MapAtmosphereBackendKind) => void;
   onRestoreAutoReducedAtmosphere?: () => void;
+  autoReducedBuildingAnimationLevel?: BuildingAnimationEffectLevel | null;
+  onBuildingAnimationTick?: (durationMs: number, atMs: number, activeCount: number) => void;
+  onRestoreAutoReducedBuildingAnimation?: () => void;
   getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
   onRestoreAutoReducedShadows?: () => void;
   session: SessionSnapshot | null;
@@ -282,6 +287,9 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   onMapAtmosphereFrameRendered,
   onMapAtmosphereBackendChange,
   onRestoreAutoReducedAtmosphere,
+  autoReducedBuildingAnimationLevel = null,
+  onBuildingAnimationTick,
+  onRestoreAutoReducedBuildingAnimation,
   getGraphicsDiagnostics,
   onRestoreAutoReducedShadows,
   session,
@@ -547,6 +555,10 @@ export const PopupShell: React.FC<PopupShellProps> = ({
                 }
                 onMapAtmosphereFrameRendered={onMapAtmosphereFrameRendered}
                 onMapAtmosphereBackendChange={onMapAtmosphereBackendChange}
+                buildingAnimationLevel={
+                  autoReducedBuildingAnimationLevel ?? graphicsSettings.effects.buildingAnimation
+                }
+                onBuildingAnimationTick={onBuildingAnimationTick}
                 isMapVisible={effectiveTab === 'map'}
                 onTutorialSignalsChange={onTutorialSignalsChange}
                 closeModalsSignal={civCloseModalsSignal}
@@ -680,6 +692,8 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         onRestoreAutoReducedSky={onRestoreAutoReducedSky}
         autoReducedAtmosphereLevel={autoReducedAtmosphereLevel}
         onRestoreAutoReducedAtmosphere={onRestoreAutoReducedAtmosphere}
+        autoReducedBuildingAnimationLevel={autoReducedBuildingAnimationLevel}
+        onRestoreAutoReducedBuildingAnimation={onRestoreAutoReducedBuildingAnimation}
         getGraphicsDiagnostics={getGraphicsDiagnostics}
         musicCatalog={musicCatalog}
         onRefreshCatalog={handleRefreshMusicCatalog}
@@ -774,6 +788,12 @@ export const App: React.FC<AppProps> = ({
     atmospherePerfMonitorRef.current = new MapAtmospherePerformanceMonitor();
   }
   const atmosphereBackendRef = useRef<MapAtmosphereBackendKind>('off');
+  const [autoReducedBuildingAnimationLevel, setAutoReducedBuildingAnimationLevel] =
+    useState<BuildingAnimationEffectLevel | null>(null);
+  const buildingAnimPerfMonitorRef = useRef<BuildingAnimationPerformanceMonitor | null>(null);
+  if (!buildingAnimPerfMonitorRef.current) {
+    buildingAnimPerfMonitorRef.current = new BuildingAnimationPerformanceMonitor();
+  }
   const webgl2AvailableRef = useRef<boolean | null>(null);
   const isMapVisibleForLongTasksRef = useRef<boolean>(false);
   const liveClockSpeed = sanitizeGraphicsSettings(settings?.graphics).skyClockSpeed ?? DEFAULT_SKY_CLOCK_SPEED;
@@ -1603,6 +1623,8 @@ export const App: React.FC<AppProps> = ({
     skyPerfMonitorRef.current?.reset();
     setAutoReducedAtmosphereLevel(null);
     atmospherePerfMonitorRef.current?.reset();
+    setAutoReducedBuildingAnimationLevel(null);
+    buildingAnimPerfMonitorRef.current?.reset();
     setSettings((prev) =>
       prev
         ? { ...prev, graphics: sanitized }
@@ -1706,11 +1728,38 @@ export const App: React.FC<AppProps> = ({
     ]
   );
 
+  const handleBuildingAnimationTick = useCallback(
+    (durationMs: number, atMs: number, activeCount: number) => {
+      const monitor = buildingAnimPerfMonitorRef.current;
+      if (!monitor) return;
+      const currentLevel =
+        autoReducedBuildingAnimationLevel ?? graphicsSettings.effects.buildingAnimation;
+      const outcome = monitor.recordTick(
+        durationMs,
+        currentLevel,
+        graphicsSettings.autoQuality,
+        atMs,
+        activeCount
+      );
+      if (outcome.steppedDown) {
+        // Session-only downgrade: independent of shadows, sky & map atmosphere & never persisted
+        setAutoReducedBuildingAnimationLevel(outcome.nextLevel);
+      }
+    },
+    [
+      autoReducedBuildingAnimationLevel,
+      graphicsSettings.autoQuality,
+      graphicsSettings.effects.buildingAnimation,
+    ]
+  );
+
   const getGraphicsDiagnostics = useCallback((): GraphicsDiagnosticSnapshot => {
     const effectiveLevel = autoReducedShadowLevel ?? graphicsSettings.effects.shadows;
     const effectiveSkyLevel = autoReducedSkyLevel ?? graphicsSettings.effects.sky;
     const effectiveAtmosphereLevel =
       autoReducedAtmosphereLevel ?? graphicsSettings.effects.mapAtmosphere;
+    const effectiveBuildingAnimLevel =
+      autoReducedBuildingAnimationLevel ?? graphicsSettings.effects.buildingAnimation;
     if (webgl2AvailableRef.current === null) {
       webgl2AvailableRef.current = isWebGL2Supported();
     }
@@ -1735,6 +1784,14 @@ export const App: React.FC<AppProps> = ({
       mapAtmosphereAvgMs: 0,
       mapAtmosphereFps: 0,
     };
+    const buildAnimSnap = buildingAnimPerfMonitorRef.current?.getDiagnosticsSnapshot({
+      buildingAnimationLevel: effectiveBuildingAnimLevel,
+    }) ?? {
+      buildingAnimationLevel: effectiveBuildingAnimLevel,
+      buildingAnimationFps: 0,
+      buildingAnimationAvgMs: 0,
+      buildingAnimationActiveCount: 0,
+    };
     const skyClockSpeed = graphicsSettings.skyClockSpeed ?? DEFAULT_SKY_CLOCK_SPEED;
     const monitor = shadowPerfMonitorRef.current;
     if (!monitor) {
@@ -1751,6 +1808,7 @@ export const App: React.FC<AppProps> = ({
         longTaskCount: 0,
         ...skySnap,
         ...atmoSnap,
+        ...buildAnimSnap,
         skyClockSpeed,
       };
     }
@@ -1762,13 +1820,16 @@ export const App: React.FC<AppProps> = ({
       }),
       ...skySnap,
       ...atmoSnap,
+      ...buildAnimSnap,
       skyClockSpeed,
     };
   }, [
     autoReducedAtmosphereLevel,
+    autoReducedBuildingAnimationLevel,
     autoReducedShadowLevel,
     autoReducedSkyLevel,
     graphicsSettings.autoQuality,
+    graphicsSettings.effects.buildingAnimation,
     graphicsSettings.effects.mapAtmosphere,
     graphicsSettings.effects.shadows,
     graphicsSettings.effects.sky,
@@ -1819,6 +1880,11 @@ export const App: React.FC<AppProps> = ({
   const handleRestoreAutoReducedAtmosphere = useCallback(() => {
     setAutoReducedAtmosphereLevel(null);
     atmospherePerfMonitorRef.current?.reset();
+  }, []);
+
+  const handleRestoreAutoReducedBuildingAnimation = useCallback(() => {
+    setAutoReducedBuildingAnimationLevel(null);
+    buildingAnimPerfMonitorRef.current?.reset();
   }, []);
 
   const handleToggleChime = async (enabled: boolean) => {
@@ -2005,6 +2071,9 @@ export const App: React.FC<AppProps> = ({
       onMapAtmosphereFrameRendered={handleMapAtmosphereFrameRendered}
       onMapAtmosphereBackendChange={handleMapAtmosphereBackendChange}
       onRestoreAutoReducedAtmosphere={handleRestoreAutoReducedAtmosphere}
+      autoReducedBuildingAnimationLevel={autoReducedBuildingAnimationLevel}
+      onBuildingAnimationTick={handleBuildingAnimationTick}
+      onRestoreAutoReducedBuildingAnimation={handleRestoreAutoReducedBuildingAnimation}
       getGraphicsDiagnostics={getGraphicsDiagnostics}
       onRestoreAutoReducedShadows={handleRestoreAutoReducedShadows}
       session={session}

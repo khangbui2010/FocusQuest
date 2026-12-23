@@ -172,6 +172,8 @@ export interface CivilizationScreenProps {
   onMapAtmosphereBackendChange?: (
     backend: import('../../../core/graphics/shader/mapAtmospherePerformanceMonitor.ts').MapAtmosphereBackendKind
   ) => void;
+  buildingAnimationLevel?: import('../../../core/graphics/graphicsSettings.ts').BuildingAnimationEffectLevel;
+  onBuildingAnimationTick?: (durationMs: number, atMs: number, activeCount: number) => void;
   isMapVisible?: boolean;
   onTutorialSignalsChange?: (signals: CivilizationTutorialSignals) => void;
   closeModalsSignal?: number;
@@ -198,6 +200,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   mapAtmosphereLevel = 'full',
   onMapAtmosphereFrameRendered,
   onMapAtmosphereBackendChange,
+  buildingAnimationLevel = 'full',
+  onBuildingAnimationTick,
   isMapVisible = true,
   onTutorialSignalsChange,
   closeModalsSignal = 0,
@@ -2580,6 +2584,8 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           mapAtmosphereLevel={mapAtmosphereLevel}
           onMapAtmosphereFrameRendered={onMapAtmosphereFrameRendered}
           onMapAtmosphereBackendChange={onMapAtmosphereBackendChange}
+          buildingAnimationLevel={buildingAnimationLevel}
+          onBuildingAnimationTick={onBuildingAnimationTick}
           isMapVisible={isMapVisible}
           draftPaths={draftPaths}
           isPathBrushActive={isPathBrushActive}

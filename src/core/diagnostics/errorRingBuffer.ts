@@ -157,6 +157,24 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
           : 1;
       lines.push(`  skyClockSpeed: ${safeSpeed}`);
     }
+    const safeBuildAnimLevel =
+      g.buildingAnimationLevel === 'off' ||
+      g.buildingAnimationLevel === 'simple' ||
+      g.buildingAnimationLevel === 'full'
+        ? g.buildingAnimationLevel
+        : undefined;
+    if (safeBuildAnimLevel !== undefined) {
+      lines.push(`  buildingAnimation: ${safeBuildAnimLevel}`);
+    }
+    if (g.buildingAnimationFps !== undefined) {
+      lines.push(`  buildingAnimationFps: ${num(g.buildingAnimationFps)}`);
+    }
+    if (g.buildingAnimationAvgMs !== undefined) {
+      lines.push(`  buildingAnimationAvgMs: ${num(g.buildingAnimationAvgMs)}`);
+    }
+    if (g.buildingAnimationActiveCount !== undefined) {
+      lines.push(`  buildingAnimationActiveCount: ${int(g.buildingAnimationActiveCount)}`);
+    }
   }
 
   lines.push(`Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`);

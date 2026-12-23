@@ -87,11 +87,24 @@ import {
   getTreeShadowAnchorSpec,
 } from './terrainBitmapRenderer.ts';
 import {
+  BuildingAnimationEffectLevel,
   MapAtmosphereEffectLevel,
   ShadowEffectLevel,
   ShadowUpdateMetrics,
 } from '../../../core/graphics/graphicsSettings.ts';
 import type { MapAtmosphereBackendKind } from '../../../core/graphics/shader/mapAtmospherePerformanceMonitor.ts';
+import {
+  BUILDING_ANIM_TICK_INTERVAL_MS,
+  MAX_CONCURRENT_FRAME_ANIMATIONS,
+  MAX_TOTAL_SMOKE_PARTICLES,
+  computeCycleCssVariables,
+  getSpriteAnimationDef,
+  hasSpritePaletteCycle,
+  resolveAnimationFrameIndex,
+  selectActiveAnimatedBuildingIds,
+  selectActiveSmokeAnchors,
+} from '../../../core/visuals/buildingAnimations.ts';
+import { getSharedSkyTimeSeconds } from '../graphics/ShaderOverlay.tsx';
 import {
   SUN_TUNING,
   SunState,
@@ -182,6 +195,8 @@ export interface MapGridViewProps {
   mapAtmosphereLevel?: MapAtmosphereEffectLevel;
   onMapAtmosphereFrameRendered?: (durationMs: number, atMs: number) => void;
   onMapAtmosphereBackendChange?: (backend: MapAtmosphereBackendKind) => void;
+  buildingAnimationLevel?: BuildingAnimationEffectLevel;
+  onBuildingAnimationTick?: (durationMs: number, atMs: number, activeCount: number) => void;
   isMapVisible?: boolean;
   isBuildBarOpen?: boolean;
   hasClosedBuildTrigger?: boolean;
@@ -441,6 +456,8 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   mapAtmosphereLevel = 'full',
   onMapAtmosphereFrameRendered,
   onMapAtmosphereBackendChange,
+  buildingAnimationLevel = 'off',
+  onBuildingAnimationTick,
   isMapVisible = true,
   isBuildBarOpen = false,
   hasClosedBuildTrigger = false,
@@ -782,6 +799,11 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const shakeLayerRef = useRef<HTMLDivElement>(null);
+  const onBuildingAnimationTickRef = useRef(onBuildingAnimationTick);
+  onBuildingAnimationTickRef.current = onBuildingAnimationTick;
+  const lightFactorRef = useRef(effectiveSkyState.lightFactor);
+  lightFactorRef.current = effectiveSkyState.lightFactor;
   const wasExpansionActiveRef = useRef<boolean>(isExpansionActive);
   const savedCameraRef = useRef<CameraSnapshot | null>(null);
   const didReturnViaCinematicRef = useRef<boolean>(false);
@@ -1308,6 +1330,214 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       })),
     [buildingRenderEntries]
   );
+
+  // P8.23: Building animation candidates (palette cycling, frame deltas, smoke wisps)
+  const buildingAnimationCandidates = useMemo(() => {
+    if (buildingAnimationLevel === 'off' || reducedMotion || !isMapVisible) {
+      const frameDefsByBuilding = new Map() as Map<string, ReturnType<typeof getSpriteAnimationDef>>;
+      const activeFrameBuildingIds = new Set() as Set<string>;
+      const smokeAnchorsByBuilding = new Map() as ReturnType<typeof selectActiveSmokeAnchors>;
+      return {
+        hasAnyCycle: false,
+        frameDefsByBuilding,
+        activeFrameBuildingIds,
+        smokeAnchorsByBuilding,
+        totalActiveCount: 0,
+      };
+    }
+
+    const vpW = viewportSizeRef.current.width > 0 ? viewportSizeRef.current.width : 360;
+    const vpH = viewportSizeRef.current.height > 0 ? viewportSizeRef.current.height : 420;
+    const centerMapX = renderBox.minX + renderBox.width * 0.5 - pan.x / Math.max(0.25, zoom * CELL_SIZE);
+    const centerMapY = renderBox.minY + renderBox.height * 0.5 - pan.y / Math.max(0.25, zoom * CELL_SIZE);
+    const halfSpanX = vpW / (2 * Math.max(0.25, zoom * CELL_SIZE)) + 3;
+    const halfSpanY = vpH / (2 * Math.max(0.25, zoom * CELL_SIZE)) + 3;
+    const useViewportCull = viewportSizeRef.current.width > 0 && viewportSizeRef.current.height > 0;
+
+    let hasAnyCycle = false;
+    let cycleCount = 0;
+    const frameDefsByBuilding = new Map<string, ReturnType<typeof getSpriteAnimationDef>>();
+    const frameCandidates: { buildingId: string; distanceToCenterSq: number }[] = [];
+    const smokeCandidates: { buildingId: string; spriteId: string; distanceToCenterSq: number }[] = [];
+
+    for (let i = 0; i < buildingRenderEntries.length; i++) {
+      const entry = buildingRenderEntries[i];
+      if (entry.placeJob || !entry.sprite) continue;
+      const cx = entry.inst.position.x + entry.footprint.width * 0.5;
+      const cy = entry.inst.position.y + entry.footprint.height * 0.5;
+      const dx = cx - centerMapX;
+      const dy = cy - centerMapY;
+      if (useViewportCull && (Math.abs(dx) > halfSpanX + entry.footprint.width || Math.abs(dy) > halfSpanY + entry.footprint.height)) {
+        continue;
+      }
+      const distSq = dx * dx + dy * dy;
+
+      if (hasSpritePaletteCycle(entry.sprite.id)) {
+        hasAnyCycle = true;
+        cycleCount += 1;
+      }
+
+      if (buildingAnimationLevel === 'full') {
+        const animDef = getSpriteAnimationDef(entry.sprite.id);
+        if (animDef && animDef.frames.length > 1) {
+          frameDefsByBuilding.set(entry.inst.id, animDef);
+          frameCandidates.push({ buildingId: entry.inst.id, distanceToCenterSq: distSq });
+        }
+        smokeCandidates.push({
+          buildingId: entry.inst.id,
+          spriteId: entry.sprite.id,
+          distanceToCenterSq: distSq,
+        });
+      }
+    }
+
+    const activeFrameBuildingIds = selectActiveAnimatedBuildingIds(
+      frameCandidates,
+      MAX_CONCURRENT_FRAME_ANIMATIONS
+    );
+    const smokeAnchorsByBuilding = selectActiveSmokeAnchors(
+      smokeCandidates,
+      MAX_TOTAL_SMOKE_PARTICLES
+    );
+
+    return {
+      hasAnyCycle,
+      frameDefsByBuilding,
+      activeFrameBuildingIds,
+      smokeAnchorsByBuilding,
+      totalActiveCount: cycleCount + activeFrameBuildingIds.size,
+    };
+  }, [
+    buildingAnimationLevel,
+    reducedMotion,
+    isMapVisible,
+    buildingRenderEntries,
+    renderBox.minX,
+    renderBox.minY,
+    renderBox.width,
+    renderBox.height,
+    pan.x,
+    pan.y,
+    zoom,
+  ]);
+
+  const activeSmokeAnchorsByBuilding = buildingAnimationCandidates.smokeAnchorsByBuilding;
+  const buildingAnimCandidatesRef = useRef(buildingAnimationCandidates);
+  buildingAnimCandidatesRef.current = buildingAnimationCandidates;
+
+  // Single shared 8 FPS timer updating CSS custom properties & frame-delta DOM classes (ZERO React re-renders)
+  useEffect(() => {
+    const rootEl = shakeLayerRef.current;
+    const clearCycleVars = () => {
+      if (!rootEl) return;
+      for (let i = 0; i < 4; i++) rootEl.style.removeProperty(`--fq-flame-${i}`);
+      for (let i = 0; i < 3; i++) rootEl.style.removeProperty(`--fq-water-${i}`);
+    };
+
+    const hasWork =
+      buildingAnimationCandidates.hasAnyCycle ||
+      buildingAnimationCandidates.activeFrameBuildingIds.size > 0;
+
+    if (
+      buildingAnimationLevel === 'off' ||
+      reducedMotion ||
+      !isMapVisible ||
+      !hasWork ||
+      typeof window === 'undefined'
+    ) {
+      clearCycleVars();
+      return;
+    }
+
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const applyTick = () => {
+      const target = shakeLayerRef.current;
+      if (!target || (typeof document !== 'undefined' && document.hidden)) return;
+      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+      const elapsedSec = getSharedSkyTimeSeconds();
+      const latest = buildingAnimCandidatesRef.current;
+
+      if (latest.hasAnyCycle) {
+        const vars = computeCycleCssVariables(elapsedSec, lightFactorRef.current);
+        for (const [k, v] of Object.entries(vars)) {
+          target.style.setProperty(k, v);
+        }
+      }
+
+      if (buildingAnimationLevel === 'full' && latest.activeFrameBuildingIds.size > 0) {
+        const nodes = target.querySelectorAll<SVGGElement>('.fq-sprite-anim-frames[data-anim-building-id]');
+        for (let i = 0; i < nodes.length; i++) {
+          const group = nodes[i];
+          const bId = group.getAttribute('data-anim-building-id');
+          if (!bId || !latest.activeFrameBuildingIds.has(bId)) continue;
+          const def = latest.frameDefsByBuilding.get(bId);
+          if (!def) continue;
+          const nextFrame = resolveAnimationFrameIndex(def, elapsedSec);
+          const prevFrame = Number(group.getAttribute('data-active-frame') ?? '0');
+          if (nextFrame === prevFrame) continue;
+          group.setAttribute('data-active-frame', String(nextFrame));
+          const frameNodes = group.querySelectorAll<SVGGElement>('[data-anim-frame]');
+          for (let f = 0; f < frameNodes.length; f++) {
+            const fn = frameNodes[f];
+            if (Number(fn.getAttribute('data-anim-frame')) === nextFrame) {
+              fn.classList.add('fq-anim-frame-active');
+            } else {
+              fn.classList.remove('fq-anim-frame-active');
+            }
+          }
+        }
+      }
+
+      const t1 = typeof performance !== 'undefined' ? performance.now() : 0;
+      onBuildingAnimationTickRef.current?.(
+        Math.max(0, t1 - t0),
+        t1,
+        latest.totalActiveCount
+      );
+    };
+
+    const startTimer = () => {
+      if (intervalId !== null) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      applyTick();
+      intervalId = setInterval(applyTick, BUILDING_ANIM_TICK_INTERVAL_MS);
+    };
+
+    const stopTimer = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    };
+
+    startTimer();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      stopTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      clearCycleVars();
+    };
+  }, [
+    buildingAnimationLevel,
+    reducedMotion,
+    isMapVisible,
+    buildingAnimationCandidates.hasAnyCycle,
+    buildingAnimationCandidates.activeFrameBuildingIds.size,
+  ]);
 
   // Coordinated sun-driven shadow throttle (400 ms min interval; structural changes bypass immediately)
   const [effectiveShadowSunState, setEffectiveShadowSunState] = useState<SunState>(() => sunState);
@@ -1988,7 +2218,9 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       >
         <div
           key={shouldShakeMap ? `shake-${activeExpansionReveal?.id}` : 'shake-idle'}
+          ref={shakeLayerRef}
           data-testid="map-shake-layer"
+          data-building-animation-level={buildingAnimationLevel}
           style={shakeLayerStyle}
           className={
             shouldShakeMap
@@ -2379,12 +2611,47 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
                     width={rect.spriteWidthPx}
                     height={rect.spriteHeightPx}
                     hideGroundShadow={shadowsEnabled}
+                    animationLevel={
+                      placeJob || reducedMotion ? 'off' : buildingAnimationLevel
+                    }
+                    animationDef={
+                      placeJob || buildingAnimationLevel !== 'full'
+                        ? null
+                        : getSpriteAnimationDef(sprite.id)
+                    }
+                    buildingInstanceId={inst.id}
                     className={
                       shadowsEnabled
                         ? 'block w-full h-full pointer-events-none'
                         : 'block w-full h-full pointer-events-none drop-shadow-[0_1px_1px_rgba(38,43,68,0.45)]'
                     }
                   />
+                  {!placeJob &&
+                    !reducedMotion &&
+                    isMapVisible &&
+                    buildingAnimationLevel === 'full' &&
+                    (() => {
+                      const anchors = activeSmokeAnchorsByBuilding.get(inst.id);
+                      if (!anchors || anchors.length === 0) return null;
+                      const pxScale = CELL_SIZE / 16;
+                      return anchors.map((anchor, aIdx) =>
+                        Array.from({ length: anchor.count ?? 2 }, (_, wIdx) => (
+                          <span
+                            key={`smoke-${inst.id}-${aIdx}-${wIdx}`}
+                            aria-hidden="true"
+                            data-testid={`building-smoke-${inst.id}`}
+                            className="fq-smoke-wisp"
+                            style={{
+                              left: anchor.x * pxScale - 1.5,
+                              top: anchor.y * pxScale - 1.5,
+                              ['--fq-smoke-delay' as string]: `${(wIdx * 1.15).toFixed(2)}s`,
+                              ['--fq-smoke-duration' as string]: `${(2.8 + (wIdx % 2) * 0.7).toFixed(2)}s`,
+                              ['--fq-smoke-drift' as string]: `${wIdx % 2 === 0 ? 4 : -3}px`,
+                            }}
+                          />
+                        ))
+                      );
+                    })()}
                 </div>
               ) : (
                 renderBuildingIcon(def?.iconIdentifier ?? '', widthCells > 1 ? 'w-4 h-4' : 'w-3 h-3')

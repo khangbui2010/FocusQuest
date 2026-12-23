@@ -11,11 +11,13 @@
 export type ShadowEffectLevel = 'off' | 'simple' | 'full';
 export type SkyEffectLevel = 'off' | 'simple' | 'full';
 export type MapAtmosphereEffectLevel = 'off' | 'simple' | 'full';
-export type GraphicsEffectId = 'shadows' | 'sky' | 'mapAtmosphere';
+export type BuildingAnimationEffectLevel = 'off' | 'simple' | 'full';
+export type GraphicsEffectId = 'shadows' | 'sky' | 'mapAtmosphere' | 'buildingAnimation';
 export type GraphicsEffectLevel =
   | ShadowEffectLevel
   | SkyEffectLevel
-  | MapAtmosphereEffectLevel;
+  | MapAtmosphereEffectLevel
+  | BuildingAnimationEffectLevel;
 export type GraphicsPresetId = 'off' | 'low' | 'medium' | 'high' | 'custom';
 
 /** Visual-only sky clock speed multiplier (never affects gameplay/timers/economy). */
@@ -68,6 +70,13 @@ export const GRAPHICS_EFFECTS: Readonly<Record<GraphicsEffectId, GraphicsEffectD
       labelKey: 'settings.graphics.effect.mapAtmosphere.label',
       descKey: 'settings.graphics.effect.mapAtmosphere.desc',
     }),
+    buildingAnimation: Object.freeze({
+      id: 'buildingAnimation',
+      levels: Object.freeze(['off', 'simple', 'full'] as const),
+      defaultLevel: 'full',
+      labelKey: 'settings.graphics.effect.buildingAnimation.label',
+      descKey: 'settings.graphics.effect.buildingAnimation.desc',
+    }),
   });
 
 export const GRAPHICS_EFFECT_IDS: readonly GraphicsEffectId[] = Object.freeze(
@@ -90,10 +99,10 @@ export type GraphicsEffectsState = Record<GraphicsEffectId, GraphicsEffectLevel>
 export const GRAPHICS_PRESETS: Readonly<
   Record<Exclude<GraphicsPresetId, 'custom'>, Readonly<GraphicsEffectsState>>
 > = Object.freeze({
-  off: Object.freeze({ shadows: 'off', sky: 'off', mapAtmosphere: 'off' }),
-  low: Object.freeze({ shadows: 'simple', sky: 'simple', mapAtmosphere: 'simple' }),
-  medium: Object.freeze({ shadows: 'full', sky: 'full', mapAtmosphere: 'full' }),
-  high: Object.freeze({ shadows: 'full', sky: 'full', mapAtmosphere: 'full' }),
+  off: Object.freeze({ shadows: 'off', sky: 'off', mapAtmosphere: 'off', buildingAnimation: 'off' }),
+  low: Object.freeze({ shadows: 'simple', sky: 'simple', mapAtmosphere: 'simple', buildingAnimation: 'simple' }),
+  medium: Object.freeze({ shadows: 'full', sky: 'full', mapAtmosphere: 'full', buildingAnimation: 'full' }),
+  high: Object.freeze({ shadows: 'full', sky: 'full', mapAtmosphere: 'full', buildingAnimation: 'full' }),
 });
 
 export interface GraphicsSettings {
@@ -324,6 +333,10 @@ export interface GraphicsDiagnosticSnapshot {
   readonly mapAtmosphereAvgMs?: number;
   readonly mapAtmosphereFps?: number;
   readonly skyClockSpeed?: SkyClockSpeed;
+  readonly buildingAnimationLevel?: BuildingAnimationEffectLevel;
+  readonly buildingAnimationFps?: number;
+  readonly buildingAnimationAvgMs?: number;
+  readonly buildingAnimationActiveCount?: number;
 }
 
 export interface AutoQualityStepResult {

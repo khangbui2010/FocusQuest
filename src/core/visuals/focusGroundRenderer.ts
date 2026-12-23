@@ -431,11 +431,31 @@ export function hashGroundBitmap(pixels: Uint8ClampedArray): string {
   return h.toString(16).padStart(8, '0');
 }
 
+export interface GroundRgba {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly a: number;
+}
+
+export interface GroundSunEdgeGlowSpec {
+  readonly centerXPct: number;
+  readonly centerYPct: number;
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly alpha: number;
+}
+
 export interface GroundLightingOverlay {
-  /** Primary CSS color tint layered over the static ground bitmap. */
+  /** Primary CSS color tint layered strictly over opaque ground pixels. */
   readonly tintBackground: string;
+  /** Structured RGBA equivalent of `tintBackground` for alpha-masked pixel compositing. */
+  readonly tintRgba: GroundRgba;
   /** Subtle sun-side warm edge glow at dawn/dusk (empty when sun is high or down). */
   readonly sunEdgeGradient: string;
+  /** Structured radial glow equivalent of `sunEdgeGradient` for alpha-masked compositing. */
+  readonly sunEdgeGlow: GroundSunEdgeGlowSpec | null;
   /** Lightweight CSS filter preserving paused/resting cues without redrawing bitmap. */
   readonly cssFilter: string;
   /** Opacity multiplier on the whole ground canvas. */
@@ -487,37 +507,116 @@ export function resolveGroundLightingOverlay(
     b = Math.round(nightB + (warmB - nightB) * wMix);
   }
 
+  let tintRgba: GroundRgba = { r, g, b, a: totalAlpha };
   let tintBackground = `rgba(${r}, ${g}, ${b}, ${totalAlpha.toFixed(3)})`;
   let cssFilter = `brightness(${(1 - darknessNorm * 0.28).toFixed(3)}) saturate(${(1 - darknessNorm * 0.14).toFixed(3)})`;
   let groundOpacity = 1;
 
   if (sceneMood === 'paused') {
     // Preserve clear cool-grey desaturated Paused mood cue
+    const pausedAlpha = 0.22 + nightAlpha * 0.45;
     cssFilter = `saturate(0.45) brightness(${(0.95 - darknessNorm * 0.2).toFixed(3)})`;
     groundOpacity = 0.86;
-    tintBackground = `rgba(100, 116, 139, ${(0.22 + nightAlpha * 0.45).toFixed(3)})`;
+    tintRgba = { r: 100, g: 116, b: 139, a: pausedAlpha };
+    tintBackground = `rgba(100, 116, 139, ${pausedAlpha.toFixed(3)})`;
   } else if (sceneMood === 'resting') {
     // Preserve warm peach break mood cue
-    cssFilter = `saturate(0.92) brightness(${(1.02 - darknessNorm * 0.22).toFixed(3)})`;
+    const restR = Math.round(r * 0.55 + 253 * 0.45);
+    const restG = Math.round(g * 0.55 + 186 * 0.45);
+    const restB = Math.round(b * 0.55 + 116 * 0.45);
     const restAlpha = clamp(0.14 + warmAlpha * 0.5 + nightAlpha * 0.55, 0, 0.48);
-    tintBackground = `rgba(${Math.round(r * 0.55 + 253 * 0.45)}, ${Math.round(g * 0.55 + 186 * 0.45)}, ${Math.round(b * 0.55 + 116 * 0.45)}, ${restAlpha.toFixed(3)})`;
+    cssFilter = `saturate(0.92) brightness(${(1.02 - darknessNorm * 0.22).toFixed(3)})`;
+    tintRgba = { r: restR, g: restG, b: restB, a: restAlpha };
+    tintBackground = `rgba(${restR}, ${restG}, ${restB}, ${restAlpha.toFixed(3)})`;
   }
 
   // Sun-side directional warm rim glow at dawn (east/right) or dusk (west/left)
   let sunEdgeGradient = 'none';
+  let sunEdgeGlow: GroundSunEdgeGlowSpec | null = null;
   if (twilightWarmth > 0.04 && sceneMood !== 'paused') {
     const sunOnRight = sun.dayProgress < 0.5;
     const edgePct = sunOnRight ? 92 : 8;
-    const glowAlpha = (twilightWarmth * 0.22).toFixed(3);
-    sunEdgeGradient = `radial-gradient(ellipse at ${edgePct}% 62%, rgba(255, 186, 108, ${glowAlpha}) 0%, rgba(255, 186, 108, 0) 68%)`;
+    const glowAlpha = twilightWarmth * 0.22;
+    sunEdgeGlow = {
+      centerXPct: edgePct,
+      centerYPct: 62,
+      r: 255,
+      g: 186,
+      b: 108,
+      alpha: glowAlpha,
+    };
+    sunEdgeGradient = `radial-gradient(ellipse at ${edgePct}% 62%, rgba(255, 186, 108, ${glowAlpha.toFixed(3)}) 0%, rgba(255, 186, 108, 0) 68%)`;
   }
 
   return {
     tintBackground,
+    tintRgba,
     sunEdgeGradient,
+    sunEdgeGlow,
     cssFilter,
     groundOpacity,
     darknessNorm,
     twilightWarmth,
   };
+}
+
+/**
+ * Pure alpha-masked compositor (P8.23): applies time-of-day tint and directional
+ * sun-edge glow strictly to non-transparent ground pixels (`alpha > 0`).
+ * Every transparent sky pixel (`alpha === 0`) remains strictly untouched (`0,0,0,0`),
+ * eliminating sky bleed at dawn (05:30), dusk (17:30), evening (20:00), and night (23:30).
+ */
+export function compositeGroundLightingPixels(
+  bitmap: GroundBitmapResult,
+  lighting: GroundLightingOverlay
+): Uint8ClampedArray {
+  const { width, height, pixels } = bitmap;
+  const out = new Uint8ClampedArray(pixels.length);
+  const { r: tr, g: tg, b: tb, a: taRaw } = lighting.tintRgba;
+  const ta = clamp01(taRaw);
+  const invTa = 1 - ta;
+  const glow = lighting.sunEdgeGlow;
+  const glowCx = glow ? (glow.centerXPct / 100) * width : 0;
+  const glowCy = glow ? (glow.centerYPct / 100) * height : 0;
+  const glowRx = Math.max(1, width * 0.68);
+  const glowRy = Math.max(1, height * 0.68);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = (y * width + x) * 4;
+      const alpha = pixels[idx + 3];
+      if (alpha === 0) {
+        // Strictly preserve transparent sky pixels (zero bleed!)
+        out[idx] = 0;
+        out[idx + 1] = 0;
+        out[idx + 2] = 0;
+        out[idx + 3] = 0;
+        continue;
+      }
+
+      let r = pixels[idx] * invTa + tr * ta;
+      let g = pixels[idx + 1] * invTa + tg * ta;
+      let b = pixels[idx + 2] * invTa + tb * ta;
+
+      if (glow && glow.alpha > 0.001) {
+        const dx = (x + 0.5 - glowCx) / glowRx;
+        const dy = (y + 0.5 - glowCy) / glowRy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 1) {
+          const ga = clamp01(glow.alpha * (1 - dist));
+          const invGa = 1 - ga;
+          r = r * invGa + glow.r * ga;
+          g = g * invGa + glow.g * ga;
+          b = b * invGa + glow.b * ga;
+        }
+      }
+
+      out[idx] = Math.max(0, Math.min(255, Math.round(r)));
+      out[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      out[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      out[idx + 3] = alpha;
+    }
+  }
+
+  return out;
 }

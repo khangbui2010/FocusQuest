@@ -17,6 +17,7 @@ import {
   FocusGroundVariant,
   GroundBitmapResult,
   buildGroundCacheKey,
+  compositeGroundLightingPixels,
   renderFocusGroundPixels,
   resolveGroundLightingOverlay,
 } from '../../../core/visuals/focusGroundRenderer.ts';
@@ -107,13 +108,15 @@ export const FocusGroundCanvas: React.FC<FocusGroundCanvasProps> = ({
         canvas.width = bitmap.width;
         canvas.height = bitmap.height;
       }
-      const copy = new Uint8ClampedArray(bitmap.pixels);
-      const imageData = new ImageData(copy, bitmap.width, bitmap.height);
+      // P8.23: Tint & sun-edge glow are composited strictly onto opaque ground pixels
+      // (alpha > 0) so transparent sky pixels never receive tint or darken the sky/moon.
+      const litPixels = compositeGroundLightingPixels(bitmap, lighting);
+      const imageData = new ImageData(new Uint8ClampedArray(litPixels), bitmap.width, bitmap.height);
       ctx.putImageData(imageData, 0, 0);
     } catch {
       onErrorRef.current?.();
     }
-  }, [bitmap]);
+  }, [bitmap, lighting]);
 
   return (
     <div
@@ -122,6 +125,7 @@ export const FocusGroundCanvas: React.FC<FocusGroundCanvasProps> = ({
       data-ground-variant={variant}
       data-ground-key={bitmap.cacheKey}
       data-ground-grid={`${bitmap.width}x${bitmap.height}`}
+      data-ground-tint-mode="alpha-masked"
       className={`${className} overflow-hidden`}
       style={{ opacity: lighting.groundOpacity }}
     >
@@ -136,22 +140,6 @@ export const FocusGroundCanvas: React.FC<FocusGroundCanvasProps> = ({
           filter: lighting.cssFilter,
         }}
       />
-      <div
-        data-testid={`${testId}-tint`}
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundColor: lighting.tintBackground,
-        }}
-      />
-      {lighting.sunEdgeGradient !== 'none' && (
-        <div
-          data-testid={`${testId}-sun-glow`}
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: lighting.sunEdgeGradient,
-          }}
-        />
-      )}
     </div>
   );
 };

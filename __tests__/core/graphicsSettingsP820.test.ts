@@ -40,14 +40,16 @@ import { VI_MESSAGES } from '../../src/i18n/locales/vi.ts';
 import { buildDiagnosticReportText } from '../../src/core/diagnostics/errorRingBuffer.ts';
 
 test('P8.20 graphicsSettings: registry only contains implemented effects; default is medium', () => {
-  assert.deepEqual(GRAPHICS_EFFECT_IDS, ['shadows', 'sky', 'mapAtmosphere']);
+  assert.deepEqual(GRAPHICS_EFFECT_IDS, ['shadows', 'sky', 'mapAtmosphere', 'buildingAnimation']);
   assert.deepEqual(GRAPHICS_EFFECTS.shadows.levels, ['off', 'simple', 'full']);
   assert.deepEqual(GRAPHICS_EFFECTS.sky.levels, ['off', 'simple', 'full']);
   assert.deepEqual(GRAPHICS_EFFECTS.mapAtmosphere.levels, ['off', 'simple', 'full']);
+  assert.deepEqual(GRAPHICS_EFFECTS.buildingAnimation.levels, ['off', 'simple', 'full']);
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.preset, 'medium');
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.effects.shadows, 'full');
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.effects.sky, 'full');
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.effects.mapAtmosphere, 'full');
+  assert.equal(DEFAULT_GRAPHICS_SETTINGS.effects.buildingAnimation, 'full');
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.autoQuality, true);
   assert.equal(DEFAULT_GRAPHICS_SETTINGS.skyClockSpeed, 1);
   assert.equal(GRAPHICS_PRESETS.off.shadows, 'off');
@@ -62,6 +64,10 @@ test('P8.20 graphicsSettings: registry only contains implemented effects; defaul
   assert.equal(GRAPHICS_PRESETS.low.mapAtmosphere, 'simple');
   assert.equal(GRAPHICS_PRESETS.medium.mapAtmosphere, 'full');
   assert.equal(GRAPHICS_PRESETS.high.mapAtmosphere, 'full');
+  assert.equal(GRAPHICS_PRESETS.off.buildingAnimation, 'off');
+  assert.equal(GRAPHICS_PRESETS.low.buildingAnimation, 'simple');
+  assert.equal(GRAPHICS_PRESETS.medium.buildingAnimation, 'full');
+  assert.equal(GRAPHICS_PRESETS.high.buildingAnimation, 'full');
 });
 
 test('P8.20 graphicsSettings: preset <-> effect override <-> custom transitions', () => {
@@ -103,18 +109,22 @@ test('P8.20 graphicsSettings: missing/corrupt data defaults cleanly to medium an
   const oldLow = sanitizeGraphicsSettings({ preset: 'low', effects: { shadows: 'simple' }, autoQuality: true });
   assert.equal(oldLow.effects.sky, 'simple');
   assert.equal(oldLow.effects.mapAtmosphere, 'simple');
+  assert.equal(oldLow.effects.buildingAnimation, 'simple');
   assert.equal(oldLow.skyClockSpeed, 1);
   const oldOff = sanitizeGraphicsSettings({ preset: 'off', effects: { shadows: 'off' }, autoQuality: true });
   assert.equal(oldOff.effects.sky, 'off');
   assert.equal(oldOff.effects.mapAtmosphere, 'off');
+  assert.equal(oldOff.effects.buildingAnimation, 'off');
   const oldCustom = sanitizeGraphicsSettings({ preset: 'custom', effects: { shadows: 'simple' }, autoQuality: false });
   assert.equal(oldCustom.effects.shadows, 'simple');
   assert.equal(oldCustom.effects.sky, 'full');
   assert.equal(oldCustom.effects.mapAtmosphere, 'full');
-  assert.equal(isValidGraphicsSettings({ preset: 'ultra', effects: { shadows: 'full', sky: 'full', mapAtmosphere: 'full' }, autoQuality: true }), false);
-  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'raytraced', mapAtmosphere: 'full' }, autoQuality: true }), false);
-  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'full', mapAtmosphere: 'volumetric' }, autoQuality: true }), false);
-  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'full' }, autoQuality: true }), false);
+  assert.equal(oldCustom.effects.buildingAnimation, 'full');
+  assert.equal(isValidGraphicsSettings({ preset: 'ultra', effects: { shadows: 'full', sky: 'full', mapAtmosphere: 'full', buildingAnimation: 'full' }, autoQuality: true }), false);
+  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'raytraced', mapAtmosphere: 'full', buildingAnimation: 'full' }, autoQuality: true }), false);
+  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'full', mapAtmosphere: 'volumetric', buildingAnimation: 'full' }, autoQuality: true }), false);
+  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'full', mapAtmosphere: 'full', buildingAnimation: 'fluid' }, autoQuality: true }), false);
+  assert.equal(isValidGraphicsSettings({ preset: 'medium', effects: { shadows: 'full', sky: 'full', mapAtmosphere: 'full' }, autoQuality: true }), false);
   assert.equal(isValidGraphicsSettings({ ...DEFAULT_GRAPHICS_SETTINGS, skyClockSpeed: 99 as never }), false);
   assert.equal(isValidGraphicsSettings(DEFAULT_GRAPHICS_SETTINGS), true);
 });
@@ -342,6 +352,10 @@ test('P8.20b diagnostics: graphics block contains strictly numbers/booleans/enum
       mapAtmosphereAvgMs: 0.48,
       mapAtmosphereFps: 20,
       skyClockSpeed: 2,
+      buildingAnimationLevel: 'full',
+      buildingAnimationFps: 8,
+      buildingAnimationAvgMs: 0.12,
+      buildingAnimationActiveCount: 7,
     },
   });
 
@@ -353,13 +367,18 @@ test('P8.20b diagnostics: graphics block contains strictly numbers/booleans/enum
     .trim()
     .split('\n')
     .slice(1);
-  assert.equal(blockLines.length, 21);
+  assert.equal(blockLines.length, 25);
 
   for (const line of blockLines) {
     const m = line.match(/^\s+([A-Za-z0-9]+):\s+(.+)$/);
     assert.ok(m, `Unexpected graphics diagnostic line: ${line}`);
     const [, key, rawValue] = m;
-    if (key === 'shadowLevel' || key === 'sky' || key === 'mapAtmosphere') {
+    if (
+      key === 'shadowLevel' ||
+      key === 'sky' ||
+      key === 'mapAtmosphere' ||
+      key === 'buildingAnimation'
+    ) {
       assert.ok(['off', 'simple', 'full'].includes(rawValue));
     } else if (key === 'skyBackend') {
       assert.ok(['webgl2', 'canvas2d', 'css'].includes(rawValue));
