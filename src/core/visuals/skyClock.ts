@@ -56,6 +56,7 @@ export interface SkyClockControllerOptions {
   readonly leaseTtlMs?: number;
   readonly maxStepMs?: number;
   readonly maxOfflineReconcileMs?: number;
+  readonly clockSpeed?: number;
 }
 
 export const SKY_CLOCK_SAVE_INTERVAL_MS = 8_000;
@@ -409,6 +410,7 @@ export class SkyClockController {
   private isOwner = false;
   private dirty = false;
   private disposed = false;
+  private clockSpeed = 1;
 
   constructor(options: SkyClockControllerOptions) {
     this.storage = options.storage;
@@ -420,6 +422,30 @@ export class SkyClockController {
     this.leaseTtlMs = options.leaseTtlMs ?? SKY_CLOCK_LEASE_TTL_MS;
     this.maxStepMs = options.maxStepMs ?? MAX_SKY_CLOCK_STEP_MS;
     this.maxOfflineReconcileMs = options.maxOfflineReconcileMs ?? MAX_SESSION_RECONCILE_SPAN_MS;
+    this.setClockSpeed(options.clockSpeed ?? 1);
+  }
+
+  /**
+   * Updates the visual-only live tick multiplier without altering `accumulatedMs`
+   * or `lastReconciledAt` (zero jump on mid-day speed changes).
+   */
+  setClockSpeed(speed: number): void {
+    const allowed =
+      speed === 0.5 || speed === 1 || speed === 2 || speed === 4 || speed === 8;
+    this.clockSpeed = allowed ? speed : 1;
+  }
+
+  getClockSpeed(): number {
+    return this.clockSpeed;
+  }
+
+  /**
+   * Single multiplication point for live popup-visible owner ticks.
+   * Offline reconcile (`init`, `reconcileWithSessions`, background service worker) stays 1x.
+   */
+  private scaleLiveDelta(rawDeltaMs: number): number {
+    if (!Number.isFinite(rawDeltaMs) || rawDeltaMs <= 0) return 0;
+    return Math.round(rawDeltaMs * this.clockSpeed);
   }
 
   private resolveSessions(explicit?: SessionInput | readonly SessionInput[]): SessionInput[] {
@@ -605,8 +631,9 @@ export class SkyClockController {
 
     this.lastTickWallAt = currentNow;
     this.lastReconciledAt = Math.max(this.lastReconciledAt, currentNow);
-    if (deltaMs > 0 || useLatest) {
-      this.accumulatedMs = baseAcc + deltaMs;
+    const scaledDeltaMs = this.scaleLiveDelta(deltaMs);
+    if (scaledDeltaMs > 0 || useLatest) {
+      this.accumulatedMs = baseAcc + scaledDeltaMs;
       this.dirty = true;
     }
 
@@ -623,10 +650,10 @@ export class SkyClockController {
     const sessions = this.resolveSessions(sessionsArg);
 
     if (!this.isVisible()) {
-      // Finalize any visible seconds before hiding
+      // Finalize any visible seconds before hiding (same single live multiplier; lastReconciledAt advances so next tick won't double-count)
       if (this.isOwner && this.lastTickWallAt !== null && currentNow > this.lastTickWallAt) {
         const delta = Math.min(this.maxStepMs, currentNow - this.lastTickWallAt);
-        this.accumulatedMs += delta;
+        this.accumulatedMs += this.scaleLiveDelta(delta);
         this.lastReconciledAt = Math.max(this.lastReconciledAt, currentNow);
         this.dirty = true;
       }

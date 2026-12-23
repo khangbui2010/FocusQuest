@@ -40,14 +40,14 @@ test('P8.21 FocusSceneArea: sky=off renders 0 canvases and preserves CSS gradien
       })
     )
   );
-  assert.equal(html.includes('<canvas'), false, 'sky=off must create 0 canvas elements');
+  assert.equal(html.includes('data-testid="focus-scene-sky-canvas"'), false, 'sky=off must create 0 sky shader canvas elements');
+  assert.ok(html.includes('data-testid="focus-scene-ground"'), 'sky=off still renders static P8.21b pixel-art ground');
   assert.ok(html.includes('data-sky-level="off"'));
   assert.ok(html.includes('data-sky-backend="css"'));
   assert.ok(html.includes('data-testid="focus-scene-sky-backdrop"'));
   assert.ok(html.includes('data-testid="focus-scene-sky-scrim"'));
   assert.ok(html.includes('data-testid="focus-scene-status-chip"'));
   assert.ok(html.includes('cx="272"'), 'Static SVG sun stays when sky=off');
-  assert.ok(html.includes('L360 220 L0 220 Z'));
 });
 
 test('P8.21 FocusSceneArea: sky=simple renders Canvas 2D fallback and hides duplicate static sun/clouds', () => {
@@ -72,7 +72,7 @@ test('P8.21 FocusSceneArea: sky=simple renders Canvas 2D fallback and hides dupl
   assert.ok(html.includes('data-sky-level="simple"'));
   assert.ok(html.includes('data-sky-backend="canvas2d"'));
   assert.equal(html.includes('cx="272"'), false, 'Duplicate SVG sun hidden when Canvas 2D sky is active');
-  assert.ok(html.includes('L360 220 L0 220 Z'), 'Hills SVG stays intact down to y=220');
+  assert.ok(html.includes('data-testid="focus-scene-ground"'), 'P8.21b pixel-art ground stays intact');
   assert.ok(html.includes('z-10 flex items-center justify-between'), 'Overlay chips stay at z-10');
 });
 

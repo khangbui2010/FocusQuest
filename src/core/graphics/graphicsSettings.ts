@@ -10,9 +10,28 @@
 
 export type ShadowEffectLevel = 'off' | 'simple' | 'full';
 export type SkyEffectLevel = 'off' | 'simple' | 'full';
-export type GraphicsEffectId = 'shadows' | 'sky';
-export type GraphicsEffectLevel = ShadowEffectLevel | SkyEffectLevel;
+export type MapAtmosphereEffectLevel = 'off' | 'simple' | 'full';
+export type GraphicsEffectId = 'shadows' | 'sky' | 'mapAtmosphere';
+export type GraphicsEffectLevel =
+  | ShadowEffectLevel
+  | SkyEffectLevel
+  | MapAtmosphereEffectLevel;
 export type GraphicsPresetId = 'off' | 'low' | 'medium' | 'high' | 'custom';
+
+/** Visual-only sky clock speed multiplier (never affects gameplay/timers/economy). */
+export type SkyClockSpeed = 0.5 | 1 | 2 | 4 | 8;
+
+export const SKY_CLOCK_SPEED_OPTIONS: readonly SkyClockSpeed[] = Object.freeze([
+  0.5, 1, 2, 4, 8,
+]);
+
+export const DEFAULT_SKY_CLOCK_SPEED: SkyClockSpeed = 1;
+
+export function isValidSkyClockSpeed(value: unknown): value is SkyClockSpeed {
+  return (
+    value === 0.5 || value === 1 || value === 2 || value === 4 || value === 8
+  );
+}
 
 export interface GraphicsEffectDefinition<TLevel extends string = GraphicsEffectLevel> {
   readonly id: GraphicsEffectId;
@@ -42,6 +61,13 @@ export const GRAPHICS_EFFECTS: Readonly<Record<GraphicsEffectId, GraphicsEffectD
       labelKey: 'settings.graphics.effect.sky.label',
       descKey: 'settings.graphics.effect.sky.desc',
     }),
+    mapAtmosphere: Object.freeze({
+      id: 'mapAtmosphere',
+      levels: Object.freeze(['off', 'simple', 'full'] as const),
+      defaultLevel: 'full',
+      labelKey: 'settings.graphics.effect.mapAtmosphere.label',
+      descKey: 'settings.graphics.effect.mapAtmosphere.desc',
+    }),
   });
 
 export const GRAPHICS_EFFECT_IDS: readonly GraphicsEffectId[] = Object.freeze(
@@ -64,16 +90,17 @@ export type GraphicsEffectsState = Record<GraphicsEffectId, GraphicsEffectLevel>
 export const GRAPHICS_PRESETS: Readonly<
   Record<Exclude<GraphicsPresetId, 'custom'>, Readonly<GraphicsEffectsState>>
 > = Object.freeze({
-  off: Object.freeze({ shadows: 'off', sky: 'off' }),
-  low: Object.freeze({ shadows: 'simple', sky: 'simple' }),
-  medium: Object.freeze({ shadows: 'full', sky: 'full' }),
-  high: Object.freeze({ shadows: 'full', sky: 'full' }),
+  off: Object.freeze({ shadows: 'off', sky: 'off', mapAtmosphere: 'off' }),
+  low: Object.freeze({ shadows: 'simple', sky: 'simple', mapAtmosphere: 'simple' }),
+  medium: Object.freeze({ shadows: 'full', sky: 'full', mapAtmosphere: 'full' }),
+  high: Object.freeze({ shadows: 'full', sky: 'full', mapAtmosphere: 'full' }),
 });
 
 export interface GraphicsSettings {
   readonly preset: GraphicsPresetId;
   readonly effects: Readonly<GraphicsEffectsState>;
   readonly autoQuality: boolean;
+  readonly skyClockSpeed?: SkyClockSpeed;
 }
 
 /** Default for both new installs and existing saves missing `settings.graphics`. */
@@ -81,6 +108,7 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = Object.freeze({
   preset: 'medium',
   effects: Object.freeze({ ...GRAPHICS_PRESETS.medium }),
   autoQuality: true,
+  skyClockSpeed: DEFAULT_SKY_CLOCK_SPEED,
 });
 
 export const SHADOW_BUDGET_MS = 4;
@@ -107,6 +135,7 @@ export function cloneDefaultGraphicsSettings(): GraphicsSettings {
     preset: DEFAULT_GRAPHICS_SETTINGS.preset,
     effects: { ...DEFAULT_GRAPHICS_SETTINGS.effects },
     autoQuality: DEFAULT_GRAPHICS_SETTINGS.autoQuality,
+    skyClockSpeed: DEFAULT_SKY_CLOCK_SPEED,
   };
 }
 
@@ -118,6 +147,7 @@ export function isValidGraphicsSettings(value: unknown): value is GraphicsSettin
   const rec = value as Record<string, unknown>;
   if (!isValidGraphicsPreset(rec.preset)) return false;
   if (typeof rec.autoQuality !== 'boolean') return false;
+  if (rec.skyClockSpeed !== undefined && !isValidSkyClockSpeed(rec.skyClockSpeed)) return false;
   if (!rec.effects || typeof rec.effects !== 'object' || Array.isArray(rec.effects)) return false;
   const effects = rec.effects as Record<string, unknown>;
   for (const id of GRAPHICS_EFFECT_IDS) {
@@ -164,15 +194,21 @@ export function sanitizeGraphicsSettings(raw: unknown): GraphicsSettings {
     }
   }
 
+  const skyClockSpeed: SkyClockSpeed = isValidSkyClockSpeed(rec.skyClockSpeed)
+    ? rec.skyClockSpeed
+    : DEFAULT_SKY_CLOCK_SPEED;
+
   return {
     preset,
     effects,
     autoQuality,
+    skyClockSpeed,
   };
 }
 
 /**
  * Applies a named preset and synchronizes all registered effects to the preset table.
+ * Preserves the user's chosen `skyClockSpeed`.
  */
 export function applyGraphicsPreset(
   current: GraphicsSettings,
@@ -182,6 +218,9 @@ export function applyGraphicsPreset(
     preset,
     effects: { ...GRAPHICS_PRESETS[preset] },
     autoQuality: current.autoQuality,
+    skyClockSpeed: isValidSkyClockSpeed(current.skyClockSpeed)
+      ? current.skyClockSpeed
+      : DEFAULT_SKY_CLOCK_SPEED,
   };
 }
 
@@ -203,6 +242,9 @@ export function applyGraphicsEffectOverride(
       [effectId]: safeLevel,
     },
     autoQuality: current.autoQuality,
+    skyClockSpeed: isValidSkyClockSpeed(current.skyClockSpeed)
+      ? current.skyClockSpeed
+      : DEFAULT_SKY_CLOCK_SPEED,
   };
 }
 
@@ -214,6 +256,24 @@ export function setGraphicsAutoQuality(
     preset: current.preset,
     effects: { ...current.effects },
     autoQuality: Boolean(autoQuality),
+    skyClockSpeed: isValidSkyClockSpeed(current.skyClockSpeed)
+      ? current.skyClockSpeed
+      : DEFAULT_SKY_CLOCK_SPEED,
+  };
+}
+
+/**
+ * Updates the visual-only sky clock speed without altering presets or effects.
+ */
+export function setSkyClockSpeed(
+  current: GraphicsSettings,
+  speed: SkyClockSpeed
+): GraphicsSettings {
+  return {
+    preset: current.preset,
+    effects: { ...current.effects },
+    autoQuality: current.autoQuality,
+    skyClockSpeed: isValidSkyClockSpeed(speed) ? speed : DEFAULT_SKY_CLOCK_SPEED,
   };
 }
 
@@ -259,6 +319,11 @@ export interface GraphicsDiagnosticSnapshot {
   readonly skyFps?: number;
   readonly skyContextLost?: number;
   readonly webgl2Available?: boolean;
+  readonly mapAtmosphereLevel?: MapAtmosphereEffectLevel;
+  readonly mapAtmosphereBackend?: 'canvas2d' | 'off';
+  readonly mapAtmosphereAvgMs?: number;
+  readonly mapAtmosphereFps?: number;
+  readonly skyClockSpeed?: SkyClockSpeed;
 }
 
 export interface AutoQualityStepResult {

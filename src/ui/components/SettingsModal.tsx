@@ -24,6 +24,7 @@ import {
 import { ThemeMode } from '../../core/theme/themeMode.ts';
 import {
   DEFAULT_GRAPHICS_SETTINGS,
+  DEFAULT_SKY_CLOCK_SPEED,
   GRAPHICS_EFFECTS,
   GRAPHICS_EFFECT_IDS,
   GRAPHICS_PRESET_ORDER,
@@ -32,11 +33,15 @@ import {
   GraphicsPresetId,
   GraphicsSettings,
   GraphicsDiagnosticSnapshot,
+  MapAtmosphereEffectLevel,
+  SKY_CLOCK_SPEED_OPTIONS,
   ShadowEffectLevel,
+  SkyClockSpeed,
   SkyEffectLevel,
   applyGraphicsEffectOverride,
   applyGraphicsPreset,
   setGraphicsAutoQuality,
+  setSkyClockSpeed,
 } from '../../core/graphics/graphicsSettings.ts';
 import { TutorialStatus } from '../../core/tutorial/tutorialTypes.ts';
 import { SupportedLocale, TranslationKey } from '../../i18n/types.ts';
@@ -131,6 +136,8 @@ export interface SettingsModalProps {
   readonly onRestoreAutoReducedShadows?: () => void;
   readonly autoReducedSkyLevel?: SkyEffectLevel | null;
   readonly onRestoreAutoReducedSky?: () => void;
+  readonly autoReducedAtmosphereLevel?: MapAtmosphereEffectLevel | null;
+  readonly onRestoreAutoReducedAtmosphere?: () => void;
   readonly getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
   readonly musicCatalog?: readonly MusicTrack[];
   readonly onRefreshCatalog?: () => Promise<void> | void;
@@ -162,6 +169,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRestoreAutoReducedShadows,
   autoReducedSkyLevel = null,
   onRestoreAutoReducedSky,
+  autoReducedAtmosphereLevel = null,
+  onRestoreAutoReducedAtmosphere,
   getGraphicsDiagnostics,
   musicCatalog = [],
   onRefreshCatalog,
@@ -623,6 +632,77 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
                 </div>
               )}
+
+              {autoReducedAtmosphereLevel && (
+                <div
+                  data-testid="settings-graphics-atmosphere-auto-reduced-notice"
+                  role="status"
+                  className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-2 text-[10px] text-amber-800 dark:text-amber-200 space-y-1.5"
+                >
+                  <p className="leading-snug">
+                    {t('settings.graphics.autoReducedAtmosphereNotice', {
+                      level: t(GRAPHICS_LEVEL_LABEL_KEYS[autoReducedAtmosphereLevel]),
+                    })}
+                  </p>
+                  {onRestoreAutoReducedAtmosphere && (
+                    <button
+                      type="button"
+                      data-testid="settings-graphics-atmosphere-restore-btn"
+                      onClick={onRestoreAutoReducedAtmosphere}
+                      className="px-2 py-1 rounded border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer"
+                    >
+                      {t('settings.graphics.reenableBtn')}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div
+                data-testid="settings-graphics-clock-speed"
+                className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/80"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-[11px] text-slate-800 dark:text-slate-200">
+                    {t('settings.graphics.clockSpeed.label')}
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {t('settings.graphics.clockSpeed.desc')}
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug italic">
+                    {t('settings.graphics.clockSpeed.note')}
+                  </p>
+                </div>
+                <div
+                  role="group"
+                  aria-label={t('settings.graphics.clockSpeed.label')}
+                  className="grid grid-cols-5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 gap-0.5"
+                >
+                  {SKY_CLOCK_SPEED_OPTIONS.map((speed: SkyClockSpeed) => {
+                    const activeSpeed = graphicsSettings.skyClockSpeed ?? DEFAULT_SKY_CLOCK_SPEED;
+                    const isActive = activeSpeed === speed;
+                    return (
+                      <button
+                        key={speed}
+                        type="button"
+                        data-testid={`settings-graphics-clock-speed-${String(speed).replace('.', '_')}-btn`}
+                        aria-pressed={isActive}
+                        onClick={() =>
+                          void onChangeGraphicsSettings?.(
+                            setSkyClockSpeed(graphicsSettings, speed)
+                          )
+                        }
+                        className={`px-1 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70'
+                        }`}
+                      >
+                        {t('settings.graphics.clockSpeed.option', { speed })}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </section>
 
             {/* Language */}

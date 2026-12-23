@@ -302,13 +302,29 @@ test('5b-3 Bug 3: FocusSceneArea renders full-bleed absolute inset-0 SVG reachin
     assert.ok(html.includes('data-era="STONE_AGE"'));
     assert.ok(html.includes('flex-1 min-h-[160px] flex flex-col'));
     assert.ok(html.includes('absolute inset-0 w-full h-full block'));
-    assert.ok(html.includes('viewBox="0 0 360 220"'));
-    assert.ok(html.includes('preserveAspectRatio="xMidYMax slice"'));
-    assert.ok(html.includes('L360 220 L0 220 Z'), `${sceneState} terrain paths must extend to bottom y=220`);
+    assert.ok(html.includes('data-testid="focus-scene-ground"'), `${sceneState} must render P8.21b pixel-art ground`);
+    assert.ok(html.includes('data-ground-grid="120x74"'));
     assert.ok(html.includes('data-testid="focus-scene-status-chip"'));
     assert.ok(html.includes('data-testid="chime-toggle-btn"'));
     assert.ok(html.includes('/assets/sprites/villagers/crafter.png'));
   }
+
+  // Legacy SVG bezier hills remain intact strictly as fallback when canvas fails
+  const fallbackHtml = renderToString(
+    React.createElement(FocusSceneArea, {
+      era: 'STONE_AGE',
+      sceneState: 'working',
+      statusLabel: 'FOCUSING',
+      chimeEnabled: true,
+      onToggleChime: () => {},
+      chimeAriaLabel: 'Disable chime',
+      chimeTitle: 'Sound On',
+      forceSvgGroundFallback: true,
+    })
+  );
+  assert.ok(fallbackHtml.includes('viewBox="0 0 360 220"'));
+  assert.ok(fallbackHtml.includes('preserveAspectRatio="xMidYMax slice"'));
+  assert.ok(fallbackHtml.includes('L360 220 L0 220 Z'), 'SVG fallback terrain paths must extend to bottom y=220');
 });
 
 test('5b-3 Regression Guard: Pomodoro break renders full-bleed FocusSceneArea, 3-column controls, and Skip Break button', () => {

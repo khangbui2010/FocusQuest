@@ -66,6 +66,23 @@ function nowPerfMs(): number {
     : 0;
 }
 
+let sharedSkyClockOriginMs: number | null = null;
+
+/**
+ * Module-persistent monotonic clock (seconds) so drifting clouds never jump
+ * when ShaderOverlay or SkyFallbackCanvas re-runs effects or toggles visibility.
+ */
+export function getSharedSkyTimeSeconds(): number {
+  const now = nowPerfMs();
+  if (sharedSkyClockOriginMs === null) {
+    sharedSkyClockOriginMs = now;
+  }
+  return Math.max(0, (now - sharedSkyClockOriginMs) / 1000);
+}
+
+/** Milliseconds to wait for `webglcontextrestored` before latching fallback. */
+export const WEBGL_CONTEXT_RESTORE_GRACE_MS = 2000;
+
 export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
   vertexShader,
   fragmentShader,
@@ -132,10 +149,10 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
     let disposed = false;
     let contextLost = false;
     let rafId: number | null = null;
+    let contextLostTimerId: ReturnType<typeof setTimeout> | null = null;
     let resizeObserver: ResizeObserver | null = null;
     let cssWidth = 360;
     let cssHeight = 180;
-    const startMs = nowPerfMs();
     let lastFrameMs = 0;
     const frameIntervalMs = 1000 / Math.max(1, Math.min(60, maxFps));
 
@@ -177,7 +194,7 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
         if (vao) {
           gl.bindVertexArray(vao);
         }
-        const elapsedSec = Math.max(0, (t0 - startMs) / 1000);
+        const elapsedSec = getSharedSkyTimeSeconds();
         onDrawRef.current(gl, activeProgram, w, h, elapsedSec);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         const t1 = nowPerfMs();
@@ -225,14 +242,29 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
       }
     };
 
+    const clearContextLostTimer = () => {
+      if (contextLostTimerId !== null) {
+        clearTimeout(contextLostTimerId);
+        contextLostTimerId = null;
+      }
+    };
+
     const unbindContext = bindWebGLContextLossHandlers(canvas, {
       onContextLost: () => {
         contextLost = true;
         stopLoop();
         onContextLostRef.current?.();
-        onFallbackRef.current?.('context_lost');
+        clearContextLostTimer();
+        // Give the browser a brief window to restore the context before latching fallback
+        contextLostTimerId = setTimeout(() => {
+          contextLostTimerId = null;
+          if (!disposed && contextLost) {
+            onFallbackRef.current?.('context_lost');
+          }
+        }, WEBGL_CONTEXT_RESTORE_GRACE_MS);
       },
       onContextRestored: () => {
+        clearContextLostTimer();
         if (disposed) return;
         const rebuilt = createSafeShaderProgram(gl, vertexShader, fragmentShader, uniformNames);
         if (!rebuilt.ok) {
@@ -241,6 +273,11 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
         }
         activeProgram?.dispose();
         activeProgram = rebuilt.value;
+        try {
+          vao = gl.createVertexArray?.() ?? null;
+        } catch {
+          vao = null;
+        }
         contextLost = false;
         drawOneFrame();
         if (shouldRunContinuous() && rafId === null && typeof requestAnimationFrame === 'function') {
@@ -286,6 +323,7 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
       disposed = true;
       drawSingleFrameRef.current = null;
       stopLoop();
+      clearContextLostTimer();
       unbindContext();
       resizeObserver?.disconnect();
       if (typeof document !== 'undefined') {
@@ -298,18 +336,43 @@ export const ShaderOverlay: React.FC<ShaderOverlayProps> = ({
       }
       activeProgram?.dispose();
       activeProgram = null;
+      // Promptly release WebGL context so repeated toggles never hit Chromium's context limit
+      try {
+        const alreadyLost = typeof gl.isContextLost === 'function' && gl.isContextLost();
+        if (!alreadyLost) {
+          const loseExt = gl.getExtension?.('WEBGL_lose_context') as
+            | { loseContext?: () => void }
+            | null;
+          loseExt?.loseContext?.();
+        }
+      } catch {
+        // ignore teardown errors
+      }
     };
   }, [vertexShader, fragmentShader, uniformNames, isActive, reducedMotion, maxFps, pixelDivisor, maxPixels]);
 
-  // In reducedMotion mode, refresh static frame sparingly when sky state changes significantly
+  // In reducedMotion mode, refresh static frame sparingly with trailing catch-up
   useEffect(() => {
     if (!reducedMotion || !isActive) return;
     if (lastStaticKeyRef.current === staticDrawKey) return;
     const now = nowPerfMs();
-    if (now - lastStaticDrawAtRef.current < reducedMotionMinIntervalMs) return;
-    lastStaticKeyRef.current = staticDrawKey;
-    lastStaticDrawAtRef.current = now;
-    drawSingleFrameRef.current?.();
+    const elapsed = now - lastStaticDrawAtRef.current;
+    if (elapsed >= reducedMotionMinIntervalMs) {
+      lastStaticKeyRef.current = staticDrawKey;
+      lastStaticDrawAtRef.current = now;
+      drawSingleFrameRef.current?.();
+      return;
+    }
+    const remaining = Math.max(0, reducedMotionMinIntervalMs - elapsed);
+    const catchUpTimer = setTimeout(() => {
+      if (lastStaticKeyRef.current === staticKeyRef.current) return;
+      lastStaticKeyRef.current = staticKeyRef.current;
+      lastStaticDrawAtRef.current = nowPerfMs();
+      drawSingleFrameRef.current?.();
+    }, remaining);
+    return () => {
+      clearTimeout(catchUpTimer);
+    };
   }, [reducedMotion, isActive, staticDrawKey, reducedMotionMinIntervalMs]);
 
   return (

@@ -286,10 +286,13 @@ export function resolveSkyRenderUniforms(
   // Sun rises East (right) and sets West (left), matched strictly to map shadow sunModel
   const sun = mapBodyArc(gameMinutes, schedule, 1);
 
-  // Moon travels opposite arc offset by strictly 12 game hours, fading in during twilight/night
+  // Moon travels opposite arc offset by strictly 12 game hours.
+  // P8.21b: fade moon out smoothly as sun rises (and symmetrically before dusk finishes)
+  // using sun elevation so a crisp bright moon never competes with the dawn sun.
   const moonMinutes =
     (gameMinutes + SKY_RENDER_TUNING.MOON_OFFSET_MINUTES) % GAME_MINUTES_PER_DAY;
-  const moonTwilightFade = smoothstep(0.02, 0.28, rawDarkness);
+  const sunElevationFade = 1 - smoothstep(0, 12, sun.elevationDeg);
+  const moonTwilightFade = smoothstep(0.02, 0.26, rawDarkness) * sunElevationFade;
   const moon = mapBodyArc(moonMinutes, schedule, moonTwilightFade);
 
   const starIntensity = computeStarIntensity(rawDarkness);

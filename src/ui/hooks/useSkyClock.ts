@@ -87,6 +87,7 @@ function createRuntimeSkyStorage(broadcastChannel: BroadcastChannel | null): Sky
 
 export interface UseSkyClockOptions {
   readonly session?: SessionSnapshot | null;
+  readonly clockSpeed?: number;
 }
 
 export interface UseSkyClockResult {
@@ -97,8 +98,11 @@ export interface UseSkyClockResult {
 
 export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
   const session = options?.session ?? null;
+  const clockSpeed = options?.clockSpeed ?? 1;
   const sessionRef = useRef<SessionSnapshot | null>(session);
   sessionRef.current = session;
+  const clockSpeedRef = useRef<number>(clockSpeed);
+  clockSpeedRef.current = clockSpeed;
 
   const [accumulatedMs, setAccumulatedMs] = useState<number>(DEFAULT_SKY_CLOCK_MS);
   const [forcedPhase, setForcedPhase] = useState<SkyPhaseId | null>(() => {
@@ -116,6 +120,10 @@ export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
     const unsubscribe = subscribeSkyPreviewChanges(syncOverride);
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    controllerRef.current?.setClockSpeed(clockSpeed);
+  }, [clockSpeed]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -137,6 +145,7 @@ export function useSkyClock(options?: UseSkyClockOptions): UseSkyClockResult {
       instanceId: createPopupInstanceId(),
       isVisible: () => document.visibilityState === 'visible',
       getSession: () => sessionRef.current,
+      clockSpeed: clockSpeedRef.current,
     });
     controllerRef.current = controller;
 

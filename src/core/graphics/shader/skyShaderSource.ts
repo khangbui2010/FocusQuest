@@ -145,12 +145,18 @@ void main() {
 
   // 1. Continuous sky gradient derived strictly from SKY_PHASE_SCHEDULE
   float gradT = clamp(uv.y / max(uHorizonY + 0.14, 0.25), 0.0, 1.0);
-  vec3 color = mix(uTopColor, uBottomColor, smoothstep(0.0, 1.0, gradT));
+  // P8.21b: gently deepen overly bright daytime top gradients inside the shader
+  // so clouds and the sun disk remain crisp without touching SKY_PHASE_SCHEDULE.
+  float daylightFactor = clamp(1.0 - uDarknessNorm * 1.6, 0.0, 1.0);
+  float topLuma = dot(uTopColor, vec3(0.299, 0.587, 0.114));
+  float washAmount = smoothstep(0.62, 0.96, topLuma) * daylightFactor;
+  vec3 crispTop = mix(uTopColor, uTopColor * vec3(0.68, 0.79, 0.94), washAmount * 0.62);
+  vec3 color = mix(crispTop, uBottomColor, smoothstep(0.0, 1.0, gradT));
 
   // Soft horizon atmospheric glow when sun is low
-  float horizonBand = exp(-abs(uv.y - uHorizonY) * 7.5);
-  vec3 warmGlow = vec3(0.99, 0.62, 0.36);
-  color = mix(color, warmGlow, horizonBand * uSunWarmth * uSunOpacity * 0.28);
+  float horizonBand = exp(-abs(uv.y - uHorizonY) * 8.0);
+  vec3 warmGlow = vec3(0.99, 0.62, 0.34);
+  color = mix(color, warmGlow, horizonBand * uSunWarmth * uSunOpacity * 0.24);
 
   // 2. Procedural star grid with subtle twinkle (zero in daylight)
   if (uStarIntensity > 0.004 && uv.y < uHorizonY) {
@@ -195,22 +201,26 @@ void main() {
     }
   }
 
-  // 4. Sun (crisp pixel disk + horizon-warmed glow, rises right / sets left)
+  // 4. Sun (crisp golden pixel disk + tight daylight glow, stronger at dawn/dusk)
   if (uSunOpacity > 0.004) {
     vec2 sp = (uv - uSunPos) * vec2(aspect, 1.0);
     float sd = length(sp);
     float sRadius = 0.072;
-    vec3 glowColor = mix(vec3(1.0, 0.94, 0.65), vec3(1.0, 0.45, 0.24), uSunWarmth);
-    float glow = exp(-sd * 7.2) * (0.34 + uSunWarmth * 0.24) * uSunOpacity;
+    vec3 glowColor = mix(vec3(1.0, 0.95, 0.62), vec3(1.0, 0.72, 0.30), uSunWarmth);
+    float glow = exp(-sd * 14.0) * (0.14 + uSunWarmth * 0.30) * uSunOpacity;
     color += glowColor * glow;
 
-    if (sd <= sRadius * 1.18) {
-      vec3 haloColor = mix(vec3(1.0, 0.98, 0.80), vec3(1.0, 0.65, 0.38), uSunWarmth);
-      color = mix(color, haloColor, uSunOpacity * 0.38);
+    if (sd <= sRadius * 1.16) {
+      vec3 haloColor = mix(vec3(1.0, 0.98, 0.76), vec3(1.0, 0.88, 0.46), uSunWarmth);
+      color = mix(color, haloColor, uSunOpacity * (0.20 + 0.22 * uSunWarmth));
     }
     if (sd <= sRadius) {
-      vec3 coreColor = mix(vec3(1.0, 0.96, 0.58), vec3(1.0, 0.52, 0.24), uSunWarmth);
-      color = mix(color, coreColor, uSunOpacity);
+      // Bright saturated golden core so dawn sun pops sharply against orange sky
+      vec3 coreColor = mix(vec3(1.0, 0.95, 0.48), vec3(1.0, 0.86, 0.30), uSunWarmth);
+      float rimFactor = smoothstep(sRadius * 0.74, sRadius, sd);
+      vec3 rimColor = mix(vec3(1.0, 0.88, 0.34), vec3(1.0, 0.96, 0.68), uSunWarmth);
+      vec3 diskColor = mix(coreColor, rimColor, rimFactor * (0.35 + 0.45 * uSunWarmth));
+      color = mix(color, diskColor, clamp(uSunOpacity * 1.08, 0.0, 1.0));
     }
   }
 
@@ -223,10 +233,10 @@ void main() {
     float n = fbm4(blockUv);
     float threshold = mix(0.68, 0.42, clamp(uCloudDensity, 0.0, 1.0));
     float cloudShape = smoothstep(threshold, threshold + 0.14, n) * cloudMaskY;
-    float cloudLit = 0.82 + 0.18 * (1.0 - smoothstep(0.1, 0.7, uv.y));
+    float cloudLit = 0.84 + 0.16 * (1.0 - smoothstep(0.1, 0.7, uv.y));
     vec3 cloudCol = uCloudColor * uCloudBrightness * cloudLit;
-    float cloudAlpha = cloudShape * mix(0.66, 0.36, uDarknessNorm);
-    color = mix(color, cloudCol, clamp(cloudAlpha, 0.0, 0.78));
+    float cloudAlpha = cloudShape * mix(0.72, 0.36, uDarknessNorm);
+    color = mix(color, cloudCol, clamp(cloudAlpha, 0.0, 0.82));
   }
 
   // 6. Preserve paused / resting state palettes cleanly
@@ -238,11 +248,16 @@ void main() {
     color = mix(color, uMoodTint, clamp(uMoodTintStrength, 0.0, 1.0));
   }
 
-  // 7. Light Bayer 4x4 dithering + channel quantization for crisp pixel-art aesthetic
+  // 7. Luminance-aware Bayer 4x4 dithering + channel quantization
+  // Attenuates dot pattern and raises effective levels in bright morning sky.
   float levels = max(4.0, uQuantizeLevels);
-  float dither = (bayer4x4(gl_FragCoord.xy) - 0.5) / levels;
-  color = clamp(color + dither * 0.65, 0.0, 1.0);
-  color = floor(color * levels + 0.5) / levels;
+  float outLuma = dot(color, vec3(0.299, 0.587, 0.114));
+  float brightFade = smoothstep(0.55, 0.92, outLuma);
+  float effLevels = mix(levels, max(levels * 2.5, 20.0), brightFade);
+  float ditherAmp = mix(0.65, 0.16, brightFade);
+  float dither = (bayer4x4(gl_FragCoord.xy) - 0.5) / effLevels;
+  color = clamp(color + dither * ditherAmp, 0.0, 1.0);
+  color = floor(color * effLevels + 0.5) / effLevels;
 
   fragColor = vec4(color, 1.0);
 }

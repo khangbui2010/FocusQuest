@@ -167,6 +167,11 @@ export interface CivilizationScreenProps {
   onShadowUpdateMetrics?: (
     metrics: import('../../../core/graphics/graphicsSettings.ts').ShadowUpdateMetrics
   ) => void;
+  mapAtmosphereLevel?: import('../../../core/graphics/graphicsSettings.ts').MapAtmosphereEffectLevel;
+  onMapAtmosphereFrameRendered?: (durationMs: number, atMs: number) => void;
+  onMapAtmosphereBackendChange?: (
+    backend: import('../../../core/graphics/shader/mapAtmospherePerformanceMonitor.ts').MapAtmosphereBackendKind
+  ) => void;
   isMapVisible?: boolean;
   onTutorialSignalsChange?: (signals: CivilizationTutorialSignals) => void;
   closeModalsSignal?: number;
@@ -190,6 +195,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
   shadowLevel = 'full',
   onShadowRenderDuration,
   onShadowUpdateMetrics,
+  mapAtmosphereLevel = 'full',
+  onMapAtmosphereFrameRendered,
+  onMapAtmosphereBackendChange,
   isMapVisible = true,
   onTutorialSignalsChange,
   closeModalsSignal = 0,
@@ -2569,6 +2577,9 @@ export const CivilizationScreen: React.FC<CivilizationScreenProps> = ({
           shadowLevel={shadowLevel}
           onShadowRenderDuration={onShadowRenderDuration}
           onShadowUpdateMetrics={onShadowUpdateMetrics}
+          mapAtmosphereLevel={mapAtmosphereLevel}
+          onMapAtmosphereFrameRendered={onMapAtmosphereFrameRendered}
+          onMapAtmosphereBackendChange={onMapAtmosphereBackendChange}
           isMapVisible={isMapVisible}
           draftPaths={draftPaths}
           isPathBrushActive={isPathBrushActive}

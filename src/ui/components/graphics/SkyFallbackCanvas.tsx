@@ -18,6 +18,7 @@ import {
   computeSkyBufferSize,
   getSkyUniformQuantizedKey,
 } from '../../../core/visuals/skyRenderModel.ts';
+import { getSharedSkyTimeSeconds } from './ShaderOverlay.tsx';
 
 export interface SkyFallbackCanvasProps {
   readonly uniforms: SkyRenderUniforms;
@@ -137,17 +138,20 @@ function drawSimpleSky(
     ctx.fillRect(mx + Math.round(mr * 0.12), my + Math.round(mr * 0.15), Math.max(1, Math.round(mr * 0.28)), Math.max(1, Math.round(mr * 0.24)));
   }
 
-  // 4. Sun with horizon warmth shift
+  // 4. Sun with bright golden dawn/dusk contrast
   if (u.sun.visible && u.sun.opacity > 0.004) {
     const sx = Math.round(u.sun.x * w);
     const sy = Math.round(u.sun.y * h);
     const sr = Math.max(4, Math.round(h * 0.072));
-    const coreColor = mixRgb([1.0, 0.96, 0.58], [1.0, 0.52, 0.24], u.sun.horizonWarmth);
-    const haloColor = mixRgb([1.0, 0.98, 0.8], [1.0, 0.62, 0.34], u.sun.horizonWarmth);
+    const coreColor = mixRgb([1.0, 0.95, 0.48], [1.0, 0.86, 0.30], u.sun.horizonWarmth);
+    const haloColor = mixRgb([1.0, 0.98, 0.76], [1.0, 0.88, 0.46], u.sun.horizonWarmth);
 
-    ctx.fillStyle = rgbCss(applyMood(haloColor, u), u.sun.opacity * 0.32);
+    ctx.fillStyle = rgbCss(
+      applyMood(haloColor, u),
+      u.sun.opacity * (0.18 + 0.16 * u.sun.horizonWarmth)
+    );
     ctx.beginPath();
-    ctx.arc(sx, sy, sr * 1.65, 0, Math.PI * 2);
+    ctx.arc(sx, sy, sr * 1.42, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = rgbCss(applyMood(coreColor, u), u.sun.opacity);
@@ -232,7 +236,6 @@ export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
     let disposed = false;
     let rafId: number | null = null;
     let resizeObserver: ResizeObserver | null = null;
-    const startMs = nowPerfMs();
     let lastFrameMs = 0;
 
     const updateSize = () => {
@@ -252,7 +255,7 @@ export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
       const t0 = nowPerfMs();
       try {
         updateSize();
-        const elapsedSec = Math.max(0, (t0 - startMs) / 1000);
+        const elapsedSec = getSharedSkyTimeSeconds();
         drawSimpleSky(ctx, canvas.width || 120, canvas.height || 60, uniformsRef.current, elapsedSec);
         const t1 = nowPerfMs();
         onFrameRenderedRef.current?.(Math.max(0, t1 - t0), t1);
@@ -342,10 +345,24 @@ export const SkyFallbackCanvas: React.FC<SkyFallbackCanvasProps> = ({
     if (!reducedMotion || !isActive) return;
     if (lastStaticKeyRef.current === staticKey) return;
     const now = nowPerfMs();
-    if (now - lastStaticDrawAtRef.current < 4000) return;
-    lastStaticKeyRef.current = staticKey;
-    lastStaticDrawAtRef.current = now;
-    drawOnceRef.current?.();
+    const elapsed = now - lastStaticDrawAtRef.current;
+    if (elapsed >= 4000) {
+      lastStaticKeyRef.current = staticKey;
+      lastStaticDrawAtRef.current = now;
+      drawOnceRef.current?.();
+      return;
+    }
+    const remaining = Math.max(0, 4000 - elapsed);
+    const catchUpTimer = setTimeout(() => {
+      const latestKey = getSkyUniformQuantizedKey(uniformsRef.current);
+      if (lastStaticKeyRef.current === latestKey) return;
+      lastStaticKeyRef.current = latestKey;
+      lastStaticDrawAtRef.current = nowPerfMs();
+      drawOnceRef.current?.();
+    }, remaining);
+    return () => {
+      clearTimeout(catchUpTimer);
+    };
   }, [reducedMotion, isActive, staticKey]);
 
   return (

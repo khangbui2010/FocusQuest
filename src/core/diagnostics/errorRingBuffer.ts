@@ -124,6 +124,39 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
     if (g.webgl2Available !== undefined) {
       lines.push(`  webgl2Available: ${g.webgl2Available ? 'yes' : 'no'}`);
     }
+    const safeAtmoLevel =
+      g.mapAtmosphereLevel === 'off' ||
+      g.mapAtmosphereLevel === 'simple' ||
+      g.mapAtmosphereLevel === 'full'
+        ? g.mapAtmosphereLevel
+        : undefined;
+    const safeAtmoBackend =
+      g.mapAtmosphereBackend === 'canvas2d' || g.mapAtmosphereBackend === 'off'
+        ? g.mapAtmosphereBackend
+        : undefined;
+    if (safeAtmoLevel !== undefined) {
+      lines.push(`  mapAtmosphere: ${safeAtmoLevel}`);
+    }
+    if (safeAtmoBackend !== undefined) {
+      lines.push(`  mapAtmosphereBackend: ${safeAtmoBackend}`);
+    }
+    if (g.mapAtmosphereAvgMs !== undefined) {
+      lines.push(`  mapAtmosphereAvgMs: ${num(g.mapAtmosphereAvgMs)}`);
+    }
+    if (g.mapAtmosphereFps !== undefined) {
+      lines.push(`  mapAtmosphereFps: ${num(g.mapAtmosphereFps)}`);
+    }
+    if (g.skyClockSpeed !== undefined) {
+      const safeSpeed =
+        g.skyClockSpeed === 0.5 ||
+        g.skyClockSpeed === 1 ||
+        g.skyClockSpeed === 2 ||
+        g.skyClockSpeed === 4 ||
+        g.skyClockSpeed === 8
+          ? g.skyClockSpeed
+          : 1;
+      lines.push(`  skyClockSpeed: ${safeSpeed}`);
+    }
   }
 
   lines.push(`Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`);

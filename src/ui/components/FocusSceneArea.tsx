@@ -7,6 +7,7 @@ import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from '../../core/visu
 import type { SkyEffectLevel } from '../../core/graphics/graphicsSettings.ts';
 import type { SkyBackendKind } from '../../core/graphics/shader/skyPerformanceMonitor.ts';
 import { DynamicSkyBackdrop } from './graphics/DynamicSkyBackdrop.tsx';
+import { FocusGroundCanvas } from './graphics/FocusGroundCanvas.tsx';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { getLocalizedBuildingName } from '../utils/buildingI18n.ts';
 import { REUSED_TINY_TOWN_TILES } from './civilization/spriteData.ts';
@@ -119,6 +120,8 @@ export interface FocusSceneAreaProps {
   onSkyBackendChange?: (backend: SkyBackendKind) => void;
   onSkyFrameRendered?: (durationMs: number, atMs: number) => void;
   onSkyContextLost?: () => void;
+  /** Internal/test override to force legacy SVG hills fallback when ground canvas is unavailable. */
+  forceSvgGroundFallback?: boolean;
 }
 
 export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
@@ -140,12 +143,14 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
   onSkyBackendChange,
   onSkyFrameRendered,
   onSkyContextLost,
+  forceSvgGroundFallback = false,
 }) => {
   const { locale, t } = useTranslation();
   const effectiveSky = skyState ?? resolveSkyState(DEFAULT_SKY_CLOCK_MS);
   const defaultBackend: SkyBackendKind =
     skyLevel === 'off' ? 'css' : skyLevel === 'full' ? 'webgl2' : 'canvas2d';
   const [skyBackend, setSkyBackend] = useState<SkyBackendKind>(defaultBackend);
+  const [groundCanvasFailed, setGroundCanvasFailed] = useState<boolean>(false);
   useEffect(() => {
     setSkyBackend(defaultBackend);
   }, [defaultBackend]);
@@ -156,6 +161,10 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
     },
     [onSkyBackendChange]
   );
+  const handleGroundError = useCallback(() => {
+    setGroundCanvasFailed(true);
+  }, []);
+  const useSvgGroundFallback = forceSvgGroundFallback || groundCanvasFailed;
   const showDynamicSkyLayer = skyLevel !== 'off' && skyBackend !== 'css';
   const palette = getFocusSceneConfig(era);
   const resolvedEra = palette.era;
@@ -335,7 +344,7 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
           data-work-count={workSubScenes.length}
           className={`relative z-[2] flex-1 w-full h-full grid ${getWorkSceneGridClass(workSubScenes.length)} gap-[2px] bg-slate-900/20`}
         >
-          {workSubScenes.map((sub) => {
+          {workSubScenes.map((sub, subIndex) => {
             const count = workSubScenes.length;
             const isFourGrid = count === 4;
             const layout = computeWorkSubSceneLayout({
@@ -471,47 +480,68 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
                   showDynamicSkyLayer ? 'bg-transparent' : `bg-gradient-to-b ${skyGradient}`
                 } ${!reducedMotion ? 'fq-work-subscene-enter' : ''}`}
               >
-                {/* Deterministic per-job sky & hills backdrop */}
-                <svg
-                  viewBox="0 0 180 110"
-                  preserveAspectRatio="xMidYMax slice"
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full block pointer-events-none"
-                >
-                  {!showDynamicSkyLayer && (
-                    <>
-                      <circle
-                        cx={sub.sunX}
-                        cy={isResting ? 36 : 26}
-                        r={isWorking ? 11 : isResting ? 12 : 9}
-                        fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
-                        opacity={isPaused ? '0.55' : '0.68'}
-                      />
-                      <circle
-                        cx={sub.sunX}
-                        cy={isResting ? 36 : 26}
-                        r={7}
-                        fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
-                        opacity={isPaused ? '0.8' : '0.95'}
-                      />
-                    </>
-                  )}
-                  <path
-                    d={`M0 ${68 + sub.hillShift} Q50 ${54 - sub.hillShift} 95 66 T180 ${62 + sub.hillShift} L180 110 L0 110 Z`}
-                    fill={hillBackFill}
-                    opacity={isPaused ? '0.55' : '0.72'}
+                {/* Deterministic per-job sky & pixel-art hills backdrop (SVG kept strictly as error fallback) */}
+                {!showDynamicSkyLayer && (
+                  <svg
+                    viewBox="0 0 180 110"
+                    preserveAspectRatio="xMidYMax slice"
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full block pointer-events-none"
+                  >
+                    <circle
+                      cx={sub.sunX}
+                      cy={isResting ? 36 : 26}
+                      r={isWorking ? 11 : isResting ? 12 : 9}
+                      fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
+                      opacity={isPaused ? '0.55' : '0.68'}
+                    />
+                    <circle
+                      cx={sub.sunX}
+                      cy={isResting ? 36 : 26}
+                      r={7}
+                      fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
+                      opacity={isPaused ? '0.8' : '0.95'}
+                    />
+                  </svg>
+                )}
+                {useSvgGroundFallback ? (
+                  <svg
+                    viewBox="0 0 180 110"
+                    preserveAspectRatio="xMidYMax slice"
+                    aria-hidden="true"
+                    data-testid={`focus-work-ground-fallback-${sub.job.id}`}
+                    className="absolute inset-0 w-full h-full block pointer-events-none"
+                  >
+                    <path
+                      d={`M0 ${68 + sub.hillShift} Q50 ${54 - sub.hillShift} 95 66 T180 ${62 + sub.hillShift} L180 110 L0 110 Z`}
+                      fill={hillBackFill}
+                      opacity={isPaused ? '0.55' : '0.72'}
+                    />
+                    <path
+                      d="M0 78 Q60 70 120 77 T180 74 L180 110 L0 110 Z"
+                      fill={hillFrontFill}
+                      opacity={isPaused ? '0.62' : '0.85'}
+                    />
+                    <path
+                      d="M0 95 Q90 89 180 95 L180 110 L0 110 Z"
+                      fill="#bd6c4a"
+                      opacity={isPaused ? '0.32' : '0.46'}
+                    />
+                  </svg>
+                ) : (
+                  <FocusGroundCanvas
+                    era={resolvedEra}
+                    variant="work"
+                    subIndex={subIndex}
+                    hillBack={palette.hillBack}
+                    hillFront={palette.hillFront}
+                    skyState={effectiveSky}
+                    sceneMood={sceneState}
+                    testId={`focus-work-ground-${sub.job.id}`}
+                    className="absolute inset-0 w-full h-full pointer-events-none"
+                    onError={handleGroundError}
                   />
-                  <path
-                    d="M0 78 Q60 70 120 77 T180 74 L180 110 L0 110 Z"
-                    fill={hillFrontFill}
-                    opacity={isPaused ? '0.62' : '0.85'}
-                  />
-                  <path
-                    d="M0 95 Q90 89 180 95 L180 110 L0 110 Z"
-                    fill="#bd6c4a"
-                    opacity={isPaused ? '0.32' : '0.46'}
-                  />
-                </svg>
+                )}
 
                 {/* Subtle deterministic forest framing */}
                 <div
@@ -640,83 +670,104 @@ export const FocusSceneArea: React.FC<FocusSceneAreaProps> = ({
         </div>
       ) : (
         <>
-          {/* Full-bleed Sky, Hills & Ground Clearing SVG Backdrop (0 active jobs) */}
-          <svg
-            viewBox="0 0 360 220"
-            preserveAspectRatio="xMidYMax slice"
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full block pointer-events-none z-[2]"
-          >
-            {/* Static SVG Sun & Clouds only when dynamic sky canvas is off or fallen back to CSS */}
-            {!showDynamicSkyLayer && (
-              <>
-                <circle
-                  cx="272"
-                  cy={isResting ? 98 : 70}
-                  r={isWorking ? 20 : isResting ? 22 : 16}
-                  fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
-                  opacity={isPaused ? '0.55' : '0.65'}
-                />
-                <circle
-                  cx="272"
-                  cy={isResting ? 98 : 70}
-                  r={isResting ? 13 : 12}
-                  fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
-                  opacity={isPaused ? '0.8' : '0.95'}
-                />
+          {/* Static SVG Sun & Clouds only when dynamic sky canvas is off or fallen back to CSS */}
+          {!showDynamicSkyLayer && (
+            <svg
+              viewBox="0 0 360 220"
+              preserveAspectRatio="xMidYMax slice"
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full block pointer-events-none z-[2]"
+            >
+              <circle
+                cx="272"
+                cy={isResting ? 98 : 70}
+                r={isWorking ? 20 : isResting ? 22 : 16}
+                fill={isResting ? '#fed7aa' : isPaused ? '#f1f5f9' : '#fef9c3'}
+                opacity={isPaused ? '0.55' : '0.65'}
+              />
+              <circle
+                cx="272"
+                cy={isResting ? 98 : 70}
+                r={isResting ? 13 : 12}
+                fill={isResting ? '#fb923c' : isPaused ? '#f8fafc' : '#fde047'}
+                opacity={isPaused ? '0.8' : '0.95'}
+              />
 
-                {/* Deterministic White Clouds */}
-                <g
-                  className={allowAnimation ? 'fq-scene-cloud' : undefined}
-                  opacity={isPaused ? '0.82' : isResting ? '0.78' : '0.9'}
-                  fill={isResting ? '#fff1f2' : '#ffffff'}
-                >
-                  <rect x="64" y="60" width="28" height="7" rx="3" />
-                  <rect x="70" y="54" width="14" height="6" rx="3" />
-                  <rect x="192" y="48" width="24" height="6" rx="3" />
-                  <rect x="198" y="43" width="12" height="5" rx="2.5" />
-                  {isPaused && <rect x="128" y="66" width="26" height="6" rx="3" />}
-                </g>
-              </>
-            )}
+              {/* Deterministic White Clouds */}
+              <g
+                className={allowAnimation ? 'fq-scene-cloud' : undefined}
+                opacity={isPaused ? '0.82' : isResting ? '0.78' : '0.9'}
+                fill={isResting ? '#fff1f2' : '#ffffff'}
+              >
+                <rect x="64" y="60" width="28" height="7" rx="3" />
+                <rect x="70" y="54" width="14" height="6" rx="3" />
+                <rect x="192" y="48" width="24" height="6" rx="3" />
+                <rect x="198" y="43" width="12" height="5" rx="2.5" />
+                {isPaused && <rect x="128" y="66" width="26" height="6" rx="3" />}
+              </g>
+            </svg>
+          )}
 
-            {/* Distant Hill Ridge (spans full width down to y=220) */}
-            <path
-              d="M0 144 Q92 114 185 138 T360 128 L360 220 L0 220 Z"
-              fill={hillBackFill}
-              opacity={isPaused ? '0.55' : '0.72'}
-            />
+          {/* Full-bleed Pixel-Art Hills & Camp Earth Clearing (SVG kept strictly as canvas-error fallback) */}
+          {useSvgGroundFallback ? (
+            <svg
+              viewBox="0 0 360 220"
+              preserveAspectRatio="xMidYMax slice"
+              aria-hidden="true"
+              data-testid="focus-scene-ground-fallback"
+              className="absolute inset-0 w-full h-full block pointer-events-none z-[2]"
+            >
+              {/* Distant Hill Ridge (spans full width down to y=220) */}
+              <path
+                d="M0 144 Q92 114 185 138 T360 128 L360 220 L0 220 Z"
+                fill={hillBackFill}
+                opacity={isPaused ? '0.55' : '0.72'}
+              />
 
-            {/* Foreground Meadow (fills lower half cleanly to bottom edge y=220) */}
-            <path
-              d="M0 162 Q115 142 235 156 T360 150 L360 220 L0 220 Z"
-              fill={hillFrontFill}
-              opacity={isPaused ? '0.62' : '0.84'}
-            />
+              {/* Foreground Meadow (fills lower half cleanly to bottom edge y=220) */}
+              <path
+                d="M0 162 Q115 142 235 156 T360 150 L360 220 L0 220 Z"
+                fill={hillFrontFill}
+                opacity={isPaused ? '0.62' : '0.84'}
+              />
 
-            {/* Grounded Stone Age Camp Earth Clearing */}
-            <path
-              d="M0 198 Q180 186 360 198 L360 220 L0 220 Z"
-              fill="#bd6c4a"
-              opacity={isPaused ? '0.32' : '0.45'}
+              {/* Grounded Stone Age Camp Earth Clearing */}
+              <path
+                d="M0 198 Q180 186 360 198 L360 220 L0 220 Z"
+                fill="#bd6c4a"
+                opacity={isPaused ? '0.32' : '0.45'}
+              />
+              <ellipse
+                cx="180"
+                cy="202"
+                rx="96"
+                ry="11"
+                fill="#eaa56c"
+                opacity={isPaused ? '0.28' : '0.46'}
+              />
+              <ellipse
+                cx="180"
+                cy="203"
+                rx="42"
+                ry="6"
+                fill="#763b36"
+                opacity={isPaused ? '0.18' : '0.28'}
+              />
+            </svg>
+          ) : (
+            <FocusGroundCanvas
+              era={resolvedEra}
+              variant="camp"
+              subIndex={0}
+              hillBack={palette.hillBack}
+              hillFront={palette.hillFront}
+              skyState={effectiveSky}
+              sceneMood={sceneState}
+              testId="focus-scene-ground"
+              className="absolute inset-0 w-full h-full pointer-events-none z-[2]"
+              onError={handleGroundError}
             />
-            <ellipse
-              cx="180"
-              cy="202"
-              rx="96"
-              ry="11"
-              fill="#eaa56c"
-              opacity={isPaused ? '0.28' : '0.46'}
-            />
-            <ellipse
-              cx="180"
-              cy="203"
-              rx="42"
-              ry="6"
-              fill="#763b36"
-              opacity={isPaused ? '0.18' : '0.28'}
-            />
-          </svg>
+          )}
 
           {/* Dynamic Campsite Stage (anchored at bottom, leaving top chips clear) */}
           <div

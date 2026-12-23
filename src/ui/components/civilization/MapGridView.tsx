@@ -77,16 +77,21 @@ import {
   ActiveVillagerExit,
   sampleVillagerExitFrame,
 } from './villagerExitAnimation.ts';
-import { TERRAIN_DECOR_SEED } from './terrainDecor.ts';
+import { TERRAIN_DECOR_SEED, getCellDecor } from './terrainDecor.ts';
 import { TerrainBitmapCanvas } from './TerrainBitmapCanvas.tsx';
 import { PathBitmapCanvas } from './PathBitmapCanvas.tsx';
 import { MapShadowsCanvas } from './MapShadowsCanvas.tsx';
 import { BuildingShadowInput } from './shadowRenderer.ts';
-import { TreeShadowRenderResult } from './terrainBitmapRenderer.ts';
 import {
+  TreeShadowRenderResult,
+  getTreeShadowAnchorSpec,
+} from './terrainBitmapRenderer.ts';
+import {
+  MapAtmosphereEffectLevel,
   ShadowEffectLevel,
   ShadowUpdateMetrics,
 } from '../../../core/graphics/graphicsSettings.ts';
+import type { MapAtmosphereBackendKind } from '../../../core/graphics/shader/mapAtmospherePerformanceMonitor.ts';
 import {
   SUN_TUNING,
   SunState,
@@ -131,6 +136,7 @@ import { useTranslation } from '../../../i18n/I18nContext.tsx';
 import { DEFAULT_SKY_CLOCK_MS, SkyState, resolveSkyState } from '../../../core/visuals/dayNightCycle.ts';
 import { isCellIlluminated, resolveActiveBuildingLights } from '../../../core/visuals/buildingLights.ts';
 import { MapLightingOverlay } from './MapLightingOverlay.tsx';
+import { MapAtmosphereOverlay } from '../graphics/MapAtmosphereOverlay.tsx';
 import { getSkyHudLabel } from '../../utils/skyI18n.ts';
 import {
   HitTestBuildingCandidate,
@@ -173,6 +179,9 @@ export interface MapGridViewProps {
   shadowLevel?: ShadowEffectLevel;
   onShadowRenderDuration?: (durationMs: number, level: ShadowEffectLevel) => void;
   onShadowUpdateMetrics?: (metrics: ShadowUpdateMetrics) => void;
+  mapAtmosphereLevel?: MapAtmosphereEffectLevel;
+  onMapAtmosphereFrameRendered?: (durationMs: number, atMs: number) => void;
+  onMapAtmosphereBackendChange?: (backend: MapAtmosphereBackendKind) => void;
   isMapVisible?: boolean;
   isBuildBarOpen?: boolean;
   hasClosedBuildTrigger?: boolean;
@@ -429,6 +438,9 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
   shadowLevel = 'full',
   onShadowRenderDuration,
   onShadowUpdateMetrics,
+  mapAtmosphereLevel = 'full',
+  onMapAtmosphereFrameRendered,
+  onMapAtmosphereBackendChange,
   isMapVisible = true,
   isBuildBarOpen = false,
   hasClosedBuildTrigger = false,
@@ -705,6 +717,58 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
       effectiveSkyState.lightFactor,
     ]
   );
+
+  const atmosphereBuildingBoxes = useMemo(() => {
+    if (mapAtmosphereLevel === 'off') return [];
+    const boxes: { minX: number; minY: number; maxX: number; maxY: number }[] = [];
+    for (let i = 0; i < civilizationState.buildings.length; i++) {
+      const b = civilizationState.buildings[i];
+      const def = getBuildingDefinition(b.definitionId);
+      const w = def?.footprint.width ?? 1;
+      const h = def?.footprint.height ?? 1;
+      boxes.push({
+        minX: b.position.x,
+        minY: b.position.y,
+        maxX: b.position.x + w,
+        maxY: b.position.y + h,
+      });
+    }
+    return boxes;
+  }, [mapAtmosphereLevel, civilizationState.buildings]);
+
+  const atmosphereVegetationAnchors = useMemo(() => {
+    if (mapAtmosphereLevel === 'off') return [];
+    const checkUnlocked = (cx: number, cy: number): boolean => {
+      if (unrevealedChunkOrigin && isCellInChunk({ x: cx, y: cy }, unrevealedChunkOrigin)) {
+        return false;
+      }
+      return gridMap.isCellUnlocked(cx, cy);
+    };
+    const anchors: { x: number; y: number }[] = [];
+    for (let y = renderBox.minY; y < renderBox.minY + renderBox.height; y++) {
+      for (let x = renderBox.minX; x < renderBox.minX + renderBox.width; x++) {
+        const decor = getCellDecor(
+          x,
+          y,
+          checkUnlocked(x, y),
+          TERRAIN_DECOR_SEED,
+          checkUnlocked
+        );
+        if (decor.overlayTile !== null && getTreeShadowAnchorSpec(decor.overlayTile)) {
+          anchors.push({ x, y });
+        }
+      }
+    }
+    return anchors;
+  }, [
+    mapAtmosphereLevel,
+    renderBox.minX,
+    renderBox.minY,
+    renderBox.width,
+    renderBox.height,
+    gridMap,
+    unrevealedChunkOrigin,
+  ]);
 
   const [zoom, setZoom] = useState<number>(1.0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -2579,6 +2643,27 @@ export const MapGridView: React.FC<MapGridViewProps> = ({
           renderMinY={renderBox.minY}
           lights={activeBuildingLights}
           reducedMotion={reducedMotion}
+        />
+
+        {/* P8.22 Purely Visual Map Atmosphere Overlay (stars, fireflies, bloom, grading, haze, vignette) */}
+        <MapAtmosphereOverlay
+          skyState={effectiveSkyState}
+          level={mapAtmosphereLevel}
+          widthPx={mapWidthPx}
+          heightPx={mapHeightPx}
+          cellSize={CELL_SIZE}
+          renderMinX={renderBox.minX}
+          renderMinY={renderBox.minY}
+          renderWidthTiles={renderBox.width}
+          renderHeightTiles={renderBox.height}
+          lights={activeBuildingLights}
+          buildingBoxes={atmosphereBuildingBoxes}
+          vegetationAnchors={atmosphereVegetationAnchors}
+          daySeed={TERRAIN_DECOR_SEED}
+          isActive={isMapVisible}
+          reducedMotion={reducedMotion}
+          onFrameRendered={onMapAtmosphereFrameRendered}
+          onBackendChange={onMapAtmosphereBackendChange}
         />
 
         {/* P7.8b Draft Building Ghosts Layer */}

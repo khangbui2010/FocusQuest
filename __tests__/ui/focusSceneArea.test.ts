@@ -280,6 +280,26 @@ test('FocusSceneArea (V4): is completely deterministic (no Math.random/Date.now)
     assert.ok(html.includes('viewBox="0 0 360 220"'));
     assert.ok(html.includes('preserveAspectRatio="xMidYMax slice"'));
     assert.ok(html.includes('absolute inset-0 w-full h-full block pointer-events-none'));
-    assert.ok(html.includes('L360 220 L0 220 Z'));
+    assert.ok(html.includes('data-testid="focus-scene-ground"'));
+    assert.ok(html.includes('data-ground-grid="120x74"'));
   }
+
+  const fallbackHtml = renderToString(
+    React.createElement(
+      I18nProvider,
+      { locale: 'en' },
+      React.createElement(FocusSceneArea, {
+        era: 'STONE_AGE',
+        sceneState: 'working',
+        statusLabel: 'FOCUSING',
+        chimeEnabled: true,
+        onToggleChime: () => {},
+        chimeAriaLabel: 'Mute phase transition chime',
+        chimeTitle: 'Phase chime enabled',
+        civilizationState: POPULATED_CAMP,
+        forceSvgGroundFallback: true,
+      })
+    )
+  );
+  assert.ok(fallbackHtml.includes('L360 220 L0 220 Z'));
 });

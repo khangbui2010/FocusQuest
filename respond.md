@@ -1,133 +1,93 @@
-PHASE 8.21 — Shader foundation + dynamic sky
+PHASE 8.22 — Map atmosphere + sky clock speed
 
-## 0. Chặng 0 — Kiểm tra môi trường & Mốc nền
+## Tóm tắt P8.21b (báo cáo độc lập)
 
-### Hạn chế môi trường container (báo cáo trung thực)
-- **Playwright / Chromium:** KHÔNG có sẵn trong container (`chromium`, `chromium-browser`, `google-chrome`, `playwright` đều thiếu). Do đó, phần khởi tạo WebGL2 thật trên GPU Chromium MV3 và ảnh chụp 6 mốc giờ trong popup **chưa thể chạy tự động tại đây**; toàn bộ toán học quỹ đạo, shader GLSL tĩnh, xử lý lỗi/context-lost mock, fallback `off`/`simple`/`full`, SSR layering, Settings, diagnostics và build đều đã kiểm chứng tự động (xem §6 checklist kiểm tay cho Khang).
-- **Git:** Workspace không chứa `.git` (`fatal: not a git repository`), nên `git diff --stat` không khả dụng; danh sách tệp thêm/sửa được liệt kê đầy đủ ở §5.
-
-### Mốc nền trước/sau P8.21
-| Hạng mục | Trước (P8.20b) | Sau P8.21 (đo thật) |
-|---|---|---|
-| Số tệp test | `219` | **`221`** (`+2` tệp mới) |
-| Tổng ca test (full `npm test`) | `1,208` | **`1,223 / 1,223 PASS`** (`0` fail, `0` skipped, `189.4s`) |
-| `npm run lint` (`tsc --noEmit`) | PASS | **PASS (`0` lỗi)** |
-| `simulatePacing.ts` | `10/10 +0.0%` | **`10/10 +0.0%` (`RetireDip = 0%`)** |
-| Build QA (`VITE_ERA_ADVANCE=true`) | PASS | **PASS (`3.28s`)** |
-| Build Production (`dist/`, cờ OFF) | `40` tệp / `2,427,716 B` | **`40` tệp / `2,457,453 B`** (`+29,737 B`, `0` dep mới) |
-| Schema lưu trữ | `v14 / fq_civilization v9` | **`v14 / fq_civilization v9` (không đổi)** |
-| Khóa i18n EN / VI | `1,597 / 1,597` | **`1,600 / 1,600`** (`+3` khóa `settings.graphics.*` đối xứng) |
-| `ErrorCode`s | `178` | **`178` (không đổi)** |
-| Quyền manifest | `5` | **`5` (`storage, alarms, notifications, declarativeNetRequest, offscreen`)** |
-| `host_permissions` | `["http://*/*", "https://*/*"]` | **Không đổi** |
+Phần A (**`P8.21b` — Sky tune + FocusSceneArea ground**) đã hoàn tất xanh 100% trước khi bắt đầu P8.22; báo cáo đầy đủ nằm tại **`docs/reports/report_p8_21b_sky_tune_ground.md`**.
+- Tinh chỉnh shader bầu trời buổi sáng (tối nhẹ đỉnh trời trong shader mà không chạm `SKY_PHASE_SCHEDULE`), thu gọn quầng mặt trời, tâm bình minh vàng tươi, Bayer 4×4 thích ứng độ sáng, và làm mờ mặt trăng theo độ cao mặt trời (`0°–12°`).
+- Đồng bộ đồng hồ thời gian thực chia sẻ (`getSharedSkyTimeSeconds`), giải phóng context WebGL2 khi unmount (`WEBGL_lose_context`), thêm grace timer khôi phục `2000 ms`, và trailing `catchUpTimer` cho `reducedMotion`.
+- Thay đồi SVG bezier bằng `FocusGroundCanvas` pixel art deterministically (`120×74` camp / `90×55` work, zero rAF, giữ nguyên nền SVG cũ làm fallback khi canvas lỗi).
+- Kết quả P8.21b: **`223` tệp / `1,232/1,232 PASS`**, `dist/` **`40` tệp / `2,467,712 B`**.
 
 ---
 
-## 1. Nền tảng shader dùng lại được (`P8.22` ready)
-- **`src/core/graphics/shader/webglContext.ts` (pure TS):**
-  - Thuộc tính ngữ cảnh: `alpha: true`, `premultipliedAlpha: true`, `antialias: false`, `depth: false`, `stencil: false`, `powerPreference: 'low-power'`, `preserveDrawingBuffer: false`.
-  - `isWebGL2Supported()`, `createSafeWebGL2Context()`, `compileSafeShader()`, `createSafeShaderProgram()`, `bindWebGLContextLossHandlers()`.
-  - **Không bao giờ throw** (trả `{ ok: false, reason }`), tự xóa shader/program lỗi, **không đọc/xuất chuỗi GPU renderer/vendor** (chống fingerprinting).
-- **`src/ui/components/graphics/ShaderOverlay.tsx` (React reusable):**
-  - Quản lý `<canvas>`, `ResizeObserver`, trần DPR `<= 2`, trần buffer nội bộ `<= 400,000 px` (cùng downscale divisor `3` cho pixel art với `image-rendering: pixelated`).
-  - 1 vòng `requestAnimationFrame` duy nhất giới hạn **`30 FPS`**.
-  - `reducedMotion`: vẽ `1` khung tĩnh và dừng rAF; chỉ làm mới thưa (`>= 4s`) khi khóa lượng tử `staticDrawKey` đổi.
-  - Dừng rAF tức thì khi `!isActive` (tab khác), `document.hidden` (`visibilitychange`), `webglcontextlost`, hoặc unmount; dọn sạch VAO/program/observer/listener khi unmount.
+## Bảng đối chiếu tích lũy (P8.21 → P8.21b → P8.22)
+
+| Mốc | Tệp test | Ca test (`node:test`) | `npm run lint` | `simulatePacing` | `dist/` (flag OFF) | i18n EN/VI | `ErrorCode`s | Schema |
+|---|---:|---:|---|---|---|---:|---:|---|
+| **P8.21** | `221` | `1,223/1,223 PASS` | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,457,453 B` | `1,600` | `178` | `v14 / civ v9` |
+| **P8.21b** | `223` | `1,232/1,232 PASS` (`+9`) | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,467,712 B` (`+10,259 B`) | `1,600` | `178` | `v14 / civ v9` |
+| **P8.22** | **`225`** | **`1,239/1,239 PASS` (`+7`)** | **`0` lỗi** | **`10/10 +0.0%`** | **`40` tệp / `2,487,146 B` (`+19,434 B`)** | **`1,607` (`+7`)** | **`178`** | **`v14 / civ v9`** |
 
 ---
 
-## 2. Bầu trời động (`FocusSceneArea` — không đụng bản đồ)
-- **Model thuần (`src/core/visuals/skyRenderModel.ts`):**
-  - Đọc trực tiếp `SkyState` (`SKY_PHASE_SCHEDULE` không đổi màu) và `getSunState()` (`sunModel.ts`, `fq_sky_clock`).
-  - **Mặt trời:** mọc **phải (đông, `x ≈ 0.92`) → đỉnh giữa (`x = 0.50`) → lặn trái (tây, `x ≈ 0.08`)**, khớp hướng bóng đổ trên bản đồ. Mờ dần sát chân trời, ẩn dưới chân trời, sắc ấm cam/đỏ lúc bình minh/hoàng hôn.
-  - **Mặt trăng:** cung đối diện lệch đúng **12 giờ game (`720m`)**, cũng mọc phải lặn trái, đạt đỉnh lúc `00:00`, mờ dần lúc chạng vạng/rạng sáng và ẩn ban trưa. Đĩa có hố va chạm cố định (không làm pha trăng).
-  - *Lỗi bắt được bởi unit test:* ở mốc `05:00` (`300m`), `y` của mặt trời từng nhảy `+0.08` khi chuyển `daylight: false → true`. Đã sửa để neo liên tục tại `HORIZON_Y` khi dưới chân trời (độ mờ vẫn `= 0`).
-  - **Sao:** lưới hash thủ tục, nhấp nháy nhẹ theo `timeSeconds`, cường độ phụ thuộc `darkness`, **`= 0` ban ngày**, mờ dần sát chân trời.
-  - **Mây:** fBM `<= 4` tầng khối pixel, mật độ cố định theo `daySeed` (`[0.32, 0.72]`), trôi chậm (`1` chu kỳ / `180s` thực), nhuộm màu theo `tintColor` + độ sáng bầu trời.
-  - **Bảo toàn trạng thái `paused` / `resting`:** `paused` giảm bão hòa (`0.55`) + pha xám lạnh (`0.28`); `resting` pha ấm đào (`0.22`).
-- **Shader tĩnh (`src/core/graphics/shader/skyShaderSource.ts`):** GLSL ES 3.00 tĩnh hoàn toàn, `0` `#extension`, `0` `eval`/`new Function`/URL mạng, Bayer `4×4` ordered dithering + lượng tử `8` mức/kênh.
-- **Fallback (`src/ui/components/graphics/SkyFallbackCanvas.tsx`):** Canvas 2D nhẹ (gradient + mặt trời/trăng có hố + sao tối thiểu + mây khối phẳng, `0` noise). Nếu cả WebGL2 lẫn Canvas 2D lỗi → `DynamicSkyBackdrop` trả `null`, giữ nguyên CSS gradient gốc.
-- **Thứ tự lớp `FocusSceneArea.tsx` (`0` lời gọi `Date.now()`):**
-  - `z-0`: `focus-scene-sky-backdrop` (CSS gradient fallback — luôn giữ cho `off`/error).
-  - `z-[1]`: `DynamicSkyBackdrop` (canvas `webgl2` hoặc `canvas2d`; **`off` tạo `0` canvas / `0` rAF**).
-  - `z-[2]`: SVG đồi/đồng cỏ `viewBox="0 0 360 220"` (hoặc lưới work subscenes trong suốt khi có job; ẩn mặt trời/mây SVG trùng **chỉ khi** canvas bầu trời đang bật).
-  - `z-[3]`: `focus-scene-stage` (công trình, cây, dân làng, đống lửa).
-  - `z-[6]`: `focus-scene-sky-scrim` (scrim tối ban đêm).
-  - `z-10`: `focus-scene-status-chip` + `chime-toggle-btn` (giữ độ tương phản nền tối mờ).
+## Chặng 0 — Khảo sát & quyết định thiết kế (P8.22)
+
+1. **Không có logic gameplay nào đọc `fq_sky_clock`:** Rà soát toàn bộ `src/core/` và `src/background/` xác nhận `gameMinutes`, `resolveSkyState`, `skyState` chỉ dùng bởi lớp hiển thị (`src/core/visuals/*`), `saveBackup.ts`, và `sessionCoordinator.ts` (tiến đồng hồ bầu trời lúc popup đóng).
+2. **Thứ tự lớp trong `map-shake-layer` (`MapGridView.tsx`):**
+   - `TerrainBitmapCanvas` (`z-0`, 3 canvas tách lớp: đất → bóng cây → tán cây)
+   - `PathBitmapCanvas` (`z-[1]`)
+   - `MapShadowsCanvas` (`z-[2]`)
+   - `map-interaction-grid` (`z-[2]`) → công trình & dân làng Y-sort (`z >= 10`)
+   - `MapLightingOverlay` (`z-[800]`, `pointer-events-none`, Canvas 2D — giữ nguyên)
+   - **`MapAtmosphereOverlay` (`z-[810]`, `pointer-events-none`, Canvas 2D)** — đặt ngay sau `MapLightingOverlay`, trong cùng `map-shake-layer` nên sao/đom đóm/bloom bám theo tọa độ thế giới khi pan/zoom, không dùng `mix-blend-mode`, nằm hoàn toàn dưới draft ghosts (`z-[900]`), không chạm hit-test.
+3. **Chọn Canvas 2D low-res integer-scaled (`divisor = 3`, trần `400,000 px`) cho `MapAtmosphereOverlay`:**
+   - Báo trung thực `mapAtmosphereBackend: 'canvas2d'` (không giả WebGL2).
+   - Tránh tranh giành giới hạn WebGL2 context của Chrome với bầu trời động ở tab Focus trong khi vẫn vẽ mượt sao `1–2 px` + chữ thập, đom đóm, quầng bloom, chỉnh màu, sương và vignette.
+4. **Chủ động bỏ God Rays trên bản đồ:** Bản đồ nhìn thẳng từ trên xuống (orthographic top-down), không có đường chân trời hay cột chắn ánh sáng dọc; god rays sẽ gây cảm giác giả và tốn ngân sách khung hình.
 
 ---
 
-## 3. Cài đặt đồ họa, Monitor độc lập & Diagnostics
-- **Registry `GRAPHICS_EFFECTS` (`src/core/graphics/graphicsSettings.ts`):** Thêm `sky` (`levels: ['off', 'simple', 'full']`). Settings UI tự render từ vòng lặp `GRAPHICS_EFFECTS` (không hard-code dòng mới).
-- **Bảng preset mới (mặc định vẫn là `medium`):**
+## Thiết kế `mapAtmosphere` & `skyClockSpeed`
 
-| Preset | `shadows` | `sky` |
-|---|---|---|
-| `off` | `off` | `off` |
-| `low` | `simple` | `simple` |
-| `medium` *(mặc định)* | `full` | `full` |
-| `high` | `full` | `full` |
+### 1. Hiệu ứng khí quyển bản đồ (`mapAtmosphere`)
+- Đăng ký trong `GRAPHICS_EFFECTS` (`GRAPHICS_EFFECT_IDS = ['shadows', 'sky', 'mapAtmosphere']`), ánh xạ preset: `off → off`, `low → simple`, `medium → full`, `high → full` (mặc định **`medium / full`**).
+- **`off`:** Render `null` (`0` canvas, `0` rAF).
+- **`simple`:** Sao lấp lánh deterministic + **`12` đom đóm** + chỉnh màu liên tục.
+- **`full`:** Sao lấp lánh (`1–2 px` + dấu `+` hiếm, tránh ô công trình) + **`32` đom đóm** (mảng seed cố định gần gốc cây/bụi, `0` `Math.random()` mỗi khung) + quầng bloom mềm quanh `activeBuildingLights` (giới hạn tổng cường độ `MAP_ATMOSPHERE_MAX_TOTAL_BLOOM_BUDGET = 1.65`, trần mỗi đèn `0.28`) + sương bình minh/hoàng hôn nhẹ + vignette rìa rất nhẹ.
+- **Trần tối an toàn:** Độ mờ chỉnh màu (`colorGrade.alpha`) luôn bị chặn sao cho **`sky.darkness + colorGrade.alpha <= MAX_SKY_DARKNESS (0.60)`**.
+- **Hiệu năng độc lập:** `MapAtmospherePerformanceMonitor` tách biệt hoàn toàn với `ShadowPerformanceMonitor` và `SkyPerformanceMonitor` (ngân sách **`2 ms/frame`** @ `30 FPS`, hạt sao/đom đóm chạy `20 FPS`, tự hạ `full → simple → off` chỉ trong phiên). Dừng rAF hoàn toàn khi `!isActive`, `document.hidden` hoặc `reducedMotion` (vẽ `1` khung tĩnh).
+- **Khối `graphics:` trong Copy diagnostics:** Mở rộng thêm `mapAtmosphere`, `mapAtmosphereBackend`, `mapAtmosphereAvgMs`, `mapAtmosphereFps`, `skyClockSpeed` (tổng **`21` dòng** số/boolean/enum thuần túy, không có chuỗi GPU renderer hay PII).
 
-- **Tương thích ngược & giao thức:** Save/backup cũ thiếu `effects.sky` tự sanitize về mặc định theo preset (`off→off`, `low→simple`, `medium/custom→full`). Tái sử dụng `SET_GRAPHICS_SETTINGS` (không thêm message mới), từ chối giá trị `sky` không hợp lệ bằng `INVALID_GRAPHICS_SETTINGS`.
-- **Lý do tách riêng `SkyPerformanceMonitor` (`src/core/graphics/shader/skyPerformanceMonitor.ts`):** Không gộp vào `ShadowPerformanceMonitor` vì bóng đổ chỉ vẽ lại rời rạc (ngân sách `4 ms`), trong khi bầu trời động chạy liên tục `30 FPS` (ngân sách **`2 ms/khung`**). Tự hạ mức **chỉ theo phiên** `full → simple → off`, độc lập với bóng đổ, kèm thông báo & nút khôi phục riêng trong SettingsModal.
-- **Diagnostics (`src/core/diagnostics/errorRingBuffer.ts`):** Thêm vào khối `graphics:` (strictly số/boolean/enum, `0` chuỗi tự do, `0` GPU renderer string):
-  - `sky`: `off|simple|full`
-  - `skyBackend`: `webgl2|canvas2d|css`
-  - `skyAvgMs`: số thực `>= 0`
-  - `skyFps`: số thực `>= 0`
-  - `skyContextLost`: số nguyên `>= 0`
-  - `webgl2Available`: `yes|no`
+### 2. Tốc độ đồng hồ bầu trời (`skyClockSpeed`)
+- Tùy chọn: **`[0.5, 1, 2, 4, 8]`** (mặc định **`1`**, `24` phút thật / ngày trong game; `8×` = `3` phút thật / ngày).
+- Lưu tại `settings.graphics.skyClockSpeed` (`0` tăng schema `v14 / civ v9`; lưu cũ/backup thiếu hoặc sai giá trị tự sanitize về `1`; `SET_GRAPHICS_SETTINGS` validate chặt).
+- **Điểm nhân duy nhất (`skyClock.ts`):** Hàm `scaleLiveDelta(rawDeltaMs)` chỉ áp dụng khi popup đang hiển thị và giữ lease (`isOwner`) trong `tick()` (và phần delta còn lại khi ẩn popup ở `handleVisibilityChange`, đồng thời đẩy `lastReconciledAt` để không nhân đôi). Đối soát offline (`init`, `reconcileWithSessions`, SW nền) giữ nguyên **`×1`**.
+- **Đổi tốc độ giữa ngày không nhảy giờ:** `useSkyClock` gọi `controller.setClockSpeed(speed)` trực tiếp mà không tạo lại controller và không đụng `accumulatedMs` hay `lastReconciledAt`.
+- **UI EN/VI:** Nhóm 5 nút `0.5× / 1× / 2× / 4× / 8×` trong Settings → Graphics kèm ghi chú rõ *“Chỉ để ngắm — không ảnh hưởng bộ đếm Focus, Coin hay nhiệm vụ.”* / *“Visual only — does not affect Focus timers, Coins, or quests.”*.
 
 ---
 
-## 4. Xác minh tự động vs Kiểm chứng thủ công
-- **Đã xác minh tự động (unit/mock/SSR):**
-  - Quỹ đạo mặt trời/mặt trăng (mọc phải, lặn trái, đỉnh trưa/nửa đêm, ẩn dưới chân trời), sao theo `darkness`, mây deterministic theo ngày & trôi mượt, tính liên tục qua 6 mốc `05/07/12/17/19/22`, chế độ `paused`/`resting`, trần DPR & `400k px`.
-  - GLSL ES 3.00 tĩnh (`0` `#extension`, `0` `eval`/URL, đầy đủ uniform).
-  - `webglContext` mock lỗi (`no_canvas`, `webgl2_unavailable`, `shader_compile_failed`, `program_link_failed`, exception) không bao giờ throw; `webglcontextlost` gọi `preventDefault()`.
-  - `SkyPerformanceMonitor` độc lập (`2 ms @ 30 FPS`, step-down `full → simple → off`, `autoQuality=false`, `contextLost`).
-  - `FocusSceneArea`: `sky=off` (`0` canvas, giữ gradient + SVG gốc), `sky=simple` (`canvas2d`, ẩn mặt trời SVG trùng), `sky=full` (`webgl2` SSR + `paused`/`resting`/`reducedMotion`), `0` `Date.now()`.
-  - `SettingsModal` tự render cả `shadows` và `sky`, EN/VI `1,600/1,600`, `i18nStaticGuard` PASS, `SET_GRAPHICS_SETTINGS` từ chối `sky` sai, khối `graphics:` `16` dòng hợp lệ không lộ PII.
-  - Bất biến: `MapLightingOverlay.tsx` và `MapShadowsCanvas.tsx` không import/chạm shader bầu trời; `simulatePacing` `10/10 +0.0%`; schema `v14 / civ v9`; `5` quyền manifest.
-- **Chưa kiểm chứng trực tiếp tại container (cần Chromium GPU thật):**
-  - Kết xuất shader WebGL2 thật trên GPU (màu sắc thực tế, sao, hố trăng, mây fBM, Bayer dither) và ảnh chụp 6 mốc (`05:30`, `09:00`, `12:00`, `17:30`, `20:00`, `23:30`).
-  - Đo FPS và `skyAvgMs` thực trong Chrome DevTools Performance.
-  - Hành vi `webglcontextlost` thật và khả năng chuyển backend tức thì không chớp trắng.
+## Số đo thật vs. giới hạn môi trường
+
+- **Đo thật trên đĩa:**
+  - `npm run lint` (`tsc --noEmit`): **`0` lỗi**.
+  - `npx tsx scripts/simulatePacing.ts`: **`10/10 +0.0%` PASS** (`RetireDip = 0%`).
+  - `VITE_ERA_ADVANCE=true npm run build` (QA): **`PASS`** (`1.19s`).
+  - `npm run clean && npm run build` (Production flag OFF): **`PASS`** (`1.13s`), **`40` tệp / `2,487,146 B`**.
+  - `npm test -- --test-reporter=dot`: **`1,239/1,239 PASS` (`0` fail)** trên **`225` tệp** (`background: 47/298`, `core: 68/436`, `storage: 21/63`, `integration: 5/10`, `ui: 84/432`).
+  - i18n parity: **`1,607 / 1,607` (`true`)**; **`178` `ErrorCode`s**; **`5` quyền manifest**.
+- **Ghi chú về telemetry thời gian vẽ:** `MapAtmospherePerformanceMonitor` chỉ đo **CPU submit time** của JavaScript/Canvas 2D, **không đo GPU raster time**.
+- **Giới hạn môi trường container:** Không có binary Chromium/Playwright và không có kho `.git` nên không chạy được chụp ảnh trình duyệt thật hay `git diff --stat`. Danh sách tệp P8.22 thay đổi:
+  - Tạo mới: `src/core/visuals/mapAtmosphereModel.ts`, `src/core/graphics/shader/mapAtmospherePerformanceMonitor.ts`, `src/ui/components/graphics/MapAtmosphereOverlay.tsx`, `__tests__/core/mapAtmosphereP822.test.ts`, `__tests__/ui/mapAtmosphereUiP822.test.ts`.
+  - Cập nhật: `src/core/graphics/graphicsSettings.ts`, `src/core/visuals/skyClock.ts`, `src/ui/hooks/useSkyClock.ts`, `src/core/diagnostics/errorRingBuffer.ts`, `src/ui/components/civilization/MapGridView.tsx`, `src/ui/components/civilization/CivilizationScreen.tsx`, `src/ui/components/SettingsModal.tsx`, `src/App.tsx`, `src/i18n/locales/en.ts`, `src/i18n/locales/vi.ts`, `__tests__/core/graphicsSettingsP820.test.ts`.
 
 ---
 
-## 5. Danh sách tệp thêm / sửa (thay cho `git diff --stat`)
-- **Thêm mới (9):**
-  - `src/core/visuals/skyRenderModel.ts`
-  - `src/core/graphics/shader/webglContext.ts`
-  - `src/core/graphics/shader/skyShaderSource.ts`
-  - `src/core/graphics/shader/skyPerformanceMonitor.ts`
-  - `src/ui/components/graphics/ShaderOverlay.tsx`
-  - `src/ui/components/graphics/SkyFallbackCanvas.tsx`
-  - `src/ui/components/graphics/DynamicSkyBackdrop.tsx`
-  - `__tests__/core/skyShaderModelP821.test.ts`
-  - `__tests__/ui/dynamicSkyP821.test.ts`
-- **Cập nhật (9):**
-  - `src/core/graphics/graphicsSettings.ts`
-  - `src/core/diagnostics/errorRingBuffer.ts`
-  - `src/i18n/locales/en.ts`, `src/i18n/locales/vi.ts`
-  - `src/ui/components/FocusSceneArea.tsx`
-  - `src/ui/components/TimerView.tsx`
-  - `src/ui/components/SettingsModal.tsx`
-  - `src/App.tsx`
-  - `__tests__/core/graphicsSettingsP820.test.ts`
-- **Tài liệu & xoay vòng báo cáo:**
-  - `mv docs/reports/report_p8_15_fix.md docs/reports_archive/report_p8_15_fix.md`
-  - `docs/reports/report_p8_20b_shadow_split.md` (xoay vòng từ `/respond.md` cũ)
-  - Cập nhật `PROJECT_STATUS.md`, `docs/MILESTONE_DIGEST.md`, `docs/test_inventory.md`, `docs/reports_archive/INDEX.md`, `/respond.md`.
+## Bất biến được giữ nguyên
+
+- Kinh tế & `simulatePacing` (`10/10 +0.0%`, `RetireDip = 0%`), Zero Passive Income.
+- Schema lưu trữ `v14 / fq_civilization v9`.
+- `5` quyền manifest gốc (`storage`, `alarms`, `notifications`, `declarativeNetRequest`, `offscreen`) & `RELEASE_MAX_ERA = 'CLASSICAL'`.
+- Toàn bộ dữ liệu sprite / SHA-256, `SKY_PHASE_SCHEDULE`, `MapLightingOverlay`, `MapShadowsCanvas`, `TerrainBitmapCanvas`, và hit-test bản đồ.
+- Không thêm dependency runtime, không `eval`/`new Function`/tài nguyên mạng, không chuỗi GPU renderer trong diagnostics, không `Date.now()` trong pure models.
 
 ---
 
-## 6. Checklist kiểm tay cho Khang trên Chrome thật (`dist/` unpacked)
-1. Mở tab **Timer**, bắt đầu 1 phiên ngắn và kiểm tra bầu trời ở **`full`** qua các mốc `05:30 / 09:00 / 12:00 / 17:30 / 20:00 / 23:30`: mặt trời/trăng mọc phải lặn trái, hố trăng rõ ban đêm, sao chỉ hiện tối, mây trôi mượt, phong cách pixel-art hài hòa với đồi & trại.
-2. Kiểm tra **Paused** (màu xám lạnh rõ ràng), **Break/Resting** (ấm dịu), chip trạng thái & nút chuông `z-10` đọc rõ kể cả khi mặt trời đi phía sau.
-3. Vào **Settings → Graphics → Dynamic sky**: thử `Full → Simple → Off`: `Simple` dùng nét phẳng nhẹ hơn, `Off` giữ gradient + mặt trời SVG cũ và không tạo `<canvas>` trong DevTools Elements.
-4. Bật `prefers-reduced-motion: reduce` trong DevTools Rendering: bầu trời đứng yên `1` khung tĩnh, CPU ~0%.
-5. Chuyển sang tab **Map** hoặc thu nhỏ popup: xác nhận không thấy `requestAnimationFrame` chạy nền cho bầu trời.
-6. Nhấn **Copy diagnostics** và kiểm tra khối `graphics:` có đủ `sky`, `skyBackend`, `skyAvgMs`, `skyFps`, `skyContextLost`, `webgl2Available` (không chứa tên GPU).
-7. Kiểm tra bản đồ (`MapGridView`) giữ nguyên bóng đổ & đèn đêm như `P8.20b`.
+## Checklist kiểm tay trên Chrome MV3 thật (`>= 116`)
+
+1. Load unpacked `dist/`, mở **Settings → Graphics**: kiểm tra mục **Khí quyển bản đồ / Map atmosphere** (`Off / Simple / Full`) và **Thời gian trong game / Game time** (`0.5× / 1× / 2× / 4× / 8×` kèm dòng *Chỉ để ngắm*).
+2. Chuyển sang **8×**, mở tab **Bản đồ**: quan sát chuyển cảnh liên tục bình minh → trưa → hoàng hôn → đêm (sao lấp lánh không nằm đè lên công trình, đom đóm bay gần tán cây, quầng bloom ấm quanh đèn, không tối quá mức `0.60`).
+3. Đổi `Map atmosphere` sang `Off` rồi quay lại `Full`: xác nhận bản đồ vẫn click/pan/zoom/đặt nhà bình thường (`pointer-events-none`).
+4. Đổi tốc độ giữa ngày (vd `8×` → `0.5×` → `1×`): đồng hồ không bị nhảy giờ.
+5. Bật `prefers-reduced-motion` trong DevTools Rendering: xác nhận hiệu ứng dừng vòng rAF động, chỉ vẽ khung tĩnh.
+6. Mở **Settings → Copy diagnostics**: xác nhận khối `graphics:` có `mapAtmosphere`, `mapAtmosphereBackend: canvas2d`, `mapAtmosphereAvgMs`, `mapAtmosphereFps`, `skyClockSpeed` và không lộ URL/allowlist/GPU renderer.

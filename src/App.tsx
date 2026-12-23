@@ -91,8 +91,10 @@ import {
 } from './core/theme/themeMode.ts';
 import {
   DEFAULT_GRAPHICS_SETTINGS,
+  DEFAULT_SKY_CLOCK_SPEED,
   GraphicsDiagnosticSnapshot,
   GraphicsSettings,
+  MapAtmosphereEffectLevel,
   SHADOW_BUDGET_MS,
   ShadowEffectLevel,
   ShadowPerformanceMonitor,
@@ -104,6 +106,10 @@ import {
   SkyBackendKind,
   SkyPerformanceMonitor,
 } from './core/graphics/shader/skyPerformanceMonitor.ts';
+import {
+  MapAtmosphereBackendKind,
+  MapAtmospherePerformanceMonitor,
+} from './core/graphics/shader/mapAtmospherePerformanceMonitor.ts';
 import { isWebGL2Supported } from './core/graphics/shader/webglContext.ts';
 
 interface AwardUnlockToastData {
@@ -166,6 +172,10 @@ interface PopupShellProps {
   onSkyFrameRendered?: (durationMs: number, atMs: number) => void;
   onSkyContextLost?: () => void;
   onRestoreAutoReducedSky?: () => void;
+  autoReducedAtmosphereLevel?: MapAtmosphereEffectLevel | null;
+  onMapAtmosphereFrameRendered?: (durationMs: number, atMs: number) => void;
+  onMapAtmosphereBackendChange?: (backend: MapAtmosphereBackendKind) => void;
+  onRestoreAutoReducedAtmosphere?: () => void;
   getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
   onRestoreAutoReducedShadows?: () => void;
   session: SessionSnapshot | null;
@@ -268,6 +278,10 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   onSkyFrameRendered,
   onSkyContextLost,
   onRestoreAutoReducedSky,
+  autoReducedAtmosphereLevel = null,
+  onMapAtmosphereFrameRendered,
+  onMapAtmosphereBackendChange,
+  onRestoreAutoReducedAtmosphere,
   getGraphicsDiagnostics,
   onRestoreAutoReducedShadows,
   session,
@@ -528,6 +542,11 @@ export const PopupShell: React.FC<PopupShellProps> = ({
                 shadowLevel={autoReducedShadowLevel ?? graphicsSettings.effects.shadows}
                 onShadowRenderDuration={onShadowRenderDuration}
                 onShadowUpdateMetrics={onShadowUpdateMetrics}
+                mapAtmosphereLevel={
+                  autoReducedAtmosphereLevel ?? graphicsSettings.effects.mapAtmosphere
+                }
+                onMapAtmosphereFrameRendered={onMapAtmosphereFrameRendered}
+                onMapAtmosphereBackendChange={onMapAtmosphereBackendChange}
                 isMapVisible={effectiveTab === 'map'}
                 onTutorialSignalsChange={onTutorialSignalsChange}
                 closeModalsSignal={civCloseModalsSignal}
@@ -659,6 +678,8 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         onRestoreAutoReducedShadows={onRestoreAutoReducedShadows}
         autoReducedSkyLevel={autoReducedSkyLevel}
         onRestoreAutoReducedSky={onRestoreAutoReducedSky}
+        autoReducedAtmosphereLevel={autoReducedAtmosphereLevel}
+        onRestoreAutoReducedAtmosphere={onRestoreAutoReducedAtmosphere}
         getGraphicsDiagnostics={getGraphicsDiagnostics}
         musicCatalog={musicCatalog}
         onRefreshCatalog={handleRefreshMusicCatalog}
@@ -746,9 +767,17 @@ export const App: React.FC<AppProps> = ({
     skyPerfMonitorRef.current = new SkyPerformanceMonitor();
   }
   const skyBackendRef = useRef<SkyBackendKind>('css');
+  const [autoReducedAtmosphereLevel, setAutoReducedAtmosphereLevel] =
+    useState<MapAtmosphereEffectLevel | null>(null);
+  const atmospherePerfMonitorRef = useRef<MapAtmospherePerformanceMonitor | null>(null);
+  if (!atmospherePerfMonitorRef.current) {
+    atmospherePerfMonitorRef.current = new MapAtmospherePerformanceMonitor();
+  }
+  const atmosphereBackendRef = useRef<MapAtmosphereBackendKind>('off');
   const webgl2AvailableRef = useRef<boolean | null>(null);
   const isMapVisibleForLongTasksRef = useRef<boolean>(false);
-  const { skyState } = useSkyClock({ session });
+  const liveClockSpeed = sanitizeGraphicsSettings(settings?.graphics).skyClockSpeed ?? DEFAULT_SKY_CLOCK_SPEED;
+  const { skyState } = useSkyClock({ session, clockSpeed: liveClockSpeed });
   const [musicState, setMusicState] = useState<MusicPlayerState>(DEFAULT_MUSIC_STATE);
   const [musicCatalog, setMusicCatalog] = useState<readonly MusicTrack[]>([]);
   const [hasResolvedInitialCiv, setHasResolvedInitialCiv] = useState<boolean>(
@@ -1572,6 +1601,8 @@ export const App: React.FC<AppProps> = ({
     shadowPerfMonitorRef.current?.reset();
     setAutoReducedSkyLevel(null);
     skyPerfMonitorRef.current?.reset();
+    setAutoReducedAtmosphereLevel(null);
+    atmospherePerfMonitorRef.current?.reset();
     setSettings((prev) =>
       prev
         ? { ...prev, graphics: sanitized }
@@ -1644,9 +1675,42 @@ export const App: React.FC<AppProps> = ({
     [autoReducedSkyLevel, graphicsSettings.autoQuality, graphicsSettings.effects.sky]
   );
 
+  const handleMapAtmosphereBackendChange = useCallback(
+    (backend: MapAtmosphereBackendKind) => {
+      atmosphereBackendRef.current = backend;
+    },
+    []
+  );
+
+  const handleMapAtmosphereFrameRendered = useCallback(
+    (durationMs: number, atMs: number) => {
+      const monitor = atmospherePerfMonitorRef.current;
+      if (!monitor) return;
+      const currentLevel =
+        autoReducedAtmosphereLevel ?? graphicsSettings.effects.mapAtmosphere;
+      const outcome = monitor.recordFrame(
+        durationMs,
+        currentLevel,
+        graphicsSettings.autoQuality,
+        atMs
+      );
+      if (outcome.steppedDown) {
+        // Session-only downgrade: independent of shadow & sky auto-quality & never persisted
+        setAutoReducedAtmosphereLevel(outcome.nextLevel);
+      }
+    },
+    [
+      autoReducedAtmosphereLevel,
+      graphicsSettings.autoQuality,
+      graphicsSettings.effects.mapAtmosphere,
+    ]
+  );
+
   const getGraphicsDiagnostics = useCallback((): GraphicsDiagnosticSnapshot => {
     const effectiveLevel = autoReducedShadowLevel ?? graphicsSettings.effects.shadows;
     const effectiveSkyLevel = autoReducedSkyLevel ?? graphicsSettings.effects.sky;
+    const effectiveAtmosphereLevel =
+      autoReducedAtmosphereLevel ?? graphicsSettings.effects.mapAtmosphere;
     if (webgl2AvailableRef.current === null) {
       webgl2AvailableRef.current = isWebGL2Supported();
     }
@@ -1662,6 +1726,16 @@ export const App: React.FC<AppProps> = ({
       skyContextLost: 0,
       webgl2Available: false,
     };
+    const atmoSnap = atmospherePerfMonitorRef.current?.getDiagnosticsSnapshot({
+      mapAtmosphereLevel: effectiveAtmosphereLevel,
+      mapAtmosphereBackend: atmosphereBackendRef.current,
+    }) ?? {
+      mapAtmosphereLevel: effectiveAtmosphereLevel,
+      mapAtmosphereBackend: 'off' as MapAtmosphereBackendKind,
+      mapAtmosphereAvgMs: 0,
+      mapAtmosphereFps: 0,
+    };
+    const skyClockSpeed = graphicsSettings.skyClockSpeed ?? DEFAULT_SKY_CLOCK_SPEED;
     const monitor = shadowPerfMonitorRef.current;
     if (!monitor) {
       return {
@@ -1676,6 +1750,8 @@ export const App: React.FC<AppProps> = ({
         redrawsPerMin: 0,
         longTaskCount: 0,
         ...skySnap,
+        ...atmoSnap,
+        skyClockSpeed,
       };
     }
     return {
@@ -1685,13 +1761,18 @@ export const App: React.FC<AppProps> = ({
         autoReduced: autoReducedShadowLevel !== null,
       }),
       ...skySnap,
+      ...atmoSnap,
+      skyClockSpeed,
     };
   }, [
+    autoReducedAtmosphereLevel,
     autoReducedShadowLevel,
     autoReducedSkyLevel,
     graphicsSettings.autoQuality,
+    graphicsSettings.effects.mapAtmosphere,
     graphicsSettings.effects.shadows,
     graphicsSettings.effects.sky,
+    graphicsSettings.skyClockSpeed,
   ]);
 
   isMapVisibleForLongTasksRef.current = resolveEffectiveTab(activeTab, session) === 'map';
@@ -1733,6 +1814,11 @@ export const App: React.FC<AppProps> = ({
   const handleRestoreAutoReducedSky = useCallback(() => {
     setAutoReducedSkyLevel(null);
     skyPerfMonitorRef.current?.reset();
+  }, []);
+
+  const handleRestoreAutoReducedAtmosphere = useCallback(() => {
+    setAutoReducedAtmosphereLevel(null);
+    atmospherePerfMonitorRef.current?.reset();
   }, []);
 
   const handleToggleChime = async (enabled: boolean) => {
@@ -1915,6 +2001,10 @@ export const App: React.FC<AppProps> = ({
       onSkyFrameRendered={handleSkyFrameRendered}
       onSkyContextLost={handleSkyContextLost}
       onRestoreAutoReducedSky={handleRestoreAutoReducedSky}
+      autoReducedAtmosphereLevel={autoReducedAtmosphereLevel}
+      onMapAtmosphereFrameRendered={handleMapAtmosphereFrameRendered}
+      onMapAtmosphereBackendChange={handleMapAtmosphereBackendChange}
+      onRestoreAutoReducedAtmosphere={handleRestoreAutoReducedAtmosphere}
       getGraphicsDiagnostics={getGraphicsDiagnostics}
       onRestoreAutoReducedShadows={handleRestoreAutoReducedShadows}
       session={session}
