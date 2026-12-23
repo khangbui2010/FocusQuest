@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActiveTab } from '../ui/components/Navbar.tsx';
 import { SessionSnapshot } from '../types/session.ts';
 import { PlayerEconomy } from '../types/economy.ts';
@@ -10,11 +10,10 @@ import {
   registerTimeScaleProvider,
 } from '../ui/services/devRuntimeBridge.ts';
 import { DevTimeSpeed } from './devTypes.ts';
+import type { DevGodModePanelProps } from './DevGodModePanel.tsx';
 import './devSimulatorPlugin.ts';
 
-const LazyDevGodModePanel = React.lazy(() =>
-  import('./DevGodModePanel.tsx').then((mod) => ({ default: mod.DevGodModePanel }))
-);
+type DevPanelComponent = React.ComponentType<DevGodModePanelProps>;
 
 export interface DevGodModeMountProps {
   onRefreshState: () => Promise<void>;
@@ -31,6 +30,9 @@ export const DevGodModeMount: React.FC<DevGodModeMountProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
+  const [panelComponent, setPanelComponent] = useState<DevPanelComponent | null>(null);
+  const [panelLoadError, setPanelLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [timeSpeed, setTimeSpeed] = useState<DevTimeSpeed>(1);
   const cachedSpeedRef = useRef<DevTimeSpeed>(1);
   const isRunningSession = session?.status === 'RUNNING';
@@ -102,6 +104,33 @@ export const DevGodModeMount: React.FC<DevGodModeMountProps> = ({
     };
   }, [handleTimeSpeedSync, isOpen, isRunningSession, timeSpeed]);
 
+  useEffect(() => {
+    if (!hasOpened || panelComponent) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    setPanelLoadError(null);
+
+    void import('./DevGodModePanel.tsx')
+      .then((mod) => {
+        if (!cancelled) {
+          setPanelComponent(() => mod.DevGodModePanel);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          const message =
+            err instanceof Error && err.message ? err.message : 'Failed to load panel module.';
+          setPanelLoadError(message);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasOpened, loadAttempt, panelComponent]);
+
   if (
     typeof import.meta === 'undefined' ||
     typeof import.meta.env === 'undefined' ||
@@ -120,26 +149,46 @@ export const DevGodModeMount: React.FC<DevGodModeMountProps> = ({
     });
   };
 
+  const handleRetryLoad = () => {
+    setPanelLoadError(null);
+    setLoadAttempt((n) => n + 1);
+  };
+
+  const LoadedPanel = panelComponent;
+
   return (
     <div
       data-testid="dev-god-mode-root"
       className="fixed bottom-3 right-3 z-[9999] flex flex-col items-end font-sans text-xs"
     >
       {hasOpened && isOpen && (
-        <Suspense
-          fallback={
-            <div className="mb-2 rounded-xl border border-amber-400/40 bg-slate-950/90 px-3 py-2 text-[11px] text-amber-200">
-              Loading God Mode...
-            </div>
-          }
-        >
-          <LazyDevGodModePanel
+        LoadedPanel ? (
+          <LoadedPanel
             isOpen={isOpen}
             onOpenChange={setIsOpen}
             onRefreshState={onRefreshState}
             onTimeSpeedSync={handleTimeSpeedSync}
           />
-        </Suspense>
+        ) : panelLoadError ? (
+          <div
+            data-testid="dev-god-mode-load-error"
+            className="mb-2 max-w-[260px] rounded-xl border border-rose-400/50 bg-slate-950/95 px-3 py-2 text-[11px] text-rose-200 shadow-lg space-y-1.5"
+          >
+            <div className="font-semibold">God Mode failed to load</div>
+            <div className="text-[10px] text-rose-300/90 break-words">{panelLoadError}</div>
+            <button
+              type="button"
+              onClick={handleRetryLoad}
+              className="rounded border border-amber-400/60 bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-300 hover:bg-slate-800 cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <div className="mb-2 rounded-xl border border-amber-400/40 bg-slate-950/90 px-3 py-2 text-[11px] text-amber-200">
+            Loading God Mode...
+          </div>
+        )
       )}
 
       <button
