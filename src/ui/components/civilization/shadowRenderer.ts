@@ -100,28 +100,38 @@ const maskCanvasCache = new Map<string, OffscreenCanvasLike>();
  * Pure RLE mask builder extracting solid structure pixels (never '.' and never V2 'S').
  * Safe on Node.js SSR and cached per sprite id.
  */
-export function getSpriteShadowMaskMetrics(sprite: PixelSpriteMatrix): SpriteShadowMaskMetrics {
-  const cacheKey = `${sprite.palette ?? 'tiny_town'}:${sprite.id}:${sprite.width}x${sprite.height}`;
-  const cached = maskMetricsCache.get(cacheKey);
+export function getSpriteShadowMaskMetrics(
+  sprite: PixelSpriteMatrix,
+  paletteRegistry?: Record<string, readonly string[]>
+): SpriteShadowMaskMetrics {
+  const paletteMode = sprite.palette ?? 'tiny_town';
+  const cacheKey = `${paletteMode}:${sprite.paletteId ?? ''}:${sprite.id}:${sprite.width}x${sprite.height}`;
+  const cached = !paletteRegistry ? maskMetricsCache.get(cacheKey) : undefined;
   if (cached) return cached;
 
-  const paletteMode = sprite.palette ?? 'tiny_town';
+  const isV3 = paletteMode === 'indexed-v3';
   const runs: ShadowRun[] = [];
   let firstOpaqueRow = -1;
   let yBase = -1;
 
   for (let y = 0; y < sprite.rows.length; y++) {
     const row = sprite.rows[y];
+    const pixelCount = isV3 ? Math.floor(row.length / 2) : row.length;
     let x = 0;
-    while (x < row.length) {
-      if (!isOpaqueStructurePixel(row[x], paletteMode)) {
+    while (x < pixelCount) {
+      const tok = isV3 ? row.slice(x * 2, x * 2 + 2) : row[x];
+      if (!isOpaqueStructurePixel(tok, paletteMode, sprite.paletteId, paletteRegistry)) {
         x++;
         continue;
       }
       if (firstOpaqueRow === -1) firstOpaqueRow = y;
       yBase = y;
       let runEnd = x + 1;
-      while (runEnd < row.length && isOpaqueStructurePixel(row[runEnd], paletteMode)) {
+      while (runEnd < pixelCount) {
+        const nextTok = isV3 ? row.slice(runEnd * 2, runEnd * 2 + 2) : row[runEnd];
+        if (!isOpaqueStructurePixel(nextTok, paletteMode, sprite.paletteId, paletteRegistry)) {
+          break;
+        }
         runEnd++;
       }
       runs.push({ x, y, width: runEnd - x });

@@ -1,5 +1,12 @@
 import React, { useMemo } from 'react';
-import { getSpritePalette, PixelSpriteMatrix } from './spriteData.ts';
+import {
+  getIndexedV3Palette,
+  getSpritePalette,
+  IndexedV3PaletteRegistry,
+  PixelSpriteMatrix,
+  V3_SHADOW_TOKEN,
+  V3_TRANSPARENT_TOKEN,
+} from './spriteData.ts';
 import {
   BuildingAnimationLevel,
   SpriteAnimationDef,
@@ -17,12 +24,14 @@ export interface SpriteRectRun {
 }
 
 export interface ComputeSpriteRectsOptions {
-  /** When true, omit V2 semi-transparent ground shadow pixels ('S') so dynamic sun shadows replace them. */
+  /** When true, omit ground shadow pixels (V2 'S' or indexed-v3 '01') so dynamic sun shadows replace them. */
   readonly hideGroundShadow?: boolean;
   /** When true, apply verified per-sprite coordinate-masked CSS vars with exact hex fallback. */
   readonly enablePaletteCycle?: boolean;
   /** Optional erase rects from frame-delta animation definition. */
   readonly eraseRects?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+  /** Optional palette registry override for indexed-v3 sprites (defaults to ERA_PALETTES_V3). */
+  readonly paletteRegistry?: IndexedV3PaletteRegistry;
 }
 
 /**
@@ -37,10 +46,65 @@ export function computeSpriteRects(
   options?: ComputeSpriteRectsOptions
 ): readonly SpriteRectRun[] {
   const runs: SpriteRectRun[] = [];
-  const palette = getSpritePalette(sprite);
-  const omitV2Shadow = Boolean(options?.hideGroundShadow && sprite.palette === 'v2');
   const enableCycle = Boolean(options?.enablePaletteCycle);
   const eraseRects = options?.eraseRects;
+
+  if (sprite.palette === 'indexed-v3') {
+    const v3Palette = getIndexedV3Palette(sprite.paletteId, options?.paletteRegistry);
+    if (!v3Palette) return runs;
+    const omitShadow = Boolean(options?.hideGroundShadow);
+    const resolveV3Fill = (token: string): string | null => {
+      if (token === V3_TRANSPARENT_TOKEN) return null;
+      if (token === V3_SHADOW_TOKEN) {
+        return omitShadow ? null : 'rgba(34, 60, 26, 0.352941)';
+      }
+      if (!/^[0-9a-f]{2}$/.test(token)) return null;
+      const idx = parseInt(token, 16) - 2;
+      return idx >= 0 && idx < v3Palette.length ? v3Palette[idx] : null;
+    };
+
+    for (let y = 0; y < sprite.rows.length; y++) {
+      const row = sprite.rows[y];
+      const pixelCount = Math.floor(row.length / 2);
+      let x = 0;
+      while (x < pixelCount) {
+        const token = row.slice(x * 2, x * 2 + 2);
+        const baseHex = resolveV3Fill(token);
+        if (
+          !baseHex ||
+          (eraseRects && eraseRects.length > 0 && isPixelErasedByRects(x, y, eraseRects))
+        ) {
+          x++;
+          continue;
+        }
+        const cssVar = enableCycle ? resolvePixelCycleCssVar(sprite.id, x, y, token) : null;
+        const fill = cssVar ? `var(${cssVar}, ${baseHex})` : baseHex;
+
+        let runEnd = x + 1;
+        while (runEnd < pixelCount && row.slice(runEnd * 2, runEnd * 2 + 2) === token) {
+          if (eraseRects && eraseRects.length > 0 && isPixelErasedByRects(runEnd, y, eraseRects)) {
+            break;
+          }
+          if (enableCycle) {
+            const nextVar = resolvePixelCycleCssVar(sprite.id, runEnd, y, token);
+            if (nextVar !== cssVar) break;
+          }
+          runEnd++;
+        }
+        runs.push({
+          x,
+          y,
+          width: runEnd - x,
+          fill,
+        });
+        x = runEnd;
+      }
+    }
+    return runs;
+  }
+
+  const palette = getSpritePalette(sprite);
+  const omitV2Shadow = Boolean(options?.hideGroundShadow && sprite.palette === 'v2');
 
   for (let y = 0; y < sprite.rows.length; y++) {
     const row = sprite.rows[y];
@@ -98,6 +162,8 @@ export interface PixelSpriteProps {
   animationDef?: SpriteAnimationDef | null;
   /** Optional identifier linking frame-delta `<g>` to the shared DOM timer. */
   buildingInstanceId?: string;
+  /** Optional palette registry override for indexed-v3 sprites. */
+  paletteRegistry?: IndexedV3PaletteRegistry;
 }
 
 /**
@@ -115,6 +181,7 @@ export const PixelSprite: React.FC<PixelSpriteProps> = ({
   animationLevel = 'off',
   animationDef = null,
   buildingInstanceId,
+  paletteRegistry,
 }) => {
   const enablePaletteCycle = animationLevel === 'simple' || animationLevel === 'full';
   const activeAnimDef =
@@ -134,14 +201,17 @@ export const PixelSprite: React.FC<PixelSpriteProps> = ({
         hideGroundShadow,
         enablePaletteCycle,
         eraseRects: baseEraseRects,
+        paletteRegistry,
       }),
-    [sprite, hideGroundShadow, enablePaletteCycle, baseEraseRects]
+    [sprite, hideGroundShadow, enablePaletteCycle, baseEraseRects, paletteRegistry]
   );
 
   const animFrameRuns = useMemo(() => {
     if (!activeAnimDef) return null;
-    return activeAnimDef.frames.map((frame) => computeAnimationFrameRects(sprite, frame));
-  }, [sprite, activeAnimDef]);
+    return activeAnimDef.frames.map((frame) =>
+      computeAnimationFrameRects(sprite, frame, paletteRegistry)
+    );
+  }, [sprite, activeAnimDef, paletteRegistry]);
 
   return (
     <svg

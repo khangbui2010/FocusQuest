@@ -32,9 +32,14 @@ import {
 } from './lib/pngCodec.ts';
 import {
   BUILDING_PALETTE_V2,
+  ERA_PALETTES_V3,
+  getIndexedV3Palette,
+  IndexedV3PaletteRegistry,
   MAX_SPRITE_OVERFLOW_TOP,
   PixelSpriteMatrix,
   TINY_TOWN_PALETTE,
+  V3_SHADOW_TOKEN,
+  V3_TRANSPARENT_TOKEN,
   validatePixelSpriteData,
 } from '../src/ui/components/civilization/spriteData.ts';
 
@@ -1448,7 +1453,127 @@ export function runClassicalStardewConversion(options: { writeFile?: boolean } =
   };
 }
 
+export interface IndexedV3ConversionResult {
+  readonly sprite: PixelSpriteMatrix;
+  readonly outOfPalettePixels: readonly { x: number; y: number; rgba: string }[];
+  readonly shadowAboveLastRow: readonly { x: number; y: number }[];
+  readonly validation: ReturnType<typeof validatePixelSpriteData>;
+}
+
+/**
+ * Converts a 1x PNG file directly into an `indexed-v3` PixelSpriteMatrix against
+ * a registered paletteId (strict: zero silent quantization). Reports every pixel
+ * whose hex is absent from the palette and flags any shadow pixel (34,60,26,90)
+ * placed above the last row `y === height - 1`.
+ */
+export function convertPngToIndexedV3Sprite(options: {
+  readonly pngPath: string;
+  readonly spriteId: string;
+  readonly paletteId: string;
+  readonly overflowTop?: number;
+  readonly paletteRegistry?: IndexedV3PaletteRegistry;
+}): IndexedV3ConversionResult {
+  const registry = options.paletteRegistry ?? ERA_PALETTES_V3;
+  const palette = getIndexedV3Palette(options.paletteId, registry);
+  if (!palette) {
+    throw new Error(`Unknown indexed-v3 paletteId "${options.paletteId}".`);
+  }
+  const hexToToken = new Map<string, string>();
+  palette.forEach((hex, idx) => {
+    const key = hex.toLowerCase();
+    if (!hexToToken.has(key)) {
+      hexToToken.set(key, (idx + 2).toString(16).padStart(2, '0'));
+    }
+  });
+
+  const img = decodePng(fs.readFileSync(options.pngPath));
+  const lastRowY = img.height - 1;
+  const outOfPalettePixels: { x: number; y: number; rgba: string }[] = [];
+  const shadowAboveLastRow: { x: number; y: number }[] = [];
+  const rows: string[] = [];
+
+  for (let y = 0; y < img.height; y++) {
+    let row = '';
+    for (let x = 0; x < img.width; x++) {
+      const idx = (y * img.width + x) * 4;
+      const r = img.data[idx];
+      const g = img.data[idx + 1];
+      const b = img.data[idx + 2];
+      const a = img.data[idx + 3];
+      if (a === 0) {
+        row += V3_TRANSPARENT_TOKEN;
+        continue;
+      }
+      if (r === 34 && g === 60 && b === 26 && a === 90) {
+        if (y !== lastRowY) {
+          shadowAboveLastRow.push({ x, y });
+        }
+        row += V3_SHADOW_TOKEN;
+        continue;
+      }
+      if (a !== 255) {
+        outOfPalettePixels.push({ x, y, rgba: `rgba(${r},${g},${b},${a})` });
+        row += V3_TRANSPARENT_TOKEN;
+        continue;
+      }
+      const hex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+      const tok = hexToToken.get(hex);
+      if (!tok) {
+        outOfPalettePixels.push({ x, y, rgba: hex });
+        row += V3_TRANSPARENT_TOKEN;
+        continue;
+      }
+      row += tok;
+    }
+    rows.push(row);
+  }
+
+  const sprite: PixelSpriteMatrix = {
+    id: options.spriteId,
+    width: img.width,
+    height: img.height,
+    ...(options.overflowTop !== undefined ? { overflowTop: options.overflowTop } : {}),
+    palette: 'indexed-v3',
+    paletteId: options.paletteId,
+    rows,
+    reusedTiles: [],
+  };
+
+  const validation = validatePixelSpriteData(sprite, { paletteRegistry: registry });
+  return { sprite, outOfPalettePixels, shadowAboveLastRow, validation };
+}
+
+function getCliArgValue(flag: string): string | undefined {
+  const idx = process.argv.indexOf(flag);
+  if (idx === -1 || idx + 1 >= process.argv.length) return undefined;
+  return process.argv[idx + 1];
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const paletteIdArg = getCliArgValue('--palette-id');
+  const inputArg = getCliArgValue('--input');
+  const spriteIdArg = getCliArgValue('--sprite-id');
+  if (paletteIdArg && inputArg) {
+    const res = convertPngToIndexedV3Sprite({
+      pngPath: path.resolve(inputArg),
+      spriteId: spriteIdArg ?? path.basename(inputArg, path.extname(inputArg)),
+      paletteId: paletteIdArg,
+    });
+    console.log(JSON.stringify({
+      spriteId: res.sprite.id,
+      paletteId: res.sprite.paletteId,
+      size: `${res.sprite.width}x${res.sprite.height}`,
+      valid: res.validation.valid,
+      outOfPaletteCount: res.outOfPalettePixels.length,
+      shadowAboveLastRowCount: res.shadowAboveLastRow.length,
+      errors: res.validation.errors,
+    }, null, 2));
+    if (!res.validation.valid || res.outOfPalettePixels.length > 0 || res.shadowAboveLastRow.length > 0) {
+      process.exitCode = 1;
+    }
+    process.exit();
+  }
+
   const isStoneStardew = process.argv.includes('--stone-stardew');
   const isBronzeStardew = process.argv.includes('--bronze-stardew');
   const isIronStardew = process.argv.includes('--iron-stardew');

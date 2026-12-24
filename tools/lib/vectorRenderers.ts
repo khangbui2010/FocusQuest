@@ -6,15 +6,48 @@
  * - P8.1 night lighting cutout/warm halo preview & FocusSceneArea campfire sparks/glow preview
  */
 
-import type { PixelSpriteMatrix } from '../../src/ui/components/civilization/spriteData.ts';
+import {
+  getIndexedV3Palette,
+  type IndexedV3PaletteRegistry,
+  type PixelSpriteMatrix,
+  V2_SHADOW_RGBA,
+  V3_SHADOW_TOKEN,
+  V3_TRANSPARENT_TOKEN,
+} from '../../src/ui/components/civilization/spriteData.ts';
 import { STONE_AGE_SPARK_OFFSETS } from '../../src/ui/components/FocusSceneArea.tsx';
 import { createImage, fillRect, parseHexRgba, parsePaletteColorRgba, RgbaImage, setPixel, setPixelRaw } from './pngCodec.ts';
 
 export function rasterizePixelMatrix(
   matrix: PixelSpriteMatrix,
-  palette: Readonly<Record<string, string>>
+  palette: Readonly<Record<string, string>>,
+  paletteRegistry?: IndexedV3PaletteRegistry
 ): RgbaImage {
   const img = createImage(matrix.width, matrix.height);
+  if (matrix.palette === 'indexed-v3') {
+    const v3Palette = getIndexedV3Palette(matrix.paletteId, paletteRegistry);
+    if (!v3Palette) return img;
+    for (let y = 0; y < matrix.rows.length; y++) {
+      const row = matrix.rows[y];
+      const pixelCount = Math.floor(row.length / 2);
+      for (let x = 0; x < pixelCount; x++) {
+        const token = row.slice(x * 2, x * 2 + 2);
+        if (token === V3_TRANSPARENT_TOKEN) continue;
+        if (token === V3_SHADOW_TOKEN) {
+          const [r, g, b, a] = parsePaletteColorRgba(V2_SHADOW_RGBA, 255);
+          setPixelRaw(img, x, y, r, g, b, a);
+          continue;
+        }
+        if (!/^[0-9a-f]{2}$/.test(token)) continue;
+        const idx = parseInt(token, 16) - 2;
+        const color = idx >= 0 && idx < v3Palette.length ? v3Palette[idx] : undefined;
+        if (!color) continue;
+        const [r, g, b, a] = parsePaletteColorRgba(color, 255);
+        setPixelRaw(img, x, y, r, g, b, a);
+      }
+    }
+    return img;
+  }
+
   for (let y = 0; y < matrix.rows.length; y++) {
     const row = matrix.rows[y];
     for (let x = 0; x < row.length; x++) {

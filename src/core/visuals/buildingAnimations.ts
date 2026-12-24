@@ -18,10 +18,18 @@
  */
 
 import type {
+  IndexedV3PaletteRegistry,
   PixelSpriteMatrix,
   SpritePaletteMode,
 } from '../../ui/components/civilization/spriteData.ts';
-import { getSpritePalette } from '../../ui/components/civilization/spriteData.ts';
+import {
+  ERA_PALETTES_V3,
+  getIndexedV3Palette,
+  getSpritePalette,
+  getSpritePixelToken,
+  V3_SHADOW_TOKEN,
+  V3_TRANSPARENT_TOKEN,
+} from '../../ui/components/civilization/spriteData.ts';
 
 export type BuildingAnimationLevel = 'off' | 'simple' | 'full';
 export type CycleGroupId = 'flame' | 'water';
@@ -564,11 +572,18 @@ export function getSpriteAnimationDef(spriteId: string): SpriteAnimationDef | nu
  */
 export function validateSpriteAnimationDef(
   def: SpriteAnimationDef,
-  sprite: PixelSpriteMatrix
+  sprite: PixelSpriteMatrix,
+  paletteRegistry: IndexedV3PaletteRegistry = ERA_PALETTES_V3
 ): SpriteAnimationValidationResult {
   const errors: string[] = [];
   const paletteMode: SpritePaletteMode = sprite.palette ?? 'tiny_town';
-  const palette = getSpritePalette(sprite);
+  const isV3 = paletteMode === 'indexed-v3';
+  const v3Palette = isV3 ? getIndexedV3Palette(sprite.paletteId, paletteRegistry) : undefined;
+  const palette = isV3 ? undefined : getSpritePalette(sprite);
+
+  if (isV3 && !v3Palette) {
+    errors.push(`unknown indexed-v3 paletteId '${sprite.paletteId ?? ''}'`);
+  }
 
   if (!def.spriteId || def.spriteId !== sprite.id) {
     errors.push(`spriteId mismatch: expected '${sprite.id}', got '${def.spriteId}'`);
@@ -604,6 +619,46 @@ export function validateSpriteAnimationDef(
       for (let ry = 0; ry < patch.rows.length; ry++) {
         const row: string = patch.rows[ry];
         const targetY = patch.y + ry;
+        if (isV3) {
+          if (row.length % 2 !== 0) {
+            errors.push(`frame ${f} patch ${p} row ${ry}: indexed-v3 patch row length must be even, got ${row.length}`);
+          }
+          const pixelWidth = Math.floor(row.length / 2);
+          if (patch.x + pixelWidth > sprite.width) {
+            errors.push(
+              `frame ${f} patch ${p} row ${ry}: right edge ${patch.x + pixelWidth} exceeds sprite width ${sprite.width}`
+            );
+          }
+          for (let rx = 0; rx < pixelWidth; rx++) {
+            const token = row.slice(rx * 2, rx * 2 + 2);
+            if (!/^[0-9a-f]{2}$/.test(token)) {
+              errors.push(
+                `frame ${f} patch ${p}: invalid indexed-v3 token '${token}' at (${patch.x + rx},${targetY})`
+              );
+              continue;
+            }
+            if (token === V3_TRANSPARENT_TOKEN) continue;
+            if (token === V3_SHADOW_TOKEN) {
+              errors.push(`frame ${f} patch ${p}: cannot write shadow token '01' at (${patch.x + rx},${targetY})`);
+              continue;
+            }
+            const baseTok = getSpritePixelToken(sprite, patch.x + rx, targetY);
+            if (baseTok === V3_SHADOW_TOKEN) {
+              errors.push(
+                `frame ${f} patch ${p}: cannot overwrite indexed-v3 ground shadow pixel '01' at (${patch.x + rx},${targetY})`
+              );
+              continue;
+            }
+            const idx = parseInt(token, 16) - 2;
+            if (!v3Palette || idx < 0 || idx >= v3Palette.length) {
+              errors.push(
+                `frame ${f} patch ${p}: token '${token}' out of range for paletteId '${sprite.paletteId ?? ''}' at (${patch.x + rx},${targetY})`
+              );
+            }
+          }
+          continue;
+        }
+
         if (patch.x + row.length > sprite.width) {
           errors.push(
             `frame ${f} patch ${p} row ${ry}: right edge ${patch.x + row.length} exceeds sprite width ${sprite.width}`
@@ -623,7 +678,7 @@ export function validateSpriteAnimationDef(
             );
             continue;
           }
-          if (!palette[ch]) {
+          if (!palette?.[ch]) {
             errors.push(
               `frame ${f} patch ${p}: char '${ch}' not found in palette '${paletteMode}' at (${patch.x + rx},${targetY})`
             );
@@ -735,11 +790,50 @@ export function collectFrameEraseRects(
  */
 export function computeAnimationFrameRects(
   sprite: PixelSpriteMatrix,
-  frame: SpriteAnimationFrame
+  frame: SpriteAnimationFrame,
+  paletteRegistry: IndexedV3PaletteRegistry = ERA_PALETTES_V3
 ): readonly { readonly x: number; readonly y: number; readonly width: number; readonly fill: string }[] {
-  const palette = getSpritePalette(sprite);
   const runs: { x: number; y: number; width: number; fill: string }[] = [];
 
+  if (sprite.palette === 'indexed-v3') {
+    const v3Palette = getIndexedV3Palette(sprite.paletteId, paletteRegistry);
+    if (!v3Palette) return runs;
+    for (let p = 0; p < frame.patches.length; p++) {
+      const patch = frame.patches[p];
+      for (let ry = 0; ry < patch.rows.length; ry++) {
+        const row = patch.rows[ry];
+        const pixelWidth = Math.floor(row.length / 2);
+        let rx = 0;
+        while (rx < pixelWidth) {
+          const token = row.slice(rx * 2, rx * 2 + 2);
+          if (token === V3_TRANSPARENT_TOKEN || token === V3_SHADOW_TOKEN || !/^[0-9a-f]{2}$/.test(token)) {
+            rx++;
+            continue;
+          }
+          const idx = parseInt(token, 16) - 2;
+          const fill = idx >= 0 && idx < v3Palette.length ? v3Palette[idx] : undefined;
+          if (!fill) {
+            rx++;
+            continue;
+          }
+          let end = rx + 1;
+          while (end < pixelWidth && row.slice(end * 2, end * 2 + 2) === token) {
+            end++;
+          }
+          runs.push({
+            x: patch.x + rx,
+            y: patch.y + ry,
+            width: end - rx,
+            fill,
+          });
+          rx = end;
+        }
+      }
+    }
+    return runs;
+  }
+
+  const palette = getSpritePalette(sprite);
   for (let p = 0; p < frame.patches.length; p++) {
     const patch = frame.patches[p];
     for (let ry = 0; ry < patch.rows.length; ry++) {

@@ -623,7 +623,7 @@ export function runSpriteExport(): ExportSummary {
         exportFile4x: pair.rel4x,
         repoSource: 'src/ui/components/civilization/constructionGenerator.ts',
         status: 'derived',
-        licenseNote: `Auto-generated stage ${stageIdx} from ${gen.spriteId} (${pal === 'v2' ? 'BUILDING_PALETTE_V2' : 'Tiny Town palette'}; slots: ${gen.slotKeys.join(', ')})`,
+        licenseNote: `Auto-generated stage ${stageIdx} from ${gen.spriteId} (${pal === 'indexed-v3' ? `indexed-v3:${stageMatrix.paletteId ?? 'unknown'}` : pal === 'v2' ? 'BUILDING_PALETTE_V2' : 'Tiny Town palette'}; slots: ${gen.slotKeys.join(', ')})`,
       });
       generatedConstructionSheetItems.push({
         labelId: `${gen.spriteId}`,

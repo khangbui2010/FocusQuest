@@ -1,7 +1,9 @@
 import {
   getSpritePalette,
+  getV2CharToV3TokenMap,
   PixelSpriteMatrix,
   SpritePaletteMode,
+  V3_TRANSPARENT_TOKEN,
 } from './spriteData.ts';
 
 export interface StageProfileConfig {
@@ -97,6 +99,44 @@ const V2_CONSTRUCTION_PALETTE: ConstructionGeneratorPalette = Object.freeze({
   tarpShade: 'p',
 });
 
+const V2_TO_V3_TOK = getV2CharToV3TokenMap();
+
+const V3_CONSTRUCTION_PALETTE: ConstructionGeneratorPalette = Object.freeze({
+  outline: V2_TO_V3_TOK.k,
+  darkWood: V2_TO_V3_TOK.d,
+  midWood: V2_TO_V3_TOK.b,
+  lightWood: V2_TO_V3_TOK.c,
+  plankHighlight: V2_TO_V3_TOK.t,
+  stoneDark: V2_TO_V3_TOK.Z,
+  stoneMid: V2_TO_V3_TOK.g,
+  tarpLight: V2_TO_V3_TOK.s,
+  tarpShade: V2_TO_V3_TOK.p,
+});
+
+function paletteModeOf(palette: ConstructionGeneratorPalette): SpritePaletteMode {
+  if (palette.stoneDark.length === 2) return 'indexed-v3';
+  return palette.stoneDark === 'Z' ? 'v2' : 'tiny_town';
+}
+
+function emptyTokenFor(paletteMode: SpritePaletteMode): string {
+  return paletteMode === 'indexed-v3' ? V3_TRANSPARENT_TOKEN : '.';
+}
+
+function readBaseToken(
+  baseRows: readonly string[] | undefined,
+  x: number,
+  y: number,
+  paletteMode: SpritePaletteMode
+): string {
+  const row = baseRows?.[y];
+  if (!row || x < 0) return emptyTokenFor(paletteMode);
+  if (paletteMode === 'indexed-v3') {
+    const off = x * 2;
+    return off + 2 <= row.length ? row.slice(off, off + 2) : V3_TRANSPARENT_TOKEN;
+  }
+  return row[x] ?? '.';
+}
+
 export interface GenerateConstructionOptions {
   readonly footprint?: { readonly width: number; readonly height: number };
   readonly config?: ConstructionGeneratorConfig;
@@ -116,6 +156,10 @@ interface OpaqueBounds {
 }
 
 function assertPaletteKey(key: string, paletteMode: SpritePaletteMode = 'tiny_town'): string {
+  if (paletteMode === 'indexed-v3') {
+    if (key === V3_TRANSPARENT_TOKEN || /^[0-9a-f]{2}$/.test(key)) return key;
+    return V3_CONSTRUCTION_PALETTE.midWood;
+  }
   const palette = getSpritePalette(paletteMode);
   if (key === '.' || palette[key]) {
     return key;
@@ -125,6 +169,8 @@ function assertPaletteKey(key: string, paletteMode: SpritePaletteMode = 'tiny_to
 
 function analyzeOpaqueBounds(matrix: PixelSpriteMatrix): OpaqueBounds | null {
   const { width, height, rows } = matrix;
+  const paletteMode: SpritePaletteMode = matrix.palette ?? 'tiny_town';
+  const emptyTok = emptyTokenFor(paletteMode);
   let minX = width;
   let maxX = -1;
   let minY = height;
@@ -136,10 +182,9 @@ function analyzeOpaqueBounds(matrix: PixelSpriteMatrix): OpaqueBounds | null {
   const rowMaxX: number[] = new Array(height).fill(-1);
 
   for (let y = 0; y < height; y++) {
-    const row = rows[y] ?? '';
     for (let x = 0; x < width; x++) {
-      const ch = row[x] ?? '.';
-      if (ch !== '.') {
+      const ch = readBaseToken(rows, x, y, paletteMode);
+      if (ch !== emptyTok) {
         totalOpaque++;
         rowCounts[y]++;
         if (x < minX) minX = x;
@@ -170,8 +215,8 @@ function analyzeOpaqueBounds(matrix: PixelSpriteMatrix): OpaqueBounds | null {
   };
 }
 
-function createEmptyGrid(width: number, height: number): string[][] {
-  return Array.from({ length: height }, () => Array.from({ length: width }, () => '.'));
+function createEmptyGrid(width: number, height: number, emptyTok = '.'): string[][] {
+  return Array.from({ length: height }, () => Array.from({ length: width }, () => emptyTok));
 }
 
 function setPixel(
@@ -186,9 +231,11 @@ function setPixel(
   const height = grid.length;
   const width = height > 0 ? grid[0].length : 0;
   if (x < 0 || x >= width || y < 0 || y >= height) return;
-  if (!overwriteBase && baseRows && baseRows[y]?.[x] !== '.') return;
-  if (!overwriteBase && grid[y][x] !== '.') return;
-  grid[y][x] = assertPaletteKey(ch, paletteMode);
+  const effectiveMode: SpritePaletteMode = ch.length === 2 ? 'indexed-v3' : paletteMode;
+  const emptyTok = emptyTokenFor(effectiveMode);
+  if (!overwriteBase && baseRows && readBaseToken(baseRows, x, y, effectiveMode) !== emptyTok) return;
+  if (!overwriteBase && grid[y][x] !== emptyTok) return;
+  grid[y][x] = assertPaletteKey(ch, effectiveMode);
 }
 
 function computeCutRows(
@@ -243,13 +290,15 @@ function copyRevealedAndPruneOverhangs(
   anchorFraction: number
 ): string[][] {
   const { width, height, rows } = matrix;
-  const grid = createEmptyGrid(width, height);
+  const paletteMode: SpritePaletteMode = matrix.palette ?? 'tiny_town';
+  const emptyTok = emptyTokenFor(paletteMode);
+  const grid = createEmptyGrid(width, height, emptyTok);
 
   for (let y = cutY; y <= bounds.maxY; y++) {
-    const row = rows[y];
     for (let x = 0; x < width; x++) {
-      if (row[x] !== '.') {
-        grid[y][x] = row[x];
+      const tok = readBaseToken(rows, x, y, paletteMode);
+      if (tok !== emptyTok) {
+        grid[y][x] = tok;
       }
     }
   }
@@ -264,7 +313,7 @@ function copyRevealedAndPruneOverhangs(
 
   for (let y = anchorTopY; y <= bounds.maxY; y++) {
     for (let x = bounds.minX; x <= bounds.maxX; x++) {
-      if (grid[y][x] !== '.') {
+      if (grid[y][x] !== emptyTok) {
         visited[y][x] = true;
         queue.push([x, y]);
       }
@@ -280,7 +329,7 @@ function copyRevealedAndPruneOverhangs(
         const nx = cx + dx;
         const ny = cy + dy;
         if (nx >= 0 && nx < width && ny >= cutY && ny <= bounds.maxY) {
-          if (!visited[ny][nx] && grid[ny][nx] !== '.') {
+          if (!visited[ny][nx] && grid[ny][nx] !== emptyTok) {
             visited[ny][nx] = true;
             queue.push([nx, ny]);
           }
@@ -291,8 +340,8 @@ function copyRevealedAndPruneOverhangs(
 
   for (let y = cutY; y <= bounds.maxY; y++) {
     for (let x = 0; x < width; x++) {
-      if (grid[y][x] !== '.' && !visited[y][x]) {
-        grid[y][x] = '.';
+      if (grid[y][x] !== emptyTok && !visited[y][x]) {
+        grid[y][x] = emptyTok;
       }
     }
   }
@@ -337,10 +386,11 @@ function drawFoundationBed(
   const padRight = Math.min(grid[0].length - 1, rightX + (isCompact ? 0 : 1));
   const groundY = bounds.maxY;
 
-  const paletteMode: SpritePaletteMode = palette.stoneDark === 'Z' ? 'v2' : 'tiny_town';
+  const paletteMode = paletteModeOf(palette);
+  const emptyTok = emptyTokenFor(paletteMode);
   for (let x = padLeft; x <= padRight; x++) {
     // Only fill transparent cells or outer corners so real base pixels stay preserved
-    if (baseRows[groundY]?.[x] === '.' && grid[groundY][x] === '.') {
+    if (readBaseToken(baseRows, x, groundY, paletteMode) === emptyTok && grid[groundY][x] === emptyTok) {
       const pattern = (x + groundY) % 4;
       const ch =
         pattern === 0
@@ -354,7 +404,7 @@ function drawFoundationBed(
 
   if (!isCompact && groundY - 1 >= bounds.minY) {
     for (let x = padLeft + 1; x <= padRight - 1; x += 2) {
-      if (baseRows[groundY - 1]?.[x] === '.' && grid[groundY - 1][x] === '.') {
+      if (readBaseToken(baseRows, x, groundY - 1, paletteMode) === emptyTok && grid[groundY - 1][x] === emptyTok) {
         setPixel(grid, x, groundY - 1, (x % 4 === 0 ? palette.midWood : palette.stoneDark), true, baseRows, paletteMode);
       }
     }
@@ -371,7 +421,7 @@ function drawVerticalPole(
   overwriteBase: boolean,
   baseRows: readonly string[]
 ): void {
-  const paletteMode: SpritePaletteMode = palette.stoneDark === 'Z' ? 'v2' : 'tiny_town';
+  const paletteMode = paletteModeOf(palette);
   for (let y = topY; y <= bottomY; y++) {
     const isJoint = y === topY || y === bottomY || (y - topY) % 6 === 0;
     const ch =
@@ -394,9 +444,14 @@ function drawHorizontalPlank(
   overwriteEveryNth = 1,
   baseRows?: readonly string[]
 ): void {
-  const paletteMode: SpritePaletteMode = palette.stoneDark === 'Z' ? 'v2' : 'tiny_town';
+  const paletteMode = paletteModeOf(palette);
+  const emptyTok = emptyTokenFor(paletteMode);
   for (let x = leftX; x <= rightX; x++) {
-    if (overwriteEveryNth > 1 && baseRows?.[y]?.[x] !== '.' && (x - leftX) % overwriteEveryNth !== 0) {
+    if (
+      overwriteEveryNth > 1 &&
+      readBaseToken(baseRows, x, y, paletteMode) !== emptyTok &&
+      (x - leftX) % overwriteEveryNth !== 0
+    ) {
       continue;
     }
     const isEnd = x === leftX || x === rightX;
@@ -697,13 +752,18 @@ function drawStage3Overlay(
   }
 }
 
-function countPreservedPixels(grid: string[][], baseRows: readonly string[]): number {
+function countPreservedPixels(
+  grid: string[][],
+  baseRows: readonly string[],
+  paletteMode: SpritePaletteMode
+): number {
+  const emptyTok = emptyTokenFor(paletteMode);
   let count = 0;
   for (let y = 0; y < baseRows.length; y++) {
-    const row = baseRows[y];
     const gRow = grid[y];
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] !== '.' && gRow[x] === row[x]) {
+    for (let x = 0; x < gRow.length; x++) {
+      const tok = readBaseToken(baseRows, x, y, paletteMode);
+      if (tok !== emptyTok && gRow[x] === tok) {
         count++;
       }
     }
@@ -726,13 +786,16 @@ function enforceMonotonicPreservation(
   grids: [string[][], string[][], string[][], string[][]],
   baseRows: readonly string[],
   bounds: OpaqueBounds,
-  maxStage3OverlayFraction: number
+  maxStage3OverlayFraction: number,
+  paletteMode: SpritePaletteMode,
+  fallbackMarkerTok: string
 ): void {
+  const emptyTok = emptyTokenFor(paletteMode);
   let prevPreserved = -1;
 
   for (let s = 0; s < 4; s++) {
     const grid = grids[s];
-    let preserved = countPreservedPixels(grid, baseRows);
+    let preserved = countPreservedPixels(grid, baseRows, paletteMode);
     const minRequired =
       s === 3
         ? Math.max(
@@ -745,8 +808,8 @@ function enforceMonotonicPreservation(
       // Restore base opaque pixels overwritten by scaffolding from bottom-left upward
       for (let y = bounds.maxY; y >= bounds.minY && preserved < minRequired; y--) {
         for (let x = bounds.minX; x <= bounds.maxX && preserved < minRequired; x++) {
-          const baseCh = baseRows[y][x];
-          if (baseCh !== '.' && grid[y][x] !== baseCh) {
+          const baseCh = readBaseToken(baseRows, x, y, paletteMode);
+          if (baseCh !== emptyTok && grid[y][x] !== baseCh) {
             grid[y][x] = baseCh;
             preserved++;
           }
@@ -761,7 +824,7 @@ function enforceMonotonicPreservation(
         bounds.maxX + 1 < grid[0].length
           ? bounds.maxX + 1
           : Math.max(0, bounds.minX - 1);
-      grid[markerY][markerX] = 'b';
+      grid[markerY][markerX] = fallbackMarkerTok;
     }
 
     prevPreserved = preserved;
@@ -770,7 +833,7 @@ function enforceMonotonicPreservation(
 
 /**
  * Generates 4 deterministic construction stage sprites (`_construction_0..3`)
- * directly from a finished building's PixelSpriteMatrix, strictly using TINY_TOWN_PALETTE.
+ * directly from a finished building's PixelSpriteMatrix.
  */
 export function generateConstructionStages(
   matrix: PixelSpriteMatrix,
@@ -779,7 +842,13 @@ export function generateConstructionStages(
   const config = opts.config ?? DEFAULT_CONSTRUCTION_GENERATOR_CONFIG;
   const paletteMode: SpritePaletteMode = matrix.palette ?? 'tiny_town';
   const palette =
-    opts.config?.palette ?? (paletteMode === 'v2' ? V2_CONSTRUCTION_PALETTE : config.palette);
+    opts.config?.palette ??
+    (paletteMode === 'indexed-v3'
+      ? V3_CONSTRUCTION_PALETTE
+      : paletteMode === 'v2'
+        ? V2_CONSTRUCTION_PALETTE
+        : config.palette);
+  const emptyTok = emptyTokenFor(paletteMode);
   const isCompact =
     matrix.width <= config.compactMaxPx && matrix.height <= config.compactMaxPx;
   const profile = isCompact ? config.compact1x1 : config.standard;
@@ -788,6 +857,7 @@ export function generateConstructionStages(
   const extraMeta = {
     ...(matrix.overflowTop !== undefined ? { overflowTop: matrix.overflowTop } : {}),
     ...(matrix.palette !== undefined ? { palette: matrix.palette } : {}),
+    ...(matrix.paletteId !== undefined ? { paletteId: matrix.paletteId } : {}),
   };
 
   if (!bounds) {
@@ -804,10 +874,10 @@ export function generateConstructionStages(
       rowMaxX: new Array(matrix.height).fill(Math.max(1, matrix.width - 2)),
     };
     const grids: [string[][], string[][], string[][], string[][]] = [
-      createEmptyGrid(matrix.width, matrix.height),
-      createEmptyGrid(matrix.width, matrix.height),
-      createEmptyGrid(matrix.width, matrix.height),
-      createEmptyGrid(matrix.width, matrix.height),
+      createEmptyGrid(matrix.width, matrix.height, emptyTok),
+      createEmptyGrid(matrix.width, matrix.height, emptyTok),
+      createEmptyGrid(matrix.width, matrix.height, emptyTok),
+      createEmptyGrid(matrix.width, matrix.height, emptyTok),
     ];
     drawStage0Overlay(grids[0], matrix.rows, fallbackBounds, fallbackBounds.maxY, profile, palette, isCompact);
     drawStage1Overlay(grids[1], matrix.rows, fallbackBounds, fallbackBounds.maxY, profile, palette, isCompact);
@@ -846,7 +916,9 @@ export function generateConstructionStages(
     grids,
     matrix.rows,
     bounds,
-    config.maxStage3OverlayFraction
+    config.maxStage3OverlayFraction,
+    paletteMode,
+    palette.midWood
   );
 
   return grids.map((grid, idx) => ({

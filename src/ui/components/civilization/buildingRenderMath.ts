@@ -6,7 +6,12 @@ import {
   BuildingFootprint,
   GridCoordinate,
 } from '../../../core/civilization/types.ts';
-import { isOpaqueStructurePixel, PixelSpriteMatrix } from './spriteData.ts';
+import {
+  getSpritePixelToken,
+  IndexedV3PaletteRegistry,
+  isOpaqueStructurePixel,
+  PixelSpriteMatrix,
+} from './spriteData.ts';
 
 export interface ComputeBuildingRenderRectInput {
   readonly position: GridCoordinate;
@@ -144,6 +149,7 @@ export interface HitTestBuildingInput {
   /** Minimum post-zoom screen touch target size in px (default 44). Set <= 0 to disable expansion. */
   readonly minScreenTargetPx?: number;
   readonly candidates: readonly HitTestBuildingCandidate[];
+  readonly paletteRegistry?: IndexedV3PaletteRegistry;
 }
 
 /**
@@ -160,6 +166,7 @@ export function hitTestBuildingAtMapPixel(input: HitTestBuildingInput): Building
     zoom = 1,
     minScreenTargetPx = MIN_BUILDING_TOUCH_TARGET_SCREEN_PX,
     candidates,
+    paletteRegistry,
   } = input;
   if (
     !Number.isFinite(mapX) ||
@@ -224,8 +231,15 @@ export function hitTestBuildingAtMapPixel(input: HitTestBuildingInput): Building
         const px = Math.floor((mapX - leftPx) / pixelScale);
         const py = Math.floor((mapY - spriteTopPx) / pixelScale);
         if (px >= 0 && px < sprite.width && py >= 0 && py < sprite.height) {
-          const ch = sprite.rows[py]?.[px] ?? '.';
-          if (isOpaqueStructurePixel(ch, sprite.palette ?? 'tiny_town')) {
+          const tok = getSpritePixelToken(sprite, px, py);
+          if (
+            isOpaqueStructurePixel(
+              tok,
+              sprite.palette ?? 'tiny_town',
+              sprite.paletteId,
+              paletteRegistry
+            )
+          ) {
             return building;
           }
         }

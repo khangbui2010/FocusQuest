@@ -83,7 +83,15 @@ export const TINY_TOWN_PALETTE: Readonly<Record<string, string>> = Object.freeze
   C: '#76e4ff',
 });
 
-export type SpritePaletteMode = 'tiny_town' | 'v2';
+export type SpritePaletteMode = 'tiny_town' | 'v2' | 'indexed-v3';
+
+export const V3_TRANSPARENT_TOKEN = '00';
+export const V3_SHADOW_TOKEN = '01';
+export const MAX_V3_PALETTE_COLORS = 254; // Indices 0x02..0xff inclusive
+export const V3_FIRST_ERA_COLOR_INDEX = 0x5e; // 94: first index after 92 V2 opaque colors (0x02..0x5d)
+export const V3_MAX_FREE_ERA_COLORS = 256 - V3_FIRST_ERA_COLOR_INDEX; // 162 free slots
+
+export type IndexedV3PaletteRegistry = Readonly<Record<string, readonly string[]>>;
 
 export const MAX_SPRITE_OVERFLOW_TOP = 32;
 
@@ -229,6 +237,48 @@ export const BUILDING_PALETTE_V2: Readonly<Record<string, string>> = Object.free
   ...RENAISSANCE_V2_EXTRA_PALETTE,
 });
 
+/**
+ * Canonical ordered list of the 92 opaque hex colors in BUILDING_PALETTE_V2
+ * (excludes 'S' shadow, which maps to reserved token '01').
+ * Stored at indexed-v3 tokens '02'..'5d' (0-based array index = parseInt(token, 16) - 2).
+ */
+export const BASE_V2_ORDERED_HEXES: readonly string[] = Object.freeze(
+  Object.entries(BUILDING_PALETTE_V2)
+    .filter(([key]) => key !== 'S')
+    .map(([, hex]) => hex.toLowerCase())
+);
+
+/**
+ * Per-Era indexed-v3 palette registry (up to 254 opaque colors per palette;
+ * '00' = transparent, '01' = ground shadow strictly on last row).
+ * Future Era palettes (e.g. 'industrial') spread BASE_V2_ORDERED_HEXES and
+ * append Era-specific hexes starting at index 0x5e (array offset 92).
+ */
+export const ERA_PALETTES_V3: IndexedV3PaletteRegistry = Object.freeze({
+  base_v2: BASE_V2_ORDERED_HEXES,
+});
+
+const V2_CHAR_TO_V3_TOKEN: Readonly<Record<string, string>> = Object.freeze((() => {
+  const map: Record<string, string> = {
+    '.': V3_TRANSPARENT_TOKEN,
+    S: V3_SHADOW_TOKEN,
+  };
+  let nextIdx = 2;
+  for (const key of Object.keys(BUILDING_PALETTE_V2)) {
+    if (key === 'S') continue;
+    map[key] = nextIdx.toString(16).padStart(2, '0');
+    nextIdx++;
+  }
+  return map;
+})());
+
+export function getV2CharToV3TokenMap(): Readonly<Record<string, string>> {
+  return V2_CHAR_TO_V3_TOKEN;
+}
+
+const V3_HEX_TOKEN_RE = /^[0-9a-f]{2}$/;
+const HEX_6_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
 export interface ReusedTileReference {
   readonly pack: 'tiny-town';
   readonly tileIndex: number;
@@ -241,10 +291,29 @@ export interface PixelSpriteMatrix {
   readonly height: number;
   /** Number of pixels the sprite protrudes above its footprint's top edge (0..32). */
   readonly overflowTop?: number;
-  /** Color palette mode: 'tiny_town' (default) or expanded 'v2'. */
+  /** Color palette mode: 'tiny_town' (default), expanded 'v2', or 'indexed-v3' (2-char hex tokens). */
   readonly palette?: SpritePaletteMode;
+  /** Palette identifier inside ERA_PALETTES_V3 (required when palette === 'indexed-v3'). */
+  readonly paletteId?: string;
   readonly rows: readonly string[];
   readonly reusedTiles: readonly ReusedTileReference[];
+}
+
+export function isIndexedV3Sprite(
+  spriteOrMode?: PixelSpriteMatrix | SpritePaletteMode
+): boolean {
+  if (!spriteOrMode) return false;
+  return typeof spriteOrMode === 'string'
+    ? spriteOrMode === 'indexed-v3'
+    : spriteOrMode.palette === 'indexed-v3';
+}
+
+export function getIndexedV3Palette(
+  paletteId: string | undefined,
+  registry: IndexedV3PaletteRegistry = ERA_PALETTES_V3
+): readonly string[] | undefined {
+  if (!paletteId) return undefined;
+  return registry[paletteId];
 }
 
 export function getSpritePalette(
@@ -257,10 +326,173 @@ export function getSpritePalette(
   return mode === 'v2' ? BUILDING_PALETTE_V2 : TINY_TOWN_PALETTE;
 }
 
+export type ResolvedSpritePixel =
+  | { readonly kind: 'transparent'; readonly token: string }
+  | { readonly kind: 'shadow'; readonly token: string; readonly color: string }
+  | { readonly kind: 'opaque'; readonly token: string; readonly color: string };
+
+export interface IteratedSpritePixel {
+  readonly x: number;
+  readonly y: number;
+  readonly token: string;
+  readonly hex: string | null;
+  readonly isShadow: boolean;
+}
+
+export function getSpriteRowPixelCount(
+  sprite: PixelSpriteMatrix,
+  row: string
+): number {
+  return sprite.palette === 'indexed-v3' ? Math.floor(row.length / 2) : row.length;
+}
+
+export function getSpritePixelToken(
+  sprite: PixelSpriteMatrix,
+  x: number,
+  y: number
+): string {
+  const row = sprite.rows[y];
+  if (!row || x < 0) {
+    return sprite.palette === 'indexed-v3' ? V3_TRANSPARENT_TOKEN : '.';
+  }
+  if (sprite.palette === 'indexed-v3') {
+    const off = x * 2;
+    if (off + 2 > row.length) return V3_TRANSPARENT_TOKEN;
+    return row.slice(off, off + 2);
+  }
+  return row[x] ?? '.';
+}
+
+export function resolveSpriteTokenColor(
+  sprite: PixelSpriteMatrix,
+  token: string,
+  registry: IndexedV3PaletteRegistry = ERA_PALETTES_V3
+): ResolvedSpritePixel {
+  if (sprite.palette === 'indexed-v3') {
+    if (!token || token === V3_TRANSPARENT_TOKEN) {
+      return { kind: 'transparent', token: token || V3_TRANSPARENT_TOKEN };
+    }
+    if (token === V3_SHADOW_TOKEN) {
+      return { kind: 'shadow', token, color: V2_SHADOW_RGBA };
+    }
+    if (!V3_HEX_TOKEN_RE.test(token)) {
+      return { kind: 'transparent', token };
+    }
+    const palette = getIndexedV3Palette(sprite.paletteId, registry);
+    if (!palette) {
+      return { kind: 'transparent', token };
+    }
+    const idx = parseInt(token, 16) - 2;
+    const color = idx >= 0 && idx < palette.length ? palette[idx] : undefined;
+    if (!color) {
+      return { kind: 'transparent', token };
+    }
+    return { kind: 'opaque', token, color };
+  }
+
+  if (!token || token === '.') {
+    return { kind: 'transparent', token: token || '.' };
+  }
+  if (sprite.palette === 'v2' && token === 'S') {
+    return { kind: 'shadow', token, color: V2_SHADOW_RGBA };
+  }
+  const palette = getSpritePalette(sprite.palette ?? 'tiny_town');
+  const color = palette[token];
+  if (!color) {
+    return { kind: 'transparent', token };
+  }
+  return { kind: 'opaque', token, color };
+}
+
+export function getSpritePixelColor(
+  sprite: PixelSpriteMatrix,
+  x: number,
+  y: number,
+  registry: IndexedV3PaletteRegistry = ERA_PALETTES_V3
+): ResolvedSpritePixel {
+  const token = getSpritePixelToken(sprite, x, y);
+  return resolveSpriteTokenColor(sprite, token, registry);
+}
+
+export function* iterateSpritePixels(
+  sprite: PixelSpriteMatrix,
+  registry: IndexedV3PaletteRegistry = ERA_PALETTES_V3
+): Generator<IteratedSpritePixel> {
+  const isV3 = sprite.palette === 'indexed-v3';
+  const v3Palette = isV3 ? getIndexedV3Palette(sprite.paletteId, registry) : undefined;
+  const legacyPalette = isV3 ? undefined : getSpritePalette(sprite.palette ?? 'tiny_town');
+
+  for (let y = 0; y < sprite.rows.length; y++) {
+    const row = sprite.rows[y];
+    if (isV3) {
+      const pixelCount = Math.floor(row.length / 2);
+      for (let x = 0; x < pixelCount; x++) {
+        const token = row.slice(x * 2, x * 2 + 2);
+        if (token === V3_TRANSPARENT_TOKEN) {
+          yield { x, y, token, hex: null, isShadow: false };
+        } else if (token === V3_SHADOW_TOKEN) {
+          yield { x, y, token, hex: V2_SHADOW_RGBA, isShadow: true };
+        } else {
+          const idx = V3_HEX_TOKEN_RE.test(token) ? parseInt(token, 16) - 2 : -1;
+          const color = v3Palette && idx >= 0 && idx < v3Palette.length ? v3Palette[idx] : null;
+          yield { x, y, token, hex: color, isShadow: false };
+        }
+      }
+    } else {
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch === '.') {
+          yield { x, y, token: ch, hex: null, isShadow: false };
+        } else if (sprite.palette === 'v2' && ch === 'S') {
+          yield { x, y, token: ch, hex: V2_SHADOW_RGBA, isShadow: true };
+        } else {
+          const color = legacyPalette?.[ch] ?? null;
+          yield { x, y, token: ch, hex: color, isShadow: false };
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Pure in-memory converter from a 'v2' PixelSpriteMatrix to 'indexed-v3' using
+ * `base_v2` palette (indices '02'..'5d'). Does NOT mutate the input matrix.
+ */
+export function convertV2MatrixToIndexedV3(sprite: PixelSpriteMatrix): PixelSpriteMatrix {
+  if (sprite.palette !== 'v2') {
+    throw new Error(`convertV2MatrixToIndexedV3 expects palette 'v2', got '${sprite.palette ?? 'tiny_town'}' for sprite '${sprite.id}'.`);
+  }
+  const rows = sprite.rows.map((row, y) => {
+    let encoded = '';
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      const tok = V2_CHAR_TO_V3_TOKEN[ch];
+      if (!tok) {
+        throw new Error(`Unmapped V2 key '${ch}' in sprite '${sprite.id}' at (${x}, ${y}).`);
+      }
+      encoded += tok;
+    }
+    return encoded;
+  });
+  return {
+    id: sprite.id,
+    width: sprite.width,
+    height: sprite.height,
+    ...(sprite.overflowTop !== undefined ? { overflowTop: sprite.overflowTop } : {}),
+    palette: 'indexed-v3',
+    paletteId: 'base_v2',
+    rows,
+    reusedTiles: sprite.reusedTiles,
+  };
+}
+
 export function isTransparentOrShadowPixel(
   ch: string,
   paletteMode: SpritePaletteMode = 'v2'
 ): boolean {
+  if (paletteMode === 'indexed-v3') {
+    return ch === V3_TRANSPARENT_TOKEN || ch === V3_SHADOW_TOKEN;
+  }
   if (ch === '.') return true;
   if (paletteMode === 'v2' && ch === 'S') return true;
   return false;
@@ -268,9 +500,20 @@ export function isTransparentOrShadowPixel(
 
 export function isOpaqueStructurePixel(
   ch: string,
-  paletteMode: SpritePaletteMode = 'tiny_town'
+  paletteMode: SpritePaletteMode = 'tiny_town',
+  paletteId?: string,
+  registry: IndexedV3PaletteRegistry = ERA_PALETTES_V3
 ): boolean {
-  if (!ch || ch === '.') return false;
+  if (!ch) return false;
+  if (paletteMode === 'indexed-v3') {
+    if (ch === V3_TRANSPARENT_TOKEN || ch === V3_SHADOW_TOKEN) return false;
+    if (!V3_HEX_TOKEN_RE.test(ch)) return false;
+    const palette = getIndexedV3Palette(paletteId, registry);
+    if (!palette) return false;
+    const idx = parseInt(ch, 16) - 2;
+    return idx >= 0 && idx < palette.length;
+  }
+  if (ch === '.') return false;
   if (paletteMode === 'v2' && ch === 'S') return false;
   const palette = getSpritePalette(paletteMode);
   return Boolean(palette[ch]);
@@ -639,6 +882,9 @@ export interface SpriteValidationResult {
 
 export interface SpriteValidationOptions {
   readonly footprint?: { readonly width: number; readonly height: number };
+  readonly paletteRegistry?: IndexedV3PaletteRegistry;
+  /** Opt-in for legacy v2->v3 round-trip checks (23/65 V2 sprites have ground shadow 'S' in bottom 2..6 rows). Defaults to false (strictly last row only). */
+  readonly allowShadowAnyRow?: boolean;
 }
 
 /**
@@ -686,6 +932,74 @@ export function validatePixelSpriteData(
   }
 
   const paletteMode = sprite.palette ?? 'tiny_town';
+
+  if (paletteMode === 'indexed-v3') {
+    const registry = opts.paletteRegistry ?? ERA_PALETTES_V3;
+    if (!sprite.paletteId) {
+      errors.push(`Sprite "${sprite.id}" indexed-v3 requires paletteId.`);
+      return { valid: false, errors };
+    }
+    const v3Palette = getIndexedV3Palette(sprite.paletteId, registry);
+    if (!v3Palette) {
+      errors.push(
+        `Sprite "${sprite.id}" unknown indexed-v3 paletteId "${sprite.paletteId}".`
+      );
+      return { valid: false, errors };
+    }
+    if (v3Palette.length > MAX_V3_PALETTE_COLORS) {
+      errors.push(
+        `Sprite "${sprite.id}" palette "${sprite.paletteId}" exceeds ${MAX_V3_PALETTE_COLORS} colors (got ${v3Palette.length}).`
+      );
+    }
+    v3Palette.forEach((hex, idx) => {
+      if (!HEX_6_COLOR_RE.test(hex)) {
+        errors.push(
+          `Sprite "${sprite.id}" palette "${sprite.paletteId}" entry ${idx} invalid hex "${hex}".`
+        );
+      }
+    });
+
+    const expectedRowLen = sprite.width * 2;
+    const lastRowY = sprite.height - 1;
+    sprite.rows.forEach((row, y) => {
+      if (row.length !== expectedRowLen) {
+        errors.push(
+          `Sprite "${sprite.id}" row ${y} width mismatch (indexed-v3): expected ${expectedRowLen} chars (${sprite.width}px), got ${row.length}.`
+        );
+      }
+      const pairCount = Math.floor(row.length / 2);
+      for (let x = 0; x < pairCount; x++) {
+        const token = row.slice(x * 2, x * 2 + 2);
+        if (!V3_HEX_TOKEN_RE.test(token)) {
+          errors.push(
+            `Sprite "${sprite.id}" invalid indexed-v3 token "${token}" at (${x}, ${y}): expected 2-char lowercase hex.`
+          );
+          continue;
+        }
+        if (token === V3_TRANSPARENT_TOKEN) continue;
+        if (token === V3_SHADOW_TOKEN) {
+          if (!opts.allowShadowAnyRow && y !== lastRowY) {
+            errors.push(
+              `Sprite "${sprite.id}" shadow token "01" forbidden outside last row ${lastRowY} at (${x}, ${y}).`
+            );
+          }
+          continue;
+        }
+        const colorIdx = parseInt(token, 16) - 2;
+        if (colorIdx < 0 || colorIdx >= v3Palette.length) {
+          errors.push(
+            `Sprite "${sprite.id}" palette index "${token}" out of range for "${sprite.paletteId}" (len=${v3Palette.length}) at (${x}, ${y}).`
+          );
+        }
+      }
+    });
+
+    return {
+      valid: errors.length === 0,
+      errors,
+    };
+  }
+
   const palette = getSpritePalette(paletteMode);
 
   sprite.rows.forEach((row, y) => {
