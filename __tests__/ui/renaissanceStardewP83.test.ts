@@ -385,9 +385,9 @@ test('P8.3 Construction Stages: all 16 Renaissance sprites generate 4 valid v2 _
   }
 });
 
-test('P8.3 Release & Schema Guard: civ schema v9, RELEASE_MAX_ERA=CLASSICAL, and 5 manifest permissions unchanged', () => {
+test('P8.3 Release & Schema Guard (updated P8.24): civ schema v9, RELEASE_MAX_ERA=RENAISSANCE, and 5 manifest permissions unchanged', () => {
   assert.equal(CURRENT_CIVILIZATION_SCHEMA_VERSION, 9);
-  assert.equal(RELEASE_MAX_ERA, 'CLASSICAL');
+  assert.equal(RELEASE_MAX_ERA, 'RENAISSANCE');
   const manifest = JSON.parse(
     fs.readFileSync(path.resolve(process.cwd(), 'public/manifest.json'), 'utf8')
   ) as { permissions: string[] };

@@ -72,7 +72,7 @@ test('P8.18 Part D: manifest has version_name beta label and SettingsModal rende
   ) as { version: string; version_name?: string; permissions: string[]; host_permissions: string[] };
 
   assert.equal(manifest.version, '1.0.0');
-  assert.equal(manifest.version_name, '1.0.0-beta.1');
+  assert.equal(manifest.version_name, '1.0.0-beta.2');
   assert.deepEqual(manifest.permissions, [
     'storage',
     'alarms',
@@ -89,7 +89,7 @@ test('P8.18 Part D: manifest has version_name beta label and SettingsModal rende
         getManifest: () => ({ version: manifest.version, version_name: manifest.version_name }),
       },
     };
-    assert.equal(getExtensionVersion(), '1.0.0-beta.1');
+    assert.equal(getExtensionVersion(), '1.0.0-beta.2');
   } finally {
     (globalThis as { chrome?: unknown }).chrome = prevChrome;
   }

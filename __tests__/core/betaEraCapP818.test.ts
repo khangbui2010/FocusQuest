@@ -69,9 +69,9 @@ function createMessageHarness(options?: { allowEraAdvance?: boolean }) {
   return { adapter, storage, civ, handler };
 }
 
-test('P8.18 Part A: production enables Era advance capped at CLASSICAL with unchanged fee/minute tables', () => {
+test('P8.18 Part A (updated P8.24): production enables Era advance capped at RENAISSANCE with unchanged fee/minute tables', () => {
   assert.equal(ERA_ADVANCE_ENABLED, true);
-  assert.equal(RELEASE_MAX_ERA, 'CLASSICAL');
+  assert.equal(RELEASE_MAX_ERA, 'RENAISSANCE');
   assert.equal(ERA_ADVANCE_UNCAPPED, process.env.VITE_ERA_ADVANCE === 'true');
 
   assert.equal(ERA_ADVANCE_FEE_DATA.STONE_AGE?.feeCoins, 1550);
@@ -82,21 +82,25 @@ test('P8.18 Part A: production enables Era advance capped at CLASSICAL with unch
   assert.equal(ERA_ADVANCE_FEE_DATA.IRON_AGE?.minTotalFocusMinutes, 2340);
   assert.equal(ERA_ADVANCE_FEE_DATA.CLASSICAL?.feeCoins, 18500);
   assert.equal(ERA_ADVANCE_FEE_DATA.CLASSICAL?.minTotalFocusMinutes, 4200);
+  assert.equal(ERA_ADVANCE_FEE_DATA.MEDIEVAL?.feeCoins, 32000);
+  assert.equal(ERA_ADVANCE_FEE_DATA.MEDIEVAL?.minTotalFocusMinutes, 6780);
+  assert.equal(ERA_ADVANCE_FEE_DATA.RENAISSANCE?.feeCoins, 58000);
+  assert.equal(ERA_ADVANCE_FEE_DATA.RENAISSANCE?.minTotalFocusMinutes, 10200);
 });
 
-test('P8.18 Part A: production allows Stone -> Bronze -> Iron -> Classical and rejects Classical -> Medieval via SW', async () => {
+test('P8.18 Part A (updated P8.24): production allows Stone -> ... -> Renaissance and rejects Renaissance -> Industrial via SW', async () => {
   const { adapter, handler } = createMessageHarness();
   await adapter.set(STORAGE_KEYS.SCHEMA_VERSION, CURRENT_SCHEMA_VERSION);
   await adapter.set(STORAGE_KEYS.CIVILIZATION, createInitialCivilizationState());
-  await adapter.set(STORAGE_KEYS.ECONOMY, { focusCoins: 100_000, totalXP: 500_000, level: 50 });
+  await adapter.set(STORAGE_KEYS.ECONOMY, { focusCoins: 200_000, totalXP: 500_000, level: 50 });
   await adapter.set(STORAGE_KEYS.DAILY_STATS, {
     '2026-12-01': {
       date: '2026-12-01',
-      totalFocusMinutes: 10_000,
-      completedFocusMinutes: 10_000,
-      completedSessions: 200,
+      totalFocusMinutes: 20_000,
+      completedFocusMinutes: 20_000,
+      completedSessions: 300,
       abandonedSessions: 0,
-      coinsEarned: 100_000,
+      coinsEarned: 200_000,
       xpEarned: 500_000,
     },
   });
@@ -105,6 +109,8 @@ test('P8.18 Part A: production allows Stone -> Bronze -> Iron -> Classical and r
     ['STONE_AGE', 'BRONZE_AGE'],
     ['BRONZE_AGE', 'IRON_AGE'],
     ['IRON_AGE', 'CLASSICAL'],
+    ['CLASSICAL', 'MEDIEVAL'],
+    ['MEDIEVAL', 'RENAISSANCE'],
   ] as const) {
     const res = await handler.handleMessage({
       action: 'ADVANCE_ERA',
@@ -125,58 +131,62 @@ test('P8.18 Part A: production allows Stone -> Bronze -> Iron -> Classical and r
     releaseMaxEra?: string;
     checks: readonly { id: string }[];
   };
-  assert.equal(status.currentEra, 'CLASSICAL');
-  assert.equal(status.nextEra, 'MEDIEVAL');
-  assert.equal(status.cappedByRelease, true);
-  assert.equal(status.releaseMaxEra, 'CLASSICAL');
+  assert.equal(status.currentEra, 'RENAISSANCE');
+  // INDUSTRIAL has implemented: false in ERA_CONFIG_TABLE, so status reports nextEra: null
+  // (EraAdvanceModal renders era-already-advanced-view with "Industrial Era: coming later" & no fee/confirm),
+  // while direct ADVANCE_ERA is still blocked by the release cap guard below.
+  assert.equal(status.nextEra, null);
+  assert.equal(status.cappedByRelease, false);
+  assert.equal(status.releaseMaxEra, 'RENAISSANCE');
   assert.equal(status.eligible, false);
   assert.equal(status.feeCoins, 0);
   assert.equal(
     status.checks.some((c) => c.id === 'fee_coins'),
     false,
-    'fee_coins check must be omitted when capped by beta release'
+    'fee_coins check must be omitted at RENAISSANCE'
   );
 
-  // Direct SW ADVANCE_ERA call beyond CLASSICAL must be rejected with zero mutation
+  // Direct SW ADVANCE_ERA call beyond RENAISSANCE must be rejected with zero mutation
   const blockedRes = await handler.handleMessage({
     action: 'ADVANCE_ERA',
-    payload: { fromEra: 'CLASSICAL', targetEra: 'MEDIEVAL' },
+    payload: { fromEra: 'RENAISSANCE', targetEra: 'INDUSTRIAL' },
   });
   assert.equal(blockedRes.success, false);
   assert.equal(blockedRes.errorCode, 'ERA_NOT_AVAILABLE_YET');
+  assert.deepEqual(blockedRes.errorParams, { targetEra: 'INDUSTRIAL', maxEra: 'RENAISSANCE' });
 
   const economyAfterReject = await adapter.get<{ focusCoins: number }>(STORAGE_KEYS.ECONOMY);
   const civAfterReject = await adapter.get<{ era: string }>(STORAGE_KEYS.CIVILIZATION);
   assert.equal(economyAfterReject?.focusCoins, economyBeforeReject?.focusCoins);
-  assert.equal(civAfterReject?.era, 'CLASSICAL');
+  assert.equal(civAfterReject?.era, 'RENAISSANCE');
 
   // Verify EN/VI localized error strings exist
   assert.match(
-    localizeErrorMessage('en', '', 'ERA_NOT_AVAILABLE_YET', { targetEra: 'MEDIEVAL' }),
+    localizeErrorMessage('en', '', 'ERA_NOT_AVAILABLE_YET', { targetEra: 'INDUSTRIAL' }),
     /beta/i
   );
   assert.match(
-    localizeErrorMessage('vi', '', 'ERA_NOT_AVAILABLE_YET', { targetEra: 'MEDIEVAL' }),
+    localizeErrorMessage('vi', '', 'ERA_NOT_AVAILABLE_YET', { targetEra: 'INDUSTRIAL' }),
     /beta/i
   );
 });
 
-test('P8.18 Part A: QA uncapped mode (allowEraAdvance: true) allows Classical -> Medieval -> Renaissance', async () => {
+test('P8.18 Part A (updated P8.24): QA uncapped mode (allowEraAdvance: true) bypasses release cap (reaches unimplemented check for INDUSTRIAL)', async () => {
   const { adapter, handler } = createMessageHarness({ allowEraAdvance: true });
   await adapter.set(STORAGE_KEYS.SCHEMA_VERSION, CURRENT_SCHEMA_VERSION);
   await adapter.set(STORAGE_KEYS.CIVILIZATION, {
     ...createInitialCivilizationState(),
     era: 'CLASSICAL',
   });
-  await adapter.set(STORAGE_KEYS.ECONOMY, { focusCoins: 100_000, totalXP: 500_000, level: 50 });
+  await adapter.set(STORAGE_KEYS.ECONOMY, { focusCoins: 200_000, totalXP: 500_000, level: 50 });
   await adapter.set(STORAGE_KEYS.DAILY_STATS, {
     '2026-12-01': {
       date: '2026-12-01',
-      totalFocusMinutes: 10_000,
-      completedFocusMinutes: 10_000,
-      completedSessions: 200,
+      totalFocusMinutes: 20_000,
+      completedFocusMinutes: 20_000,
+      completedSessions: 300,
       abandonedSessions: 0,
-      coinsEarned: 100_000,
+      coinsEarned: 200_000,
       xpEarned: 500_000,
     },
   });
@@ -192,6 +202,15 @@ test('P8.18 Part A: QA uncapped mode (allowEraAdvance: true) allows Classical ->
     payload: { fromEra: 'MEDIEVAL', targetEra: 'RENAISSANCE' },
   });
   assert.equal(advRen.success, true);
+
+  // Beyond RENAISSANCE in uncapped mode, release cap is bypassed and eraRules blocks unimplemented INDUSTRIAL
+  const advInd = await handler.handleMessage({
+    action: 'ADVANCE_ERA',
+    payload: { fromEra: 'RENAISSANCE', targetEra: 'INDUSTRIAL' },
+  });
+  assert.equal(advInd.success, false);
+  assert.notEqual(advInd.errorCode, 'ERA_NOT_AVAILABLE_YET');
+  assert.equal(advInd.errorCode, 'ERA_TARGET_INVALID');
 });
 
 test('P8.18 Part A: existing Medieval/Renaissance saves remain playable in production build', async () => {
@@ -214,7 +233,7 @@ test('P8.18 Part A: existing Medieval/Renaissance saves remain playable in produ
   assert.equal((civRes.data as { era: string }).era, 'RENAISSANCE');
 });
 
-test('P8.18 Part A: EraAdvanceModal EN/VI at Classical capped shows beta limit without confirm button or fee numbers', () => {
+test('P8.18 Part A (updated P8.24): EraAdvanceModal EN/VI at Renaissance capped shows beta limit without confirm button or fee numbers', () => {
   for (const locale of ['en', 'vi'] as const) {
     const html = renderToStaticMarkup(
       React.createElement(
@@ -222,17 +241,17 @@ test('P8.18 Part A: EraAdvanceModal EN/VI at Classical capped shows beta limit w
         { locale },
         React.createElement(EraAdvanceModal, {
           isOpen: true,
-          currentEra: 'CLASSICAL',
+          currentEra: 'RENAISSANCE',
           status: {
             enabled: true,
-            currentEra: 'CLASSICAL',
-            nextEra: 'MEDIEVAL',
+            currentEra: 'RENAISSANCE',
+            nextEra: 'INDUSTRIAL',
             eligible: false,
             feeCoins: 0,
             cappedByRelease: true,
-            releaseMaxEra: 'CLASSICAL',
+            releaseMaxEra: 'RENAISSANCE',
             checks: [
-              { id: 'total_focus_minutes', current: 2500, required: 4200, met: false },
+              { id: 'total_focus_minutes', current: 8000, required: 10200, met: false },
             ],
           },
           onClose: () => undefined,
@@ -243,8 +262,9 @@ test('P8.18 Part A: EraAdvanceModal EN/VI at Classical capped shows beta limit w
     assert.ok(html.includes('data-testid="era-beta-cap-view"'));
     assert.ok(!html.includes('data-testid="era-advance-step1-btn"'));
     assert.ok(!html.includes('data-testid="era-advance-confirm-btn"'));
-    assert.ok(!html.includes('18,500'));
-    assert.ok(!html.includes('18.500'));
+    assert.ok(!html.includes('58,000'));
+    assert.ok(!html.includes('58.000'));
+    assert.match(html, locale === 'en' ? /Renaissance/i : /Phục Hưng/i);
     assert.match(html, /beta/i);
   }
 });

@@ -90,9 +90,9 @@ export const VILLAGER_ELDER_UPGRADE_DISCOUNT_RATE = 0.06;
 export const VILLAGER_ELDER_UPGRADE_DISCOUNT_CAP = 0.3;
 export const VILLAGER_COMPLETE_TRIBE_COIN_BONUS = 0.1;
 
-// Beta release cap: production allows advancing up to CLASSICAL (Era 4).
+// Beta release cap: production allows advancing up to RENAISSANCE (Era 6).
 // QA builds (`VITE_ERA_ADVANCE=true`) bypass this cap to test all implemented Eras.
-export const RELEASE_MAX_ERA: CivilizationEra = 'CLASSICAL';
+export const RELEASE_MAX_ERA: CivilizationEra = 'RENAISSANCE';
 
 declare const __FQ_ERA_ADVANCE_ENABLED__: boolean | undefined;
 

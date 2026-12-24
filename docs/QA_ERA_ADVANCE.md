@@ -1,7 +1,7 @@
 # Checklist QA Toàn Diện Trên Google Chrome MV3 — Focus Quest
 
-> **Mục đích:** Tài liệu kiểm thử thủ công & tự động đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker), cập nhật sau `P8.18` (`Beta Readiness`).
-> **Hiện trạng code áp dụng:** `1.0.0-beta.1` (`version: "1.0.0"`) · Schema `v14 / fq_civilization v9` · Era 1–6 `implemented: true` (`STONE_AGE` → `RENAISSANCE`), Era 7–11 `implemented: false` · `30` skin placeholder còn lại (Medieval `14`, Renaissance `16`) · **`ERA_ADVANCE_ENABLED=true`, trần `RELEASE_MAX_ERA='CLASSICAL'`** (mặc định production beta).
+> **Mục đích:** Tài liệu kiểm thử thủ công & tự động đầu-cuối (E2E) trên Google Chrome thật (`400×600px` popup + MV3 Service Worker), cập nhật sau `P8.24` (`Beta Era cap lift`).
+> **Hiện trạng code áp dụng:** `1.0.0-beta.2` (`version: "1.0.0"`) · Schema `v14 / fq_civilization v9` · Era 1–6 `implemented: true` (`STONE_AGE` → `RENAISSANCE`), Era 7–11 `implemented: false` · **`65/65` sprite hoàn chỉnh (`0` placeholder)** · **`ERA_ADVANCE_ENABLED=true`, trần `RELEASE_MAX_ERA='RENAISSANCE'`** (mặc định production beta).
 > **Quy ước ghi biên bản:** Mọi ca đều có `Mục tiêu`, `Bước thực hiện`, `Kỳ vọng`, và dòng điền `Kết quả` / `Ghi chú`. Khi kiểm thử xong một ca, đánh dấu `[x] PASS`, `[x] FAIL`, hoặc `[x] SKIP` kèm mô tả nếu có lỗi/bỏ qua.
 
 ---
@@ -9,12 +9,12 @@
 ## Phần 1 — Chuẩn Bị Bản Build & Công Cụ Debug Chrome
 
 ### 1.1. Hai lệnh build chuẩn
-1. **Bản Production Beta (mặc định — `ERA_ADVANCE_ENABLED=true`, trần `CLASSICAL`):**
+1. **Bản Production Beta (mặc định — `ERA_ADVANCE_ENABLED=true`, trần `RENAISSANCE`):**
    ```bash
    npm run clean && npm run build
    ```
    *(Hoặc đóng gói trọn bộ kèm kiểm tra artifact cấm & `README-BETA.md`: `npm run package:beta`)*
-2. **Bản QA mở không trần Era (`VITE_ERA_ADVANCE=true`, mở cả Medieval & Renaissance):**
+2. **Bản QA mở không trần Era (`VITE_ERA_ADVANCE=true`, bỏ qua `RELEASE_MAX_ERA`):**
    ```bash
    npm run clean && VITE_ERA_ADVANCE=true npm run build
    ```
@@ -36,15 +36,14 @@
 
 ## Phần 2 — Kiểm Chứng Nền Tảng, Khởi Động & Khóa Era (`ERA_ADVANCE_ENABLED`)
 
-### Ca 1: Bản mặc định bật chuyển Era tới `CLASSICAL` và khóa từ `CLASSICAL → MEDIEVAL` (`P8.18`)
-- **Mục tiêu:** Đảm bảo bản production beta (`npm run clean && npm run build`) cho chơi `Stone → Bronze → Iron → Classical`, chặn `Classical → Medieval` ở cả UI lẫn SW, nhưng vẫn đọc tốt các save QA đang ở `MEDIEVAL`/`RENAISSANCE`.
+### Ca 1: Bản mặc định bật chuyển Era tới `RENAISSANCE` (Era 6) và khóa từ `RENAISSANCE → INDUSTRIAL` (`P8.24`)
+- **Mục tiêu:** Đảm bảo bản production beta (`npm run clean && npm run build`) cho chơi `Stone → Bronze → Iron → Classical → Medieval → Renaissance`, chặn `Renaissance → Industrial` ở cả UI lẫn SW.
 - **Bước thực hiện:**
   1. Nạp bản `dist/` mặc định (không đặt `VITE_ERA_ADVANCE=true`).
-  2. Chuyển lần lượt `STONE_AGE → BRONZE_AGE → IRON_AGE → CLASSICAL` qua `EraAdvanceModal` và kiểm tra mở lại `EraAdvanceModal` tại `CLASSICAL`.
-  3. Nạp thử một save đang ở `MEDIEVAL` hoặc `RENAISSANCE` vào `chrome.storage.local`, reload SW và mở lại popup.
+  2. Chuyển lần lượt `STONE_AGE → BRONZE_AGE → IRON_AGE → CLASSICAL → MEDIEVAL → RENAISSANCE` qua `EraAdvanceModal` và kiểm tra mở lại `EraAdvanceModal` tại `RENAISSANCE`.
+  3. Thử gọi trực tiếp `ADVANCE_ERA` từ `RENAISSANCE → INDUSTRIAL` trên SW.
 - **Kỳ vọng:**
-  - `Stone → Bronze → Iron → Classical` hoạt động đầy đủ; tại `CLASSICAL`, `EraAdvanceModal` hiện thông báo đã đạt giới hạn bản Beta, **không** có nút xác nhận và **không** hiện số phí `18,500`; gửi trực tiếp `ADVANCE_ERA` lên SW trả **`ERA_NOT_AVAILABLE_YET`**.
-  - Khi mở save `MEDIEVAL` hoặc `RENAISSANCE`: popup không crash, toàn bộ công trình/dân/CoinBonus/Catalog/Awards hiện có hoạt động bình thường.
+  - `Stone → ... → Renaissance` hoạt động đầy đủ; tại `RENAISSANCE`, `EraAdvanceModal` hiện thông báo đã đạt giới hạn bản Beta (`era-beta-cap-view`), **không** có nút xác nhận và **không** hiện số phí `58,000`; gửi trực tiếp `ADVANCE_ERA` lên SW trả **`ERA_NOT_AVAILABLE_YET`** kèm `{ targetEra: 'INDUSTRIAL', maxEra: 'RENAISSANCE' }`.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
@@ -591,10 +590,10 @@
 
 ## Phần 12 — Kiểm Thử Bản Beta (`P8.18`: Trần Era, Backup/Restore, ID Ổn Định, Chẩn Đoán & Gói `.zip`)
 
-### Ca 40: Chuyển Era trong bản Production Beta (`Stone → Classical`) & chặn `Classical → Medieval`
-- **Mục tiêu:** Xác nhận bản build mặc định cho phép tiến đến `CLASSICAL` và khóa gọn `MEDIEVAL` ở cả UI và SW (`ERA_NOT_AVAILABLE_YET`).
-- **Bước thực hiện:** Nạp bản build từ `npm run package:beta`, tiến từ `STONE_AGE` đến `CLASSICAL`, mở `EraAdvanceModal` ở `CLASSICAL`, sau đó thử gọi `ADVANCE_ERA` trực tiếp trong DevTools SW.
-- **Kỳ vọng:** UI hiện view giới hạn Beta (`era-beta-cap-view`), không nút xác nhận, không hiện số phí `18,500`; SW trả `ERA_NOT_AVAILABLE_YET` và không trừ Coins.
+### Ca 40: Chuyển Era trong bản Production Beta (`Stone → Renaissance`) & chặn `Renaissance → Industrial` (`P8.24`)
+- **Mục tiêu:** Xác nhận bản build mặc định cho phép tiến đến `RENAISSANCE` (Era 6) và khóa gọn `INDUSTRIAL` (Era 7) ở cả UI và SW (`ERA_NOT_AVAILABLE_YET`).
+- **Bước thực hiện:** Nạp bản build từ `npm run package:beta`, tiến từ `STONE_AGE` đến `RENAISSANCE`, mở `EraAdvanceModal` ở `RENAISSANCE`, sau đó thử gọi `ADVANCE_ERA` trực tiếp trong DevTools SW.
+- **Kỳ vọng:** UI hiện view giới hạn Beta (`era-beta-cap-view`), không nút xác nhận, không hiện số phí `58,000`; SW trả `ERA_NOT_AVAILABLE_YET` kèm `{ targetEra: 'INDUSTRIAL', maxEra: 'RENAISSANCE' }` và không trừ Coins.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
@@ -626,15 +625,15 @@
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
-### Ca 45: Nút Sao chép thông tin chẩn đoán (bảo mật quyền riêng tư) & nhãn `1.0.0-beta.1`
+### Ca 45: Nút Sao chép thông tin chẩn đoán (bảo mật quyền riêng tư) & nhãn `1.0.0-beta.2`
 - **Mục tiêu:** Kiểm tra footer phiên bản và nội dung clipboard không rò rỉ dữ liệu nhạy cảm.
 - **Bước thực hiện:** Mở `SettingsModal` (có sẵn Allowlist `example.com` và tên profile riêng), kiểm tra footer phiên bản, bấm **Sao chép thông tin chẩn đoán** rồi dán vào Notepad.
-- **Kỳ vọng:** Footer hiện `1.0.0-beta.1`; văn bản dán ra có version, schema, Era, số công trình/dân, kích thước storage, chế độ build, browser/OS và mã lỗi đã lọc; **tuyệt đối không** có `example.com`, URL hay tên profile.
+- **Kỳ vọng:** Footer hiện `1.0.0-beta.2`; văn bản dán ra có version, schema, Era, số công trình/dân, kích thước storage, chế độ build, browser/OS, khối `graphics:` và mã lỗi đã lọc; **tuyệt đối không** có `example.com`, URL hay tên profile.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`
 - **Ghi chú:** `_`
 
 ### Ca 46: Quy trình cài đặt gói `.zip` beta & ID extension ổn định (`key`)
-- **Mục tiêu:** Xác nhận bạn bè cài được từ `release/focusquest-beta-1.0.0-beta.1.zip` theo `README-BETA.md` và (nếu chủ dự án bật `key`) thứ tự **Export → thêm `key` → rebuild/reload → Import** bảo toàn dữ liệu.
+- **Mục tiêu:** Xác nhận bạn bè cài được từ `release/focusquest-beta-1.0.0-beta.2.zip` theo `README-BETA.md` và cập nhật ghi đè đúng đường dẫn giữ nguyên ID/dữ liệu.
 - **Bước thực hiện:** Giải nén `.zip` ra thư mục cố định, kiểm tra không có `.map`/`.pem`, làm theo `README-BETA.md` tải `Load unpacked` trên Chrome sạch.
 - **Kỳ vọng:** Extension nạp không lỗi, không có inline script error ở `backup.html`, mọi tính năng Beta hoạt động trơn tru.
 - **Kết quả:** `[ ] PASS` / `[ ] FAIL` / `[ ] SKIP`

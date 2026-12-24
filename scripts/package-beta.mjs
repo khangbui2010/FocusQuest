@@ -61,21 +61,22 @@ export function buildBetaReadmeContent(versionName) {
 
 ### Cài đặt lần đầu
 1. Giải nén tệp \`focusquest-beta-${versionName}.zip\` vào một thư mục cố định (ví dụ: \`Documents/FocusQuestBeta\`).
-   - **Không di chuyển hoặc xóa thư mục này** sau khi đã cài vào Chrome.
+   - **Không di chuyển, đổi tên hoặc xóa thư mục này** sau khi đã cài vào Chrome (bản \`Load unpacked\` chưa có \`key\` nên ID và dữ liệu gắn chặt với đường dẫn thư mục; đổi đường dẫn sẽ mất dữ liệu).
 2. Mở Chrome và truy cập \`chrome://extensions\`.
 3. Bật **Chế độ dành cho nhà phát triển (Developer mode)** ở góc trên bên phải.
 4. Bấm **Tải tiện ích đã giải nén (Load unpacked)** và chọn thư mục vừa giải nén (nơi có \`manifest.json\`).
 5. **Lưu ý Chrome trên Windows:** Chrome có thể hiện thông báo "Tắt tiện ích ở chế độ nhà phát triển" mỗi khi khởi động lại trình duyệt — chỉ cần bấm **Hủy (Cancel)** để giữ Focus Quest hoạt động.
 
-### Cập nhật lên bản Beta mới
+### Cập nhật lên bản Beta mới (giữ nguyên dữ liệu)
 1. Mở Focus Quest → **Cài đặt** → **Sao lưu & Khôi phục** → **Xuất bản sao lưu (.json)** để giữ dữ liệu an toàn trước khi cập nhật.
-2. Giải nén bản mới và **ghi đè vào đúng thư mục cũ** (giữ nguyên đường dẫn để giữ nguyên ID và dữ liệu).
+2. Giải nén bản mới và **ghi đè vào đúng thư mục cũ** (giữ nguyên đường dẫn để Chrome giữ nguyên ID và dữ liệu cũ; nếu giải nén sang thư mục mới khác đường dẫn, Chrome sẽ tạo ID mới và dữ liệu cũ không tự chuyển sang).
 3. Vào \`chrome://extensions\` → bấm biểu tượng **Tải lại (Reload)** trên thẻ Focus Quest.
-4. Nếu bạn chuyển sang bản có ID mới hoặc cài trên máy khác, hãy mở **Sao lưu & Khôi phục** và nhập lại tệp \`.json\`.
+4. Nếu bạn chuyển sang thư mục/máy khác hoặc ID mới, hãy mở **Sao lưu & Khôi phục** → **Nhập bản sao lưu (.json)** để khôi phục dữ liệu.
 
 ### Phạm vi bản Beta & Báo lỗi
-- Bản beta mở đến **Thời đại Cổ Đại (Classical — Era 4)**; các Thời đại sau sẽ có trong bản cập nhật kế tiếp.
-- Để báo lỗi: mở **Cài đặt** → bấm **Sao chép thông tin chẩn đoán** và gửi kèm mô tả lỗi (nút này **không** sao chép Allowlist, URL hay tên hồ sơ của bạn).
+- Bản beta mở đầy đủ đến **Thời đại Phục Hưng (Renaissance — Era 6)** với 65/65 sprite công trình hoàn chỉnh, chu kỳ ngày/đêm, bóng đổ, khí quyển và animation công trình.
+- Các Thời đại từ **Industrial (Era 7)** trở đi sẽ có trong bản cập nhật kế tiếp (hiện bị chặn với thông báo giới hạn bản Beta).
+- Để báo lỗi: mở **Cài đặt** → bấm **Sao chép thông tin chẩn đoán (Copy diagnostics)** và gửi kèm mô tả lỗi (nút này **không** sao chép Allowlist, URL hay tên hồ sơ của bạn).
 
 ---
 
@@ -83,20 +84,20 @@ export function buildBetaReadmeContent(versionName) {
 
 ### First-Time Install
 1. Extract \`focusquest-beta-${versionName}.zip\` into a permanent folder (e.g., \`Documents/FocusQuestBeta\`).
-   - **Do not move or delete this folder** after loading it into Chrome.
+   - **Do not move, rename, or delete this folder** after loading it into Chrome (without a fixed \`key\`, the unpacked extension ID and saved data are tied to the folder path; changing the path creates a new ID and loses access to old data).
 2. Open \`chrome://extensions\` in Chrome.
 3. Enable **Developer mode** (top-right toggle).
-4. Click **Load unpacked** and select the extracted folder (the one containing \`manifest.json\`).
+4. Click **Load unpacked** and select the extracted folder (containing \`manifest.json\`).
 5. **Windows Chrome note:** Chrome may display a "Disable developer mode extensions" prompt on restart — click **Cancel** to keep Focus Quest enabled.
 
-### Updating to a Newer Beta
+### Updating to a Newer Beta (Preserve Data)
 1. Open Focus Quest → **Settings** → **Backup & Restore** → **Export Save (.json)** before updating.
-2. Extract the new release and **overwrite the existing folder** in the exact same location.
+2. Extract the new release and **overwrite the existing folder** in the exact same path (keeps the same ID and data; loading from a different path loses access to old data).
 3. Visit \`chrome://extensions\` and click **Reload** on Focus Quest.
-4. If moving to another PC or a new extension ID, import your saved \`.json\` via **Backup & Restore**.
+4. If moving to another PC, folder path, or extension ID, import your saved \`.json\` via **Backup & Restore**.
 
 ### Beta Scope & Bug Reports
-- This beta includes progression up to the **Classical Era (Era 4)**; later Eras are coming in future updates.
+- This beta includes full progression up to the **Renaissance Era (Era 6)**; **Industrial (Era 7)** and later Eras are coming in future updates.
 - To report a bug: open **Settings** → click **Copy Diagnostic Info** (this **never** includes your Allowlist, URLs, or profile names).
 `;
 }
@@ -137,7 +138,7 @@ function main() {
   const distDir = path.join(rootDir, 'dist');
   const releaseDir = path.join(rootDir, 'release');
 
-  console.log('1) Building default production bundle (capped at Classical, no QA flags)...');
+  console.log('1) Building default production bundle (capped at Renaissance, no QA flags)...');
   const cleanEnv = { ...process.env };
   delete cleanEnv.VITE_ERA_ADVANCE;
   execSync('npm run clean && npm run build', { stdio: 'inherit', env: cleanEnv });

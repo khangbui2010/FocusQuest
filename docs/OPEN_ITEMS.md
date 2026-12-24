@@ -1,17 +1,17 @@
-# FOCUS QUEST — DANH SÁCH HẠNG MỤC CÒN MỞ (`OPEN ITEMS`, SAU `P8.18`)
+# FOCUS QUEST — DANH SÁCH HẠNG MỤC CÒN MỞ (`OPEN ITEMS`, SAU `P8.24`)
 
-> **Mốc cập nhật:** Sau **P8.18 (`Beta Readiness`)** · `schema v14 / fq_civilization v9` · `ERA_ADVANCE_ENABLED = true`, `RELEASE_MAX_ERA = 'CLASSICAL'` trong production `dist/`.
+> **Mốc cập nhật:** Sau **P8.24 (`Beta Era cap lift`)** · `schema v14 / fq_civilization v9` · `ERA_ADVANCE_ENABLED = true`, `RELEASE_MAX_ERA = 'RENAISSANCE'` (`1.0.0-beta.2`) trong production `dist/`.
 > **Quy tắc:** Chỉ ghi nhận các hạng mục thật đã kiểm chứng trên mã nguồn hiện tại; không tự ý sửa kinh tế, sprite, vòng đời dân `P6.12`, Era 7–11, hay schema lưu trữ.
 
 ---
 
-## 1. Hạng Mục Chờ Triển Khai Theo Roadmap (`P8.3`, `P8.4`, `P9–P11`)
+## 1. Hạng Mục Chờ Triển Khai Theo Roadmap (`P8.4`, `P9–P11`)
 
 | Hạng mục | Phase | Hiện trạng đo được trên đĩa | Việc cần làm tiếp |
 |---|---|---|---|
-| **`30` Sprite Công Trình Placeholder (`Medieval` & `Renaissance`)** | **`P8.3`** | **`35/35`** slot Era 1–4 (`Stone 5`, `Bronze 8`, `Iron 10`, `Classical 12`) đã dùng Stardew V2; còn **`30` placeholder** (`MEDIEVAL: 14`, `RENAISSANCE: 16`) trên tổng `65` Band Slots (`64 generated / 0 hand_drawn / 1 instant`). | Đặt vẽ & tích hợp **`14` sprite Medieval + `16` sprite Renaissance** theo [`docs/ART_DIRECTION.md`](./ART_DIRECTION.md) (`BUILDING_PALETTE_V2`, neo đáy `0 <= overflowTop <= 32`, `0` pixel lượng tử hóa). |
+| **Sprite Công Trình Era 1–6 (`65/65` Hoàn Tất)** | **`P8.3` ✅** | **`65/65`** slot Era 1–6 (`Stone 5`, `Bronze 8`, `Iron 10`, `Classical 12`, `Medieval 14`, `Renaissance 16`) đã hoàn tất Stardew V2 (`0` placeholder, Palette V2 `93/93` ASCII). | Hoàn tất cho bản Beta Era 1–6. |
 | **Nền Bản Đồ Theo Era & Tile Đường Kiểu Ray `64×64`** | **`P8.4`** | Bản đồ vẫn dùng nền cỏ cơ sở Tiny Town; Đường ray dùng renderer thủ tục `pathSprites.ts` (`64×64`, thân `8px` `[4..11]`, `16` biến thể `0..15`, không có Row 4) kèm hook `PATH_ERA_SPRITESHEET_HOOKS` (`hasAuthoredSheet: false` từ `P8.17` để không gọi file PNG chưa có). | Vẽ bộ nền địa hình theo Era (`ERA_GROUND_REGISTRY` Era 1–6 + khung 7–11, hài hòa lớp rừng tối `0.44` & ngày/đêm) và bộ PNG Đường **`64×64 px`** (`4×4` biến thể `conn 0..15`, thân `8px`, `TINY_TOWN_PALETTE`), rồi bật `hasAuthoredSheet: true` khi tích hợp. |
-| **Vòng QA Lớn & Kiểm Tay Chrome Unpacked (`>= 116`)** | **`P9.1–P9.4`** | Đã hoàn tất **`P8.18` (`Beta Readiness`)**: bật chuyển Era tới `CLASSICAL`, `backup.html`, ID ổn định, `1.0.0-beta.1`, chẩn đoán ẩn PII, gói `release/focusquest-beta-1.0.0-beta.1.zip` (`539,610 B`, `ZIP_OK:41`); bộ test (**`1,169/1,169 PASS`** trên `214` tệp), `tsc --noEmit` (`0` lỗi), `simulatePacing` (`10/10 +0.0%`), và checklist [`docs/QA_ERA_ADVANCE.md`](./QA_ERA_ADVANCE.md) (`Ca 1–46`) đã sẵn sàng. | Kiểm tay `Ca 1–46` (đặc biệt `Ca 40–46` Beta) & `8` mục `NEEDS-OWNER` trên Chrome thật trước khi gửi gói `.zip` cho bạn bè. |
+| **Vòng QA Lớn & Kiểm Tay Chrome Unpacked (`>= 116`)** | **`P9.1–P9.4`** | Đã hoàn tất **`P8.24`**: nâng trần `RELEASE_MAX_ERA = 'RENAISSANCE'` (Era 6), `version_name = "1.0.0-beta.2"`, cập nhật `README-BETA.md`, gói `release/focusquest-beta-1.0.0-beta.2.zip`; giữ nguyên cơ chế chặn Era 7 (`INDUSTRIAL`) ở cả SW & mock client. | Chủ dự án kiểm tay trên Chrome MV3 thật theo danh sách ở `/respond.md` & `docs/QA_ERA_ADVANCE.md` trước khi gửi bạn bè. |
 | **Nội Dung Era 7–11 (`INDUSTRIAL` → `INTERPLANETARY`)** | **`P10`** | `ERA_CONFIG_TABLE` đã có dữ liệu nhịp `PACE-2b / P6.12` cho `10` chặng (`ELECTRIC` thay `EARLY_MODERN`), nhưng Era 7–11 đang giữ **`implemented: false`** (`ERA_TARGET_INVALID`). | Thiết kế → mô phỏng → cài đặt công trình, dân làng, awards, mở khóa Era 7–11 và tách thông điệp Endgame `INTERPLANETARY` khỏi màn "Coming soon". |
 | **Ứng Dụng Chặn App/Game trên Windows** | **`P11`** | Chưa khởi tạo (dự kiến sau `Phase 9` và sau khi chốt Tauri/Rust, "Focus Chặt", native messaging). | Bắt đầu từ `K0` spike sau khi hoàn thành `Phase 9`. |
 

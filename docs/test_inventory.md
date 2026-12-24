@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.22)
+# TEST INVENTORY — FOCUS QUEST (P8.24)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`225`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`225`** tệp | **`1,235`** lệnh gọi `test(...)` tĩnh (`^\s*(?:test|it)\s*\(`) | **`1,239`** ca kiểm thử thực thi (**`1,239 / 1,239` FULL `npm test` PASS**).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`230`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`230`** tệp | **`1,264`** ca kiểm thử thực thi (**`1,264 / 1,264` FULL PASS**: `core+ui` `893`, `bg+storage+int` `371`).
 
 ---
 
@@ -75,7 +75,10 @@
 | **P8.20b** | `219` | `1,204` | `1,208` | `1,208 / 1,208 PASS` | Thêm **`+4` ca**: `shadowProjectionP820.test.ts` (`+2`), `graphicsSettingsP820.test.ts` (`+2`); cập nhật `renaissanceStardewP83.test.ts` (`academy_l16_24` `4205ed8e`) |
 | **P8.21** | `221` | `1,219` | `1,223` | `1,223 / 1,223 PASS` | Thêm **`+2` tệp (`+15` ca)**: `skyShaderModelP821.test.ts` (`+9`), `dynamicSkyP821.test.ts` (`+6`) |
 | **P8.21b** | `223` | `1,228` | `1,232` | `1,232 / 1,232 PASS` | Thêm **`+2` tệp (`+9` ca)**: `focusGroundP821b.test.ts` (`+6`), `focusGroundUiP821b.test.ts` (`+3`); cập nhật `focusRunningFixes5b3`, `dynamicSkyP821`, `focusSceneArea` |
-| **P8.22 (Hiện tại)** | **`225`** | **`1,235`** | **`1,239`** | **`1,239 / 1,239 PASS`** | Thêm **`+2` tệp (`+7` ca)**: `__tests__/core/mapAtmosphereP822.test.ts` (`+4`), `__tests__/ui/mapAtmosphereUiP822.test.ts` (`+3`); cập nhật `graphicsSettingsP820.test.ts` |
+| **P8.22** | `225` | `1,235` | `1,239` | `1,239 / 1,239 PASS` | Thêm `+2` tệp (`+7` ca): `__tests__/core/mapAtmosphereP822.test.ts` (`+4`), `__tests__/ui/mapAtmosphereUiP822.test.ts` (`+3`); cập nhật `graphicsSettingsP820.test.ts` |
+| **P8.23** | `227` | `1,247` | `1,251` | `1,251 / 1,251 PASS` | Thêm `+2` tệp (`+12` ca): nền tảng animation công trình (lửa/nước/khói + sửa tint mặt đất Focus) |
+| **P8.23b** | `229` | `1,255` | `1,259` | `1,259 / 1,259 PASS` | Thêm `+2` tệp (`+8` ca): `__tests__/core/workGridSkyP823b.test.ts` (`+5`), `__tests__/ui/workGridSkyUiP823b.test.ts` (`+3`) |
+| **P8.24 (Hiện tại)** | **`230`** | **`1,260`** | **`1,264`** | **`1,264 / 1,264 PASS`** | Thêm `+1` tệp (`+5` ca): `__tests__/core/betaEraLiftP824.test.ts`; cập nhật `betaEraCapP818`, `renaissanceStardewP83`, `betaReadinessP818` |
 
 ---
 

@@ -1,26 +1,25 @@
 # FOCUS QUEST — PROJECT STATUS (SNAPSHOT)
 
-- **Cập nhật lần cuối:** `2026-12-22`
+- **Cập nhật lần cuối:** `2026-12-23`
 - **Mốc hiện tại & Trạng thái duyệt:**
-  - **`P8.22` (`Map atmosphere + sky clock speed`) ✅🧪:** Thêm lớp khí quyển bản đồ `MapAtmosphereOverlay` (`z-[810]`, `pointer-events-none`, Canvas 2D low-res `<= 400k px`, không `mix-blend-mode`, `backend: 'canvas2d'`, bỏ god rays vì top-down) với sao lấp lánh deterministic, đom đóm bám cây/bụi (`12` ở `simple` / `32` ở `full`), bloom đèn bị chặn tổng, chỉnh màu liên tục (giữ trần tối `<= 0.60`), sương nhẹ & vignette; đăng ký `mapAtmosphere` trong `GRAPHICS_EFFECTS` + `MapAtmospherePerformanceMonitor` độc lập (`2 ms @ 30 FPS`, đo CPU submit time); thêm `skyClockSpeed` (`0.5 / 1 / 2 / 4 / 8`, mặc định `1×`, chỉ nhân live `isOwner` tick qua `scaleLiveDelta`, offline reconcile giữ `×1`, không nhảy giờ khi đổi); mở rộng khối `graphics:` lên `21` dòng ẩn PII.
-  - **`P8.21b` (`Sky tune + FocusSceneArea ground`) ✅:** Đã nghiệm thu xanh độc lập (`docs/reports/report_p8_21b_sky_tune_ground.md`) — tinh chỉnh bầu trời buổi sáng, mờ mặt trăng theo độ cao mặt trời, `getSharedSkyTimeSeconds`, `WEBGL_lose_context` cleanup, `FocusGroundCanvas` pixel art (`120×74` camp / `90×55` work, zero rAF).
-  - **Các mốc kế cận đã hoàn tất:** **`P8.21` (`Shader foundation + dynamic sky`)**, **`P8.20b` (`Terrain shadow split + shadow telemetry + academy shadow row`)**, **`P8.20` (`Graphics settings + dynamic sun shadows`)**, **`P8.3` (`Renaissance Age sprites`)**, **`P8.19` (`Medieval Age sprites`)**, **`P8.18` (`Beta Readiness`)**, **`P8.17` (`QA Round 1 Fixes`)**.
-  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'CLASSICAL'`** trong `dist/` production (`40` tệp / **`2,487,146 B`**, `5` quyền manifest, build QA `VITE_ERA_ADVANCE=true` `PASS`); **`65/65` band hoàn tất**, **`0` placeholders**.
-  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.22` kèm tóm tắt `P8.21b`) ở gốc + `docs/reports/` (`p8_18`, `p8_19`, `p8_3`, `p8_20`, `p8_20b`, `p8_21` + báo cáo riêng `p8_21b_sky_tune_ground`) + **`103` báo cáo** lưu trữ tại `docs/reports_archive/`.
+  - **`P8.24` (`Beta Era cap lift: CLASSICAL → RENAISSANCE`) ✅🧪:** Nâng trần `RELEASE_MAX_ERA` từ `'CLASSICAL'` (Era 4) lên **`'RENAISSANCE'` (Era 6)** giữ nguyên cơ chế kiểm cap ở cả hai nơi (`civilizationCoordinator.ts` & `extensionClient.ts`); tăng `manifest.json` `version_name` lên **`"1.0.0-beta.2"`** (giữ `version: "1.0.0"`, `5` quyền, `host_permissions`, chưa thêm `key`); cập nhật `scripts/package-beta.mjs` (`README-BETA.md` VI+EN nêu rõ Era 6, cảnh báo đường dẫn thư mục khi chưa có `key`, Export/Import, Copy diagnostics); đóng gói **`release/focusquest-beta-1.0.0-beta.2.zip`** (`41` tệp / `587,005 B`, `0` rò rỉ).
+  - **Các mốc kế cận đã hoàn tất:** **`P8.23b`** (bầu trời riêng từng ô work grid + đường kẻ tương phản), **`P8.23`** (animation công trình), **`P8.22`** (khí quyển bản đồ + `skyClockSpeed`), **`P8.21b`** (sky tune + `FocusGroundCanvas`), **`P8.21`**, **`P8.20b`**, **`P8.20`**, **`P8.3`**, **`P8.19`**, **`P8.18`**, **`P8.17`**.
+  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'RENAISSANCE'`** trong `dist/` production (`40` tệp / **`2,509,435 B`**, `5` quyền manifest); **`65/65` band hoàn tất**, **`0` placeholders**.
+  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P8.24`) ở gốc + `docs/reports/` (đã xoay vòng `report_p8_23b_work_grid_skies.md`) + `docs/reports_archive/`.
 
 ---
 
 ## 1. KẾT QUẢ KIỂM ĐỊNH THỰC ĐO TRÊN ĐĨA HIỆN TẠI
 
-| Hạng mục | Thực tế đo sau P8.22 | Ghi chú |
+| Hạng mục | Thực tế đo sau P8.24 | Ghi chú |
 |---|---|---|
-| **Automated Tests (`node:test`)** | **`225` tệp / `1,239` ca (`1,239/1,239` FULL PASS)** | `+2` tệp (`+9` ca) ở P8.21b & `+2` tệp (`+7` ca) ở P8.22 (`mapAtmosphereP822` `4`, `mapAtmosphereUiP822` `3`). |
+| **Automated Tests (`node:test`)** | **`230` tệp / `1,264` ca (`1,264/1,264` FULL PASS)** | `core+ui` `893/893`, `bg+storage+int` `371/371`; `+1` tệp (`betaEraLiftP824.test.ts` `+5`). |
 | **Typecheck & Lint (`npm run lint`)** | **`PASS` (`0` lỗi `tsc --noEmit`)** | Toàn repo + `scripts/` + `tools/` + `__tests__/` đều xanh. |
-| **Production Build & Manifest** | **`40` tệp / `2,487,146 B`** | **`ERA_ADVANCE_ENABLED = true`**, **`RELEASE_MAX_ERA = 'CLASSICAL'`**, `5` quyền, `"version_name": "1.0.0-beta.1"`; `VITE_ERA_ADVANCE=true npm run build` **`PASS`**. |
+| **Production Build & Zip** | **`40` tệp / `2,509,435 B` · Zip `41` tệp / `587,005 B`** | **`ERA_ADVANCE_ENABLED = true`**, **`RELEASE_MAX_ERA = 'RENAISSANCE'`**, `5` quyền, `"version_name": "1.0.0-beta.2"`, `0` rò rỉ trong `dist/`. |
 | **Pacing (`scripts/simulatePacing.ts`)** | **`EXIT 0` (`10/10` Era `+0.0%`)** | `4 / 7 / 12 / 18 / 25 / 34 / 45 / 57 / 70 / 85d` (`357d` tổng, **`RetireDip = 0%`** toàn bộ 10 chặng). |
-| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` đổi schema; `effects.mapAtmosphere` và `skyClockSpeed` tương thích ngược bản lưu cũ. |
-| **Bản địa hóa & Lỗi** | **`1,607` khóa EN/VI · `178` `ErrorCode`s** | `+7` khóa `settings.graphics.*` EN/VI parity; `i18nStaticGuard` **100% PASS**. |
-| **Chrome Unpacked (`>= 116`)** | **Chờ kiểm tay trên Chrome thật** | Kiểm tra bầu trời + mặt đất `FocusSceneArea`, khí quyển bản đồ 6 mốc giờ, `Game time` `0.5×–8×`, `reducedMotion`, Copy diagnostics. |
+| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` đổi schema; tương thích ngược save cũ. |
+| **Bản địa hóa & Lỗi** | **`1,610` khóa EN/VI · `178` `ErrorCode`s** | `i18nStaticGuard` **100% PASS**. |
+| **Chrome Unpacked (`>= 116`)** | **Chờ kiểm tay trên Chrome thật** | Xem checklist P8.24 trong `/respond.md`. |
 
 ---
 
@@ -28,7 +27,7 @@
 
 | Cờ / Cơ chế | Giá trị mặc định (`dist/`) | Vị trí nguồn & Ghi chú |
 |---|---|---|
-| **`ERA_ADVANCE_ENABLED` / `RELEASE_MAX_ERA`** | **`true` / `'CLASSICAL'`** | `src/core/civilization/constants.ts` + `vite.config.ts` (`__FQ_ERA_ADVANCE_ENABLED__`). Bản QA `VITE_ERA_ADVANCE=true` mở không trần (`ERA_ADVANCE_UNCAPPED = true`). |
+| **`ERA_ADVANCE_ENABLED` / `RELEASE_MAX_ERA`** | **`true` / `'RENAISSANCE'`** | `src/core/civilization/constants.ts` + `vite.config.ts` (`__FQ_ERA_ADVANCE_ENABLED__`). Bản QA `VITE_ERA_ADVANCE=true` mở không trần (`ERA_ADVANCE_UNCAPPED = true`). |
 | **Rào `ERA_CONFIG_TABLE.implemented`** | **`true` Era 1–6** | `src/core/civilization/eraRules.ts`: `STONE_AGE` → `RENAISSANCE` (`implemented: true`); Era 7–11 giữ `implemented: false` (Era 8 là `ELECTRIC`). |
 | **`GOD MODE (dev)`** | **Chỉ bật ở `npm run dev`** | Cô lập trong `src/dev/`; `0 B` lọt vào `dist/`. |
 | **Chrome Manifest & LOFI** | **5 quyền gốc · Online Stream** | `storage`, `alarms`, `notifications`, `declarativeNetRequest`, `offscreen`; `0` MP3 đóng gói. |
@@ -65,7 +64,7 @@
 | [`docs/design_path_rail.md`](./docs/design_path_rail.md) | **Đặc tả Đường kiểu "ray" (`P7.9c-DESIGN` → đã cài ở `P7.9d`, `6` Điểm quyết Phương án A)** |
 | [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md) | **Hướng dẫn Nghệ thuật V2 (`P8.5` + `P8.6` + `P8.7-FIX` + `P8.8` Classical Hy–La `82` màu + `P7.9d` Rail `64×64` `8px`)** |
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | **Roadmap chuẩn `P1..P11`** (nguồn sự thật thứ tự phát triển, trạng thái, số test/schema) |
-| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.20b — Terrain shadow split + shadow telemetry + academy shadow row (VIS-2b)`** |
+| [`respond.md`](./respond.md) | **Báo cáo mới nhất: `PHASE 8.24 — Beta Era cap lift (CLASSICAL → RENAISSANCE)`** |
 | [`docs/AUDIT_P8_11.md`](./docs/AUDIT_P8_11.md) | **Nhật ký kiểm toán toàn repo `P8.11–P8.17` (`AUD-001..AUD-031`, `QA-001..QA-002`, Phụ lục phạm vi)** |
 | [`docs/OPEN_ITEMS.md`](./docs/OPEN_ITEMS.md) | **Danh sách hạng mục còn mở (`P8.4`, `P9–P11`, hoãn pre-migration snapshot)** |
 | [`docs/QA_ERA_ADVANCE.md`](./docs/QA_ERA_ADVANCE.md) | **Checklist QA toàn diện trên Chrome MV3 thật (`Ca 1–46`)** |

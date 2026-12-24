@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa): **`219` tệp / `1,208` ca (`1,208/1,208` FULL PASS, `npm run lint` `0` lỗi)**, `dist/` `40` tệp / `2,427,716 B`, `1,597` khóa EN/VI, `178` `ErrorCode`s, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=true` (`RELEASE_MAX_ERA='CLASSICAL'`). Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa sau `P8.24`): **`230` tệp / `1,264` ca (`1,264/1,264` FULL PASS, `npm run lint` `0` lỗi)**, `dist/` `40` tệp / `2,509,435 B`, `1,610` khóa EN/VI, `178` `ErrorCode`s, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=true` (`RELEASE_MAX_ERA='RENAISSANCE'`), `version_name: "1.0.0-beta.2"`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -116,7 +116,7 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bro
 | P9.1 | **✅ Đã chạy vòng QA tự động lần 1 (Playwright/Chromium):** `58` mục (`48 PASS / 0 FAIL / 2 BLOCKED / 8 NEEDS-OWNER`, `0` lỗi `S0/S1`) |
 | P9.2 | **✅ Gom lỗi & sửa sau QA:** Đã xử lý dứt điểm `QA-001`, `QA-002`, `Ca 24` và ổn định test ở **`P8.17`** |
 | P9.3 | Kiểm tay `8` mục `NEEDS-OWNER` & `Ca 40–46` Beta trên Chrome thật (phiên Focus, Sleep `120m`, toast Windows, đổi giờ, 125%/150%, Export/Import/Undo, chẩn đoán) |
-| P9.4 | **🧪 Đã chuẩn bị gói Beta tại `P8.18`** (`ERA_ADVANCE_ENABLED=true`, trần `CLASSICAL`, `release/focusquest-beta-1.0.0-beta.1.zip`); chờ chủ dự án nghiệm thu `P9.3` rồi phát hành cho bạn bè |
+| P9.4 | **🧪 Đã nâng trần beta lên `RENAISSANCE` tại `P8.24`** (`ERA_ADVANCE_ENABLED=true`, `RELEASE_MAX_ERA='RENAISSANCE'`, `release/focusquest-beta-1.0.0-beta.2.zip` `587,005 B`); chờ chủ dự án kiểm tay trên Chrome MV3 rồi phát hành cho bạn bè |
 
 ## PHASE 10 — ERA 7–11 ⏳
 Industrial, Điện khí (`ELECTRIC`, đổi từ `EARLY_MODERN` trong `P6.11`), Hiện đại, Tương lai (sci-fi), Liên hành tinh (sci-fi, Endgame). Mỗi Era lặp chu kỳ thiết kế → code → sprite. Ghi nhận từ `P6.10`: trần `O4` hiện hành & giá `Lv.110` (`max 15,224C`) đã cân tốt cho nhịp mới; cần tách UI Endgame `INTERPLANETARY` khỏi thông báo "Coming soon" và kiểm lại ngân sách sprite gộp `2 Era / 1 skin`.
