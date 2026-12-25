@@ -115,7 +115,7 @@
 ## 2. TỆP LƯU TRỮ KHÁC & 6 BÁO CÁO ĐANG GIỮ TẠI `docs/reports/`
 
 - **`docs/reports_archive/PROJECT_STATUS_full_2026-12-02.md`:** Bản chụp nguyên văn 100% của `PROJECT_STATUS.md` cũ (`120,756 B`) trước khi rút gọn ở Milestone DOC-1.
-- **Các báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P-Era7-1`):**
+- **Các báo cáo gần nhất giữ tại `docs/reports/` (ngoài `/respond.md` của `P9.1`):**
   1. [`docs/reports/report_p8_18_beta_readiness.md`](../reports/report_p8_18_beta_readiness.md) (`P8.18` — Beta Readiness: trần `CLASSICAL`, `backup.html`, ID ổn định, `1.0.0-beta.1`, `release/*.zip`, `1,169` tests)
   2. [`docs/reports/report_p8_19_medieval.md`](../reports/report_p8_19_medieval.md) (`P8.19` — `14` sprite Medieval châu Âu Trung Cổ Stardew V2, `90` màu Palette V2, `1,176` tests)
   3. [`docs/reports/report_p8_3_renaissance.md`](../reports/report_p8_3_renaissance.md) (`P8.3` — `16` sprite Renaissance Phục Hưng châu Âu Stardew V2, `93/93` màu Palette V2, `0` placeholders, `1,184` tests)
@@ -128,4 +128,5 @@
   10. [`docs/reports/report_p8_23b_work_grid_skies.md`](../reports/report_p8_23b_work_grid_skies.md) (`P8.23b` — Bầu trời riêng từng ô work grid + đường kẻ tương phản, `1,259` tests)
   11. [`docs/reports/report_p8_24_beta_era_cap_lift.md`](../reports/report_p8_24_beta_era_cap_lift.md) (`P8.24` — Nâng trần beta `CLASSICAL → RENAISSANCE`, `1.0.0-beta.2`, `1,264` tests)
   12. [`docs/reports/report_p8_25_indexed_v3_era7_survey.md`](../reports/report_p8_25_indexed_v3_era7_survey.md) (`P8.25` — Định dạng sprite `indexed-v3` + khảo sát thiết kế Era 7 `INDUSTRIAL`, `1,269` tests)
+  13. [`docs/reports/report_p_era7_1_industrial_content.md`](../reports/report_p_era7_1_industrial_content.md) (`P-Era7-1` — Nội dung & kinh tế Era 7 `INDUSTRIAL`, `18` dòng, `3` dân làng, `2` awards, `1,274` tests)
 - **Mục xoay vòng bổ sung:** `#101` `report_p8_15_tutorial_theme.md` (`P8.15` — Tutorial `19` bước + Theme Mode `System|Light|Dark`, `1,135` tests); `#102` `report_p8_15_fix.md` (`P8.15-FIX` — Khóa cứng `c2_finish_session` tới khi phiên kết thúc, chống softlock & khớp thưởng động `+5%` `7.88C`, `1,141` tests); `#103` `report_p8_17_qa_fixes.md` (`P8.17` — Vá `QA-001`, `QA-002`, chuẩn hóa `Ca 24`, perf median & E1/E2, `1,153` tests).

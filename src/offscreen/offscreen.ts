@@ -1,9 +1,14 @@
 import {
   AudioStatusSnapshot,
   MusicErrorCode,
+  OffscreenCommand,
+  OffscreenEvent,
   OffscreenMusicCommand,
   OffscreenMusicEvent,
 } from '../types/music.ts';
+import { OffscreenAmbienceCommand } from '../types/ambience.ts';
+import { validateAmbienceStatePayload } from '../core/audio/ambience/index.ts';
+import { createAmbienceAudioEngine } from './ambienceEngine.ts';
 import { isTrustedExtensionSender } from '../chrome/senderGuard.ts';
 
 export interface OffscreenAudioElementLike {
@@ -318,7 +323,7 @@ function initOffscreenRuntime(): void {
   if (!audioElement) return;
   audioElement.preload = 'metadata';
 
-  const emitEvent = (event: OffscreenMusicEvent) => {
+  const emitEvent = (event: OffscreenEvent) => {
     try {
       chrome.runtime.sendMessage(event, () => {
         // Consume lastError silently if background SW is temporarily restarting
@@ -331,8 +336,11 @@ function initOffscreenRuntime(): void {
 
   const controller = createOffscreenAudioController(
     audioElement as unknown as OffscreenAudioElementLike,
-    emitEvent
+    emitEvent as (event: OffscreenMusicEvent) => void
   );
+  const ambienceEngine = createAmbienceAudioEngine({
+    onEvent: emitEvent,
+  });
 
   chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
     if (!isTrustedExtensionSender(sender, chrome.runtime?.id)) {
@@ -346,8 +354,50 @@ function initOffscreenRuntime(): void {
       return false;
     }
 
+    const cmd = message as OffscreenCommand;
+    if (
+      cmd.action === 'AMBIENCE_SET_STATE' ||
+      cmd.action === 'AMBIENCE_GET_STATUS' ||
+      cmd.action === 'AMBIENCE_STOP'
+    ) {
+      if (cmd.action === 'AMBIENCE_SET_STATE') {
+        const validation = validateAmbienceStatePayload(cmd.state);
+        if (!validation.valid) {
+          sendResponse({ success: false, error: validation.error, code: 'unknown' });
+          return false;
+        }
+        const safeCmd: OffscreenAmbienceCommand = {
+          target: 'offscreen',
+          action: 'AMBIENCE_SET_STATE',
+          state: validation.state,
+          mutedForSession: Boolean(cmd.mutedForSession),
+        };
+        ambienceEngine
+          .handleCommand(safeCmd)
+          .then((res) => sendResponse(res))
+          .catch((err) =>
+            sendResponse({
+              success: false,
+              error: err instanceof Error ? err.message : String(err),
+            })
+          );
+        return true;
+      }
+
+      ambienceEngine
+        .handleCommand(cmd)
+        .then((res) => sendResponse(res))
+        .catch((err) =>
+          sendResponse({
+            success: false,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        );
+      return true;
+    }
+
     controller
-      .handleCommand(message as OffscreenMusicCommand)
+      .handleCommand(cmd as OffscreenMusicCommand)
       .then((res) => sendResponse(res))
       .catch((err) =>
         sendResponse({

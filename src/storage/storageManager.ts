@@ -1031,6 +1031,17 @@ export class StorageManager {
     await this.adapter.remove(STORAGE_KEYS.MUSIC_CATALOG_CACHE);
   }
 
+  // --- Ambience Mixer State Storage (fq_ambience_state, independent of global schemaVersion) ---
+
+  async getAmbienceState(): Promise<unknown> {
+    const state = await this.adapter.get<unknown>(STORAGE_KEYS.AMBIENCE_STATE);
+    return state ?? null;
+  }
+
+  async setAmbienceState(state: import('../types/ambience.ts').AmbienceState): Promise<void> {
+    await this.adapter.set(STORAGE_KEYS.AMBIENCE_STATE, state);
+  }
+
   // --- Quests Storage (Schema v3) ---
 
   async getRawQuestsInternal(): Promise<unknown> {

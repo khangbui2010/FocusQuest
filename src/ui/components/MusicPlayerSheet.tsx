@@ -19,9 +19,11 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { MusicPlayerState, MusicTrack, RepeatMode } from '../../types/music.ts';
+import { AmbienceState, AmbienceStatusSnapshot } from '../../types/ambience.ts';
 import { formatMusicDuration, getTrackById } from '../../data/musicCatalog.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { localizeErrorMessage } from '../../i18n/errorTranslator.ts';
+import { AmbienceMixerSection } from './AmbienceMixerSection.tsx';
 
 export interface MusicPlayerSheetProps {
   /** Expanded sheet visibility (persisted in UserSettings.musicPlayerExpanded, default false). */
@@ -49,6 +51,12 @@ export interface MusicPlayerSheetProps {
   onToggleShuffle: (enabled: boolean) => Promise<void> | void;
   onCycleRepeat: (nextMode: RepeatMode) => Promise<void> | void;
   onRefreshCatalog?: () => Promise<void> | void;
+  /** Optional P9.1 synthesized ambience mixer props. */
+  ambienceState?: AmbienceState;
+  ambienceStatus?: AmbienceStatusSnapshot | null;
+  onChangeAmbienceState?: (next: AmbienceState) => Promise<void> | void;
+  onStopAmbience?: () => Promise<void> | void;
+  ambienceDefaultExpanded?: boolean;
 }
 
 const NEXT_REPEAT_MODE: Record<RepeatMode, RepeatMode> = {
@@ -85,6 +93,11 @@ export const MusicPlayerSheet: React.FC<MusicPlayerSheetProps> = ({
   onToggleShuffle,
   onCycleRepeat,
   onRefreshCatalog,
+  ambienceState,
+  ambienceStatus,
+  onChangeAmbienceState,
+  onStopAmbience,
+  ambienceDefaultExpanded,
 }) => {
   const { locale, t } = useTranslation();
   const [scrubSec, setScrubSec] = useState<number | null>(null);
@@ -724,6 +737,16 @@ export const MusicPlayerSheet: React.FC<MusicPlayerSheetProps> = ({
                     );
                   })}
                 </div>
+              )}
+
+              {ambienceState && onChangeAmbienceState && onStopAmbience && (
+                <AmbienceMixerSection
+                  ambienceState={ambienceState}
+                  ambienceStatus={ambienceStatus}
+                  onChangeState={onChangeAmbienceState}
+                  onStopAll={onStopAmbience}
+                  defaultExpanded={ambienceDefaultExpanded}
+                />
               )}
             </div>
 

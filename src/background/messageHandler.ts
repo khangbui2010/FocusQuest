@@ -19,6 +19,7 @@ import { getCardinalDir } from '../core/civilization/pathRules.ts';
 import { CHUNK_WIDTH, CHUNK_HEIGHT } from '../core/civilization/constants.ts';
 import { isSupportedLocale } from '../i18n/locale.ts';
 import { MusicCoordinator } from './musicCoordinator.ts';
+import { AmbienceCoordinator } from './ambienceCoordinator.ts';
 import {
   QuestCoordinator,
   QuestCoordinatorError,
@@ -45,7 +46,8 @@ export class MessageHandler {
     private musicCoordinator?: MusicCoordinator,
     questCoordinator?: QuestCoordinator,
     awardsCoordinator?: AwardsCoordinator,
-    backupCoordinator?: BackupCoordinator
+    backupCoordinator?: BackupCoordinator,
+    private ambienceCoordinator?: AmbienceCoordinator
   ) {
     this.civilizationCoordinator = civilizationCoordinator ?? new CivilizationCoordinator(storage);
     this.questCoordinator = questCoordinator ?? new QuestCoordinator(storage);
@@ -85,6 +87,16 @@ export class MessageHandler {
       );
     }
     return this.musicCoordinator;
+  }
+
+  private getAmbienceCoordinator(): AmbienceCoordinator {
+    if (!this.ambienceCoordinator) {
+      throw new AppError(
+        'AMBIENCE_COORDINATOR_NOT_INITIALIZED',
+        'Ambience coordinator is not initialized.'
+      );
+    }
+    return this.ambienceCoordinator;
   }
 
   /**
@@ -1105,6 +1117,32 @@ export class MessageHandler {
           const mc = this.getMusicCoordinator();
           const state = await mc.refreshCatalog(true);
           return { success: true, data: { state, catalog: mc.getCatalog() } };
+        }
+
+        // --- Ambience Mixer Actions (P9.1) ---
+        case 'AMBIENCE_GET_STATE': {
+          const ac = this.getAmbienceCoordinator();
+          const data = await ac.getState();
+          return { success: true, data };
+        }
+
+        case 'AMBIENCE_SET_STATE': {
+          if (!msg.payload || typeof msg.payload !== 'object' || !('state' in msg.payload)) {
+            return {
+              success: false,
+              error: 'AMBIENCE_SET_STATE requires a state payload object.',
+              errorCode: 'AMBIENCE_INVALID_STATE',
+            };
+          }
+          const ac = this.getAmbienceCoordinator();
+          const data = await ac.setState(msg.payload.state);
+          return { success: true, data };
+        }
+
+        case 'AMBIENCE_STOP': {
+          const ac = this.getAmbienceCoordinator();
+          const data = await ac.stop();
+          return { success: true, data };
         }
 
         // --- Backup & Restore Actions (P8.18 Part B) ---

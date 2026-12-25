@@ -1,3 +1,5 @@
+import type { OffscreenAmbienceCommand, OffscreenAmbienceEvent } from './ambience.ts';
+
 export type MusicLicenseType =
   | 'CC-BY-4.0'
   | 'CC0-1.0'
@@ -130,3 +132,6 @@ export type OffscreenMusicEvent =
       trackId?: string | null;
       message?: string;
     };
+
+export type OffscreenCommand = OffscreenMusicCommand | OffscreenAmbienceCommand;
+export type OffscreenEvent = OffscreenMusicEvent | OffscreenAmbienceEvent;

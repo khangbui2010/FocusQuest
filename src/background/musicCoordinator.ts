@@ -29,6 +29,7 @@ export interface MusicCoordinatorOptions {
   readonly cacheTtlMs?: number;
   readonly fetchFn?: FetchLike;
   readonly nowFn?: () => number;
+  readonly canCloseDocument?: () => Promise<boolean> | boolean;
 }
 
 /**
@@ -156,6 +157,7 @@ export class MusicCoordinator {
   private cacheTtlMs: number = LOFI_CATALOG_CACHE_TTL_MS;
   private fetchFn?: FetchLike;
   private nowFn: () => number = () => Date.now();
+  private canCloseDocument?: () => Promise<boolean> | boolean;
 
   constructor(
     private storage: StorageManager,
@@ -181,6 +183,9 @@ export class MusicCoordinator {
     }
     if (resolvedOptions?.fetchFn) this.fetchFn = resolvedOptions.fetchFn;
     if (resolvedOptions?.nowFn) this.nowFn = resolvedOptions.nowFn;
+    if (resolvedOptions?.canCloseDocument) {
+      this.canCloseDocument = resolvedOptions.canCloseDocument;
+    }
 
     if (this.catalog.length > 0) {
       const validation = validateMusicCatalog(this.catalog);
@@ -189,6 +194,24 @@ export class MusicCoordinator {
       }
     }
     this.state = createDefaultMusicPlayerState(this.catalog);
+  }
+
+  /** Allows late-binding after both MusicCoordinator & AmbienceCoordinator are constructed. */
+  setCanCloseDocumentGuard(guard: () => Promise<boolean> | boolean): void {
+    this.canCloseDocument = guard;
+  }
+
+  /** Returns true when music currently wants the shared offscreen document alive. */
+  isDocumentNeeded(): boolean {
+    return this.state.status === 'PLAYING' || Boolean(this.state.musicEnabled);
+  }
+
+  private async maybeCloseDocument(): Promise<void> {
+    if (this.canCloseDocument) {
+      const allowed = await Promise.resolve(this.canCloseDocument()).catch(() => false);
+      if (!allowed) return;
+    }
+    await this.offscreen.closeDocument().catch(() => undefined);
   }
 
   private runExclusive<T>(task: () => Promise<T>): Promise<T> {
@@ -601,7 +624,7 @@ export class MusicCoordinator {
           if (wasPaused) {
             const hasDoc = await this.offscreen.hasDocument().catch(() => false);
             if (hasDoc) {
-              await this.offscreen.closeDocument().catch(() => undefined);
+              await this.maybeCloseDocument();
             }
           }
         }
@@ -816,7 +839,7 @@ export class MusicCoordinator {
       } catch {
         // Ignore stop errors
       }
-      await this.offscreen.closeDocument().catch(() => undefined);
+      await this.maybeCloseDocument();
     }
 
     return this.persistState({
@@ -989,7 +1012,7 @@ export class MusicCoordinator {
           const isLastTrack = currentIdx === -1 || currentIdx >= queue.length - 1;
 
           if (isLastTrack && this.state.repeatMode === 'off') {
-            await this.offscreen.closeDocument().catch(() => undefined);
+            await this.maybeCloseDocument();
             return this.persistState({
               ...this.state,
               status: 'STOPPED',

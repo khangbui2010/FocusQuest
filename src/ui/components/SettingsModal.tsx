@@ -48,6 +48,8 @@ import { TutorialStatus } from '../../core/tutorial/tutorialTypes.ts';
 import { SupportedLocale, TranslationKey } from '../../i18n/types.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
 import { MusicTrack } from '../../types/music.ts';
+import { AmbienceDiagnosticSnapshot, AmbienceState } from '../../types/ambience.ts';
+import { getActiveAmbienceKinds } from '../../core/audio/ambience/presets.ts';
 import {
   LOFI_ARCHIVE_URL,
   isAttributionRequired,
@@ -142,6 +144,8 @@ export interface SettingsModalProps {
   readonly autoReducedBuildingAnimationLevel?: BuildingAnimationEffectLevel | null;
   readonly onRestoreAutoReducedBuildingAnimation?: () => void;
   readonly getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
+  readonly getAmbienceDiagnostics?: () => AmbienceDiagnosticSnapshot;
+  readonly ambienceState?: AmbienceState;
   readonly musicCatalog?: readonly MusicTrack[];
   readonly onRefreshCatalog?: () => Promise<void> | void;
   readonly initialSection?: SettingsModalSection;
@@ -177,6 +181,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   autoReducedBuildingAnimationLevel = null,
   onRestoreAutoReducedBuildingAnimation,
   getGraphicsDiagnostics,
+  getAmbienceDiagnostics,
+  ambienceState,
   musicCatalog = [],
   onRefreshCatalog,
   initialSection = 'main',
@@ -286,6 +292,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
         recentErrors: getRecentDiagnosticErrors(),
         graphics: getGraphicsDiagnostics?.(),
+        ambience: getAmbienceDiagnostics?.(),
       });
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
@@ -383,6 +390,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {chimeEnabled ? t('settings.modal.chimeOn') : t('settings.modal.chimeOff')}
               </button>
             </section>
+
+            {/* Ambience Summary (read-only; controlled in music sheet) */}
+            {ambienceState && (
+              <section
+                data-testid="settings-ambience-summary"
+                className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800/70"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Music className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>{t('settings.ambience.heading')}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {t('settings.ambience.hint')}
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+                  {ambienceState.enabled
+                    ? t('settings.ambience.summaryOn', {
+                        count: getActiveAmbienceKinds(ambienceState).length,
+                        volume: Math.round(ambienceState.masterVolume * 100),
+                      })
+                    : t('settings.ambience.summaryOff')}
+                </span>
+              </section>
+            )}
 
             {/* Theme Mode */}
             <section

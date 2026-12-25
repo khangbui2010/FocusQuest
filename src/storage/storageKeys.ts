@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   CIVILIZATION_BACKUP: 'fq_civilization_backup',
   MUSIC_STATE: 'fq_music_state',
   MUSIC_CATALOG_CACHE: 'fq_music_catalog_cache',
+  AMBIENCE_STATE: 'fq_ambience_state',
   QUESTS: 'fq_quests',
   AWARDS: 'fq_awards',
   SKY_CLOCK: 'fq_sky_clock',

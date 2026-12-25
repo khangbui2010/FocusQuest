@@ -1,10 +1,10 @@
-import { AudioStatusSnapshot, OffscreenMusicCommand } from '../types/music.ts';
+import { AudioStatusSnapshot, OffscreenCommand } from '../types/music.ts';
 
 export interface IOffscreenAdapter {
   hasDocument(): Promise<boolean>;
   ensureDocument(): Promise<void>;
   closeDocument(): Promise<void>;
-  sendCommand<T = unknown>(command: OffscreenMusicCommand): Promise<T | null>;
+  sendCommand<T = unknown>(command: OffscreenCommand): Promise<T | null>;
 }
 
 const OFFSCREEN_DOCUMENT_PATH = 'offscreen.html';
@@ -117,7 +117,7 @@ export class ChromeOffscreenAdapter implements IOffscreenAdapter {
     }
   }
 
-  async sendCommand<T = unknown>(command: OffscreenMusicCommand): Promise<T | null> {
+  async sendCommand<T = unknown>(command: OffscreenCommand): Promise<T | null> {
     if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
       return null;
     }

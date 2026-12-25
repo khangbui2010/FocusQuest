@@ -14,6 +14,7 @@ import { CivilizationState } from '../core/civilization/civilizationState.ts';
 import { EraAdvanceCheckItem } from '../core/civilization/eraRules.ts';
 import { SupportedLocale } from '../i18n/types.ts';
 import { MusicPlayerState, MusicTrack, RepeatMode } from './music.ts';
+import { AmbienceState, AmbienceStateResponseData } from './ambience.ts';
 import { QuestPeriod, QuestResetCountdown, QuestState } from './quests.ts';
 import {
   GetAwardsStateResponseData,
@@ -84,6 +85,9 @@ export type MessageAction =
   | 'MUSIC_SET_SHUFFLE'
   | 'MUSIC_SET_REPEAT'
   | 'MUSIC_REFRESH_CATALOG'
+  | 'AMBIENCE_GET_STATE'
+  | 'AMBIENCE_SET_STATE'
+  | 'AMBIENCE_STOP'
   | 'EXPORT_SAVE'
   | 'IMPORT_SAVE'
   | 'UNDO_IMPORT_SAVE'
@@ -239,6 +243,12 @@ export interface MusicStateResponseData {
   state: MusicPlayerState;
   catalog: readonly MusicTrack[];
 }
+
+export interface AmbienceSetStatePayload {
+  state: AmbienceState;
+}
+
+export type { AmbienceStateResponseData };
 
 export interface PlaceBuildingResponseData {
   building: BuildingInstance;
@@ -467,6 +477,9 @@ export type ExtensionMessage =
   | { action: 'MUSIC_SET_SHUFFLE'; payload: MusicSetShufflePayload }
   | { action: 'MUSIC_SET_REPEAT'; payload: MusicSetRepeatPayload }
   | { action: 'MUSIC_REFRESH_CATALOG' }
+  | { action: 'AMBIENCE_GET_STATE' }
+  | { action: 'AMBIENCE_SET_STATE'; payload: AmbienceSetStatePayload }
+  | { action: 'AMBIENCE_STOP' }
   | { action: 'EXPORT_SAVE' }
   | { action: 'IMPORT_SAVE'; payload: ImportSavePayload }
   | { action: 'UNDO_IMPORT_SAVE' }

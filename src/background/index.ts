@@ -14,12 +14,14 @@ import { MessageHandler } from './messageHandler.ts';
 import { CivilizationCoordinator } from './civilizationCoordinator.ts';
 import { ChromeOffscreenAdapter } from '../chrome/offscreenAdapter.ts';
 import { MusicCoordinator, deriveMusicIntent } from './musicCoordinator.ts';
+import { AmbienceCoordinator } from './ambienceCoordinator.ts';
 import { QuestCoordinator } from './questCoordinator.ts';
 import { AwardsCoordinator } from './awardsCoordinator.ts';
 import { BackupCoordinator } from './backupCoordinator.ts';
 
 import { LifecycleReason } from '../types/lifecycle.ts';
-import { OffscreenMusicEvent } from '../types/music.ts';
+import { OffscreenEvent, OffscreenMusicEvent } from '../types/music.ts';
+import { OffscreenAmbienceEvent } from '../types/ambience.ts';
 import { extractCodedError } from '../types/errors.ts';
 import {
   isStrictExtensionPageSender,
@@ -41,6 +43,12 @@ const blockingCoordinator = new BlockingCoordinator(dnrAdapter, tabsAdapter);
 const civilizationCoordinator = new CivilizationCoordinator(storageManager);
 const offscreenAdapter = new ChromeOffscreenAdapter();
 const musicCoordinator = new MusicCoordinator(storageManager, offscreenAdapter);
+const ambienceCoordinator = new AmbienceCoordinator(storageManager, offscreenAdapter);
+const canCloseSharedOffscreen = () =>
+  !musicCoordinator.isDocumentNeeded() && !ambienceCoordinator.isDocumentNeeded();
+musicCoordinator.setCanCloseDocumentGuard(canCloseSharedOffscreen);
+ambienceCoordinator.setCanCloseDocumentGuard(canCloseSharedOffscreen);
+
 const questCoordinator = new QuestCoordinator(storageManager);
 const awardsCoordinator = new AwardsCoordinator(storageManager);
 
@@ -54,9 +62,11 @@ const sessionCoordinator = new SessionCoordinator(
   () => civilizationCoordinator.getActiveCoinBonuses(),
   async (event) => {
     await musicCoordinator.handleFocusSessionEnded(event);
+    await ambienceCoordinator.handleFocusSessionEnded(event);
   },
   async (session, reason) => {
     await musicCoordinator.sync(session, reason);
+    await ambienceCoordinator.sync(session, reason);
   },
   (civState, completedFocusMinutes) => {
     civilizationCoordinator.refreshCachedBonuses(civState, completedFocusMinutes);
@@ -84,6 +94,7 @@ const backupCoordinator = new BackupCoordinator(storageManager, {
     await civilizationCoordinator.reinitializeFromStorage();
     await sessionCoordinator.reinitializeFromStorage();
     await musicCoordinator.sync(undefined, 'BACKUP_RESTORED').catch(() => undefined);
+    await ambienceCoordinator.sync(undefined, 'BACKUP_RESTORED').catch(() => undefined);
   },
 });
 
@@ -95,7 +106,8 @@ const messageHandler = new MessageHandler(
   musicCoordinator,
   questCoordinator,
   awardsCoordinator,
-  backupCoordinator
+  backupCoordinator,
+  ambienceCoordinator
 );
 
 // 2. Synchronous Top-Level Chrome Event Listeners Registration
@@ -119,6 +131,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       await sessionCoordinator.handleLifecycleEvent({ reason: 'EXTENSION_UPDATED' });
     }
     await musicCoordinator.sync(undefined, 'ON_INSTALLED').catch(() => undefined);
+    await ambienceCoordinator.sync(undefined, 'ON_INSTALLED').catch(() => undefined);
   } catch (err) {
     console.error('Focus Quest: Migration failure on install:', err);
   }
@@ -132,6 +145,9 @@ chrome.runtime.onStartup.addListener(async () => {
       isBrowserStartup: true,
     });
     await musicCoordinator
+      .sync(session, session ? 'BROWSER_STARTUP' : 'STARTUP_NO_SESSION')
+      .catch(() => undefined);
+    await ambienceCoordinator
       .sync(session, session ? 'BROWSER_STARTUP' : 'STARTUP_NO_SESSION')
       .catch(() => undefined);
     console.log('Focus Quest: Session & civilization state rehydrated successfully on startup.');
@@ -154,6 +170,7 @@ if (typeof runtimeWithLifecycle.onEnabled?.addListener === 'function') {
         reason: 'EXTENSION_RE_ENABLED',
       });
       await musicCoordinator.sync(session, 'EXTENSION_RE_ENABLED').catch(() => undefined);
+      await ambienceCoordinator.sync(session, 'EXTENSION_RE_ENABLED').catch(() => undefined);
     } catch (err) {
       console.error('Focus Quest: Error handling onEnabled event:', err);
     }
@@ -193,6 +210,9 @@ if (typeof runtimeWithLifecycle.onExtensionLoaded?.addListener === 'function') {
         isBrowserStartup: isStartup,
       });
       await musicCoordinator
+        .sync(session, isStartup && !session ? 'STARTUP_NO_SESSION' : reason)
+        .catch(() => undefined);
+      await ambienceCoordinator
         .sync(session, isStartup && !session ? 'STARTUP_NO_SESSION' : reason)
         .catch(() => undefined);
     } catch (err) {
@@ -266,14 +286,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (message as { target?: string }).target === 'background'
   ) {
     (async () => {
-      const evt = message as OffscreenMusicEvent;
-      if (evt.action === 'MUSIC_POSITION' || evt.action === 'MUSIC_ENDED') {
+      const evt = message as OffscreenEvent;
+      if (evt.action === 'AMBIENCE_ERROR') {
+        return ambienceCoordinator.handleOffscreenEvent(evt as OffscreenAmbienceEvent);
+      }
+      const musicEvt = evt as OffscreenMusicEvent;
+      if (musicEvt.action === 'MUSIC_POSITION' || musicEvt.action === 'MUSIC_ENDED') {
         const currentSession = await storageManager.getCurrentSession();
         if (deriveMusicIntent(currentSession) === 'stop') {
           return musicCoordinator.sync(currentSession, 'NO_ACTIVE_SESSION');
         }
       }
-      return musicCoordinator.handleOffscreenEvent(evt);
+      return musicCoordinator.handleOffscreenEvent(musicEvt);
     })()
       .then((state) => sendResponse({ success: true, data: state }))
       .catch((err) => {

@@ -18,6 +18,9 @@ import {
   onStorageChange,
   getCivilizationStateClient,
   getMusicStateClient,
+  getAmbienceStateClient,
+  setAmbienceStateClient,
+  stopAmbienceClient,
   getQuestStateClient,
   getAwardsStateClient,
 } from './ui/services/extensionClient.ts';
@@ -46,6 +49,12 @@ import {
   getCivilizationEffectSummary,
 } from './core/civilization/civilizationBonusHelper.ts';
 import { MusicPlayerState, MusicTrack, RepeatMode } from './types/music.ts';
+import {
+  AmbienceDiagnosticSnapshot,
+  AmbienceState,
+  AmbienceStatusSnapshot,
+} from './types/ambience.ts';
+import { createDefaultAmbienceState } from './core/audio/ambience/presets.ts';
 import { I18nProvider, useTranslation } from './i18n/I18nContext.tsx';
 import { SupportedLocale, TranslationKey } from './i18n/types.ts';
 import { resolveLocale, translate } from './i18n/translator.ts';
@@ -182,6 +191,7 @@ interface PopupShellProps {
   onBuildingAnimationTick?: (durationMs: number, atMs: number, activeCount: number) => void;
   onRestoreAutoReducedBuildingAnimation?: () => void;
   getGraphicsDiagnostics?: () => GraphicsDiagnosticSnapshot;
+  getAmbienceDiagnostics?: () => AmbienceDiagnosticSnapshot;
   onRestoreAutoReducedShadows?: () => void;
   session: SessionSnapshot | null;
   economy: PlayerEconomy;
@@ -255,6 +265,10 @@ interface PopupShellProps {
   handleToggleMusicShuffle: (enabled: boolean) => Promise<void>;
   handleCycleMusicRepeat: (mode: RepeatMode) => Promise<void>;
   handleRefreshMusicCatalog: () => Promise<void>;
+  ambienceState?: AmbienceState;
+  ambienceStatus?: AmbienceStatusSnapshot | null;
+  handleChangeAmbienceState?: (next: AmbienceState) => Promise<void>;
+  handleStopAmbience?: () => Promise<void>;
   tutorialState?: TutorialPersistedState | null;
   tutorialSignals?: CivilizationTutorialSignals;
   onTutorialSignalsChange?: (signals: CivilizationTutorialSignals) => void;
@@ -291,6 +305,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   onBuildingAnimationTick,
   onRestoreAutoReducedBuildingAnimation,
   getGraphicsDiagnostics,
+  getAmbienceDiagnostics,
   onRestoreAutoReducedShadows,
   session,
   economy,
@@ -356,6 +371,10 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   handleToggleMusicShuffle,
   handleCycleMusicRepeat,
   handleRefreshMusicCatalog,
+  ambienceState,
+  ambienceStatus,
+  handleChangeAmbienceState,
+  handleStopAmbience,
   tutorialState = null,
   tutorialSignals,
   onTutorialSignalsChange,
@@ -642,6 +661,10 @@ export const PopupShell: React.FC<PopupShellProps> = ({
           onCycleRepeat={handleCycleMusicRepeat}
           onRefreshCatalog={handleRefreshMusicCatalog}
           onOpenCredits={() => openSettingsModal('credits')}
+          ambienceState={ambienceState}
+          ambienceStatus={ambienceStatus}
+          onChangeAmbienceState={handleChangeAmbienceState}
+          onStopAmbience={handleStopAmbience}
         />
       )}
 
@@ -695,6 +718,8 @@ export const PopupShell: React.FC<PopupShellProps> = ({
         autoReducedBuildingAnimationLevel={autoReducedBuildingAnimationLevel}
         onRestoreAutoReducedBuildingAnimation={onRestoreAutoReducedBuildingAnimation}
         getGraphicsDiagnostics={getGraphicsDiagnostics}
+        getAmbienceDiagnostics={getAmbienceDiagnostics}
+        ambienceState={ambienceState}
         musicCatalog={musicCatalog}
         onRefreshCatalog={handleRefreshMusicCatalog}
         initialSection={resolvedSettingsSection}
@@ -800,6 +825,12 @@ export const App: React.FC<AppProps> = ({
   const { skyState } = useSkyClock({ session, clockSpeed: liveClockSpeed });
   const [musicState, setMusicState] = useState<MusicPlayerState>(DEFAULT_MUSIC_STATE);
   const [musicCatalog, setMusicCatalog] = useState<readonly MusicTrack[]>([]);
+  const [ambienceState, setAmbienceState] = useState<AmbienceState>(() =>
+    createDefaultAmbienceState(0)
+  );
+  const [ambienceStatus, setAmbienceStatus] = useState<AmbienceStatusSnapshot | null>(null);
+  const ambienceSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ambiencePendingWriteRef = useRef<boolean>(false);
   const [hasResolvedInitialCiv, setHasResolvedInitialCiv] = useState<boolean>(
     () => typeof document === 'undefined' || initialSession !== undefined
   );
@@ -934,6 +965,13 @@ export const App: React.FC<AppProps> = ({
         }
       });
 
+      const ambiencePromise = getAmbienceStateClient().then((ambRes) => {
+        if (ambRes.success && ambRes.data && !ambiencePendingWriteRef.current) {
+          setAmbienceState(ambRes.data.state);
+          setAmbienceStatus(ambRes.data.status);
+        }
+      });
+
       const questPromise = getQuestStateClient().then((questRes) => {
         if (questRes.success && questRes.data) {
           setUnclaimedQuestCount(questRes.data.unclaimedCount);
@@ -979,6 +1017,7 @@ export const App: React.FC<AppProps> = ({
         profilesPromise,
         civPromise,
         musicPromise,
+        ambiencePromise,
         questPromise,
         awardsPromise,
       ]);
@@ -1836,6 +1875,30 @@ export const App: React.FC<AppProps> = ({
     graphicsSettings.skyClockSpeed,
   ]);
 
+  const getAmbienceDiagnostics = useCallback((): AmbienceDiagnosticSnapshot => {
+    const activeKinds = ambienceStatus?.activeKinds ?? [];
+    return {
+      enabled: ambienceState.enabled,
+      activeCount: activeKinds.length,
+      activeKinds,
+      masterVolume: ambienceState.masterVolume,
+      contextState: ambienceStatus?.contextState ?? 'unavailable',
+      bufferMemoryKB: ambienceStatus?.bufferMemoryKB ?? 0,
+      genMsMax: ambienceStatus?.genMsMax ?? 0,
+      lastErrorCode: ambienceState.lastErrorCode ?? ambienceStatus?.lastErrorCode ?? null,
+    };
+  }, [ambienceState, ambienceStatus]);
+
+  useEffect(() => {
+    return () => {
+      if (ambienceSaveTimerRef.current) {
+        clearTimeout(ambienceSaveTimerRef.current);
+        ambienceSaveTimerRef.current = null;
+      }
+      ambiencePendingWriteRef.current = false;
+    };
+  }, []);
+
   isMapVisibleForLongTasksRef.current = resolveEffectiveTab(activeTab, session) === 'map';
 
   useEffect(() => {
@@ -1994,6 +2057,40 @@ export const App: React.FC<AppProps> = ({
     applyMusicResponse(res);
   };
 
+  const handleChangeAmbienceState = useCallback(async (next: AmbienceState) => {
+    setAmbienceState(next);
+    ambiencePendingWriteRef.current = true;
+    if (ambienceSaveTimerRef.current) {
+      clearTimeout(ambienceSaveTimerRef.current);
+    }
+    ambienceSaveTimerRef.current = setTimeout(() => {
+      ambienceSaveTimerRef.current = null;
+      void setAmbienceStateClient(next)
+        .then((res) => {
+          if (res.success && res.data) {
+            setAmbienceState(res.data.state);
+            setAmbienceStatus(res.data.status);
+          }
+        })
+        .finally(() => {
+          ambiencePendingWriteRef.current = false;
+        });
+    }, 250);
+  }, []);
+
+  const handleStopAmbience = useCallback(async () => {
+    if (ambienceSaveTimerRef.current) {
+      clearTimeout(ambienceSaveTimerRef.current);
+      ambienceSaveTimerRef.current = null;
+    }
+    ambiencePendingWriteRef.current = false;
+    const res = await stopAmbienceClient();
+    if (res.success && res.data) {
+      setAmbienceState(res.data.state);
+      setAmbienceStatus(res.data.status);
+    }
+  }, []);
+
   const isSessionActive = Boolean(
     session &&
       session.status !== 'IDLE' &&
@@ -2075,6 +2172,7 @@ export const App: React.FC<AppProps> = ({
       onBuildingAnimationTick={handleBuildingAnimationTick}
       onRestoreAutoReducedBuildingAnimation={handleRestoreAutoReducedBuildingAnimation}
       getGraphicsDiagnostics={getGraphicsDiagnostics}
+      getAmbienceDiagnostics={getAmbienceDiagnostics}
       onRestoreAutoReducedShadows={handleRestoreAutoReducedShadows}
       session={session}
       economy={economy}
@@ -2139,6 +2237,10 @@ export const App: React.FC<AppProps> = ({
       handleToggleMusicShuffle={handleToggleMusicShuffle}
       handleCycleMusicRepeat={handleCycleMusicRepeat}
       handleRefreshMusicCatalog={handleRefreshMusicCatalog}
+      ambienceState={ambienceState}
+      ambienceStatus={ambienceStatus}
+      handleChangeAmbienceState={handleChangeAmbienceState}
+      handleStopAmbience={handleStopAmbience}
       tutorialState={tutorialState}
       tutorialSignals={civTutorialSignals}
       onTutorialSignalsChange={setCivTutorialSignals}

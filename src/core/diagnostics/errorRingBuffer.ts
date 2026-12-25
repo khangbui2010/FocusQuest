@@ -4,6 +4,7 @@
  */
 
 import type { GraphicsDiagnosticSnapshot, ShadowEffectLevel } from '../graphics/graphicsSettings.ts';
+import { AMBIENCE_KINDS, type AmbienceDiagnosticSnapshot } from '../../types/ambience.ts';
 
 export const MAX_DIAGNOSTIC_ERRORS = 20;
 
@@ -25,6 +26,7 @@ export interface DiagnosticReportInput {
   readonly userAgent: string;
   readonly recentErrors?: readonly DiagnosticErrorEntry[];
   readonly graphics?: GraphicsDiagnosticSnapshot;
+  readonly ambience?: AmbienceDiagnosticSnapshot;
 }
 
 const errorBuffer: DiagnosticErrorEntry[] = [];
@@ -175,6 +177,33 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
     if (g.buildingAnimationActiveCount !== undefined) {
       lines.push(`  buildingAnimationActiveCount: ${int(g.buildingAnimationActiveCount)}`);
     }
+  }
+
+  if (input.ambience) {
+    const a = input.ambience;
+    const allowedKinds = new Set<string>(AMBIENCE_KINDS);
+    const safeKinds = a.activeKinds.filter((k) => allowedKinds.has(k));
+    const safeVol = Number.isFinite(a.masterVolume)
+      ? Math.max(0, Math.min(1, Math.round(a.masterVolume * 100) / 100))
+      : 0;
+    const safeCtx =
+      a.contextState === 'running' ||
+      a.contextState === 'suspended' ||
+      a.contextState === 'closed' ||
+      a.contextState === 'unavailable'
+        ? a.contextState
+        : 'unavailable';
+    const safeMem = Number.isFinite(a.bufferMemoryKB) && a.bufferMemoryKB >= 0 ? Math.round(a.bufferMemoryKB) : 0;
+    const safeGen = Number.isFinite(a.genMsMax) && a.genMsMax >= 0 ? Math.round(a.genMsMax * 100) / 100 : 0;
+    lines.push('ambience:');
+    lines.push(`  enabled: ${a.enabled ? 'true' : 'false'}`);
+    lines.push(`  activeCount: ${safeKinds.length}`);
+    lines.push(`  activeKinds: ${safeKinds.length > 0 ? safeKinds.join(',') : 'none'}`);
+    lines.push(`  masterVolume: ${safeVol.toFixed(2)}`);
+    lines.push(`  contextState: ${safeCtx}`);
+    lines.push(`  bufferMemoryKB: ${safeMem}`);
+    lines.push(`  genMsMax: ${safeGen}`);
+    lines.push(`  lastErrorCode: ${a.lastErrorCode ? sanitizeCodeToken(a.lastErrorCode) : 'none'}`);
   }
 
   lines.push(`Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`);

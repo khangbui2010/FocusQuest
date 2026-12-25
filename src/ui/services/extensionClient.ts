@@ -82,6 +82,18 @@ import {
 } from '../../types/music.ts';
 import { getEraAdvanceOverride } from './devRuntimeBridge.ts';
 import { deriveMusicIntent } from '../../background/musicCoordinator.ts';
+import {
+  AmbienceState,
+  AmbienceStateResponseData,
+  AmbienceStatusSnapshot,
+} from '../../types/ambience.ts';
+import {
+  createDefaultAmbienceState,
+  deriveAmbienceIntent,
+  sanitizeAmbienceState,
+  validateAmbienceStatePayload,
+} from '../../core/audio/ambience/index.ts';
+import { AmbienceAudioEngine, createAmbienceAudioEngine } from '../../offscreen/ambienceEngine.ts';
 import { isWebsiteBlockingActive } from '../../background/blockingCoordinator.ts';
 import { FocusProfile } from '../../types/profiles.ts';
 import { SessionSnapshot } from '../../types/session.ts';
@@ -785,6 +797,60 @@ let mockMusicState: MusicPlayerState = {
 };
 
 let previewAudio: HTMLAudioElement | null = null;
+let mockAmbienceState: AmbienceState = createDefaultAmbienceState(Date.now());
+let mockAmbienceEngine: AmbienceAudioEngine | null = null;
+let mockAmbienceStatus: AmbienceStatusSnapshot = {
+  enabled: false,
+  activeKinds: [],
+  mutedForSession: false,
+  contextState: 'unavailable',
+  bufferMemoryKB: 0,
+  genMsMax: 0,
+  masterVolume: 0.5,
+  lastErrorCode: null,
+};
+
+function getPreviewAmbienceEngine(): AmbienceAudioEngine | null {
+  if (typeof window === 'undefined') return null;
+  if (!mockAmbienceEngine) {
+    mockAmbienceEngine = createAmbienceAudioEngine();
+  }
+  return mockAmbienceEngine;
+}
+
+async function applyPreviewAmbience(
+  nextState: AmbienceState,
+  mutedForSession: boolean
+): Promise<AmbienceStatusSnapshot> {
+  const engine = getPreviewAmbienceEngine();
+  if (!engine) {
+    mockAmbienceStatus = {
+      enabled: nextState.enabled,
+      activeKinds: mutedForSession
+        ? []
+        : (Object.keys(nextState.channels) as Array<keyof AmbienceState['channels']>).filter(
+            (k) => nextState.channels[k].on && nextState.channels[k].volume > 0
+          ),
+      mutedForSession,
+      contextState: 'unavailable',
+      bufferMemoryKB: 0,
+      genMsMax: 0,
+      masterVolume: Math.round(nextState.masterVolume * 100) / 100,
+      lastErrorCode: null,
+    };
+    return mockAmbienceStatus;
+  }
+  const res = await engine.handleCommand({
+    target: 'offscreen',
+    action: 'AMBIENCE_SET_STATE',
+    state: nextState,
+    mutedForSession,
+  });
+  if (res.data) {
+    mockAmbienceStatus = res.data;
+  }
+  return mockAmbienceStatus;
+}
 
 function readPreviewCatalogStorage(): CachedMusicCatalog | null {
   if (mockCatalogCache) return mockCatalogCache;
@@ -4919,6 +4985,65 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       return makeMusicResponse<T>();
     }
 
+    case 'AMBIENCE_GET_STATE': {
+      const intent = deriveAmbienceIntent(mockState.currentSession, mockAmbienceState.onlyWhileFocus);
+      const muted = intent === 'mute_pause';
+      if (intent === 'stop' && mockAmbienceState.enabled) {
+        mockAmbienceState = { ...mockAmbienceState, enabled: false, lastUpdatedAt: now };
+        await applyPreviewAmbience(mockAmbienceState, false);
+      } else if (muted && !mockAmbienceStatus.mutedForSession && mockAmbienceState.enabled) {
+        await applyPreviewAmbience(mockAmbienceState, true);
+      }
+      return {
+        success: true,
+        data: {
+          state: { ...mockAmbienceState },
+          status: { ...mockAmbienceStatus },
+        } as unknown as T,
+      };
+    }
+
+    case 'AMBIENCE_SET_STATE': {
+      const payload = (message as { payload?: { state?: unknown } }).payload;
+      const validation = validateAmbienceStatePayload(payload?.state);
+      if (!validation.valid) {
+        return {
+          success: false,
+          error: validation.error,
+          errorCode: 'AMBIENCE_INVALID_STATE',
+        };
+      }
+      mockAmbienceState = sanitizeAmbienceState(validation.state, now);
+      const intent = deriveAmbienceIntent(mockState.currentSession, mockAmbienceState.onlyWhileFocus);
+      const mutedForSession = mockAmbienceState.enabled && intent === 'mute_pause';
+      const status = await applyPreviewAmbience(mockAmbienceState, mutedForSession);
+      return {
+        success: true,
+        data: {
+          state: { ...mockAmbienceState },
+          status: { ...status },
+        } as unknown as T,
+      };
+    }
+
+    case 'AMBIENCE_STOP': {
+      mockAmbienceState = {
+        ...mockAmbienceState,
+        enabled: false,
+        lastUpdatedAt: now,
+        lastError: null,
+        lastErrorCode: null,
+      };
+      const status = await applyPreviewAmbience(mockAmbienceState, false);
+      return {
+        success: true,
+        data: {
+          state: { ...mockAmbienceState },
+          status: { ...status },
+        } as unknown as T,
+      };
+    }
+
     case 'SET_MUSIC_PLAYER_EXPANDED': {
       const payload = (message as { payload?: { expanded?: unknown } }).payload;
       if (!payload || typeof payload.expanded !== 'boolean') {
@@ -5337,6 +5462,27 @@ export async function advanceEraClient(
 export async function getMusicStateClient(): Promise<MessageResponse<MusicStateResponseData>> {
   return sendExtensionMessage<MusicStateResponseData>({
     action: 'MUSIC_GET_STATE',
+  });
+}
+
+export async function getAmbienceStateClient(): Promise<MessageResponse<AmbienceStateResponseData>> {
+  return sendExtensionMessage<AmbienceStateResponseData>({
+    action: 'AMBIENCE_GET_STATE',
+  });
+}
+
+export async function setAmbienceStateClient(
+  state: AmbienceState
+): Promise<MessageResponse<AmbienceStateResponseData>> {
+  return sendExtensionMessage<AmbienceStateResponseData>({
+    action: 'AMBIENCE_SET_STATE',
+    payload: { state },
+  });
+}
+
+export async function stopAmbienceClient(): Promise<MessageResponse<AmbienceStateResponseData>> {
+  return sendExtensionMessage<AmbienceStateResponseData>({
+    action: 'AMBIENCE_STOP',
   });
 }
 
