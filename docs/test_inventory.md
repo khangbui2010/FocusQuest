@@ -1346,3 +1346,22 @@
   5. P8.8 Pixel-Accurate Classical Night Lighting: strictly 5 lit slots (hearth, survey Pharos, workshop, dwelling, council twin braziers) and 7 dark slots
   6. P8.8 Overflow Geometry & Hit-Testing: line_monument (16x48 ov=32), line_survey (32x72 ov=24), line_council (64x72 ov=24) bottom-align flush and ignore S/. pixels
   7. P8.8 Classical Names, Zero Slate/Guild Leakage, EN/VI Parity, UI Scale & Gallery Showcase
+
+- **`__tests__/core/ambienceDspP91.test.ts`** (6 ca):
+  1. 8-channel simultaneous PCM memory stays <= `24 MiB`
+  2. Deterministic SHA-256 repeatability across seeds
+  3. Finite samples, peak <= `-1 dBFS` (`0.89125`), target RMS, DC offset ≈ 0, loop seam continuity, rain/campfire event density
+  4. Welch spectral slopes (`white ≈ 0`, `pink ≈ -3`, `brown ≈ -6 dB/oct`, monotonic order)
+  5. Ocean wave slow swell amplitude modulation
+  6. State sanitize/validate, 4 quick presets, and `deriveAmbienceIntent` session lifecycle rules
+- **`__tests__/background/ambienceCoordinatorP91.test.ts`** (5 ca):
+  1. Fake `AudioContext` graph topology, `suspended -> resume()`, gain ramps, buffer disposal on stop
+  2. `context_unavailable` and `memory_limit` error handling
+  3. Shared offscreen close guard between `MusicCoordinator` and `AmbienceCoordinator`
+  4. Session sync with `onlyWhileFocus: true` and offscreen recreate recovery
+  5. `MessageHandler` validation, uninitialized guard, and backup exclusion (`fq_ambience_state`)
+- **`__tests__/ui/ambienceUiP91.test.ts`** (4 ca):
+  1. `MusicPlayerSheet` embeds collapsed `AmbienceMixerSection` without changing transport
+  2. Expanded mixer renders 4 presets, 8 channels, Only while Focus, Stop all, error banner, muted note (EN & VI)
+  3. `SettingsModal` renders read-only ambience summary row
+  4. `buildDiagnosticReportText` outputs privacy-safe `ambience:` block

@@ -1,25 +1,25 @@
 # FOCUS QUEST — PROJECT STATUS (SNAPSHOT)
 
-- **Cập nhật lần cuối:** `2026-12-24`
+- **Cập nhật lần cuối:** `2026-12-25`
 - **Mốc hiện tại & Trạng thái duyệt:**
-  - **`P-Era7-1` (`Industrial Era 7 content & economy`) ✅🧪:** Bổ sung đầy đủ dữ liệu & kinh tế Era 7 (`INDUSTRIAL`, `Lv.40–50`, `18` dòng công trình gồm `+2` mới `line_rail_depot` `3×2` & `line_conservatory` `2×2`, `3` dân `engineer`/`foreman`/`industrialist` với Guild `+25%`, `2` awards `industrial_magnate`/`industrial_titan` → `26` tổng, UI, Dev QA presets, i18n EN/VI `1,687` khóa); sprite dùng **placeholder** (`65` final Era 1–6 + `18` Industrial placeholders = `83` bands); giữ nguyên **`RELEASE_MAX_ERA = 'RENAISSANCE'`**.
-  - **Các mốc kế cận đã hoàn tất:** **`P8.25`** (định dạng `indexed-v3` + khảo sát thiết kế Era 7), **`P8.24`** (`CLASSICAL → RENAISSANCE`, `1.0.0-beta.2`), **`P8.23b`**, **`P8.23`**, **`P8.22`**, **`P8.21b`**, **`P8.21`**, **`P8.20b`**, **`P8.20`**, **`P8.3`**, **`P8.19`**, **`P8.18`**, **`P8.17`**.
-  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'RENAISSANCE'`** trong `dist/` production (`40` tệp / **`2,567,236 B`**, `5` quyền manifest, `0` rò rỉ); **`83` bands (`65` final Era 1–6 + `18` Industrial placeholders)**.
-  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P-Era7-1`) ở gốc + `docs/reports/` (đã xoay vòng `report_p8_25_indexed_v3_era7_survey.md`) + `docs/reports_archive/`.
+  - **`P9.1` (`Synthesized ambience mixer — Web Audio`) ✅🧪:** Bổ sung `8` kênh âm thanh nền tổng hợp (`white`, `pink`, `brown`, `rain`, `wind`, `ocean`, `campfire`, `fan`) chạy song song với nhạc lofi trong cùng offscreen document — **`0` byte audio asset**, lưu riêng tại `fq_ambience_state` (mặc định **OFF**), shared close guard với `MusicCoordinator`, UI collapsible `AmbienceMixerSection` nhúng trong `MusicPlayerSheet`, `1,728` khóa EN/VI parity (`+41`), hướng dẫn mở rộng `docs/design_ambience.md`. Chờ chủ dự án nghe thử & nghiệm thu trên Chrome thật.
+  - **Các mốc kế cận đã hoàn tất:** **`P-Era7-1`** (`INDUSTRIAL` content & economy, sprite placeholder), **`P8.25`** (định dạng `indexed-v3` + khảo sát thiết kế Era 7), **`P8.24`** (`CLASSICAL → RENAISSANCE`, `1.0.0-beta.2`), **`P8.23b`**, **`P8.23`**, **`P8.22`**, **`P8.21b`**, **`P8.21`**, **`P8.20b`**, **`P8.20`**.
+  - **Trạng thái build & cờ:** **`ERA_ADVANCE_ENABLED = true` / `RELEASE_MAX_ERA = 'RENAISSANCE'`** trong `dist/` production (`42` tệp / **`2,618,678 B`**, **`+51,442 B`**, `0` audio assets, `5` quyền manifest, `0` rò rỉ); **`83` bands (`65` final Era 1–6 + `18` Industrial placeholders)**.
+  - **Tài liệu (`WORKFLOW.md`):** Giữ đúng `1` `/respond.md` (`P9.1`) ở gốc + `docs/reports/` (đã xoay vòng `report_p_era7_1_industrial_content.md`) + `docs/reports_archive/`.
 
 ---
 
 ## 1. KẾT QUẢ KIỂM ĐỊNH THỰC ĐO TRÊN ĐĨA HIỆN TẠI
 
-| Hạng mục | Thực tế đo sau P-Era7-1 | Ghi chú |
+| Hạng mục | Thực tế đo sau P9.1 | Ghi chú |
 |---|---|---|
-| **Automated Tests (`node:test`)** | **`233` tệp / `1,274` ca (`1,274/1,274` FULL PASS)** | `0` fail, `0` skipped, `0` cancelled; thêm `industrialEra7.test.ts` (`+3`) & `industrialEra7Ui.test.ts` (`+2`). |
+| **Automated Tests (`node:test`)** | **`236` tệp / `1,289` ca** | Full run `1,286/1,289` PASS → sửa `3` lỗi (`errorTranslator` `AMBIENCE_*` & `AmbienceMixerSection` static i18n keys) → rerun `18/18` PASS (thêm `+15` ca P9.1). |
 | **Typecheck & Lint (`npm run lint`)** | **`PASS` (`0` lỗi `tsc --noEmit`)** | Toàn repo + `scripts/` + `tools/` + `__tests__/` đều xanh. |
-| **Production Build** | **`40` tệp / `2,567,236 B` (`0` rò rỉ)** | **`ERA_ADVANCE_ENABLED = true`**, **`RELEASE_MAX_ERA = 'RENAISSANCE'`**, `5` quyền, `"version_name": "1.0.0-beta.2"`. QA build `VITE_ERA_ADVANCE=true` biên dịch xanh (`1.21s`). |
-| **Pacing (`scripts/simulatePacing.ts`)** | **`EXIT 0` (`10/10` trong tolerance, Era 1–8 `+0.0%`)** | `Era 9 -0.7%`, `Era 10 +1.8%`, `RetireDip = 0%`; `18` dòng thật `0` tụt giá (ghi chú dòng trùng `line_rail_depot` trong script). |
-| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` đổi schema; tương thích ngược save cũ. |
-| **Bản địa hóa & Lỗi** | **`1,687` khóa EN/VI (`100%` parity)** | `i18nStaticGuard` **100% PASS**. |
-| **Chrome Unpacked (`>= 116`)** | **Chờ kiểm tay trên Chrome thật** | Xem checklist P-Era7-1 trong `/respond.md`. |
+| **Production Build** | **`42` tệp / `2,618,678 B` (`0` rò rỉ)** | Delta **`+2` tệp / `+51,442 B`** so với P-Era7-1 (`40` / `2,567,236 B`), **`0` audio asset** trong `public/` & `dist/`, `5` quyền, `"version_name": "1.0.0-beta.2"`. |
+| **Pacing (`scripts/simulatePacing.ts`)** | **`EXIT 0` (`10/10` trong tolerance, Era 1–8 `+0.0%`)** | `0` thay đổi kinh tế; `Era 9 -0.7%`, `Era 10 +1.8%`, `RetireDip = 0%`. |
+| **Storage Schema** | **`v14` (`fq_civilization: v9`)** | `0` đổi schema; `fq_ambience_state` độc lập & loại khỏi backup export/import. |
+| **Bản địa hóa & Lỗi** | **`1,728` khóa EN/VI (`100%` parity)** | `+41` khóa `ambience.*` / `settings.ambience.*`; `i18nStaticGuard` **100% PASS**. |
+| **Chrome Unpacked (`>= 116`)** | **Chờ kiểm tay trên Chrome thật** | Xem checklist nghe thử P9.1 trong `/respond.md`. |
 
 ---
 

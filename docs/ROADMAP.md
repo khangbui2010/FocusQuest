@@ -133,3 +133,5 @@ Chặn game/ứng dụng gây mất tập trung (đóng/thu nhỏ cửa sổ ngo
 3. Thứ tự bắt buộc: thiết kế → mô phỏng (nếu liên quan số liệu) → duyệt → code → báo cáo → (gom QA ở P9.1).
 4. Báo cáo cũ giữ nguyên tên file trong `docs/reports_archive/`; `docs/MILESTONE_DIGEST.md` thêm cột/nhãn Phase.
 5. Cập nhật file này sau mỗi milestone: trạng thái, số test, schema.
+
+- **`P9.1` (`Synthesized ambience mixer — Web Audio` ✅🧪):** 8 kênh tổng hợp trực tiếp trong offscreen document (`0` byte audio asset, `fq_ambience_state` mặc định OFF, shared close guard với `MusicCoordinator`, `AmbienceMixerSection` trong `MusicPlayerSheet`, `1,728` khóa EN/VI, `236` tệp / `1,289` ca test, `dist/` `42` tệp / `2,618,678 B`). Chờ chủ dự án nghe thử trên Chrome thật (`docs/design_ambience.md`).

@@ -4990,9 +4990,21 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       const muted = intent === 'mute_pause';
       if (intent === 'stop' && mockAmbienceState.enabled) {
         mockAmbienceState = { ...mockAmbienceState, enabled: false, lastUpdatedAt: now };
-        await applyPreviewAmbience(mockAmbienceState, false);
+        mockAmbienceStatus = {
+          ...mockAmbienceStatus,
+          enabled: false,
+          activeKinds: [],
+          mutedForSession: false,
+          masterVolume: Math.round(mockAmbienceState.masterVolume * 100) / 100,
+        };
+        void applyPreviewAmbience(mockAmbienceState, false);
       } else if (muted && !mockAmbienceStatus.mutedForSession && mockAmbienceState.enabled) {
-        await applyPreviewAmbience(mockAmbienceState, true);
+        mockAmbienceStatus = {
+          ...mockAmbienceStatus,
+          activeKinds: [],
+          mutedForSession: true,
+        };
+        void applyPreviewAmbience(mockAmbienceState, true);
       }
       return {
         success: true,
@@ -5016,12 +5028,26 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       mockAmbienceState = sanitizeAmbienceState(validation.state, now);
       const intent = deriveAmbienceIntent(mockState.currentSession, mockAmbienceState.onlyWhileFocus);
       const mutedForSession = mockAmbienceState.enabled && intent === 'mute_pause';
-      const status = await applyPreviewAmbience(mockAmbienceState, mutedForSession);
+      const activeKinds =
+        !mockAmbienceState.enabled || mutedForSession
+          ? []
+          : (Object.keys(mockAmbienceState.channels) as Array<keyof AmbienceState['channels']>).filter(
+              (k) => mockAmbienceState.channels[k].on && mockAmbienceState.channels[k].volume > 0
+            );
+      mockAmbienceStatus = {
+        ...mockAmbienceStatus,
+        enabled: mockAmbienceState.enabled,
+        activeKinds,
+        mutedForSession,
+        masterVolume: Math.round(mockAmbienceState.masterVolume * 100) / 100,
+        lastErrorCode: null,
+      };
+      void applyPreviewAmbience(mockAmbienceState, mutedForSession);
       return {
         success: true,
         data: {
           state: { ...mockAmbienceState },
-          status: { ...status },
+          status: { ...mockAmbienceStatus },
         } as unknown as T,
       };
     }
@@ -5034,12 +5060,20 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
         lastError: null,
         lastErrorCode: null,
       };
-      const status = await applyPreviewAmbience(mockAmbienceState, false);
+      mockAmbienceStatus = {
+        ...mockAmbienceStatus,
+        enabled: false,
+        activeKinds: [],
+        mutedForSession: false,
+        bufferMemoryKB: 0,
+        lastErrorCode: null,
+      };
+      void applyPreviewAmbience(mockAmbienceState, false);
       return {
         success: true,
         data: {
           state: { ...mockAmbienceState },
-          status: { ...status },
+          status: { ...mockAmbienceStatus },
         } as unknown as T,
       };
     }

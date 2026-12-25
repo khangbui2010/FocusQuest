@@ -1,115 +1,107 @@
-PHASE Era7-1 — Industrial content & economy (data, villagers, awards, i18n)
+PHASE 9.1 — Synthesized ambience mixer (Web Audio)
 
-Báo cáo P8.25 đã được xoay vòng nguyên văn sang **`docs/reports/report_p8_25_indexed_v3_era7_survey.md`** (SHA-256 `6ca6194fa174b1210ec33d9b1bd0e838a028bfa6bf21d6b53bafd8fb22afd3c8`) và cập nhật mục lục tại **`docs/reports_archive/INDEX.md`**. Không commit/push. Không tạo/đọc/đụng `keys/`, `*.pem` hay `release/` (vì vậy **bỏ qua `npm run package:beta`** để tuân thủ nghiêm ràng buộc header).
-
----
-
-## 1. Bảng đối chiếu tích lũy (P7.6 → P8.25 → P-Era7-1)
-
-| Mốc | Tệp test | Ca test (`node:test`) | `tsc --noEmit` | `simulatePacing` | `dist/` (production) | Dòng công trình | Band (Final / Placeholder) | Awards | EN/VI Keys | Schema | `RELEASE_MAX_ERA` |
-|---|---:|---:|---|---|---|---|---|---:|---:|---|---|
-| **P7.6 (Era 6)** | `176` | `1,011/1,011` | `0` lỗi | `10/10 +0.0%` | — | `16` | `65` (`23` / `42`) | `24` | — | `v14 / civ v9` | `'CLASSICAL'` |
-| **P8.25** | `231` | `1,269/1,269` | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,512,158 B` | `16` | `65` (`65` / `0`) | `24` | `1,610` | `v14 / civ v9` | `'RENAISSANCE'` |
-| **P-Era7-1** | **`233`** | **`1,274/1,274` (`+5`)** | **`0` lỗi** | **`10/10` (Era 1–8 `+0.0%`)** | **`40` tệp / `2,567,236 B`** | **`18`** | **`83` (`65` / `18`)** | **`26`** | **`1,687`** | **`v14 / civ v9`** | **`'RENAISSANCE'`** |
+Báo cáo P-Era7-1 trước đó đã được xoay vòng nguyên bản vào `docs/reports/report_p_era7_1_industrial_content.md` (SHA-256 `d13702b4c49002d17150f075cf25857a7c36350c951eaae3c67ce95799567f70`) và cập nhật `docs/reports_archive/INDEX.md`. Không commit/push, không chạm `keys/`, `*.pem`, `release/`.
 
 ---
 
-## 2. Chặng 0 & Xác nhận quyết định đã duyệt (`docs/design_era_7_industrial.md` §5–§6)
+## 0. Chặng 0 — Kiểm tra hiện trạng & quyết định thiết kế (6 mục)
 
-- **Q1:** Band skin riêng `INDUSTRIAL` (`18` slot).
-- **Q2:** Chủ đề Cách mạng Công nghiệp Anh/châu Âu `~1760–1870` (gạch đỏ, gang thép, hơi nước).
-- **Q3:** **`+2` dòng mới** (`line_rail_depot` `3×2` `lim=1`, `line_conservatory` `2×2` `lim=2`) → **`18` dòng tổng**.
-- **Q4:** `path_industrial` để **`P-Era7-3`** (`pathSprites.ts` không đụng; tạm dùng skin đường Renaissance).
-- **Q5:** 3 vai trò dân Era 7: **`engineer`, `foreman`, `industrialist`** (không dùng `machinist`).
-- **Q6:** Giữ nguyên **`RELEASE_MAX_ERA = 'RENAISSANCE'`** suốt quá trình triển khai Era 7.
-- **`ERA_PALETTES_V3.industrial`:** **Chưa đăng ký** ở P-Era7-1 (để `P-Era7-2` cùng 18 sprite thật).
-- **Ghi chú môi trường:** container không có kho `.git` và không có Chromium/Playwright nên không chạy `git diff --stat` hay browser capture.
+1. **Đường phát lofi & offscreen:** Nhạc lofi phát qua `<audio id="lofi-audio">` trong `public/offscreen.html` + `src/offscreen/offscreen.ts` (`OffscreenMusicCommand`); giữ nguyên 100%, không chạm luồng phát/resume/error lofi hay `soundEffects.ts`.
+2. **Quy tắc đóng offscreen document:** Chrome MV3 tự đóng offscreen document `AUDIO_PLAYBACK` sau ~30 giây không có output âm thanh; Web Audio `AudioContext` đang chạy tới `destination` giữ document sống. Dùng **shared close guard** `canCloseSharedOffscreen = () => !musicCoordinator.isDocumentNeeded() && !ambienceCoordinator.isDocumentNeeded()` để tắt nhạc không cắt ambience và ngược lại. (Đã phát hiện & sửa lỗi thứ tự `persistState` trước `maybeCloseDocument` tại 3 điểm gọi trong `src/background/musicCoordinator.ts`.)
+3. **Quy tắc theo phiên Focus (`deriveAmbienceIntent`):** Khớp `MusicCoordinator` mặc định (`RUNNING`/`PAUSED` → `'play'`, `null`/`IDLE`/`COMPLETED`/`ABANDONED`/`INTERRUPTED` → `'stop'`). Khi bật `onlyWhileFocus: true`, Break/Pause chuyển sang `'mute_pause'` (fade out nhẹ, giữ nguyên cấu hình kênh) và tự bật lại khi quay về Focus. Vẫn cho phép người dùng bấm nghe thử thủ công ngoài phiên (giống lofi).
+4. **Lưu trữ & Schema:** Lưu độc lập dưới `STORAGE_KEYS.AMBIENCE_STATE = 'fq_ambience_state'`, mặc định **OFF**, **không** tăng schema (`v14 / civ v9`). Đã thêm vào `EXCLUDED_STORAGE_KEYS` và `TRANSIENT_KEYS_TO_CLEAR_ON_IMPORT` nên bản sao lưu cũ không chứa key này sẽ tự mặc định OFF.
+5. **Ngân sách bộ nhớ & tài sản:** `0` byte tệp âm thanh mới (`public/` & `dist/` đều `0` file `.mp3/.ogg/.wav/.m4a/.flac`). Tất cả 8 kênh đồng thời ở `44.1 kHz` float32 chiếm **`23,990,400 B` (`22.88 MiB`) < `24 MiB`** cap cứng.
+6. **Kiến trúc mở rộng Tier B:** `AmbienceChannelSpec.sourceKind: 'synth' | 'stream'` sẵn sàng cắm bản ghi âm CC0/CC-BY thật sau này mà không phá state/coordinator/UI (chi tiết ở `docs/design_ambience.md`).
 
 ---
 
-## 3. Tóm tắt `18` dòng công trình & Đề xuất kinh tế `2` dòng mới (chờ chủ dự án duyệt)
+## 1. Bảng DSP thực đo (Node.js probe, `44,100 Hz`, deterministic seed `20260901`)
 
-Toàn bộ `16` dòng kế thừa được nối thêm band `INDUSTRIAL` (`+11` cấp, `line_council` `+1` lên `Lv.6`), giữ nguyên 100% chi phí, giới hạn, hiệu ứng và thời gian Era 1–6 (đã xác minh `real_cost_drops = 0` trên cả `18` dòng thật).
-
-### Bảng đề xuất kinh tế `2` dòng mới (theo khung `Windmill / Keep / Printing Press / Observatory`)
-
-| Dòng mới | Footprint | `buildLimit` | `maxLv` (Era 7) | `baseCost` | `mult` | Tổng nâng `Lv.1→11` | Place job (`crew / sec`) | Hiệu ứng tối đa tại `Lv.11` |
-|---|---|---:|---:|---:|---:|---:|---|---|
-| **`line_rail_depot`** *(Ga tàu hơi nước)* | `3×2` | `1` | `11` | **`420 C`** | **`1.04`** | **`5,244 C`** | `3` / `18,000s` (`5h`) | `COIN_BONUS +10.0%`, `ALL_JOB_TIME -1.0%`, `BUILD_TIME -0.8%` |
-| **`line_conservatory`** *(Nhà kính Pha lê)* | `2×2` | `2` | `11` | **`360 C`** | **`1.04`** | **`4,495 C`** | `2` / `16,800s` (`4h40m`) | `COIN_BONUS +10.5%`, `LAND_COST -1.0%`, `EXPAND_TIME -0.8%` |
-
-*(So với Era 5–6: `line_windmill` `220C` / `2×2` `lim=2`, `line_keep` `280C` / `3×3` `lim=1`, `line_printing_press` `280C` / `2×2` `lim=2` `16,800s`, `line_observatory` `340C` / `3×3` `lim=1` `18,000s`.)*
-
----
-
-## 4. Dân làng Era 5 / Era 6 / Era 7 (`VILLAGER_ERA_REGISTRY`)
-
-| Era | Dwelling band | Slots | Giá cơ sở & Hệ số | Vai trò (`maxPerRole = 4`) | Guild Synergy |
-|---|---|---:|---|---|---|
-| **Era 5 `MEDIEVAL`** | `Lv.23–30` | `10` | `180 × 1.12^n` | `knight`, `scribe`, `master_carpenter` | `+15%` |
-| **Era 6 `RENAISSANCE`** | `Lv.31–39` | `10` | `230 × 1.10^n` | `banker`, `humanist`, `inventor` | `+20%` |
-| **Era 7 `INDUSTRIAL`** | **`Lv.40–50`** | **`12`** | **`290 × 1.09^n`** | **`engineer`, `foreman`, `industrialist`** | **`+25%`** |
-
-Buff `INDUSTRIAL`: `industrialist` (`+5%/dân`, trần `+20%` CoinBonus), `foreman` (`-5%/dân`, trần `-20%` phí tuyển dân), `engineer` (`-5%/dân`, trần `-20%` thời gian mọi job). Tạm tái sử dụng sprite sheet `mason.png` / `smith.png` / `merchant.png` kèm `cssFilter`.
+| Kênh | Ch | Loop (s) | PCM (MiB) | Gen (ms) | RMS | Peak (`<= 0.89125`) | DC offset | Slope (dB/oct) | Seam Δ | RMS ratio | Events |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `white` | 1 | 10.0 | 1.68 | 50.8 | 0.1100 | 0.5182 | `8.5e-10` | `+0.01` | 0.0955 | 1.00 | 0 |
+| `pink` | 1 | 10.0 | 1.68 | 36.3 | 0.1400 | 0.6116 | `-1.7e-9` | `-3.01` | 0.0024 | 0.83 | 0 |
+| `brown` | 1 | 10.0 | 1.68 | 59.3 | 0.1700 | 0.7824 | `8.0e-8` | `-5.65` | 0.0201 | 0.93 | 0 |
+| `rain` | 2 | 12.0 | 4.04 | 223.4 | 0.1400 | 0.6290 | `-3.0e-10` | `0.47` | 0.0007 | 1.04 | 726 |
+| `wind` | 2 | 12.0 | 4.04 | 148.2 | 0.1500 | 0.7244 | `-3.3e-8` | `-7.32` | 0.0139 | 1.24 | 0 |
+| `ocean` | 2 | 12.0 | 4.04 | 145.1 | 0.1600 | 0.8161 | `8.8e-7` | `-5.54` | 0.0009 | 0.90 | 0 |
+| `campfire` | 2 | 12.0 | 4.04 | 217.1 | 0.1500 | 0.8807 | `-4.2e-7` | `-10.57` | 0.0033 | 0.70 | 182 |
+| `fan` | 1 | 10.0 | 1.68 | 101.9 | 0.1500 | 0.6615 | `1.5e-9` | `-8.16` | 0.0048 | 1.21 | 0 |
 
 ---
 
-## 5. Mô phỏng `scripts/simulateEra7.ts` (Era 5 vs Era 6 vs Era 7)
+## 2. Sơ đồ đồ thị Web Audio & giao thức lệnh
 
-| Era | Width | Lines | `UpgrGross` | `NewPlace` | `VillSlots` | `VillCost` | `CoinCap` | `RawCoin` | `FeeOut` | `MaxJobM` | `EstDays@2h` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `MEDIEVAL` | `8` | `14` | `118,325` | `720` | `10` | `3,159` | `+625%` | `+1,392%` | `32,000` | `345m` | `49.4d` |
-| `RENAISSANCE` | `9` | `16` | `215,607` | `900` | `10` | `3,664` | `+800%` | `+2,372%` | `58,000` | `360m` | `67.1d` |
-| **`INDUSTRIAL`** | **`11`** | **`18`** | **`406,399`** | **`1,140`** | **`12`** | **`5,841`** | **`+1,000%`** | **`+3,973%`** | **`92,500`** | **`360m`** | **`92.1d`** |
+```text
+Popup (MusicPlayerSheet -> AmbienceMixerSection)
+  │  AMBIENCE_GET_STATE / AMBIENCE_SET_STATE / AMBIENCE_STOP (debounce 250ms)
+  ▼
+Background SW (MessageHandler -> AmbienceCoordinator)
+  │  Lưu: fq_ambience_state | Guard: !music.isDocumentNeeded() && !ambience.isDocumentNeeded()
+  ▼
+Offscreen Document (src/offscreen/offscreen.ts -> createAmbienceAudioEngine)
+  ├── Lofi (giữ nguyên): <audio id="lofi-audio"> ──────────────────────────> speakers
+  └── Ambience: [AudioBufferSourceNode (loop)] -> [Channel Gain]
+                  -> [Master Gain] -> [DynamicsCompressor (-6 dB, knee 6, 12:1)] -> destination
+```
 
-- **`Industrial` max single-level step ratio:** `1.042x`.
-- **Ước tính mid-era (`2h/d`):** `3,382 C/ngày`, net cần `311,591 C` (`~92.1d`).
-- **Ghi chú `scripts/simulatePacing.ts`:** `ALL 10 TRANSITIONS WITHIN TOLERANCE: PASS` (`Era 1–8 +0.0%`, `Era 9 -0.7%`, `Era 10 +1.8%`, `RetireDip = 0%`). Dòng `All Monotonic: NO` & `Total lines modeled: 28` chỉ xảy ra do script ngoại suy cũ đã chứa sẵn một bản giả `line_rail_depot` (`baseCost: 520`) bên cạnh `line_rail_depot` thật (`baseCost: 420`) vừa thêm vào `UNIFIED_BUILDING_LINES`; kiểm tra trực tiếp cả `18` dòng thật xác nhận **`0` tụt giá**.
-
----
-
-## 6. Hành vi Production vs QA Build (`RELEASE_MAX_ERA = 'RENAISSANCE'`)
-
-- **Production (`npm run build`):** `GET_ERA_ADVANCE_STATUS` tại `RENAISSANCE` trả `nextEra: 'INDUSTRIAL'`, `cappedByRelease: true`, `releaseMaxEra: 'RENAISSANCE'`, `eligible: false`, `feeCoins: 0`. Gọi thẳng `ADVANCE_ERA` bị từ chối với `ERA_NOT_AVAILABLE_YET` (`{ targetEra: 'INDUSTRIAL', maxEra: 'RENAISSANCE' }`), không trừ Coin hay đổi trạng thái.
-- **QA (`VITE_ERA_ADVANCE=true npm run build`):** Bỏ cap phát hành → tiến `RENAISSANCE → INDUSTRIAL` thành công (SW & mock), đặt/nâng `line_rail_depot` & `line_conservatory`, tuyển 3 vai trò dân Era 7, mở `industrial_magnate` / `industrial_titan`. `INDUSTRIAL → ELECTRIC` vẫn bị chặn `ERA_TARGET_INVALID`.
-
----
-
-## 7. Danh sách tệp thêm / sửa
-
-*(Container không có `.git` nên liệt kê trực tiếp.)*
-
-- **Core & Storage:** `src/core/civilization/{buildingTypes,constants,jobs,villager,eraRules,villagerBuffs,civilizationBonusHelper,buildingCatalog}.ts`, `src/core/awards/{awardsCatalog,awardsEngine}.ts`, `src/storage/migrations/migrationRunner.ts` (giữ nguyên `v14 / civ v9`).
-- **UI & Theme:** `src/ui/components/civilization/{spriteRegistry,BuildingCatalogPanel,BuildingDetailsModal,EraAdvanceModal,SpriteGallery}.tsx`, `src/ui/components/RewardHelpModal.tsx`, `src/ui/theme/eraAccent.ts`, `src/ui/utils/buildingI18n.ts`.
-- **Dev QA:** `src/dev/{devTypes,devBackgroundService,devSimulatorPlugin,devStateHelpers}.ts`, `src/dev/DevGodModePanel.tsx`.
-- **i18n:** `src/i18n/locales/{en,vi}.ts` (`1,687 / 1,687` khóa parity, bao gồm vá `line_dwelling.description` VI và `help.coinBonusBody` EN/VI → `18` dòng / `Lv.40–50`).
-- **Scripts & Docs:** `scripts/simulateEra7.ts` *(mới, sửa `'BUILDING'` type)*, `docs/design_era_7_industrial.md`, `docs/design_numbers.json`, `PROJECT_STATUS.md`, `docs/ROADMAP.md`, `docs/OPEN_ITEMS.md`, `docs/MILESTONE_DIGEST.md`, `docs/test_inventory.md`, `docs/reports/report_p8_25_indexed_v3_era7_survey.md` *(xoay vòng từ `respond.md`)*, `docs/reports_archive/INDEX.md`, `respond.md`.
-- **Tests mới:** `__tests__/core/industrialEra7.test.ts` (`+3` ca), `__tests__/ui/industrialEra7Ui.test.ts` (`+2` ca).
-- **Tests cũ đồng bộ sang trạng thái Era 7** *(giữ nguyên 100% khóa hash & Golden Baseline Era 1–6)*: `bronzeBuildings5c2c1`, `betaEraCapP818`, `betaEraLiftP824`, `bronzeVillagers5c2c2`, `buildingCatalog`, `classicalEra5c1`, `designNumbersSync5c2c1c`, `era5bMultiEraFramework`, `eraRules`, `ironAgeCore5c3`, `jobs`, `medievalEra5c2`, `pace2bEraPacing`, `renaissanceEra5c3`, `unifiedLinesEra3a`, `villager`, `spriteExport`, `bronzeStardewP86`, `classicalEra5c1Ui`, `classicalStardewP88`, `constructionGenerator`, `eraAccentP810`, `eraAssets5g2`, `ironStardewP87`, `medievalEra5c2Ui`, `medievalStardewP819`, `renaissanceEra5c3Ui`, `renaissanceStardewP83`, `spriteBatch1Art2`.
+- Lệnh offscreen mới: `AMBIENCE_SET_STATE`, `AMBIENCE_GET_STATUS`, `AMBIENCE_STOP`; sự kiện lỗi: `AMBIENCE_ERROR` (`context_unavailable`, `autoplay_blocked`, `suspended`, `gen_error`, `memory_limit`, `unknown`).
+- Ramp chuyển tiếp: fade-in/out `0.45 s`, đổi volume `0.06 s`; kênh tắt giải phóng ngay `AudioBuffer` sau khi fade xong.
+- Khối chẩn đoán `ambience:` (không PII) được thêm vào `buildDiagnosticReportText`.
 
 ---
 
-## 8. Kết quả kiểm định
+## 3. Tệp thêm mới & sửa đổi
 
-- `compile_applet`: **Build succeeded**.
-- `lint_applet` (`tsc --noEmit`): **`0` lỗi**.
-- `npm test`: **`233` tệp, `1,274 / 1,274 PASS`, `0` fail, `0` cancelled, `0` skipped**.
-- `VITE_ERA_ADVANCE=true npm run build`: **PASS (`1.21s`)**.
-- `npm run clean && npm run build` (production): **`dist/` `40` tệp / `2,567,236 B`**, quét rò rỉ (`GOD MODE`, `DEV_MEET_ERA_REQUIREMENTS`, `DEV_RECRUIT_FREE`, `VITE_ERA_ADVANCE`, `*.map`, `*.pem`, `*.key`, `BEGIN ... PRIVATE KEY`) = **`0` hits**.
-- `npm run package:beta`: **Bỏ qua** theo ràng buộc header không đụng `keys/`, `*.pem`, `release/`.
+**Thêm mới:**
+- `src/types/ambience.ts`
+- `src/core/audio/ambience/{prng.ts,presets.ts,dsp.ts,generators.ts,index.ts}`
+- `src/offscreen/ambienceEngine.ts`
+- `src/background/ambienceCoordinator.ts`
+- `src/ui/components/AmbienceMixerSection.tsx`
+- `__tests__/core/ambienceDspP91.test.ts`, `__tests__/background/ambienceCoordinatorP91.test.ts`, `__tests__/ui/ambienceUiP91.test.ts`
+- `docs/design_ambience.md`
+
+**Sửa đổi:**
+- `src/types/{music.ts,errors.ts,messages.ts}`
+- `src/chrome/offscreenAdapter.ts`, `src/offscreen/offscreen.ts`
+- `src/storage/{storageKeys.ts,storageManager.ts}`, `src/core/backup/saveBackup.ts`
+- `src/background/{index.ts,messageHandler.ts,musicCoordinator.ts}`
+- `src/core/diagnostics/errorRingBuffer.ts`
+- `src/i18n/{errorTranslator.ts,locales/en.ts,locales/vi.ts}`
+- `src/ui/services/extensionClient.ts`, `src/ui/components/{MusicPlayerSheet.tsx,SettingsModal.tsx}`, `src/App.tsx`
+- `PROJECT_STATUS.md`, `docs/MILESTONE_DIGEST.md`, `docs/test_inventory.md`, `docs/reports_archive/INDEX.md`
 
 ---
 
-## 9. Bất biến được bảo toàn
+## 4. Kết quả kiểm định & bất biến
 
-- Kinh tế Era 1–6 (`simulatePacing` `10/10` trong tolerance, Era 1–8 `+0.0%`), schema (`v14 / civ v9`), manifest/`version_name` (`1.0.0-beta.2`, `5` quyền), `RELEASE_MAX_ERA = 'RENAISSANCE'`, `65` hash sprite Era 1–6, hit-test, `<rect>` baseline, shaders, `MapLightingOverlay`, `pathSprites.ts`, `ERA_PALETTES_V3` chưa có `'industrial'`.
+| Hạng mục | Kết quả |
+| --- | --- |
+| `tsc --noEmit` (`lint_applet`) | **PASS** (`0` lỗi) |
+| `vite build` (`compile_applet` + `npm run clean && npm run build`) | **PASS** (`1.47s`) |
+| `dist/` size & file count | **`42` tệp / `2,618,678 B`** (so với P-Era7-1 `40` / `2,567,236 B`: **`+2` tệp / `+51,442 B`**) |
+| Audio asset count (`public/` / `dist/`) | **`0` / `0`** (`.mp3`, `.ogg`, `.wav`, `.m4a`, `.flac`) |
+| Leak scan (`dist/`) | **0** `.map`/`.pem`/`.key`, **0** `GOD MODE`/`VITE_ERA_ADVANCE`/`PRIVATE KEY`/`DEV_FORCE_` |
+| `manifest.json` | `"version_name": "1.0.0-beta.2"`, **`5` quyền gốc** |
+| i18n EN/VI | **`1,728` / `1,728`** khóa (`+41`, `100%` parity, `i18nStaticGuard` PASS) |
+| `scripts/simulatePacing.ts` | **PASS** (`10/10` trong tolerance, Era 1–8 `+0.0%`) |
+| Automated tests (`node:test` via `tsx`) | **`236` tệp / `1,289` ca**: full run `1,286/1,289` PASS → phát hiện & sửa 2 lỗi (`errorTranslator.ts` thiếu `case` cho 3 mã `AMBIENCE_*`; `AmbienceMixerSection.tsx` gọi `t(...)` động) → rerun **`18/18` PASS** (gồm toàn bộ `errorCodesAndTranslator`, `i18nStaticGuard`, `i18nCoverageAndSanitization`, `ambienceUiP91`, `ambienceCoordinatorP91`). Đã chạy riêng `ambienceDspP91` + `ambienceCoordinatorP91` + `ambienceUiP91`: **`15/15` PASS**. |
+| `package:beta` | **Bỏ qua** theo ràng buộc không chạm `release/`. |
+
+**Lưu ý môi trường:** Container không có Chromium/Playwright và không có `.git`; toàn bộ kiểm thử Web Audio chạy bằng Node DSP thực + fake `AudioContext`.
+
+**Bất biến giữ nguyên:** Kinh tế/pacing Era 1–7, sprite & hash Era 1–6, schema `v14 / civ v9`, `RELEASE_MAX_ERA = 'RENAISSANCE'`, `1.0.0-beta.2`, `5` quyền manifest, `0` npm dependency mới, `0` `eval`, lofi `<audio>` & chuông chuyển pha `soundEffects.ts`.
 
 ---
 
-## 10. Bước tiếp theo & Checklist kiểm tay QA
+## 5. Checklist nghe thử trên Chrome thật (dành cho chủ dự án)
 
-- **`P-Era7-2`:** Đăng ký `ERA_PALETTES_V3.industrial`, vẽ & tích hợp `18` sprite `indexed-v3` thật + ánh sáng + animation khói/lửa/hơi nước + khóa hash mới.
-- **`P-Era7-3`:** `path_industrial`, sprite dân thật cho `engineer` / `foreman` / `industrialist`, dọn dòng ngoại suy trùng trong `scripts/simulatePacing.ts`, chuẩn bị nâng trần `beta.3`.
-- **Kiểm tay nhanh (chủ dự án):**
-  1. Bản production: mở `EraAdvanceModal` tại `RENAISSANCE` → hiện thông báo giới hạn beta, không có nút xác nhận/trừ Coin.
-  2. Bản QA (`VITE_ERA_ADVANCE=true`): chạy preset `industrial_ready` → nâng lên `INDUSTRIAL`, kiểm tra tab `Công Nghiệp` (`7` tab) trong Shop, đặt `line_rail_depot` & `line_conservatory`, mở `line_dwelling` `Lv.40–50`, tuyển đủ 3 vai trò dân kiểm tra Guild `+25%`, mở `SpriteGallery` mục `7h` & `18` placeholder, kiểm tra đổi ngôn ngữ EN/VI và Dark/Light mode.
+- [ ] Load `dist/` unpacked trên Chrome >= 116; mở popup → mở rộng sheet nhạc → thấy mục **Ambience Mixer / Âm thanh nền** mặc định **thu gọn** và **Tắt**.
+- [ ] Bật từng preset (`Rain Focus`, `Hearthside`, `Seashore`, `Quiet Office`): âm lượng cân bằng, chuyển cảnh êm không tiếng "cạch" (click/pop), không rè/clip dù bật cả 8 kênh cùng lúc.
+- [ ] Nghe kỹ điểm nối vòng lặp (10–12 s) của `rain`, `ocean`, `campfire`, `wind`, `fan`: không nghe thấy vết cắt/im lặng đột ngột.
+- [ ] Bật **song song nhạc lofi + mưa**: cả hai trộn mượt; bấm **Dừng lofi** → mưa **vẫn tiếp tục**; bấm **Tắt tất cả** ambience khi lofi đang phát → lofi **vẫn tiếp tục**.
+- [ ] Đóng popup Chrome khi ambience đang chạy > 45 giây: âm thanh vẫn duy trì trong offscreen document (không bị Chrome đóng sau 30 s).
+- [ ] Bật **Chỉ phát khi Focus** trong phiên Pomodoro: vào giờ nghỉ / Pause tự giảm âm êm, quay lại Focus tự lên lại; kết thúc phiên tự tắt sạch.
+- [ ] Mở **Settings → Copy Diagnostics**: thấy khối `ambience:` gọn, không chứa PII hay URL/domain.
+- [ ] Kiểm tra giao diện sáng/tối & EN/VI, đảm bảo không có chữ tràn hoặc thanh trượt khó kéo trên khung popup hẹp.

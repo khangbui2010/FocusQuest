@@ -621,12 +621,14 @@ export class MusicCoordinator {
             };
             return this.startPlaybackInOffscreen(fallbackTrack, 0);
           }
+          const persisted = await this.persistState(clearedState);
           if (wasPaused) {
             const hasDoc = await this.offscreen.hasDocument().catch(() => false);
             if (hasDoc) {
               await this.maybeCloseDocument();
             }
           }
+          return persisted;
         }
 
         return this.persistState(clearedState);
@@ -839,10 +841,9 @@ export class MusicCoordinator {
       } catch {
         // Ignore stop errors
       }
-      await this.maybeCloseDocument();
     }
 
-    return this.persistState({
+    const persisted = await this.persistState({
       ...this.state,
       status: 'STOPPED',
       positionSec: 0,
@@ -850,6 +851,10 @@ export class MusicCoordinator {
       lastError: null,
       lastErrorCode: null,
     });
+    if (hasDoc) {
+      await this.maybeCloseDocument();
+    }
+    return persisted;
   }
 
   async stop(): Promise<MusicPlayerState> {
@@ -1012,13 +1017,14 @@ export class MusicCoordinator {
           const isLastTrack = currentIdx === -1 || currentIdx >= queue.length - 1;
 
           if (isLastTrack && this.state.repeatMode === 'off') {
-            await this.maybeCloseDocument();
-            return this.persistState({
+            const persisted = await this.persistState({
               ...this.state,
               status: 'STOPPED',
               positionSec: 0,
               musicEnabled: false,
             });
+            await this.maybeCloseDocument();
+            return persisted;
           }
 
           const nextIdx = (currentIdx + 1) % queue.length;

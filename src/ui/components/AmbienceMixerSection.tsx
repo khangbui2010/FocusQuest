@@ -23,13 +23,11 @@ import {
   AmbienceStatusSnapshot,
 } from '../../types/ambience.ts';
 import {
-  AMBIENCE_CHANNEL_SPECS,
   AMBIENCE_QUICK_PRESETS,
   applyAmbienceQuickPreset,
   getActiveAmbienceKinds,
 } from '../../core/audio/ambience/presets.ts';
 import { useTranslation } from '../../i18n/I18nContext.tsx';
-import { TranslationKey } from '../../i18n/types.ts';
 
 const EXPANDED_STORAGE_KEY = 'fq_ambience_mixer_expanded';
 
@@ -43,23 +41,6 @@ const CHANNEL_ICONS: Readonly<Record<AmbienceKind, React.FC<{ className?: string
   campfire: Flame,
   fan: Fan,
 };
-
-function getAmbienceErrorKey(code: AmbienceErrorCode | null | undefined): TranslationKey {
-  switch (code) {
-    case 'context_unavailable':
-      return 'ambience.error.contextUnavailable';
-    case 'autoplay_blocked':
-      return 'ambience.error.autoplayBlocked';
-    case 'suspended':
-      return 'ambience.error.suspended';
-    case 'gen_error':
-      return 'ambience.error.genError';
-    case 'memory_limit':
-      return 'ambience.error.memoryLimit';
-    default:
-      return 'ambience.error.unknown';
-  }
-}
 
 function readStoredExpanded(fallback: boolean): boolean {
   if (typeof window === 'undefined') return fallback;
@@ -93,6 +74,57 @@ export const AmbienceMixerSection: React.FC<AmbienceMixerSectionProps> = ({
   const [isExpanded, setIsExpanded] = useState<boolean>(() =>
     readStoredExpanded(defaultExpanded)
   );
+
+  const getAmbienceErrorText = (code: AmbienceErrorCode | null | undefined): string => {
+    switch (code) {
+      case 'context_unavailable':
+        return t('ambience.error.contextUnavailable');
+      case 'autoplay_blocked':
+        return t('ambience.error.autoplayBlocked');
+      case 'suspended':
+        return t('ambience.error.suspended');
+      case 'gen_error':
+        return t('ambience.error.genError');
+      case 'memory_limit':
+        return t('ambience.error.memoryLimit');
+      default:
+        return t('ambience.error.unknown');
+    }
+  };
+
+  const getPresetLabel = (presetId: AmbienceQuickPreset['id']): string => {
+    switch (presetId) {
+      case 'rain_focus':
+        return t('ambience.preset.rainFocus');
+      case 'hearthside':
+        return t('ambience.preset.hearthside');
+      case 'seashore':
+        return t('ambience.preset.seashore');
+      case 'quiet_office':
+        return t('ambience.preset.quietOffice');
+    }
+  };
+
+  const getChannelLabel = (kind: AmbienceKind): string => {
+    switch (kind) {
+      case 'white':
+        return t('ambience.kind.white');
+      case 'pink':
+        return t('ambience.kind.pink');
+      case 'brown':
+        return t('ambience.kind.brown');
+      case 'rain':
+        return t('ambience.kind.rain');
+      case 'wind':
+        return t('ambience.kind.wind');
+      case 'ocean':
+        return t('ambience.kind.ocean');
+      case 'campfire':
+        return t('ambience.kind.campfire');
+      case 'fan':
+        return t('ambience.kind.fan');
+    }
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -231,7 +263,7 @@ export const AmbienceMixerSection: React.FC<AmbienceMixerSectionProps> = ({
               className="flex items-start gap-2 px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 text-[11px] text-rose-700 dark:text-rose-200"
             >
               <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500 dark:text-rose-400 mt-0.5" />
-              <span>{t(getAmbienceErrorKey(errorCode))}</span>
+              <span>{getAmbienceErrorText(errorCode)}</span>
             </div>
           )}
 
@@ -284,7 +316,7 @@ export const AmbienceMixerSection: React.FC<AmbienceMixerSectionProps> = ({
                   onClick={() => handlePresetClick(preset.id)}
                   className="min-h-[36px] px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:border-indigo-400 dark:hover:border-indigo-500/70 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors motion-reduce:transition-none cursor-pointer truncate"
                 >
-                  {t(preset.labelKey as TranslationKey)}
+                  {getPresetLabel(preset.id)}
                 </button>
               ))}
             </div>
@@ -297,10 +329,9 @@ export const AmbienceMixerSection: React.FC<AmbienceMixerSectionProps> = ({
             </div>
             <div className="space-y-1">
               {AMBIENCE_KINDS.map((kind) => {
-                const spec = AMBIENCE_CHANNEL_SPECS[kind];
                 const cfg = ambienceState.channels[kind];
                 const Icon = CHANNEL_ICONS[kind];
-                const label = t(spec.labelKey as TranslationKey);
+                const label = getChannelLabel(kind);
                 const isChannelActive = ambienceState.enabled && cfg.on;
                 return (
                   <div

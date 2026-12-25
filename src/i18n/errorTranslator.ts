@@ -1477,6 +1477,35 @@ function translateByErrorCode(
         return isVi ? EXACT_VI_ERROR_MAP[rawFallback] : rawFallback;
       }
       return isVi ? 'Lỗi phát âm thanh không xác định.' : 'Audio playback failed (unknown).';
+    case 'AMBIENCE_COORDINATOR_NOT_INITIALIZED':
+      return isVi
+        ? 'Bộ trộn âm thanh nền chưa sẵn sàng.'
+        : 'Ambience mixer is not initialized yet.';
+    case 'AMBIENCE_INVALID_STATE':
+      return isVi
+        ? 'Cấu hình âm thanh nền không hợp lệ.'
+        : 'Invalid ambience mixer configuration.';
+    case 'AMBIENCE_ERROR': {
+      const code = str('code');
+      if (code === 'context_unavailable') {
+        return isVi
+          ? 'Trình duyệt không hỗ trợ Web Audio để tạo âm thanh nền.'
+          : 'Web Audio is unavailable for synthesized ambience.';
+      }
+      if (code === 'autoplay_blocked' || code === 'suspended') {
+        return isVi
+          ? 'Trình duyệt tạm dừng âm thanh nền. Hãy bấm bật lại.'
+          : 'Ambience audio context is suspended. Toggle to resume.';
+      }
+      if (code === 'memory_limit') {
+        return isVi
+          ? 'Đã đạt giới hạn bộ nhớ âm thanh nền (24 MB). Hãy tắt bớt một kênh.'
+          : 'Ambience memory limit reached (24 MB). Turn off a channel.';
+      }
+      return isVi
+        ? 'Không thể phát âm thanh nền tổng hợp.'
+        : 'Synthesized ambience playback failed.';
+    }
     case 'INVALID_QUEST_PAYLOAD':
       return isVi
         ? 'Yêu cầu nhận thưởng nhiệm vụ không hợp lệ.'
