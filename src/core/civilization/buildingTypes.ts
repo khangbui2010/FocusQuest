@@ -83,7 +83,9 @@ export type UnifiedLineId =
   | 'line_windmill'
   | 'line_keep'
   | 'line_printing_press'
-  | 'line_observatory';
+  | 'line_observatory'
+  | 'line_rail_depot'
+  | 'line_conservatory';
 
 /** All 12 civilization effect lanes across unified buildings & villagers */
 export type EffectLane =

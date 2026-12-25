@@ -365,12 +365,42 @@ export const RENAISSANCE_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object
   },
 ]);
 
+export const INDUSTRIAL_AGE_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
+  {
+    id: 'industrial_magnate',
+    category: 'civilization',
+    order: 25,
+    titleKey: 'awards.items.industrial_magnate.title',
+    descriptionKey: 'awards.items.industrial_magnate.desc',
+    icon: { kind: 'tile', pack: 'tiny-dungeon', tileIndex: 99 },
+    unit: 'boolean',
+    availableFrom: 'INDUSTRIAL',
+    tiers: [{ tier: 1, threshold: 1, availableFrom: 'INDUSTRIAL' }],
+  },
+  {
+    id: 'industrial_titan',
+    category: 'focus',
+    order: 26,
+    titleKey: 'awards.items.industrial_titan.title',
+    descriptionKey: 'awards.items.industrial_titan.desc',
+    icon: { kind: 'tile', pack: 'tiny-town', tileIndex: 120 },
+    unit: 'minutes',
+    availableFrom: 'INDUSTRIAL',
+    tiers: [
+      { tier: 1, threshold: 25000, availableFrom: 'INDUSTRIAL' },
+      { tier: 2, threshold: 35000, availableFrom: 'INDUSTRIAL' },
+      { tier: 3, threshold: 50000, availableFrom: 'INDUSTRIAL' },
+    ],
+  },
+]);
+
 export const ALL_AWARDS_CATALOG: readonly AwardDefinition[] = Object.freeze([
   ...STONE_AGE_AWARDS_CATALOG,
   ...IRON_AGE_AWARDS_CATALOG,
   ...CLASSICAL_AGE_AWARDS_CATALOG,
   ...MEDIEVAL_AGE_AWARDS_CATALOG,
   ...RENAISSANCE_AGE_AWARDS_CATALOG,
+  ...INDUSTRIAL_AGE_AWARDS_CATALOG,
 ]);
 
 export function getAwardDefinition(

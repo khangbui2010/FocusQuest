@@ -537,7 +537,10 @@ test('ERA-3a Design Numbers Sync: docs/design_numbers.json matches unified 10-li
     upgradeGrossCoins += limit * perLineUpgrades;
   }
 
-  assert.equal(designNumbers.unifiedModel.buildingLinesCount, ALL_BUILDING_DEFINITIONS.length);
+  assert.equal(
+    designNumbers.unifiedModel.buildingLinesCount,
+    ALL_BUILDING_DEFINITIONS.filter((d) => isEraUnlocked('RENAISSANCE', d.unlockEra ?? d.era)).length
+  );
   assert.equal(designNumbers.unifiedModel.totalMaxBuildings, totalBuildings);
   assert.equal(designNumbers.unifiedModel.totalMaxBuildingCells, totalCells);
   assert.equal(designNumbers.unifiedModel.placeGrossCoins, placeGrossCoins);

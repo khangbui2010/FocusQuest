@@ -118,7 +118,8 @@ async function inferSchemaVersionFromStorage(storage: IStorageAdapter): Promise<
             'IRON_AGE' in rawCiv.recruitedHistory ||
             'CLASSICAL' in rawCiv.recruitedHistory ||
             'MEDIEVAL' in rawCiv.recruitedHistory ||
-            'RENAISSANCE' in rawCiv.recruitedHistory)))
+            'RENAISSANCE' in rawCiv.recruitedHistory ||
+            'INDUSTRIAL' in rawCiv.recruitedHistory)))
     ) {
       inferred = Math.max(inferred, 10);
     }

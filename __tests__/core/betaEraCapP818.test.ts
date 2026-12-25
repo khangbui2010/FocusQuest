@@ -132,11 +132,10 @@ test('P8.18 Part A (updated P8.24): production allows Stone -> ... -> Renaissanc
     checks: readonly { id: string }[];
   };
   assert.equal(status.currentEra, 'RENAISSANCE');
-  // INDUSTRIAL has implemented: false in ERA_CONFIG_TABLE, so status reports nextEra: null
-  // (EraAdvanceModal renders era-already-advanced-view with "Industrial Era: coming later" & no fee/confirm),
-  // while direct ADVANCE_ERA is still blocked by the release cap guard below.
-  assert.equal(status.nextEra, null);
-  assert.equal(status.cappedByRelease, false);
+  // INDUSTRIAL is implemented in P-Era7-1 while RELEASE_MAX_ERA stays 'RENAISSANCE',
+  // so status reports nextEra: 'INDUSTRIAL' with cappedByRelease: true and ADVANCE_ERA stays blocked.
+  assert.equal(status.nextEra, 'INDUSTRIAL');
+  assert.equal(status.cappedByRelease, true);
   assert.equal(status.releaseMaxEra, 'RENAISSANCE');
   assert.equal(status.eligible, false);
   assert.equal(status.feeCoins, 0);
@@ -203,14 +202,21 @@ test('P8.18 Part A (updated P8.24): QA uncapped mode (allowEraAdvance: true) byp
   });
   assert.equal(advRen.success, true);
 
-  // Beyond RENAISSANCE in uncapped mode, release cap is bypassed and eraRules blocks unimplemented INDUSTRIAL
+  // Beyond RENAISSANCE in uncapped mode, release cap is bypassed and INDUSTRIAL succeeds;
+  // ELECTRIC remains unimplemented and is blocked by ERA_TARGET_INVALID.
   const advInd = await handler.handleMessage({
     action: 'ADVANCE_ERA',
     payload: { fromEra: 'RENAISSANCE', targetEra: 'INDUSTRIAL' },
   });
-  assert.equal(advInd.success, false);
-  assert.notEqual(advInd.errorCode, 'ERA_NOT_AVAILABLE_YET');
-  assert.equal(advInd.errorCode, 'ERA_TARGET_INVALID');
+  assert.equal(advInd.success, true);
+
+  const advElec = await handler.handleMessage({
+    action: 'ADVANCE_ERA',
+    payload: { fromEra: 'INDUSTRIAL', targetEra: 'ELECTRIC' },
+  });
+  assert.equal(advElec.success, false);
+  assert.notEqual(advElec.errorCode, 'ERA_NOT_AVAILABLE_YET');
+  assert.equal(advElec.errorCode, 'ERA_TARGET_INVALID');
 });
 
 test('P8.18 Part A: existing Medieval/Renaissance saves remain playable in production build', async () => {

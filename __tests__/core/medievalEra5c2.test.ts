@@ -96,8 +96,9 @@ test('ERA-5c-2 Chặng 1: MEDIEVAL is implemented, RENAISSANCE+ remain unimpleme
   assert.equal(isEraImplemented('CLASSICAL'), true);
   assert.equal(isEraImplemented('MEDIEVAL'), true);
   assert.equal(isEraImplemented('RENAISSANCE'), true);
+  assert.equal(isEraImplemented('INDUSTRIAL'), true);
 
-  for (const futureEra of CIVILIZATION_ERAS.slice(6)) {
+  for (const futureEra of CIVILIZATION_ERAS.slice(7)) {
     assert.equal(isEraImplemented(futureEra), false, `${futureEra} must stay unimplemented`);
   }
 
@@ -112,7 +113,8 @@ test('ERA-5c-2 Chặng 1: MEDIEVAL is implemented, RENAISSANCE+ remain unimpleme
   assert.equal(classicalReq.minTotalFocusMinutes, 4200);
 
   assert.equal(getEraAdvanceRequirements('MEDIEVAL')?.nextEra, 'RENAISSANCE');
-  assert.equal(getEraAdvanceRequirements('RENAISSANCE'), null);
+  assert.equal(getEraAdvanceRequirements('RENAISSANCE')?.nextEra, 'INDUSTRIAL');
+  assert.equal(getEraAdvanceRequirements('INDUSTRIAL'), null);
 
   const base = createInitialCivilizationState();
   const classicalCiv = {
@@ -176,14 +178,14 @@ test('ERA-5c-2 Chặng 1: MEDIEVAL is implemented, RENAISSANCE+ remain unimpleme
   assert.equal(medievalLv23.founderLifecycle?.retiresAtFocusMinutes, 4200 + 240);
 
   assert.throws(
-    () => applyEraAdvance({ ...medievalCiv, era: 'RENAISSANCE' }, 'RENAISSANCE', 'INDUSTRIAL', 12000),
+    () => applyEraAdvance({ ...medievalCiv, era: 'INDUSTRIAL' }, 'INDUSTRIAL', 'ELECTRIC', 15000),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 });
 
 test('ERA-5c-2 Chặng 1: 14 pre-Renaissance lines (16 total unified), 27 max buildings / 131 cells in Medieval, tapered curves & zero dead levels', () => {
-  assert.equal(UNIFIED_BUILDING_LINES.length, 16);
-  assert.equal(ALL_BUILDING_DEFINITIONS.length, 16);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 18);
+  assert.equal(ALL_BUILDING_DEFINITIONS.length, 18);
   assert.deepStrictEqual(
     MEDIEVAL_AGE_BUILDING_DEFINITIONS.map((d) => d.id),
     ['line_windmill', 'line_keep']
@@ -202,7 +204,7 @@ test('ERA-5c-2 Chặng 1: 14 pre-Renaissance lines (16 total unified), 27 max bu
 
     const maxLv = getEffectiveMaxLevel(def, 'MEDIEVAL');
     if (lim > 0) {
-      assert.equal(getEffectiveMaxLevel(def, 'RENAISSANCE'), def.maxLevel, `${def.id} Renaissance effective max should equal def.maxLevel`);
+      assert.equal(getEffectiveMaxLevel(def, 'INDUSTRIAL'), def.maxLevel, `${def.id} Industrial effective max should equal def.maxLevel`);
     }
 
     let prevCost = 0;
@@ -241,7 +243,7 @@ test('ERA-5c-2 Chặng 1: 14 pre-Renaissance lines (16 total unified), 27 max bu
 
 test('ERA-5c-2 Chặng 1: line_dwelling Medieval [2,2,1,1,1,1,1,1] slots (crew 1) & line_council Lv.4 (8 slots, +0.12 ALL_JOB_TIME)', () => {
   const dwelling = getBuildingDefinition('line_dwelling')!;
-  assert.equal(dwelling.maxLevel, 39);
+  assert.equal(dwelling.maxLevel, 50);
   assert.equal(getEffectiveMaxLevel(dwelling, 'CLASSICAL'), 22);
   assert.equal(getEffectiveMaxLevel(dwelling, 'MEDIEVAL'), 30);
 
@@ -262,7 +264,7 @@ test('ERA-5c-2 Chặng 1: line_dwelling Medieval [2,2,1,1,1,1,1,1] slots (crew 1
   assert.equal(getEraMatchedPlaceJobSpec(dwelling, 'MEDIEVAL').crewRequired, 1);
 
   const council = getBuildingDefinition('line_council')!;
-  assert.equal(council.maxLevel, 5);
+  assert.equal(council.maxLevel, 6);
   assert.equal(getEffectiveMaxLevel(council, 'CLASSICAL'), 3);
   assert.equal(getEffectiveMaxLevel(council, 'MEDIEVAL'), 4);
   assert.equal(getEffectiveMaxActiveJobs([makeBuilding('c1', 'line_council', 4)]), 8);
@@ -297,7 +299,7 @@ test('ERA-5c-2 Chặng 1: line_windmill, line_keep, placement parity, Medieval v
   const windmill = getBuildingDefinition('line_windmill')!;
   assert.deepStrictEqual(windmill.footprint, { width: 2, height: 2 });
   assert.equal(windmill.baseCost, 220);
-  assert.equal(windmill.maxLevel, 17);
+  assert.equal(windmill.maxLevel, 28);
   assert.equal(getEffectiveMaxLevel(windmill, 'MEDIEVAL'), 8);
   assert.equal(windmill.lightSource, undefined);
   assert.equal(getBuildingPlacementLimit(windmill, 'CLASSICAL'), 0);
@@ -310,7 +312,7 @@ test('ERA-5c-2 Chặng 1: line_windmill, line_keep, placement parity, Medieval v
   const keep = getBuildingDefinition('line_keep')!;
   assert.deepStrictEqual(keep.footprint, { width: 3, height: 3 });
   assert.equal(keep.baseCost, 280);
-  assert.equal(keep.maxLevel, 17);
+  assert.equal(keep.maxLevel, 28);
   assert.equal(getEffectiveMaxLevel(keep, 'MEDIEVAL'), 8);
   assert.ok(keep.lightSource, 'line_keep must have warm Medieval lightSource');
   assert.equal(getBuildingPlacementLimit(keep, 'CLASSICAL'), 0);

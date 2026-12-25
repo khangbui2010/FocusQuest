@@ -1,6 +1,6 @@
-# FOCUS QUEST — DANH SÁCH HẠNG MỤC CÒN MỞ (`OPEN ITEMS`, SAU `P8.24`)
+# FOCUS QUEST — DANH SÁCH HẠNG MỤC CÒN MỞ (`OPEN ITEMS`, SAU `P-Era7-1`)
 
-> **Mốc cập nhật:** Sau **P8.24 (`Beta Era cap lift`)** · `schema v14 / fq_civilization v9` · `ERA_ADVANCE_ENABLED = true`, `RELEASE_MAX_ERA = 'RENAISSANCE'` (`1.0.0-beta.2`) trong production `dist/`.
+> **Mốc cập nhật:** Sau **P-Era7-1 (`Industrial content & economy`)** · `schema v14 / fq_civilization v9` · `ERA_ADVANCE_ENABLED = true`, `RELEASE_MAX_ERA = 'RENAISSANCE'` (`1.0.0-beta.2`) trong production `dist/`.
 > **Quy tắc:** Chỉ ghi nhận các hạng mục thật đã kiểm chứng trên mã nguồn hiện tại; không tự ý sửa kinh tế, sprite, vòng đời dân `P6.12`, Era 7–11, hay schema lưu trữ.
 
 ---
@@ -12,7 +12,7 @@
 | **Sprite Công Trình Era 1–6 (`65/65` Hoàn Tất)** | **`P8.3` ✅** | **`65/65`** slot Era 1–6 (`Stone 5`, `Bronze 8`, `Iron 10`, `Classical 12`, `Medieval 14`, `Renaissance 16`) đã hoàn tất Stardew V2 (`0` placeholder, Palette V2 `93/93` ASCII). | Hoàn tất cho bản Beta Era 1–6. |
 | **Nền Bản Đồ Theo Era & Tile Đường Kiểu Ray `64×64`** | **`P8.4`** | Bản đồ vẫn dùng nền cỏ cơ sở Tiny Town; Đường ray dùng renderer thủ tục `pathSprites.ts` (`64×64`, thân `8px` `[4..11]`, `16` biến thể `0..15`, không có Row 4) kèm hook `PATH_ERA_SPRITESHEET_HOOKS` (`hasAuthoredSheet: false` từ `P8.17` để không gọi file PNG chưa có). | Vẽ bộ nền địa hình theo Era (`ERA_GROUND_REGISTRY` Era 1–6 + khung 7–11, hài hòa lớp rừng tối `0.44` & ngày/đêm) và bộ PNG Đường **`64×64 px`** (`4×4` biến thể `conn 0..15`, thân `8px`, `TINY_TOWN_PALETTE`), rồi bật `hasAuthoredSheet: true` khi tích hợp. |
 | **Vòng QA Lớn & Kiểm Tay Chrome Unpacked (`>= 116`)** | **`P9.1–P9.4`** | Đã hoàn tất **`P8.24`**: nâng trần `RELEASE_MAX_ERA = 'RENAISSANCE'` (Era 6), `version_name = "1.0.0-beta.2"`, cập nhật `README-BETA.md`, gói `release/focusquest-beta-1.0.0-beta.2.zip`; giữ nguyên cơ chế chặn Era 7 (`INDUSTRIAL`) ở cả SW & mock client. | Chủ dự án kiểm tay trên Chrome MV3 thật theo danh sách ở `/respond.md` & `docs/QA_ERA_ADVANCE.md` trước khi gửi bạn bè. |
-| **Nội Dung Era 7–11 (`INDUSTRIAL` → `INTERPLANETARY`)** | **`P10`** | `ERA_CONFIG_TABLE` đã có dữ liệu nhịp `PACE-2b / P6.12` cho `10` chặng (`ELECTRIC` thay `EARLY_MODERN`), nhưng Era 7–11 đang giữ **`implemented: false`** (`ERA_TARGET_INVALID`). | Thiết kế → mô phỏng → cài đặt công trình, dân làng, awards, mở khóa Era 7–11 và tách thông điệp Endgame `INTERPLANETARY` khỏi màn "Coming soon". |
+| **Nội Dung Era 7–11 (`INDUSTRIAL` → `INTERPLANETARY`)** | **`P10`** | **`P-Era7-1` ✅🧪:** `INDUSTRIAL` đã có `implemented: true`, `18` dòng (`+2` mới `line_rail_depot`, `line_conservatory`), `3` vai trò dân (`engineer`, `foreman`, `industrialist`), `2` awards (`26` tổng), i18n EN/VI `1,687` khóa, Dev QA presets; **`18` sprite là placeholder**. Era 8–11 (`ELECTRIC`+) giữ **`implemented: false`**. | Duyệt thông số đề xuất 2 dòng mới trong `/respond.md`; triển khai **`P-Era7-2`** (`ERA_PALETTES_V3.industrial` + `18` sprite `indexed-v3`, lights/animation) và **`P-Era7-3`** (`path_industrial`, sprite dân thật, nâng cap `beta.3`); dọn bản ngoại suy trùng `line_rail_depot` trong `scripts/simulatePacing.ts`. |
 | **Ứng Dụng Chặn App/Game trên Windows** | **`P11`** | Chưa khởi tạo (dự kiến sau `Phase 9` và sau khi chốt Tauri/Rust, "Focus Chặt", native messaging). | Bắt đầu từ `K0` spike sau khi hoàn thành `Phase 9`. |
 
 ---

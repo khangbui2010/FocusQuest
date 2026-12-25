@@ -207,7 +207,8 @@ test('P8.19 Regression Guard: Stone, Bronze, Iron, and Classical sprite hashes r
   assert.equal(hashDict(IRON_STARDEW_SPRITE_DATA), '94f1903d9f722d0ba8d88710c0e16c35497c3e0041f62423940e0c1758697362');
   assert.equal(hashDict(CLASSICAL_STARDEW_SPRITE_DATA), '38a07d256b78d8ff08d345c6c212ee53d251bdaf1fbdf8978ec5fa6ddfbf9322');
 
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 18);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId !== 'INDUSTRIAL').length, 0);
 });
 
 test('P8.19 Lighting: exactly 6 lit Medieval slots with exact flame/lantern anchors (survey largest) and 8 unlit slots emit 0 lights', () => {

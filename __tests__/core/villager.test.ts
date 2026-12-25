@@ -40,12 +40,13 @@ test('Cave Catalog & Upgrade Metadata (V2/ERA-3): 3x3 footprint, 1-Dwelling cap,
   const caveDef = getBuildingDefinition(VILLAGE_CAVE_DEFINITION_ID)!;
   assert.ok(caveDef);
   assert.deepEqual(caveDef.footprint, { width: 3, height: 3 });
-  assert.equal(caveDef.maxLevel, 39);
+  assert.equal(caveDef.maxLevel, 50);
   assert.equal(getEffectiveMaxLevel(caveDef, 'STONE_AGE'), 5);
   assert.equal(getEffectiveMaxLevel(caveDef, 'IRON_AGE'), 15);
   assert.equal(getEffectiveMaxLevel(caveDef, 'CLASSICAL'), 22);
   assert.equal(getEffectiveMaxLevel(caveDef, 'MEDIEVAL'), 30);
   assert.equal(getEffectiveMaxLevel(caveDef, 'RENAISSANCE'), 39);
+  assert.equal(getEffectiveMaxLevel(caveDef, 'INDUSTRIAL'), 50);
   assert.equal(MAX_VILLAGE_CAVES, 1);
   assert.equal(getBuildingPlacementLimit(caveDef), 1);
   assert.equal(isBuildingDefinitionUpgradeable(caveDef), true);

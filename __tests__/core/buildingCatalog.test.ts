@@ -55,16 +55,20 @@ test('BuildingCatalog: definitions cover DECORATIVE, FOCUS_SUPPORT, and ECONOMY_
   const renaissanceAge = getBuildingDefinitionsByEra('RENAISSANCE');
   assert.strictEqual(renaissanceAge.length, 2);
 
+  const industrialAge = getBuildingDefinitionsByEra('INDUSTRIAL');
+  assert.strictEqual(industrialAge.length, 2);
+
   assert.strictEqual(
     stoneAge.length +
       bronzeAge.length +
       ironAge.length +
       classicalAge.length +
       medievalAge.length +
-      renaissanceAge.length,
+      renaissanceAge.length +
+      industrialAge.length,
     getAllBuildingDefinitions().length
   );
-  assert.strictEqual(getAllBuildingDefinitions().length, 16);
+  assert.strictEqual(getAllBuildingDefinitions().length, 18);
 });
 
 test('BuildingCatalog: lookups return definitions correctly and handle unknown IDs safely', () => {
@@ -94,7 +98,8 @@ test('BuildingCatalog: definitions enforce valid footprints, costs, and positive
         def.era === 'IRON_AGE' ||
         def.era === 'CLASSICAL' ||
         def.era === 'MEDIEVAL' ||
-        def.era === 'RENAISSANCE'
+        def.era === 'RENAISSANCE' ||
+        def.era === 'INDUSTRIAL'
     );
 
     // Footprint
@@ -155,7 +160,7 @@ test('calculateUpgradeCost: computes progressive integer costs for line_provisio
   assert.ok(provisions);
   assert.strictEqual(provisions.baseCost, 8);
   assert.strictEqual(provisions.upgradeCostMultiplier, 1.24);
-  assert.strictEqual(provisions.maxLevel, 39);
+  assert.strictEqual(provisions.maxLevel, 50);
 
   // Level 1 -> 2: Math.round(8 * 1.24^1) = 10
   const costL1 = calculateUpgradeCost(provisions, 1);
@@ -170,9 +175,9 @@ test('calculateUpgradeCost: computes progressive integer costs for line_provisio
   const costL14 = calculateUpgradeCost(provisions, 14);
   assert.strictEqual(costL14, Math.round(8 * Math.pow(1.24, 14)));
 
-  // At or above maxLevel (39 in Renaissance): returns 0 (cannot upgrade)
-  assert.strictEqual(calculateUpgradeCost(provisions, 39), 0);
-  assert.strictEqual(calculateUpgradeCost(provisions, 40), 0);
+  // At or above maxLevel (50 in Industrial): returns 0 (cannot upgrade)
+  assert.strictEqual(calculateUpgradeCost(provisions, 50), 0);
+  assert.strictEqual(calculateUpgradeCost(provisions, 51), 0);
 
   // Invalid levels
   assert.strictEqual(calculateUpgradeCost(provisions, 0), 0);

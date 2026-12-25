@@ -131,6 +131,9 @@ test('5C-2c-2 Core Invariants: ERA_ADVANCE_ENABLED enabled (P8.18 beta), Stone V
     'banker',
     'humanist',
     'inventor',
+    'engineer',
+    'foreman',
+    'industrialist',
   ]);
 
   assert.strictEqual(isVillagerRole('smith'), false);

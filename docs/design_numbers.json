@@ -251,6 +251,38 @@
       "renaissanceGuildCoinBonus": 0.2
     }
   },
+  "industrial": {
+    "buildingTypesCount": 2,
+    "newLineIds": ["line_rail_depot", "line_conservatory"],
+    "maxCumulativeLines": 18,
+    "coinBonusCapRate": 10.0,
+    "entryFloor": 1,
+    "upgradeCap": 50,
+    "dwellingSlotsRange": "40..50",
+    "dwellingIndustrialSlotsSchedule": [2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "dwellingIndustrialMaxSlots": 12,
+    "advanceRequirementsFromRenaissance": {
+      "feeCoins": 58000,
+      "minTotalFocusMinutes": 10200
+    },
+    "villagerRoles": ["engineer", "foreman", "industrialist"],
+    "villagerRecruitment": {
+      "baseCost": 290,
+      "costRatio": 1.09,
+      "maxPaidVillagers": 12,
+      "maxPerRole": 4
+    },
+    "villagerBuffs": {
+      "industrialistCoinBonusRate": 0.05,
+      "industrialistCoinBonusCap": 0.2,
+      "foremanRecruitDiscountRate": 0.05,
+      "foremanRecruitDiscountCap": 0.2,
+      "engineerAllJobTimeDiscountRate": 0.05,
+      "engineerAllJobTimeDiscountCap": 0.2,
+      "industrialGuildCoinBonus": 0.25
+    },
+    "awards": ["industrial_magnate", "industrial_titan"]
+  },
   "era4aProposed": {
     "status": "IMPLEMENTED_IN_ERA4B",
     "gracePolicy": {

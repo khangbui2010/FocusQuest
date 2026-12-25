@@ -52,7 +52,7 @@ test('5C-2 UI & i18n: Medieval building bands, new lines (windmill/keep), Mediev
     assert.ok(getLocalizedEraName(locale, 'MEDIEVAL').length > 0);
 
     for (const def of ALL_BUILDING_DEFINITIONS) {
-      if (def.era === 'RENAISSANCE') continue;
+      if (def.era === 'RENAISSANCE' || def.era === 'INDUSTRIAL') continue;
       const medievalBand = def.skinBands?.find((b) => b.era === 'MEDIEVAL');
       assert.ok(medievalBand, `${def.id} missing MEDIEVAL skinBand`);
       const name = getLocalizedBuildingName(locale, def, undefined, medievalBand!.minLevel);
@@ -431,7 +431,7 @@ test('5C-2 DevTools & State Migration: medieval_ready, medieval_started, DEV_MEE
     version: 1,
     exportedAt: fixedNow,
     economy: ready.economy,
-    civilization: { ...started.civ, era: 'INDUSTRIAL' },
+    civilization: { ...started.civ, era: 'ELECTRIC' },
     quests: started.questState,
     dailyStats: started.dailyStats,
   });

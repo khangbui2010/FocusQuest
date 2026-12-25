@@ -124,7 +124,7 @@ test('ART-2 Batch 1: pixel-for-pixel roundtrip between art_src/batch1/sprites/*.
 });
 
 test('ART-2 Batch 1: placeholder count reflects 0 remaining placeholders (65/65 final bands across Eras 1-6)', () => {
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 18);
 
   const byBand: Record<string, number> = {
     STONE: 0,
@@ -133,6 +133,7 @@ test('ART-2 Batch 1: placeholder count reflects 0 remaining placeholders (65/65 
     CLASSICAL: 0,
     MEDIEVAL: 0,
     RENAISSANCE: 0,
+    INDUSTRIAL: 0,
   };
   for (const ph of PLACEHOLDER_BUILDING_SKINS) {
     byBand[ph.bandId] = (byBand[ph.bandId] ?? 0) + 1;
@@ -145,9 +146,10 @@ test('ART-2 Batch 1: placeholder count reflects 0 remaining placeholders (65/65 
     CLASSICAL: 0,
     MEDIEVAL: 0,
     RENAISSANCE: 0,
+    INDUSTRIAL: 18,
   });
 
-  // Verify total skin bands across all 16 building lines remains intact and 1:1 with footprints
+  // Verify total skin bands across all 18 building lines (65 final Era 1-6 + 18 Industrial placeholders)
   let totalBands = 0;
   let finalBands = 0;
   for (const line of UNIFIED_BUILDING_LINES) {
@@ -159,7 +161,7 @@ test('ART-2 Batch 1: placeholder count reflects 0 remaining placeholders (65/65 
       if (!band.isPlaceholder) finalBands++;
     }
   }
-  assert.equal(totalBands, 65);
+  assert.equal(totalBands, 83);
   assert.equal(finalBands, 65);
 });
 

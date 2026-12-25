@@ -25,6 +25,8 @@ export type DevPresetId =
   | 'medieval_started'
   | 'renaissance_ready'
   | 'renaissance_started'
+  | 'industrial_ready'
+  | 'industrial_started'
   | 'full_jobs'
   | 'late_stone';
 
@@ -41,6 +43,8 @@ export const DEV_PRESET_IDS: readonly DevPresetId[] = [
   'medieval_started',
   'renaissance_ready',
   'renaissance_started',
+  'industrial_ready',
+  'industrial_started',
   'full_jobs',
   'late_stone',
 ];
@@ -127,7 +131,7 @@ export interface DevPayloadByAction {
   DEV_RECRUIT_FREE: { role: AnyVillagerRole };
   DEV_FILL_ALL_ROLES: undefined;
   DEV_MEET_ERA_REQUIREMENTS:
-    | { targetEra?: 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL' | 'MEDIEVAL' | 'RENAISSANCE' }
+    | { targetEra?: 'BRONZE_AGE' | 'IRON_AGE' | 'CLASSICAL' | 'MEDIEVAL' | 'RENAISSANCE' | 'INDUSTRIAL' }
     | undefined;
   DEV_SET_ERA_ADVANCE_OVERRIDE: { enabled: boolean | null };
   DEV_COMPLETE_ALL_QUESTS: undefined;

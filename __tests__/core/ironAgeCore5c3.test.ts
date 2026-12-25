@@ -131,7 +131,7 @@ test('5C-3 Core: Iron Age unified lines (Aqueduct, Guildhouse), footprints, limi
   assert.deepStrictEqual(aqueduct.footprint, { width: 3, height: 2 });
   assert.equal(aqueduct.baseCost, 160);
   assert.equal(aqueduct.upgradeCostMultiplier, 1.32);
-  assert.equal(aqueduct.maxLevel, 29);
+  assert.equal(aqueduct.maxLevel, 40);
   assert.equal(getEffectiveMaxLevel(aqueduct, 'IRON_AGE'), 5);
   assert.equal(getEffectiveMaxLevel(aqueduct, 'CLASSICAL'), 12);
   assert.equal(getEffectiveMaxLevel(aqueduct, 'MEDIEVAL'), 20);
@@ -143,7 +143,7 @@ test('5C-3 Core: Iron Age unified lines (Aqueduct, Guildhouse), footprints, limi
   assert.deepStrictEqual(guildhouse.footprint, { width: 3, height: 3 });
   assert.equal(guildhouse.baseCost, 130);
   assert.equal(guildhouse.upgradeCostMultiplier, 1.2);
-  assert.equal(guildhouse.maxLevel, 29);
+  assert.equal(guildhouse.maxLevel, 40);
   assert.equal(getEffectiveMaxLevel(guildhouse, 'IRON_AGE'), 5);
   assert.equal(getEffectiveMaxLevel(guildhouse, 'CLASSICAL'), 12);
   assert.equal(getEffectiveMaxLevel(guildhouse, 'MEDIEVAL'), 20);
@@ -151,7 +151,7 @@ test('5C-3 Core: Iron Age unified lines (Aqueduct, Guildhouse), footprints, limi
   assert.equal(getBuildingPlacementLimit(guildhouse, 'IRON_AGE'), 1);
   assert.deepStrictEqual(getPlaceJobSpec('line_guildhouse'), { crew: 4, durationSeconds: 14400 });
 
-  assert.equal(dwelling.maxLevel, 39);
+  assert.equal(dwelling.maxLevel, 50);
   assert.equal(getEffectiveMaxLevel(dwelling, 'STONE_AGE'), 5);
   assert.equal(getEffectiveMaxLevel(dwelling, 'BRONZE_AGE'), 10);
   assert.equal(getEffectiveMaxLevel(dwelling, 'IRON_AGE'), 15);
@@ -161,7 +161,7 @@ test('5C-3 Core: Iron Age unified lines (Aqueduct, Guildhouse), footprints, limi
   assert.equal(getBuildingPlacementLimit(dwelling, 'IRON_AGE'), 1);
   assert.equal(isBuildingDefinitionUpgradeable(dwelling), true);
 
-  assert.equal(council.maxLevel, 5);
+  assert.equal(council.maxLevel, 6);
   assert.equal(getEffectiveMaxLevel(council, 'BRONZE_AGE'), 1);
   assert.equal(getEffectiveMaxLevel(council, 'IRON_AGE'), 2);
   assert.equal(getEffectiveMaxLevel(council, 'CLASSICAL'), 3);
@@ -457,7 +457,8 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
   assert.equal(ironAdvReq.minTotalFocusMinutes, ERA_ADVANCE_FEE_DATA.IRON_AGE!.minTotalFocusMinutes);
   assert.equal(getEraAdvanceRequirements('CLASSICAL')?.nextEra, 'MEDIEVAL');
   assert.equal(getEraAdvanceRequirements('MEDIEVAL')?.nextEra, 'RENAISSANCE');
-  assert.equal(getEraAdvanceRequirements('RENAISSANCE'), null);
+  assert.equal(getEraAdvanceRequirements('RENAISSANCE')?.nextEra, 'INDUSTRIAL');
+  assert.equal(getEraAdvanceRequirements('INDUSTRIAL'), null);
   assert.equal(
     evaluateEraAdvance({
       era: 'IRON_AGE',
@@ -475,14 +476,14 @@ test('5C-3 Core: Bronze -> Iron advance truth table, applyEraAdvance, Iron Age A
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 
-  // Awards catalog: 13 Stone + 5 Iron = 18 unlocked in Iron Age (+2 Classical + 2 Medieval + 2 Renaissance = 24 total)
+  // Awards catalog: 13 Stone + 5 Iron = 18 unlocked in Iron Age (+2 Classical + 2 Medieval + 2 Renaissance + 2 Industrial = 26 total)
   assert.equal(STONE_AGE_AWARDS_CATALOG.length, 13);
   assert.equal(IRON_AGE_AWARDS_CATALOG.length, 5);
   assert.equal(
     ALL_AWARDS_CATALOG.filter((a) => isEraUnlocked('IRON_AGE', a.availableFrom)).length,
     18
   );
-  assert.equal(ALL_AWARDS_CATALOG.length, 24);
+  assert.equal(ALL_AWARDS_CATALOG.length, 26);
 
   const stoneView = buildAwardViewModels(createInitialAwardState(), {
     economy: { focusCoins: 0, totalXP: 0, level: 1 },

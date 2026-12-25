@@ -205,7 +205,8 @@ test('P8.3 Regression Guard: Stone, Bronze, Iron, Classical, and Medieval hashes
   assert.equal(hashDict(CLASSICAL_STARDEW_SPRITE_DATA), '38a07d256b78d8ff08d345c6c212ee53d251bdaf1fbdf8978ec5fa6ddfbf9322');
   assert.equal(hashDict(MEDIEVAL_STARDEW_SPRITE_DATA), '246fef43cd618050f8a5d14aa9e6a26aef121cda29e04860dfad447ba83e3dd7');
 
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 18);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId !== 'INDUSTRIAL').length, 0);
 
   let totalBands = 0;
   let finalBands = 0;
@@ -214,7 +215,7 @@ test('P8.3 Regression Guard: Stone, Bronze, Iron, Classical, and Medieval hashes
     totalBands += bands.length;
     finalBands += bands.filter((b) => !b.isPlaceholder).length;
   }
-  assert.equal(totalBands, 65);
+  assert.equal(totalBands, 83);
   assert.equal(finalBands, 65);
 });
 

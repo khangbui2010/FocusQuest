@@ -2,7 +2,7 @@
 
 > Nguồn sự thật duy nhất cho thứ tự phát triển. Mỗi milestone có **mã Phase chuẩn `P<phase>.<bước>`**; mã cũ (5B.5, 5C-2c-3, ERA-4b, UX-3...) giữ trong ngoặc để tra lịch sử, không đổi tên báo cáo cũ.
 > Trạng thái: ✅ xong · 🔄 đang/kế tiếp · ⏳ chưa làm · 🧪 xong code, chờ QA Chrome thật.
-> Số test mới nhất (đo trực tiếp trên đĩa sau `P8.24`): **`230` tệp / `1,264` ca (`1,264/1,264` FULL PASS, `npm run lint` `0` lỗi)**, `dist/` `40` tệp / `2,509,435 B`, `1,610` khóa EN/VI, `178` `ErrorCode`s, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=true` (`RELEASE_MAX_ERA='RENAISSANCE'`), `version_name: "1.0.0-beta.2"`. Cập nhật mục này sau mỗi milestone.
+> Số test mới nhất (đo trực tiếp trên đĩa sau `P-Era7-1`): **`233` tệp / `1,274` ca (`1,274/1,274` FULL PASS, `npm run lint` `0` lỗi)**, `dist/` `40` tệp / `2,567,236 B`, `1,687` khóa EN/VI, schema **v14**, civ **v9**, `ERA_ADVANCE_ENABLED=true` (`RELEASE_MAX_ERA='RENAISSANCE'`), `version_name: "1.0.0-beta.2"`. Cập nhật mục này sau mỗi milestone.
 
 ---
 
@@ -17,7 +17,7 @@
 | **7** | Mở rộng Era 4–6 | Classical, Medieval, Renaissance + nâng nhiều cấp | ✅ 🧪 |
 | **8** | Không khí & Hình ảnh | Chu kỳ ngày đêm, nguồn sáng, sprite mới, icon | 🔄 |
 | **9** | Cổng Beta | QA lớn, sửa lỗi, kiểm Chrome thật, bật cờ Era, phát hành bản beta | 🔄 |
-| **10** | Era 7–11 | Industrial → Interplanetary | ⏳ |
+| **10** | Era 7–11 | Industrial → Interplanetary (`P-Era7-1` ✅🧪 data/kinh tế/i18n) | 🔄 |
 | **11** | Bản Windows | Ứng dụng chặn game/app, Tauri | ⏳ |
 
 ---
@@ -118,8 +118,9 @@ Nhịp mục tiêu hiện hành trong code (`PACE-2b` → `P6.12`): Stone 4, Bro
 | P9.3 | Kiểm tay `8` mục `NEEDS-OWNER` & `Ca 40–46` Beta trên Chrome thật (phiên Focus, Sleep `120m`, toast Windows, đổi giờ, 125%/150%, Export/Import/Undo, chẩn đoán) |
 | P9.4 | **🧪 Đã nâng trần beta lên `RENAISSANCE` tại `P8.24`** (`ERA_ADVANCE_ENABLED=true`, `RELEASE_MAX_ERA='RENAISSANCE'`, `release/focusquest-beta-1.0.0-beta.2.zip` `587,005 B`); chờ chủ dự án kiểm tay trên Chrome MV3 rồi phát hành cho bạn bè |
 
-## PHASE 10 — ERA 7–11 ⏳
-Industrial, Điện khí (`ELECTRIC`, đổi từ `EARLY_MODERN` trong `P6.11`), Hiện đại, Tương lai (sci-fi), Liên hành tinh (sci-fi, Endgame). Mỗi Era lặp chu kỳ thiết kế → code → sprite. Ghi nhận từ `P6.10`: trần `O4` hiện hành & giá `Lv.110` (`max 15,224C`) đã cân tốt cho nhịp mới; cần tách UI Endgame `INTERPLANETARY` khỏi thông báo "Coming soon" và kiểm lại ngân sách sprite gộp `2 Era / 1 skin`.
+## PHASE 10 — ERA 7–11 🔄
+- **`P-Era7-1` (`Industrial content & economy` ✅🧪):** `INDUSTRIAL` (`implemented: true`, `Lv.40–50`, `18` dòng công trình với `line_rail_depot` & `line_conservatory`, `3` dân `engineer`/`foreman`/`industrialist` + Guild `+25%`, `2` awards → `26`, `1,687` khóa EN/VI, Dev QA presets, placeholder sprites; giữ `RELEASE_MAX_ERA = 'RENAISSANCE'`). Chờ chủ dự án duyệt bảng đề xuất kinh tế 2 dòng mới trước khi sang **`P-Era7-2`** (palette & 18 sprite `indexed-v3`, ánh sáng/animation) và **`P-Era7-3`** (`path_industrial`, sprite dân thật, mở cap beta.3).
+- **Era 8–11 (`ELECTRIC` → `INTERPLANETARY` ⏳):** Mỗi Era lặp chu kỳ thiết kế → code → sprite; tách UI Endgame `INTERPLANETARY` khỏi thông báo "Coming soon".
 
 ## PHASE 11 — BẢN WINDOWS ⏳
 Chặn game/ứng dụng gây mất tập trung (đóng/thu nhỏ cửa sổ ngoài allowlist, không dùng desktop riêng), extension vẫn chặn web qua native messaging. Điều kiện bắt đầu: hoàn tất Phase 9 và chủ dự án chốt 3 điều (Rust/Tauri, "Focus Chặt" theo phiên, cách xử lý vi phạm). Chặng: K0 spike → K1 tách lớp `platform` → K2 vỏ Tauri → K3 giám sát cửa sổ → K4 native messaging → K5 bộ cài → K6 QA.

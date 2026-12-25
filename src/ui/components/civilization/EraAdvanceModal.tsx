@@ -282,6 +282,8 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                   ? t('civ.era.successMedieval')
                   : successEra === 'RENAISSANCE'
                   ? t('civ.era.successRenaissance')
+                  : successEra === 'INDUSTRIAL'
+                  ? t('civ.era.successIndustrial')
                   : t('civ.era.successGeneric', {
                       era: getLocalizedEraName(locale, successEra),
                     })}
@@ -316,7 +318,11 @@ export const EraAdvanceModal: React.FC<EraAdvanceModalProps> = ({
                   : t('civ.era.medievalNowAvailable')
                 : successEra === 'MEDIEVAL'
                 ? t('civ.era.renaissanceNowAvailable')
-                : t('civ.era.industrialComingLater')}
+                : successEra === 'RENAISSANCE'
+                ? isCappedByRelease
+                  ? t('civ.era.betaCapNextComingSoon')
+                  : t('civ.era.industrialNowAvailable')
+                : t('civ.era.electricComingLater')}
             </div>
 
             <button

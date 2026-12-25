@@ -381,10 +381,11 @@ test('P8.8 Registry Wiring & Legacy Preservation: all 12 Classical bands resolve
     assert.equal(getBuildingSprite(exp.lineId, exp.level), CLASSICAL_STARDEW_SPRITE_DATA[exp.spriteId]);
   }
 
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 18);
   assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'CLASSICAL').length, 0);
   assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'MEDIEVAL').length, 0);
   assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'RENAISSANCE').length, 0);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId === 'INDUSTRIAL').length, 18);
 
   // Legacy & Stone/Bronze/Iron dicts remain valid and untouched
   assert.equal(Object.keys(STONE_STARDEW_SPRITE_DATA).length, 5);
@@ -405,8 +406,8 @@ test('P8.8 Registry Wiring & Legacy Preservation: all 12 Classical bands resolve
 
 test('P8.8 Construction Stages: all 12 Classical V2 sprites (including ov=24/32) generate 4 valid v2 stages & descriptors total 64 generated / 0 hand_drawn / 1 instant', () => {
   const descriptors = listBandConstructionDescriptors();
-  assert.equal(descriptors.length, 65);
-  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 64);
+  assert.equal(descriptors.length, 83);
+  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 82);
   assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 0);
   assert.equal(descriptors.filter((d) => d.mode === 'instant').length, 1);
 
@@ -668,7 +669,7 @@ test('P8.8 Classical Names, Zero Slate/Guild Leakage, EN/VI Parity, UI Scale & G
     }
   }
 
-  assert.equal(UNIFIED_BUILDING_LINES.length, 16);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 18);
 
   // SpriteGallery renders Classical Stardew scale showcase & 93 Palette V2 entries
   const galleryHtml = renderToString(

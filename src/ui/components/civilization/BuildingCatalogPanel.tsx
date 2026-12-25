@@ -127,7 +127,8 @@ export type CatalogEraTab =
   | 'IRON_AGE'
   | 'CLASSICAL'
   | 'MEDIEVAL'
-  | 'RENAISSANCE';
+  | 'RENAISSANCE'
+  | 'INDUSTRIAL';
 
 const FILTER_TABS: readonly { id: CategoryFilter; labelKey: TranslationKey }[] = [
   { id: 'ALL', labelKey: 'civ.catalog.filter.all' },
@@ -297,6 +298,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const isClassicalUnlocked = isEraUnlocked(currentEra, 'CLASSICAL');
   const isMedievalUnlocked = isEraUnlocked(currentEra, 'MEDIEVAL');
   const isRenaissanceUnlocked = isEraUnlocked(currentEra, 'RENAISSANCE');
+  const isIndustrialUnlocked = isEraUnlocked(currentEra, 'INDUSTRIAL');
   const [activeFilter, setActiveFilter] = useState<CategoryFilter>('ALL');
   const [quantitiesByDef, setQuantitiesByDef] = useState<Record<string, number>>({});
   const [purchaseBanner, setPurchaseBanner] = useState<
@@ -306,7 +308,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   >(null);
   const [selectedEra, setSelectedEra] = useState<CatalogEraTab>(() =>
     initialEraTab ??
-    (isRenaissanceUnlocked
+    (isIndustrialUnlocked
+      ? 'INDUSTRIAL'
+      : isRenaissanceUnlocked
       ? 'RENAISSANCE'
       : isMedievalUnlocked
       ? 'MEDIEVAL'
@@ -323,6 +327,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   const prevClassicalUnlockedRef = useRef<boolean>(isClassicalUnlocked);
   const prevMedievalUnlockedRef = useRef<boolean>(isMedievalUnlocked);
   const prevRenaissanceUnlockedRef = useRef<boolean>(isRenaissanceUnlocked);
+  const prevIndustrialUnlockedRef = useRef<boolean>(isIndustrialUnlocked);
 
   useEffect(() => {
     if (!isOpen) {
@@ -338,6 +343,20 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
   useEffect(() => {
     if (!isBronzeUnlocked) {
       setSelectedEra('STONE_AGE');
+    } else if (!prevIndustrialUnlockedRef.current && isIndustrialUnlocked) {
+      setSelectedEra('INDUSTRIAL');
+    } else if (!isIndustrialUnlocked && selectedEra === 'INDUSTRIAL') {
+      setSelectedEra(
+        isRenaissanceUnlocked
+          ? 'RENAISSANCE'
+          : isMedievalUnlocked
+          ? 'MEDIEVAL'
+          : isClassicalUnlocked
+          ? 'CLASSICAL'
+          : isIronUnlocked
+          ? 'IRON_AGE'
+          : 'BRONZE_AGE'
+      );
     } else if (!prevRenaissanceUnlockedRef.current && isRenaissanceUnlocked) {
       setSelectedEra('RENAISSANCE');
     } else if (!isRenaissanceUnlocked && selectedEra === 'RENAISSANCE') {
@@ -372,12 +391,14 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
     prevClassicalUnlockedRef.current = isClassicalUnlocked;
     prevMedievalUnlockedRef.current = isMedievalUnlocked;
     prevRenaissanceUnlockedRef.current = isRenaissanceUnlocked;
+    prevIndustrialUnlockedRef.current = isIndustrialUnlocked;
   }, [
     isBronzeUnlocked,
     isIronUnlocked,
     isClassicalUnlocked,
     isMedievalUnlocked,
     isRenaissanceUnlocked,
+    isIndustrialUnlocked,
     selectedEra,
   ]);
 
@@ -399,19 +420,29 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
       (selectedEra === 'IRON_AGE' ||
         selectedEra === 'CLASSICAL' ||
         selectedEra === 'MEDIEVAL' ||
-        selectedEra === 'RENAISSANCE')
+        selectedEra === 'RENAISSANCE' ||
+        selectedEra === 'INDUSTRIAL')
     ? 'BRONZE_AGE'
     : !isClassicalUnlocked &&
       (selectedEra === 'CLASSICAL' ||
         selectedEra === 'MEDIEVAL' ||
-        selectedEra === 'RENAISSANCE')
+        selectedEra === 'RENAISSANCE' ||
+        selectedEra === 'INDUSTRIAL')
     ? 'IRON_AGE'
-    : !isMedievalUnlocked && (selectedEra === 'MEDIEVAL' || selectedEra === 'RENAISSANCE')
+    : !isMedievalUnlocked &&
+      (selectedEra === 'MEDIEVAL' ||
+        selectedEra === 'RENAISSANCE' ||
+        selectedEra === 'INDUSTRIAL')
     ? 'CLASSICAL'
-    : !isRenaissanceUnlocked && selectedEra === 'RENAISSANCE'
+    : !isRenaissanceUnlocked &&
+      (selectedEra === 'RENAISSANCE' || selectedEra === 'INDUSTRIAL')
     ? 'MEDIEVAL'
+    : !isIndustrialUnlocked && selectedEra === 'INDUSTRIAL'
+    ? 'RENAISSANCE'
     : selectedEra;
-  const visibleEraTabs: readonly CatalogEraTab[] = isRenaissanceUnlocked
+  const visibleEraTabs: readonly CatalogEraTab[] = isIndustrialUnlocked
+    ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL', 'MEDIEVAL', 'RENAISSANCE', 'INDUSTRIAL'] as const)
+    : isRenaissanceUnlocked
     ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL', 'MEDIEVAL', 'RENAISSANCE'] as const)
     : isMedievalUnlocked
     ? (['STONE_AGE', 'BRONZE_AGE', 'IRON_AGE', 'CLASSICAL', 'MEDIEVAL'] as const)
@@ -494,7 +525,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
             <div
               data-testid="catalog-era-tabs"
               className={`grid ${
-                isRenaissanceUnlocked
+                isIndustrialUnlocked
+                  ? 'grid-cols-7'
+                  : isRenaissanceUnlocked
                   ? 'grid-cols-6'
                   : isMedievalUnlocked
                   ? 'grid-cols-5'
@@ -503,7 +536,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                   : isIronUnlocked
                   ? 'grid-cols-3'
                   : 'grid-cols-2'
-              } gap-1 p-1 bg-amber-100/60 dark:bg-amber-950/40 rounded-lg`}
+              } gap-1 p-1 bg-amber-100/60 dark:bg-amber-950/40 rounded-lg overflow-x-auto`}
             >
               {visibleEraTabs.map((eraTab) => (
                 <button
@@ -511,7 +544,7 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                   type="button"
                   data-testid={`catalog-era-tab-${eraTab}`}
                   onClick={() => setSelectedEra(eraTab)}
-                  className={`py-1 px-1.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
+                  className={`py-1 px-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap truncate cursor-pointer ${
                     effectiveEraTab === eraTab
                       ? 'bg-white dark:bg-slate-800 text-amber-800 dark:text-amber-200 shadow-2xs'
                       : 'text-amber-900/70 dark:text-amber-300/70 hover:text-amber-900 dark:hover:text-amber-200'
@@ -527,7 +560,9 @@ export const BuildingCatalogPanel: React.FC<BuildingCatalogPanelProps> = ({
                     ? t('civ.catalog.era.CLASSICAL')
                     : eraTab === 'MEDIEVAL'
                     ? t('civ.catalog.era.MEDIEVAL')
-                    : t('civ.catalog.era.RENAISSANCE')}
+                    : eraTab === 'RENAISSANCE'
+                    ? t('civ.catalog.era.RENAISSANCE')
+                    : t('civ.catalog.era.INDUSTRIAL')}
                 </button>
               ))}
             </div>

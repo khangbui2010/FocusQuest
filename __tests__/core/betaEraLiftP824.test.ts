@@ -182,9 +182,9 @@ test('P8.24: extensionClient mock matches SW cap behavior for Era 1->6 pass and 
     }>({ action: 'GET_ERA_ADVANCE_STATUS' });
     assert.equal(statusRes.success, true);
     assert.equal(statusRes.data?.currentEra, 'RENAISSANCE');
-    // INDUSTRIAL has implemented: false so getEraAdvanceRequirements returns null
-    assert.equal(statusRes.data?.nextEra, null);
-    assert.equal(statusRes.data?.cappedByRelease, false);
+    // INDUSTRIAL is implemented in P-Era7-1 while RELEASE_MAX_ERA stays 'RENAISSANCE'
+    assert.equal(statusRes.data?.nextEra, 'INDUSTRIAL');
+    assert.equal(statusRes.data?.cappedByRelease, true);
     assert.equal(statusRes.data?.releaseMaxEra, 'RENAISSANCE');
     assert.equal(statusRes.data?.eligible, false);
     assert.equal(statusRes.data?.feeCoins, 0);
@@ -197,15 +197,21 @@ test('P8.24: extensionClient mock matches SW cap behavior for Era 1->6 pass and 
     assert.equal(blocked.errorCode, 'ERA_NOT_AVAILABLE_YET');
     assert.deepEqual(blocked.errorParams, { targetEra: 'INDUSTRIAL', maxEra: 'RENAISSANCE' });
 
-    // Confirm uncapped mock override bypasses release cap (hits unimplemented check instead)
+    // Confirm uncapped mock override bypasses release cap (advances to INDUSTRIAL; ELECTRIC hits unimplemented check)
     setMockEraAdvanceEnabledForTest(true);
     const uncappedRes = await sendExtensionMessage({
       action: 'ADVANCE_ERA',
       payload: { fromEra: 'RENAISSANCE', targetEra: 'INDUSTRIAL' },
     });
-    assert.equal(uncappedRes.success, false);
-    assert.notEqual(uncappedRes.errorCode, 'ERA_NOT_AVAILABLE_YET');
-    assert.equal(uncappedRes.errorCode, 'ERA_TARGET_INVALID');
+    assert.equal(uncappedRes.success, true);
+
+    const elecBlocked = await sendExtensionMessage({
+      action: 'ADVANCE_ERA',
+      payload: { fromEra: 'INDUSTRIAL', targetEra: 'ELECTRIC' },
+    });
+    assert.equal(elecBlocked.success, false);
+    assert.notEqual(elecBlocked.errorCode, 'ERA_NOT_AVAILABLE_YET');
+    assert.equal(elecBlocked.errorCode, 'ERA_TARGET_INVALID');
   } finally {
     setMockEraAdvanceEnabledForTest(null);
   }
@@ -223,8 +229,9 @@ test('P8.24: sprite lookup resolves real non-placeholder Stardew V2 sprites for 
       if (!band.sprite) missingSpriteCount += 1;
     }
   }
-  assert.equal(totalBands, 65);
-  assert.equal(placeholderCount, 0);
+  assert.equal(totalBands, 83);
+  assert.equal(totalBands - placeholderCount, 65);
+  assert.equal(placeholderCount, 18);
   assert.equal(missingSpriteCount, 0);
 });
 

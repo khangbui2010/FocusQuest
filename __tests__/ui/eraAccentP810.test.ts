@@ -18,10 +18,10 @@ const IMPLEMENTED_ERAS = [
   'CLASSICAL',
   'MEDIEVAL',
   'RENAISSANCE',
+  'INDUSTRIAL',
 ] as const;
 
 const FUTURE_ERAS = [
-  'INDUSTRIAL',
   'ELECTRIC',
   'MODERN',
   'FUTURISTIC',
@@ -55,7 +55,7 @@ test('P8.10 Chặng H: getEraAccent resolves distinct accents for Era 1-6 and NE
     assert.equal(accent.id, era);
     seenIds.add(accent.id);
   }
-  assert.equal(seenIds.size, 6);
+  assert.equal(seenIds.size, 7);
 
   for (const era of FUTURE_ERAS) {
     assert.equal(getEraAccent(era).id, 'NEUTRAL');

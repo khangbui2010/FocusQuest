@@ -37,6 +37,13 @@ import {
   IRON_VILLAGER_ARCHITECT_EXPAND_TIME_DISCOUNT_RATE,
   IRON_VILLAGER_ARCHITECT_MIN_DURATION_SECONDS,
   IRON_VILLAGER_BROKER_COIN_BONUS_CAP,
+  INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_CAP,
+  INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_RATE,
+  INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_CAP,
+  INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_RATE,
+  INDUSTRIAL_VILLAGER_GUILD_COIN_BONUS,
+  INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_CAP,
+  INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_RATE,
   IRON_VILLAGER_BROKER_COIN_BONUS_RATE,
   IRON_VILLAGER_GUILD_COIN_BONUS,
   IRON_VILLAGER_METALLURGIST_RECRUIT_DISCOUNT_CAP,
@@ -433,6 +440,34 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
               </p>
               <p>
                 •{' '}
+                {t('help.villagerIndustrialistRule', {
+                  rate: Math.round(INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_RATE * 100),
+                  cap: Math.round(INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerForemanRule', {
+                  rate: Math.round(INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_RATE * 100),
+                  cap: Math.round(INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_CAP * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerEngineerRule', {
+                  rate: Math.round(INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_RATE * 100),
+                  cap: Math.round(INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_CAP * 100),
+                  minSec: MIN_CONSTRUCTION_DURATION_SECONDS,
+                })}
+              </p>
+              <p>
+                •{' '}
+                {t('help.villagerIndustrialGuildRule', {
+                  rate: Math.round(INDUSTRIAL_VILLAGER_GUILD_COIN_BONUS * 100),
+                })}
+              </p>
+              <p>
+                •{' '}
                 {t('help.coinBonusCapsRule', {
                   stone: Math.round(STONE_AGE_COIN_BONUS_CAP * 100),
                   bronze: Math.round(BRONZE_AGE_COIN_BONUS_CAP * 100),
@@ -440,6 +475,7 @@ export const RewardHelpModal: React.FC<RewardHelpModalProps> = ({ isOpen, onClos
                   classical: Math.round(ERA_COIN_BONUS_CAPS.CLASSICAL * 100),
                   medieval: Math.round(ERA_COIN_BONUS_CAPS.MEDIEVAL * 100),
                   renaissance: Math.round(ERA_COIN_BONUS_CAPS.RENAISSANCE * 100),
+                  industrial: Math.round(ERA_COIN_BONUS_CAPS.INDUSTRIAL * 100),
                 })}
               </p>
               <p data-testid="help-era-matched-placement-rule">

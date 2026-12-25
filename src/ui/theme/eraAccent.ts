@@ -7,6 +7,7 @@ export type EraAccentId =
   | 'CLASSICAL'
   | 'MEDIEVAL'
   | 'RENAISSANCE'
+  | 'INDUSTRIAL'
   | 'NEUTRAL';
 
 export interface EraAccentContrastSpec {
@@ -130,6 +131,23 @@ export const ERA_ACCENT_THEMES: Readonly<Record<EraAccentId, EraAccentTheme>> = 
       baseHex: '#6d4aa0',
     }),
   }),
+  INDUSTRIAL: Object.freeze({
+    id: 'INDUSTRIAL',
+    headerBorderClass: 'border-red-300/80 dark:border-red-800/70',
+    badgeClass:
+      'bg-[#fdf2f0] dark:bg-[#2e1410] border-[#d69f92] dark:border-[#7c3b2e] text-[#7c2d12] dark:text-[#fed7aa]',
+    levelBadgeClass:
+      'bg-[#fdf2f0] dark:bg-[#2e1410] border-[#e2b4a8] dark:border-[#6e3428] text-[#7c2d12] dark:text-[#fed7aa]',
+    levelIconClass: 'text-[#9a4a3a] dark:text-[#fdba74]',
+    xpBarClass: 'bg-[#9a4a3a] dark:bg-[#ea8c6b]',
+    contrast: Object.freeze({
+      lightBgHex: '#fdf2f0',
+      lightTextHex: '#7c2d12',
+      darkBgHex: '#2e1410',
+      darkTextHex: '#fed7aa',
+      baseHex: '#9a4a3a',
+    }),
+  }),
   NEUTRAL: Object.freeze({
     id: 'NEUTRAL',
     headerBorderClass: 'border-slate-200 dark:border-slate-800',
@@ -163,6 +181,8 @@ export function getEraAccent(era: CivilizationEra | string | unknown): EraAccent
       return ERA_ACCENT_THEMES.MEDIEVAL;
     case 'RENAISSANCE':
       return ERA_ACCENT_THEMES.RENAISSANCE;
+    case 'INDUSTRIAL':
+      return ERA_ACCENT_THEMES.INDUSTRIAL;
     default:
       return ERA_ACCENT_THEMES.NEUTRAL;
   }

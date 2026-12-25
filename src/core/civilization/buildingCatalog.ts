@@ -28,6 +28,7 @@ const PROVISIONS_RATES_BY_LEVEL: readonly number[] = Object.freeze([
   0.085, 0.085, 0.085, 0.085, 0.085, 0.085, 0.085, // Lv.16..22 (+175.5% cumulative)
   0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, // Lv.23..30 Medieval (+247.5% cumulative)
   0.095, 0.095, 0.095, 0.095, 0.095, 0.095, 0.095, 0.095, 0.095, // Lv.31..39 Renaissance (+333.0% cumulative)
+  0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, // Lv.40..50 Industrial (+443.0% cumulative)
 ]);
 
 const DWELLING_RATES_BY_LEVEL: readonly number[] = Object.freeze([
@@ -37,6 +38,7 @@ const DWELLING_RATES_BY_LEVEL: readonly number[] = Object.freeze([
   2, 2, 2, 1, 1, 1, 1, // Lv.16..22 Classical (10 new Classical slots)
   2, 2, 1, 1, 1, 1, 1, 1, // Lv.23..30 Medieval (10 new Medieval slots)
   2, 1, 1, 1, 1, 1, 1, 1, 1, // Lv.31..39 Renaissance (10 new Renaissance slots)
+  2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, // Lv.40..50 Industrial (12 new Industrial slots)
 ]);
 
 function makeSixBandRates(
@@ -45,7 +47,8 @@ function makeSixBandRates(
   ironRate: number,
   classicalRate: number = ironRate,
   medievalRate: number = classicalRate,
-  renaissanceRate: number = medievalRate
+  renaissanceRate: number = medievalRate,
+  industrialRate: number = renaissanceRate
 ): readonly number[] {
   return Object.freeze([
     stoneRate, stoneRate, stoneRate, stoneRate, stoneRate,
@@ -54,6 +57,7 @@ function makeSixBandRates(
     classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate,
     medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate,
     renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate,
+    industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate,
   ]);
 }
 
@@ -62,7 +66,8 @@ function makeFiveBandFromBronzeRates(
   ironRate: number,
   classicalRate: number = ironRate,
   medievalRate: number = classicalRate,
-  renaissanceRate: number = medievalRate
+  renaissanceRate: number = medievalRate,
+  industrialRate: number = renaissanceRate
 ): readonly number[] {
   return Object.freeze([
     bronzeRate, bronzeRate, bronzeRate, bronzeRate, bronzeRate,
@@ -70,6 +75,7 @@ function makeFiveBandFromBronzeRates(
     classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate,
     medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate,
     renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate,
+    industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate,
   ]);
 }
 
@@ -77,35 +83,51 @@ function makeFourBandFromIronRates(
   ironRate: number,
   classicalRate: number = ironRate,
   medievalRate: number = classicalRate,
-  renaissanceRate: number = medievalRate
+  renaissanceRate: number = medievalRate,
+  industrialRate: number = renaissanceRate
 ): readonly number[] {
   return Object.freeze([
     ironRate, ironRate, ironRate, ironRate, ironRate,
     classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate,
     medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate,
     renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate,
+    industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate,
   ]);
 }
 
 function makeClassicalToRenaissanceBandRates(
   classicalRate: number,
   medievalRate: number = classicalRate,
-  renaissanceRate: number = medievalRate
+  renaissanceRate: number = medievalRate,
+  industrialRate: number = renaissanceRate
 ): readonly number[] {
   return Object.freeze([
     classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate, classicalRate,
     medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate,
     renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate,
+    industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate,
   ]);
 }
 
 function makeMedievalAndRenaissanceBandRates(
   medievalRate: number,
-  renaissanceRate: number = medievalRate
+  renaissanceRate: number = medievalRate,
+  industrialRate: number = renaissanceRate
 ): readonly number[] {
   return Object.freeze([
     medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate, medievalRate,
     renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate,
+    industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate,
+  ]);
+}
+
+function makeRenaissanceAndIndustrialBandRates(
+  renaissanceRate: number,
+  industrialRate: number = renaissanceRate
+): readonly number[] {
+  return Object.freeze([
+    renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate, renaissanceRate,
+    industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate, industrialRate,
   ]);
 }
 
@@ -179,9 +201,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 2 },
     baseCost: 8,
     upgradeCostMultiplier: 1.24,
-    maxLevel: 39,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 4, BRONZE_AGE: 4, IRON_AGE: 4, CLASSICAL: 4, MEDIEVAL: 4, RENAISSANCE: 4 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39 }),
+    maxLevel: 50,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 4, BRONZE_AGE: 4, IRON_AGE: 4, CLASSICAL: 4, MEDIEVAL: 4, RENAISSANCE: 4, INDUSTRIAL: 4 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39, INDUSTRIAL: 50 }),
     placeJob: Object.freeze({ crew: 1, durationSeconds: 600 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 1,
@@ -267,6 +289,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_provisions.bands.renaissance.desc',
           spriteId: 'line_provisions_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 40,
+          maxLevel: 50,
+          costMultiplier: 1.035,
+          nameKey: 'buildings.line_provisions.bands.industrial.name',
+          descKey: 'buildings.line_provisions.bands.industrial.desc',
+          spriteId: 'line_provisions_industrial',
+        },
       ]
     ),
     effects: Object.freeze([Object.freeze({ type: 'COIN_BONUS', rate: 0.065 })]),
@@ -285,9 +317,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 3 },
     baseCost: 12,
     upgradeCostMultiplier: 1.32,
-    maxLevel: 39,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 1, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39 }),
+    maxLevel: 50,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 1, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1, INDUSTRIAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39, INDUSTRIAL: 50 }),
     placeJob: Object.freeze({ crew: DWELLING_CREW_REQUIRED, durationSeconds: 3600 }),
     lightSource: Object.freeze({
       radiusTiles: 2.0,
@@ -420,6 +452,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_dwelling.bands.renaissance.desc',
           spriteId: 'line_dwelling_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 40,
+          maxLevel: 50,
+          costMultiplier: 1.03,
+          nameKey: 'buildings.line_dwelling.bands.industrial.name',
+          descKey: 'buildings.line_dwelling.bands.industrial.desc',
+          spriteId: 'line_dwelling_industrial',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([]),
@@ -439,9 +481,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 2 },
     baseCost: 22,
     upgradeCostMultiplier: 1.24,
-    maxLevel: 39,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 2, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39 }),
+    maxLevel: 50,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 2, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39, INDUSTRIAL: 50 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 7200 }),
     lightSource: Object.freeze({
       radiusTiles: 1.8,
@@ -572,6 +614,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_wisdom.bands.renaissance.desc',
           spriteId: 'line_wisdom_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 40,
+          maxLevel: 50,
+          costMultiplier: 1.035,
+          nameKey: 'buildings.line_wisdom.bands.industrial.name',
+          descKey: 'buildings.line_wisdom.bands.industrial.desc',
+          spriteId: 'line_wisdom_industrial',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([
@@ -597,9 +649,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 1, height: 1 },
     baseCost: 6,
     upgradeCostMultiplier: 1.2,
-    maxLevel: 39,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3, CLASSICAL: 3, MEDIEVAL: 3, RENAISSANCE: 3 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39 }),
+    maxLevel: 50,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3, CLASSICAL: 3, MEDIEVAL: 3, RENAISSANCE: 3, INDUSTRIAL: 3 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39, INDUSTRIAL: 50 }),
     placeJob: Object.freeze({ crew: 0, durationSeconds: 0 }),
     lightSource: Object.freeze({
       radiusTiles: 2.8,
@@ -743,6 +795,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_hearth.bands.renaissance.desc',
           spriteId: 'line_hearth_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 40,
+          maxLevel: 50,
+          costMultiplier: 1.025,
+          nameKey: 'buildings.line_hearth.bands.industrial.name',
+          descKey: 'buildings.line_hearth.bands.industrial.desc',
+          spriteId: 'line_hearth_industrial',
+        },
       ]
     ),
     effects: Object.freeze([]),
@@ -761,9 +823,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 1, height: 1 },
     baseCost: 10,
     upgradeCostMultiplier: 1.18,
-    maxLevel: 39,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3, CLASSICAL: 3, MEDIEVAL: 3, RENAISSANCE: 3 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39 }),
+    maxLevel: 50,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 3, BRONZE_AGE: 3, IRON_AGE: 3, CLASSICAL: 3, MEDIEVAL: 3, RENAISSANCE: 3, INDUSTRIAL: 3 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 5, BRONZE_AGE: 10, IRON_AGE: 15, CLASSICAL: 22, MEDIEVAL: 30, RENAISSANCE: 39, INDUSTRIAL: 50 }),
     placeJob: Object.freeze({ crew: 1, durationSeconds: 900 }),
     lightSource: Object.freeze({
       radiusTiles: 1.5,
@@ -877,6 +939,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_monument.bands.renaissance.desc',
           spriteId: 'line_monument_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 40,
+          maxLevel: 50,
+          costMultiplier: 1.035,
+          nameKey: 'buildings.line_monument.bands.industrial.name',
+          descKey: 'buildings.line_monument.bands.industrial.desc',
+          spriteId: 'line_monument_industrial',
+        },
       ]
     ),
     effects: Object.freeze([]),
@@ -895,9 +967,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 3 },
     baseCost: 25,
     upgradeCostMultiplier: 1.12,
-    maxLevel: 34,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10, CLASSICAL: 17, MEDIEVAL: 25, RENAISSANCE: 34 }),
+    maxLevel: 45,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10, CLASSICAL: 17, MEDIEVAL: 25, RENAISSANCE: 34, INDUSTRIAL: 45 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 5400 }),
     lightSource: Object.freeze({
       radiusTiles: 20 / 16,
@@ -1028,6 +1100,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_survey.bands.renaissance.desc',
           spriteId: 'line_survey_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 35,
+          maxLevel: 45,
+          costMultiplier: 1.035,
+          nameKey: 'buildings.line_survey.bands.industrial.name',
+          descKey: 'buildings.line_survey.bands.industrial.desc',
+          spriteId: 'line_survey_industrial',
+        },
       ]
     ),
     effects: Object.freeze([]),
@@ -1046,9 +1128,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 2 },
     baseCost: 55,
     upgradeCostMultiplier: 1.22,
-    maxLevel: 34,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10, CLASSICAL: 17, MEDIEVAL: 25, RENAISSANCE: 34 }),
+    maxLevel: 45,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 2, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 5, IRON_AGE: 10, CLASSICAL: 17, MEDIEVAL: 25, RENAISSANCE: 34, INDUSTRIAL: 45 }),
     placeJob: Object.freeze({ crew: 3, durationSeconds: 9000 }),
     lightSource: Object.freeze({
       radiusTiles: 2.3,
@@ -1188,6 +1270,16 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_workshop.bands.renaissance.desc',
           spriteId: 'line_workshop_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 35,
+          maxLevel: 45,
+          costMultiplier: 1.035,
+          nameKey: 'buildings.line_workshop.bands.industrial.name',
+          descKey: 'buildings.line_workshop.bands.industrial.desc',
+          spriteId: 'line_workshop_industrial',
+        },
       ]
     ),
     effects: Object.freeze([]),
@@ -1206,9 +1298,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 4, height: 3 },
     baseCost: 180,
     upgradeCostMultiplier: 1.24,
-    maxLevel: 5,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 2, CLASSICAL: 3, MEDIEVAL: 4, RENAISSANCE: 5 }),
+    maxLevel: 6,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1, INDUSTRIAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 1, IRON_AGE: 2, CLASSICAL: 3, MEDIEVAL: 4, RENAISSANCE: 5, INDUSTRIAL: 6 }),
     placeJob: Object.freeze({ crew: 4, durationSeconds: 14400 }),
     lightSource: Object.freeze({
       radiusTiles: 2.2,
@@ -1275,13 +1367,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'ACTIVE_JOB_SLOTS',
         isPrimary: true,
-        ratesByLevel: Object.freeze([1, 1, 1, 1, 1]),
+        ratesByLevel: Object.freeze([1, 1, 1, 1, 1, 1]),
         labelKey: 'buildings.effects.activeJobSlots',
       }),
       Object.freeze({
         lane: 'ALL_JOB_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: Object.freeze([0, 0, 0.06, 0.06, 0.06]),
+        ratesByLevel: Object.freeze([0, 0, 0.06, 0.06, 0.06, 0.06]),
         labelKey: 'buildings.effects.allJobTimeReduction',
       }),
     ]),
@@ -1291,13 +1383,13 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'ACTIVE_JOB_SLOTS',
           isPrimary: true,
-          ratesByLevel: Object.freeze([1, 1, 1, 1, 1]),
+          ratesByLevel: Object.freeze([1, 1, 1, 1, 1, 1]),
           labelKey: 'buildings.effects.activeJobSlots',
         },
         {
           lane: 'ALL_JOB_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: Object.freeze([0, 0, 0.06, 0.06, 0.06]),
+          ratesByLevel: Object.freeze([0, 0, 0.06, 0.06, 0.06, 0.06]),
           labelKey: 'buildings.effects.allJobTimeReduction',
         },
       ],
@@ -1357,6 +1449,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_council.bands.renaissance.desc',
           spriteId: 'line_council_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 6,
+          maxLevel: 6,
+          costMultiplier: 1.08,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_council.bands.industrial.name',
+          descKey: 'buildings.line_council.bands.industrial.desc',
+          spriteId: 'line_council_industrial',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([]),
@@ -1376,9 +1479,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 2 },
     baseCost: 160,
     upgradeCostMultiplier: 1.32,
-    maxLevel: 29,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5, CLASSICAL: 12, MEDIEVAL: 20, RENAISSANCE: 29 }),
+    maxLevel: 40,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 2, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5, CLASSICAL: 12, MEDIEVAL: 20, RENAISSANCE: 29, INDUSTRIAL: 40 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 7200 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 13,
@@ -1460,6 +1563,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_aqueduct.bands.renaissance.desc',
           spriteId: 'line_aqueduct_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 30,
+          maxLevel: 40,
+          costMultiplier: 1.035,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_aqueduct.bands.industrial.name',
+          descKey: 'buildings.line_aqueduct.bands.industrial.desc',
+          spriteId: 'line_aqueduct_industrial',
+        },
       ]
     ),
     effects: Object.freeze([]),
@@ -1478,9 +1592,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 3 },
     baseCost: 130,
     upgradeCostMultiplier: 1.2,
-    maxLevel: 29,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5, CLASSICAL: 12, MEDIEVAL: 20, RENAISSANCE: 29 }),
+    maxLevel: 40,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 1, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1, INDUSTRIAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 5, CLASSICAL: 12, MEDIEVAL: 20, RENAISSANCE: 29, INDUSTRIAL: 40 }),
     placeJob: Object.freeze({ crew: 4, durationSeconds: 14400 }),
     lightSource: Object.freeze({
       radiusTiles: 2.4,
@@ -1577,6 +1691,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_guildhouse.bands.renaissance.desc',
           spriteId: 'line_guildhouse_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 30,
+          maxLevel: 40,
+          costMultiplier: 1.035,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_guildhouse.bands.industrial.name',
+          descKey: 'buildings.line_guildhouse.bands.industrial.desc',
+          spriteId: 'line_guildhouse_industrial',
+        },
       ]
     ),
     effects: Object.freeze([]),
@@ -1595,9 +1720,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 3 },
     baseCost: 180,
     upgradeCostMultiplier: 1.1,
-    maxLevel: 24,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7, MEDIEVAL: 15, RENAISSANCE: 24 }),
+    maxLevel: 35,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 1, MEDIEVAL: 1, RENAISSANCE: 1, INDUSTRIAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7, MEDIEVAL: 15, RENAISSANCE: 24, INDUSTRIAL: 35 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 10800 }),
     lightSource: Object.freeze({
       radiusTiles: 2.6,
@@ -1622,7 +1747,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'COIN_BONUS',
         isPrimary: true,
-        ratesByLevel: makeClassicalToRenaissanceBandRates(0.07, 0.075, 0.08),
+        ratesByLevel: makeClassicalToRenaissanceBandRates(0.07, 0.075, 0.08, 0.085),
         labelKey: 'buildings.effects.coinBonus',
       }),
       Object.freeze({
@@ -1638,7 +1763,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'COIN_BONUS',
           isPrimary: true,
-          ratesByLevel: makeClassicalToRenaissanceBandRates(0.07, 0.075, 0.08),
+          ratesByLevel: makeClassicalToRenaissanceBandRates(0.07, 0.075, 0.08, 0.085),
           labelKey: 'buildings.effects.coinBonus',
         },
         {
@@ -1682,6 +1807,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_amphitheater.bands.renaissance.desc',
           spriteId: 'line_amphitheater_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 25,
+          maxLevel: 35,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_amphitheater.bands.industrial.name',
+          descKey: 'buildings.line_amphitheater.bands.industrial.desc',
+          spriteId: 'line_amphitheater_industrial',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([]),
@@ -1703,9 +1839,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 2 },
     baseCost: 150,
     upgradeCostMultiplier: 1.09,
-    maxLevel: 24,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7, MEDIEVAL: 15, RENAISSANCE: 24 }),
+    maxLevel: 35,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 2, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 7, MEDIEVAL: 15, RENAISSANCE: 24, INDUSTRIAL: 35 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 10800 }),
     lightSource: Object.freeze({
       radiusTiles: 2.1,
@@ -1742,7 +1878,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'COIN_BONUS',
         isPrimary: false,
-        ratesByLevel: makeClassicalToRenaissanceBandRates(0.035, 0.04, 0.043),
+        ratesByLevel: makeClassicalToRenaissanceBandRates(0.035, 0.04, 0.043, 0.045),
         labelKey: 'buildings.effects.coinBonus',
       }),
     ]),
@@ -1764,7 +1900,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'COIN_BONUS',
           isPrimary: false,
-          ratesByLevel: makeClassicalToRenaissanceBandRates(0.035, 0.04, 0.043),
+          ratesByLevel: makeClassicalToRenaissanceBandRates(0.035, 0.04, 0.043, 0.045),
           labelKey: 'buildings.effects.coinBonus',
         },
       ],
@@ -1802,6 +1938,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_academy.bands.renaissance.desc',
           spriteId: 'line_academy_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 25,
+          maxLevel: 35,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_academy.bands.industrial.name',
+          descKey: 'buildings.line_academy.bands.industrial.desc',
+          spriteId: 'line_academy_industrial',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([
@@ -1825,9 +1972,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 2 },
     baseCost: 220,
     upgradeCostMultiplier: 1.07,
-    maxLevel: 17,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 2, RENAISSANCE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 8, RENAISSANCE: 17 }),
+    maxLevel: 28,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 2, RENAISSANCE: 2, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 8, RENAISSANCE: 17, INDUSTRIAL: 28 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 14400 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 21,
@@ -1838,7 +1985,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'COIN_BONUS',
         isPrimary: true,
-        ratesByLevel: makeMedievalAndRenaissanceBandRates(0.09, 0.095),
+        ratesByLevel: makeMedievalAndRenaissanceBandRates(0.09, 0.095, 0.1),
         labelKey: 'buildings.effects.coinBonus',
       }),
       Object.freeze({
@@ -1860,7 +2007,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'COIN_BONUS',
           isPrimary: true,
-          ratesByLevel: makeMedievalAndRenaissanceBandRates(0.09, 0.095),
+          ratesByLevel: makeMedievalAndRenaissanceBandRates(0.09, 0.095, 0.1),
           labelKey: 'buildings.effects.coinBonus',
         },
         {
@@ -1899,6 +2046,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_windmill.bands.renaissance.desc',
           spriteId: 'line_windmill_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 18,
+          maxLevel: 28,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_windmill.bands.industrial.name',
+          descKey: 'buildings.line_windmill.bands.industrial.desc',
+          spriteId: 'line_windmill_industrial',
+        },
       ]
     ),
     effects: Object.freeze([
@@ -1919,9 +2077,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 3 },
     baseCost: 280,
     upgradeCostMultiplier: 1.07,
-    maxLevel: 17,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 1, RENAISSANCE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 8, RENAISSANCE: 17 }),
+    maxLevel: 28,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 1, RENAISSANCE: 1, INDUSTRIAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 8, RENAISSANCE: 17, INDUSTRIAL: 28 }),
     placeJob: Object.freeze({ crew: 3, durationSeconds: 14400 }),
     lightSource: Object.freeze({
       radiusTiles: 2.5,
@@ -1979,7 +2137,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'COIN_BONUS',
         isPrimary: false,
-        ratesByLevel: makeMedievalAndRenaissanceBandRates(0.045, 0.048),
+        ratesByLevel: makeMedievalAndRenaissanceBandRates(0.045, 0.048, 0.05),
         labelKey: 'buildings.effects.coinBonus',
       }),
     ]),
@@ -2007,7 +2165,7 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'COIN_BONUS',
           isPrimary: false,
-          ratesByLevel: makeMedievalAndRenaissanceBandRates(0.045, 0.048),
+          ratesByLevel: makeMedievalAndRenaissanceBandRates(0.045, 0.048, 0.05),
           labelKey: 'buildings.effects.coinBonus',
         },
       ],
@@ -2034,6 +2192,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_keep.bands.renaissance.desc',
           spriteId: 'line_keep_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 18,
+          maxLevel: 28,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_keep.bands.industrial.name',
+          descKey: 'buildings.line_keep.bands.industrial.desc',
+          spriteId: 'line_keep_industrial',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([
@@ -2057,9 +2226,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 2, height: 2 },
     baseCost: 280,
     upgradeCostMultiplier: 1.05,
-    maxLevel: 9,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 2 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 9 }),
+    maxLevel: 20,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 2, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 9, INDUSTRIAL: 20 }),
     placeJob: Object.freeze({ crew: 2, durationSeconds: 16800 }),
     unlockRequirements: Object.freeze({
       minPlayerLevel: 26,
@@ -2070,19 +2239,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'COIN_BONUS',
         isPrimary: true,
-        ratesByLevel: makeSingleBandRates(0.1, 9),
+        ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.1, 0.105),
         labelKey: 'buildings.effects.coinBonus',
       }),
       Object.freeze({
         lane: 'RECRUIT_COST_DISCOUNT',
         isPrimary: false,
-        ratesByLevel: makeSingleBandRates(0.01, 9),
+        ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
         labelKey: 'buildings.effects.recruitCostDiscount',
       }),
       Object.freeze({
         lane: 'UPGRADE_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: makeSingleBandRates(0.01, 9),
+        ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
         labelKey: 'buildings.effects.upgradeTimeReduction',
       }),
     ]),
@@ -2092,19 +2261,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'COIN_BONUS',
           isPrimary: true,
-          ratesByLevel: makeSingleBandRates(0.1, 9),
+          ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.1, 0.105),
           labelKey: 'buildings.effects.coinBonus',
         },
         {
           lane: 'RECRUIT_COST_DISCOUNT',
           isPrimary: false,
-          ratesByLevel: makeSingleBandRates(0.01, 9),
+          ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
           labelKey: 'buildings.effects.recruitCostDiscount',
         },
         {
           lane: 'UPGRADE_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: makeSingleBandRates(0.01, 9),
+          ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
           labelKey: 'buildings.effects.upgradeTimeReduction',
         },
       ],
@@ -2119,6 +2288,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           nameKey: 'buildings.line_printing_press.bands.renaissance.name',
           descKey: 'buildings.line_printing_press.bands.renaissance.desc',
           spriteId: 'line_printing_press_renaissance',
+        },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 10,
+          maxLevel: 20,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_printing_press.bands.industrial.name',
+          descKey: 'buildings.line_printing_press.bands.industrial.desc',
+          spriteId: 'line_printing_press_industrial',
         },
       ]
     ),
@@ -2141,9 +2321,9 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
     footprint: { width: 3, height: 3 },
     baseCost: 340,
     upgradeCostMultiplier: 1.05,
-    maxLevel: 9,
-    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 1 }),
-    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 9 }),
+    maxLevel: 20,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 1, INDUSTRIAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 9, INDUSTRIAL: 20 }),
     placeJob: Object.freeze({ crew: 3, durationSeconds: 18000 }),
     lightSource: Object.freeze({
       radiusTiles: 0.5,
@@ -2177,19 +2357,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({
         lane: 'COIN_BONUS',
         isPrimary: true,
-        ratesByLevel: makeSingleBandRates(0.105, 9),
+        ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.105, 0.11),
         labelKey: 'buildings.effects.coinBonus',
       }),
       Object.freeze({
         lane: 'UPGRADE_COST_DISCOUNT',
         isPrimary: false,
-        ratesByLevel: makeSingleBandRates(0.01, 9),
+        ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
         labelKey: 'buildings.effects.upgradeCostDiscount',
       }),
       Object.freeze({
         lane: 'EXPAND_TIME_REDUCTION',
         isPrimary: false,
-        ratesByLevel: makeSingleBandRates(0.01, 9),
+        ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
         labelKey: 'buildings.effects.expandTimeReduction',
       }),
     ]),
@@ -2199,19 +2379,19 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
         {
           lane: 'COIN_BONUS',
           isPrimary: true,
-          ratesByLevel: makeSingleBandRates(0.105, 9),
+          ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.105, 0.11),
           labelKey: 'buildings.effects.coinBonus',
         },
         {
           lane: 'UPGRADE_COST_DISCOUNT',
           isPrimary: false,
-          ratesByLevel: makeSingleBandRates(0.01, 9),
+          ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
           labelKey: 'buildings.effects.upgradeCostDiscount',
         },
         {
           lane: 'EXPAND_TIME_REDUCTION',
           isPrimary: false,
-          ratesByLevel: makeSingleBandRates(0.01, 9),
+          ratesByLevel: makeRenaissanceAndIndustrialBandRates(0.01, 0.01),
           labelKey: 'buildings.effects.expandTimeReduction',
         },
       ],
@@ -2227,6 +2407,17 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
           descKey: 'buildings.line_observatory.bands.renaissance.desc',
           spriteId: 'line_observatory_renaissance',
         },
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 10,
+          maxLevel: 20,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_observatory.bands.industrial.name',
+          descKey: 'buildings.line_observatory.bands.industrial.desc',
+          spriteId: 'line_observatory_industrial',
+        },
       ]
     ),
     functionalUnlocks: Object.freeze([]),
@@ -2234,6 +2425,174 @@ export const UNIFIED_BUILDING_LINES: readonly BuildingDefinition[] = Object.free
       Object.freeze({ type: 'COIN_BONUS', rate: 0.105 }),
     ]),
     iconIdentifier: 'compass',
+  },
+
+  // 17. line_rail_depot (INDUSTRIAL 3x2, lim 0/0/0/0/0/0/1, maxLv 0..11, base 420, mult 1.04)
+  {
+    id: 'line_rail_depot',
+    lineId: 'line_rail_depot',
+    name: 'Steam Rail Depot',
+    description: 'Cast-iron and red-brick locomotive depot boosting Focus Coin rewards while accelerating all Focus jobs and building construction.',
+    era: 'INDUSTRIAL',
+    unlockEra: 'INDUSTRIAL',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 3, height: 2 },
+    baseCost: 420,
+    upgradeCostMultiplier: 1.04,
+    maxLevel: 11,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 0, INDUSTRIAL: 1 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 0, INDUSTRIAL: 11 }),
+    placeJob: Object.freeze({ crew: 3, durationSeconds: 18000 }),
+    unlockRequirements: Object.freeze({
+      minPlayerLevel: 32,
+      minTotalFocusMinutes: 10200,
+      minEra: 'INDUSTRIAL',
+    }),
+    lineEffects: Object.freeze([
+      Object.freeze({
+        lane: 'COIN_BONUS',
+        isPrimary: true,
+        ratesByLevel: makeSingleBandRates(0.1, 11),
+        labelKey: 'buildings.effects.coinBonus',
+      }),
+      Object.freeze({
+        lane: 'ALL_JOB_TIME_REDUCTION',
+        isPrimary: false,
+        ratesByLevel: makeSingleBandRates(0.01, 11),
+        labelKey: 'buildings.effects.allJobTimeReduction',
+      }),
+      Object.freeze({
+        lane: 'BUILD_TIME_REDUCTION',
+        isPrimary: false,
+        ratesByLevel: makeSingleBandRates(0.008, 11),
+        labelKey: 'buildings.effects.buildTimeReduction',
+      }),
+    ]),
+    skinBands: buildEraBands(
+      420,
+      [
+        {
+          lane: 'COIN_BONUS',
+          isPrimary: true,
+          ratesByLevel: makeSingleBandRates(0.1, 11),
+          labelKey: 'buildings.effects.coinBonus',
+        },
+        {
+          lane: 'ALL_JOB_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.01, 11),
+          labelKey: 'buildings.effects.allJobTimeReduction',
+        },
+        {
+          lane: 'BUILD_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.008, 11),
+          labelKey: 'buildings.effects.buildTimeReduction',
+        },
+      ],
+      [
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 1,
+          maxLevel: 11,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_rail_depot.bands.industrial.name',
+          descKey: 'buildings.line_rail_depot.bands.industrial.desc',
+          spriteId: 'line_rail_depot_industrial',
+        },
+      ]
+    ),
+    functionalUnlocks: Object.freeze([]),
+    effects: Object.freeze([
+      Object.freeze({ type: 'COIN_BONUS', rate: 0.1 }),
+    ]),
+    iconIdentifier: 'landmark',
+  },
+
+  // 18. line_conservatory (INDUSTRIAL 2x2, lim 0/0/0/0/0/0/2, maxLv 0..11, base 360, mult 1.04)
+  {
+    id: 'line_conservatory',
+    lineId: 'line_conservatory',
+    name: 'Crystal Conservatory',
+    description: 'Wrought-iron and glass botanical pavilion compounding Focus Coin rewards while discounting land expansion costs and clearing time.',
+    era: 'INDUSTRIAL',
+    unlockEra: 'INDUSTRIAL',
+    category: 'ECONOMY_EFFECT',
+    footprint: { width: 2, height: 2 },
+    baseCost: 360,
+    upgradeCostMultiplier: 1.04,
+    maxLevel: 11,
+    buildLimitByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 0, INDUSTRIAL: 2 }),
+    maxLevelByEra: Object.freeze({ STONE_AGE: 0, BRONZE_AGE: 0, IRON_AGE: 0, CLASSICAL: 0, MEDIEVAL: 0, RENAISSANCE: 0, INDUSTRIAL: 11 }),
+    placeJob: Object.freeze({ crew: 2, durationSeconds: 16800 }),
+    unlockRequirements: Object.freeze({
+      minPlayerLevel: 34,
+      minTotalFocusMinutes: 10800,
+      minEra: 'INDUSTRIAL',
+    }),
+    lineEffects: Object.freeze([
+      Object.freeze({
+        lane: 'COIN_BONUS',
+        isPrimary: true,
+        ratesByLevel: makeSingleBandRates(0.105, 11),
+        labelKey: 'buildings.effects.coinBonus',
+      }),
+      Object.freeze({
+        lane: 'LAND_COST_DISCOUNT',
+        isPrimary: false,
+        ratesByLevel: makeSingleBandRates(0.01, 11),
+        labelKey: 'buildings.effects.landCostDiscount',
+      }),
+      Object.freeze({
+        lane: 'EXPAND_TIME_REDUCTION',
+        isPrimary: false,
+        ratesByLevel: makeSingleBandRates(0.008, 11),
+        labelKey: 'buildings.effects.expandTimeReduction',
+      }),
+    ]),
+    skinBands: buildEraBands(
+      360,
+      [
+        {
+          lane: 'COIN_BONUS',
+          isPrimary: true,
+          ratesByLevel: makeSingleBandRates(0.105, 11),
+          labelKey: 'buildings.effects.coinBonus',
+        },
+        {
+          lane: 'LAND_COST_DISCOUNT',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.01, 11),
+          labelKey: 'buildings.effects.landCostDiscount',
+        },
+        {
+          lane: 'EXPAND_TIME_REDUCTION',
+          isPrimary: false,
+          ratesByLevel: makeSingleBandRates(0.008, 11),
+          labelKey: 'buildings.effects.expandTimeReduction',
+        },
+      ],
+      [
+        {
+          bandId: 'INDUSTRIAL',
+          era: 'INDUSTRIAL',
+          minLevel: 1,
+          maxLevel: 11,
+          costMultiplier: 1.04,
+          isHeavyBand: false,
+          nameKey: 'buildings.line_conservatory.bands.industrial.name',
+          descKey: 'buildings.line_conservatory.bands.industrial.desc',
+          spriteId: 'line_conservatory_industrial',
+        },
+      ]
+    ),
+    functionalUnlocks: Object.freeze([]),
+    effects: Object.freeze([
+      Object.freeze({ type: 'COIN_BONUS', rate: 0.105 }),
+    ]),
+    iconIdentifier: 'sparkles',
   },
 ]);
 
@@ -2259,6 +2618,10 @@ export const MEDIEVAL_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = 
 
 export const RENAISSANCE_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze(
   UNIFIED_BUILDING_LINES.filter((d) => (d.unlockEra ?? d.era) === 'RENAISSANCE')
+);
+
+export const INDUSTRIAL_AGE_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = Object.freeze(
+  UNIFIED_BUILDING_LINES.filter((d) => (d.unlockEra ?? d.era) === 'INDUSTRIAL')
 );
 
 export const ALL_BUILDING_DEFINITIONS: readonly BuildingDefinition[] = UNIFIED_BUILDING_LINES;

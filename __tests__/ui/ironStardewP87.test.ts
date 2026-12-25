@@ -263,8 +263,8 @@ test('P8.7 Registry Wiring & Legacy Preservation: all 10 Iron bands resolve Star
 
 test('P8.7 Construction Stages: all 10 Iron V2 sprites generate 4 v2 stages and descriptor totals equal 64 generated / 0 hand_drawn / 1 instant', () => {
   const descriptors = listBandConstructionDescriptors();
-  assert.equal(descriptors.length, 65);
-  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 64);
+  assert.equal(descriptors.length, 83);
+  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 82);
   assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 0);
   assert.equal(descriptors.filter((d) => d.mode === 'instant').length, 1);
 
@@ -491,7 +491,7 @@ test('P8.7 Historical Iron + Bronze Names, Zero Guild Leakage in Iron Buildings,
   assert.equal(/thương hội|hội quán/i.test(VI_MESSAGES['buildings.line_guildhouse.name']), false);
   assert.equal(/thương hội|hội quán/i.test(VI_MESSAGES['buildings.line_guildhouse.description']), false);
 
-  assert.equal(UNIFIED_BUILDING_LINES.length, 16);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 18);
 
   // SpriteGallery renders Iron Stardew scale comparison showcase & 73 Palette V2 entries
   const galleryHtml = renderToString(

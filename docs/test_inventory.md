@@ -1,7 +1,7 @@
-# TEST INVENTORY — FOCUS QUEST (P8.24)
+# TEST INVENTORY — FOCUS QUEST (P-Era7-1)
 
-> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`230`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
-> **Tổng hợp hiện tại:** **`230`** tệp | **`1,264`** ca kiểm thử thực thi (**`1,264 / 1,264` FULL PASS**: `core+ui` `893`, `bg+storage+int` `371`).
+> **Nguồn đo thực tế:** Thu thập từ toàn bộ **`233`** tệp `*.test.ts` khớp glob `package.json` (`__tests__/{background,core,storage,integration,ui}/*.test.ts`).
+> **Tổng hợp hiện tại:** **`233`** tệp | **`1,274`** ca kiểm thử thực thi (**`1,274 / 1,274` FULL PASS**).
 
 ---
 
@@ -78,7 +78,9 @@
 | **P8.22** | `225` | `1,235` | `1,239` | `1,239 / 1,239 PASS` | Thêm `+2` tệp (`+7` ca): `__tests__/core/mapAtmosphereP822.test.ts` (`+4`), `__tests__/ui/mapAtmosphereUiP822.test.ts` (`+3`); cập nhật `graphicsSettingsP820.test.ts` |
 | **P8.23** | `227` | `1,247` | `1,251` | `1,251 / 1,251 PASS` | Thêm `+2` tệp (`+12` ca): nền tảng animation công trình (lửa/nước/khói + sửa tint mặt đất Focus) |
 | **P8.23b** | `229` | `1,255` | `1,259` | `1,259 / 1,259 PASS` | Thêm `+2` tệp (`+8` ca): `__tests__/core/workGridSkyP823b.test.ts` (`+5`), `__tests__/ui/workGridSkyUiP823b.test.ts` (`+3`) |
-| **P8.24 (Hiện tại)** | **`230`** | **`1,260`** | **`1,264`** | **`1,264 / 1,264 PASS`** | Thêm `+1` tệp (`+5` ca): `__tests__/core/betaEraLiftP824.test.ts`; cập nhật `betaEraCapP818`, `renaissanceStardewP83`, `betaReadinessP818` |
+| **P8.24** | `230` | `1,260` | `1,264` | `1,264 / 1,264 PASS` | Thêm `+1` tệp (`+5` ca): `__tests__/core/betaEraLiftP824.test.ts`; cập nhật `betaEraCapP818`, `renaissanceStardewP83`, `betaReadinessP818` |
+| **P8.25** | `231` | `1,265` | `1,269` | `1,269 / 1,269 PASS` | Thêm `+1` tệp (`+5` ca): `__tests__/core/indexedV3FormatP825.test.ts` (kế thừa `92`/`162`, round-trip `65/65`, validator edge cases, sprite `16×20` test-only, khóa baseline `<rect>`) |
+| **P-Era7-1 (Hiện tại)** | **`233`** | **`1,270`** | **`1,274`** | **`1,274 / 1,274 PASS`** | Thêm `+2` tệp (`+5` ca): `__tests__/core/industrialEra7.test.ts` (`+3`), `__tests__/ui/industrialEra7Ui.test.ts` (`+2`); đồng bộ `29` suite cũ (giữ nguyên toàn bộ hash/kinh tế Era 1–6 & `RELEASE_MAX_ERA = 'RENAISSANCE'`) |
 
 ---
 

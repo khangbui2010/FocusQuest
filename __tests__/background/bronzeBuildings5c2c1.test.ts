@@ -141,7 +141,7 @@ test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED enabled (P8.18 beta), VILLAG
   assert.equal(STONE_AGE_BUILDING_DEFINITIONS.length, 5);
   assert.equal(BRONZE_AGE_BUILDING_DEFINITIONS.length, 3);
   assert.equal(IRON_AGE_BUILDING_DEFINITIONS.length, 2);
-  assert.equal(ALL_BUILDING_DEFINITIONS.length, 16);
+  assert.equal(ALL_BUILDING_DEFINITIONS.length, 18);
   assert.deepStrictEqual(
     getBuildingDefinitionsByEra('BRONZE_AGE').map((d) => d.id),
     ['line_survey', 'line_workshop', 'line_council']
@@ -160,14 +160,14 @@ test('5C-2c-1 Scope Invariants: ERA_ADVANCE_ENABLED enabled (P8.18 beta), VILLAG
 
 test('5C-2c-1 Catalog, Specs, Placement Limits & Upgrade Rules: exact match with unified ERA-3a spec (4/4/4)', () => {
   const expectedSpecs = [
-    { id: 'line_provisions', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 8, mult: 1.24, maxLv: 39, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_PROVISIONS_BUILDINGS, crew: 1, sec: 600, upgradeable: true },
-    { id: 'line_dwelling', era: 'STONE_AGE' as const, w: 3, h: 3, cost: 12, mult: 1.32, maxLv: 39, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_DWELLING_BUILDINGS, crew: 1, sec: 3600, upgradeable: true },
-    { id: 'line_wisdom', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 22, mult: 1.24, maxLv: 39, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_WISDOM_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
-    { id: 'line_hearth', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 6, mult: 1.2, maxLv: 39, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_HEARTH_BUILDINGS, crew: 0, sec: 0, upgradeable: true },
-    { id: 'line_monument', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 10, mult: 1.18, maxLv: 39, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_MONUMENT_BUILDINGS, crew: 1, sec: 900, upgradeable: true },
-    { id: 'line_survey', era: 'BRONZE_AGE' as const, w: 2, h: 3, cost: 25, mult: 1.12, maxLv: 34, medievalMaxLv: 25, classicalMaxLv: 17, ironMaxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_SURVEY_BUILDINGS, crew: 2, sec: 5400, upgradeable: true },
-    { id: 'line_workshop', era: 'BRONZE_AGE' as const, w: 3, h: 2, cost: 55, mult: 1.22, maxLv: 34, medievalMaxLv: 25, classicalMaxLv: 17, ironMaxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_WORKSHOP_BUILDINGS, crew: 3, sec: 9000, upgradeable: true },
-    { id: 'line_council', era: 'BRONZE_AGE' as const, w: 4, h: 3, cost: 180, mult: 1.24, maxLv: 5, medievalMaxLv: 4, classicalMaxLv: 3, ironMaxLv: 2, stoneMaxLv: 1, bronzeMaxLv: 1, limit: MAX_COUNCIL_BUILDINGS, crew: 4, sec: 14400, upgradeable: true },
+    { id: 'line_provisions', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 8, mult: 1.24, maxLv: 50, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_PROVISIONS_BUILDINGS, crew: 1, sec: 600, upgradeable: true },
+    { id: 'line_dwelling', era: 'STONE_AGE' as const, w: 3, h: 3, cost: 12, mult: 1.32, maxLv: 50, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_DWELLING_BUILDINGS, crew: 1, sec: 3600, upgradeable: true },
+    { id: 'line_wisdom', era: 'STONE_AGE' as const, w: 2, h: 2, cost: 22, mult: 1.24, maxLv: 50, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_WISDOM_BUILDINGS, crew: 2, sec: 7200, upgradeable: true },
+    { id: 'line_hearth', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 6, mult: 1.2, maxLv: 50, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_HEARTH_BUILDINGS, crew: 0, sec: 0, upgradeable: true },
+    { id: 'line_monument', era: 'STONE_AGE' as const, w: 1, h: 1, cost: 10, mult: 1.18, maxLv: 50, medievalMaxLv: 30, classicalMaxLv: 22, ironMaxLv: 15, stoneMaxLv: 5, bronzeMaxLv: 10, limit: MAX_MONUMENT_BUILDINGS, crew: 1, sec: 900, upgradeable: true },
+    { id: 'line_survey', era: 'BRONZE_AGE' as const, w: 2, h: 3, cost: 25, mult: 1.12, maxLv: 45, medievalMaxLv: 25, classicalMaxLv: 17, ironMaxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_SURVEY_BUILDINGS, crew: 2, sec: 5400, upgradeable: true },
+    { id: 'line_workshop', era: 'BRONZE_AGE' as const, w: 3, h: 2, cost: 55, mult: 1.22, maxLv: 45, medievalMaxLv: 25, classicalMaxLv: 17, ironMaxLv: 10, stoneMaxLv: 5, bronzeMaxLv: 5, limit: MAX_WORKSHOP_BUILDINGS, crew: 3, sec: 9000, upgradeable: true },
+    { id: 'line_council', era: 'BRONZE_AGE' as const, w: 4, h: 3, cost: 180, mult: 1.24, maxLv: 6, medievalMaxLv: 4, classicalMaxLv: 3, ironMaxLv: 2, stoneMaxLv: 1, bronzeMaxLv: 1, limit: MAX_COUNCIL_BUILDINGS, crew: 4, sec: 14400, upgradeable: true },
   ] as const;
 
   assert.equal(isBuildingCategoryUpgradeable('FOCUS_SUPPORT'), false);

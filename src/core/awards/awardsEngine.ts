@@ -25,6 +25,7 @@ import {
   hasIronGuildSynergy,
   hasMedievalGuildSynergy,
   hasRenaissanceGuildSynergy,
+  hasIndustrialGuildSynergy,
 } from '../civilization/villagerBuffs.ts';
 import { calculatePlayerLevel } from '../economy/levelSystem.ts';
 import { getActiveQuestDefinitions } from '../quests/questEngine.ts';
@@ -219,6 +220,12 @@ export function computeAwardMetrics(
   const hasCompletedObservatory = completedIronBuildings.some(
     (b) => b.definitionId === 'line_observatory'
   );
+  const hasCompletedRailDepot = completedIronBuildings.some(
+    (b) => b.definitionId === 'line_rail_depot'
+  );
+  const hasCompletedConservatory = completedIronBuildings.some(
+    (b) => b.definitionId === 'line_conservatory'
+  );
   const totalUnlockedChunks = context.civilization.grid?.chunks?.length ?? INITIAL_CHUNK_COUNT;
 
   const metrics: Record<string, number> = {
@@ -252,6 +259,13 @@ export function computeAwardMetrics(
         ? 1
         : 0,
     renaissance_enlightenment: lifetimeMinutes,
+    industrial_magnate:
+      hasIndustrialGuildSynergy(context.civilization.villagers) &&
+      hasCompletedRailDepot &&
+      hasCompletedConservatory
+        ? 1
+        : 0,
+    industrial_titan: lifetimeMinutes,
   };
 
   if (metricOverrides) {

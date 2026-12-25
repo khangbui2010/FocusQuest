@@ -163,15 +163,16 @@ test('ERA-5b Chặng 1: Canonical 11-Era order, band widths [5,5,5,7,8,9,11,12,1
     assert.equal(ERA_CONFIG_TABLE[era].upgradeCap, expectedCumulativeCaps[idx]);
   });
 
-  // Implementation flags: Era 1-6 implemented, Era 7-11 unimplemented in ERA-5c-3
+  // Implementation flags: Era 1-7 implemented, Era 8-11 unimplemented in P-Era7-1
   assert.equal(isEraImplemented('STONE_AGE'), true);
   assert.equal(isEraImplemented('BRONZE_AGE'), true);
   assert.equal(isEraImplemented('IRON_AGE'), true);
   assert.equal(isEraImplemented('CLASSICAL'), true);
   assert.equal(isEraImplemented('MEDIEVAL'), true);
   assert.equal(isEraImplemented('RENAISSANCE'), true);
-  for (const era of CIVILIZATION_ERAS.slice(6)) {
-    assert.equal(isEraImplemented(era), false, `${era} must stay unimplemented in ERA-5c-3`);
+  assert.equal(isEraImplemented('INDUSTRIAL'), true);
+  for (const era of CIVILIZATION_ERAS.slice(7)) {
+    assert.equal(isEraImplemented(era), false, `${era} must stay unimplemented in P-Era7-1`);
   }
 });
 
@@ -228,10 +229,18 @@ test('ERA-5b Chặng 1: Data-driven CoinBonus caps, O4 caps, and Era Advance fee
     buildingRequirements: [],
     villagerRequirements: [],
   });
-  assert.equal(getEraAdvanceRequirements('RENAISSANCE'), null);
-  const renaissanceCiv = { ...createInitialCivilizationState(), era: 'RENAISSANCE' as const };
+  // Renaissance -> Industrial is now implemented; advancing from Industrial to unimplemented Electric remains blocked
+  assert.deepStrictEqual(getEraAdvanceRequirements('RENAISSANCE'), {
+    ...ERA_ADVANCE_FEE_DATA.RENAISSANCE!,
+    minPlayerLevel: 1,
+    minLandExpansions: 0,
+    buildingRequirements: [],
+    villagerRequirements: [],
+  });
+  assert.equal(getEraAdvanceRequirements('INDUSTRIAL'), null);
+  const industrialCiv = { ...createInitialCivilizationState(), era: 'INDUSTRIAL' as const };
   assert.throws(
-    () => applyEraAdvance(renaissanceCiv, 'RENAISSANCE', 'INDUSTRIAL', 12000),
+    () => applyEraAdvance(industrialCiv, 'INDUSTRIAL', 'ELECTRIC', 15000),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 });
@@ -266,7 +275,7 @@ test('ERA-5b Chặng 1: Golden Baseline 100% parity for Era 1-3 buildings, costs
     assert.deepStrictEqual(def.footprint, gb.footprint);
     assert.equal(def.baseCost, gb.baseCost);
     assert.equal(getEffectiveMaxLevel(def, 'IRON_AGE'), gb.maxLevel);
-    assert.equal(def.maxLevel, gb.maxLevel + (gb.id === 'line_council' ? 3 : 24));
+    assert.equal(def.maxLevel, gb.maxLevel + (gb.id === 'line_council' ? 4 : 35));
 
     for (const up of gb.upgrades) {
       assert.equal(calculateUpgradeCost(def, up.fromLevel), up.cost, `${gb.id} cost Lv.${up.fromLevel}`);

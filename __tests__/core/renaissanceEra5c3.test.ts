@@ -88,10 +88,10 @@ function makeBuilding(id: string, definitionId: string, level: number, x = 0, y 
 
 test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimplemented, and Medieval -> Renaissance advance works', () => {
   assert.equal(ERA_ADVANCE_ENABLED, true);
-  for (const era of CIVILIZATION_ERAS.slice(0, 6)) {
+  for (const era of CIVILIZATION_ERAS.slice(0, 7)) {
     assert.equal(isEraImplemented(era), true, `${era} must be implemented`);
   }
-  for (const futureEra of CIVILIZATION_ERAS.slice(6)) {
+  for (const futureEra of CIVILIZATION_ERAS.slice(7)) {
     assert.equal(isEraImplemented(futureEra), false, `${futureEra} must stay unimplemented`);
   }
 
@@ -108,7 +108,8 @@ test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimple
   assert.equal(medievalReq.feeCoins, 32000);
   assert.equal(medievalReq.minTotalFocusMinutes, 6780);
 
-  assert.equal(getEraAdvanceRequirements('RENAISSANCE'), null);
+  assert.equal(getEraAdvanceRequirements('RENAISSANCE')?.nextEra, 'INDUSTRIAL');
+  assert.equal(getEraAdvanceRequirements('INDUSTRIAL'), null);
 
   const base = createInitialCivilizationState();
   const medievalCiv = {
@@ -172,14 +173,14 @@ test('ERA-5c-3 Chặng 1: RENAISSANCE is implemented, INDUSTRIAL+ remain unimple
   assert.equal(renLv31.founderLifecycle?.retiresAtFocusMinutes, 6780 + 240);
 
   assert.throws(
-    () => applyEraAdvance(renCiv, 'RENAISSANCE', 'INDUSTRIAL', 11000),
+    () => applyEraAdvance({ ...renCiv, era: 'INDUSTRIAL' }, 'INDUSTRIAL', 'ELECTRIC', 15000),
     (err: unknown) => err instanceof AppError && err.code === 'ERA_TARGET_INVALID'
   );
 });
 
 test('ERA-5c-3 Chặng 1: 16 unified lines, 30 max buildings / 148 cells in Renaissance, tapered curves & zero focus_preset_*', () => {
-  assert.equal(UNIFIED_BUILDING_LINES.length, 16);
-  assert.equal(ALL_BUILDING_DEFINITIONS.length, 16);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 18);
+  assert.equal(ALL_BUILDING_DEFINITIONS.length, 18);
   assert.deepStrictEqual(
     RENAISSANCE_AGE_BUILDING_DEFINITIONS.map((d) => d.id),
     ['line_printing_press', 'line_observatory']
@@ -197,7 +198,7 @@ test('ERA-5c-3 Chặng 1: 16 unified lines, 30 max buildings / 148 cells in Rena
     renCells += lim * def.footprint.width * def.footprint.height;
 
     const maxLv = getEffectiveMaxLevel(def, 'RENAISSANCE');
-    assert.equal(maxLv, def.maxLevel, `${def.id} Renaissance effective max should equal def.maxLevel`);
+    assert.equal(getEffectiveMaxLevel(def, 'INDUSTRIAL'), def.maxLevel, `${def.id} Industrial effective max should equal def.maxLevel`);
 
     // Zero focus_preset_* (FOCUS-PRESET-1)
     for (const fu of def.functionalUnlocks ?? []) {
@@ -242,7 +243,7 @@ test('ERA-5c-3 Chặng 1: 16 unified lines, 30 max buildings / 148 cells in Rena
 
 test('ERA-5c-3 Chặng 1: line_dwelling Renaissance [2,1,1,1,1,1,1,1,1] slots (crew 1), line_council Lv.5 (9 slots, +0.18 ALL_JOB_TIME), & Lv.1->Lv.39 multi-upgrade parity', () => {
   const dwelling = getBuildingDefinition('line_dwelling')!;
-  assert.equal(dwelling.maxLevel, 39);
+  assert.equal(dwelling.maxLevel, 50);
   assert.equal(getEffectiveMaxLevel(dwelling, 'MEDIEVAL'), 30);
   assert.equal(getEffectiveMaxLevel(dwelling, 'RENAISSANCE'), 39);
 
@@ -275,7 +276,7 @@ test('ERA-5c-3 Chặng 1: line_dwelling Renaissance [2,1,1,1,1,1,1,1,1] slots (c
   assert.ok(singleSumDuration > 0);
 
   const council = getBuildingDefinition('line_council')!;
-  assert.equal(council.maxLevel, 5);
+  assert.equal(council.maxLevel, 6);
   assert.equal(getEffectiveMaxLevel(council, 'MEDIEVAL'), 4);
   assert.equal(getEffectiveMaxLevel(council, 'RENAISSANCE'), 5);
   assert.equal(getEffectiveMaxActiveJobs([makeBuilding('c1', 'line_council', 5)]), 9);
@@ -300,7 +301,7 @@ test('ERA-5c-3 Chặng 1: line_printing_press, line_observatory, lights, Renaiss
   const press = getBuildingDefinition('line_printing_press')!;
   assert.deepStrictEqual(press.footprint, { width: 2, height: 2 });
   assert.equal(press.baseCost, 280);
-  assert.equal(press.maxLevel, 9);
+  assert.equal(press.maxLevel, 20);
   assert.equal(press.lightSource, undefined, 'P8.3: line_printing_press sprite has no exterior flame/lantern and stays unlit');
   assert.equal(getBuildingPlacementLimit(press, 'MEDIEVAL'), 0);
   assert.equal(getBuildingPlacementLimit(press, 'RENAISSANCE'), 2);
@@ -314,7 +315,7 @@ test('ERA-5c-3 Chặng 1: line_printing_press, line_observatory, lights, Renaiss
   const obs = getBuildingDefinition('line_observatory')!;
   assert.deepStrictEqual(obs.footprint, { width: 3, height: 3 });
   assert.equal(obs.baseCost, 340);
-  assert.equal(obs.maxLevel, 9);
+  assert.equal(obs.maxLevel, 20);
   assert.ok(obs.lightSource, 'line_observatory must have warm Renaissance lightSource');
   assert.equal(obs.lightSource!.activeFromPhase, 'evening');
   assert.equal(getBuildingPlacementLimit(obs, 'MEDIEVAL'), 0);

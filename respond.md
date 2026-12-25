@@ -1,97 +1,115 @@
-PHASE 8.25 — indexed-v3 sprite format + Era 7 design survey
+PHASE Era7-1 — Industrial content & economy (data, villagers, awards, i18n)
 
-Báo cáo P8.24 đã được xoay vòng nguyên văn sang **`docs/reports/report_p8_24_beta_era_cap_lift.md`** (SHA-256 `c187dba3873da8587fec91fba107912957d9f52f2c3435659c67185bed0c3105`) và cập nhật tham chiếu tại **`docs/reports_archive/INDEX.md`**. Không commit/push. Không đụng `keys/`, `*.pem` hay private key.
-
----
-
-## Bảng đối chiếu tích lũy (P8.24 → P8.25)
-
-| Mốc | Tệp test | Ca test (`node:test`) | `tsc --noEmit` | `simulatePacing` | `dist/` (production) | `<rect>` 65 sprite (TB / Max) | Schema | `RELEASE_MAX_ERA` |
-|---|---:|---:|---|---|---|---|---|---|
-| **P8.24** | `230` | `1,264/1,264 PASS` | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,509,435 B` | `38,849` (`597.68` / `1,329`) | `v14 / civ v9` | `'RENAISSANCE'` |
-| **P8.25** | **`231`** | **`1,269/1,269 PASS` (`+5`)** | **`0` lỗi** | **`10/10 +0.0%`** | **`40` tệp / `2,512,158 B` (`+2,723 B`)** | **`38,849` (`597.68` / `1,329`)** | **`v14 / civ v9`** | **`'RENAISSANCE'`** |
+Báo cáo P8.25 đã được xoay vòng nguyên văn sang **`docs/reports/report_p8_25_indexed_v3_era7_survey.md`** (SHA-256 `6ca6194fa174b1210ec33d9b1bd0e838a028bfa6bf21d6b53bafd8fb22afd3c8`) và cập nhật mục lục tại **`docs/reports_archive/INDEX.md`**. Không commit/push. Không tạo/đọc/đụng `keys/`, `*.pem` hay `release/` (vì vậy **bỏ qua `npm run package:beta`** để tuân thủ nghiêm ràng buộc header).
 
 ---
 
-## Chặng 0 — Kiểm kê & Xác minh trước khi sửa
+## 1. Bảng đối chiếu tích lũy (P7.6 → P8.25 → P-Era7-1)
 
-- **Cổng P8.24:** `/respond.md` mở đầu bằng `PHASE 8.24 — Beta Era cap lift (CLASSICAL → RENAISSANCE)`; `RELEASE_MAX_ERA = 'RENAISSANCE'` (`src/core/civilization/constants.ts:95`). Đạt.
-- **Dung lượng `BUILDING_PALETTE_V2`:** `93/93` khoá ASCII = **`92` màu đặc** + **`1` bóng `'S'`**. Do ECMAScript sắp xếp khoá số (`'0'..'9'`) trước khi duyệt `Object.entries()`, thứ tự chuẩn runtime của `BASE_V2_ORDERED_HEXES` đã được khóa cứng (`02`=`0`/`#ffc84a` .. `5d`=`\`/`#8ccab0`) — còn lại **`162` slot trống** (`5e`–`ff`).
-- **Phát hiện thực tế trên 65 sprite V2:** có **`23/65` sprite cũ** đặt pixel bóng nền `'S'` trên **2–6 hàng đáy** (không chỉ riêng hàng cuối `y === height - 1`). Vì vậy:
-  - Quy tắc mặc định của `validatePixelSpriteData` cho sprite `indexed-v3` mới **vẫn nghiêm ngặt**: `'01'` chỉ hợp lệ ở `y === height - 1`.
-  - Bổ sung cờ opt-in `allowShadowAnyRow?: boolean` trong `SpriteValidationOptions` chỉ phục vụ kiểm chứng round-trip `v2 → v3` không đụng dữ liệu cũ.
-- **Rà soát `exports/`:** không có `exports/manifest.json` trong repo; hiện có `exports/README.md`, `exports/focusquest_sprites.zip` (`1,851,849 B`, SHA-256 `20f79ed30ed1aff77223dfbefba860ba0c00c583e659b0f4aa6d91ec8ee1f100`), `sheets/`, `sprites/`. P8.25 không chạy ghi đè `exports/`.
-
----
-
-## Phần A — Đặc tả & Hạ tầng `indexed-v3` (không migrate dữ liệu cũ, không thêm sprite Era 7)
-
-### 1. Bảng bố cục chỉ mục `indexed-v3` (`2` ký tự hex viết thường / pixel)
-
-| Token | Ý nghĩa | Ràng buộc |
-|---|---|---|
-| `00` | Trong suốt (`.` cũ) | RGBA `(0, 0, 0, 0)`, hợp lệ mọi hàng |
-| `01` | Bóng nền (`S` cũ) | RGBA `(34, 60, 26, 90)`, **mặc định chỉ hàng cuối `y === height - 1`** |
-| `02`–`5d` | `92` màu đặc kế thừa `BUILDING_PALETTE_V2` | `BASE_V2_ORDERED_HEXES[parseInt(token, 16) - 2]` |
-| `5e`–`ff` | Màu mở rộng theo Era (`paletteId`) | **`162` slot trống** mỗi palette (tối đa `254` màu đặc tổng cộng) |
-
-`ERA_PALETTES_V3` hiện chỉ đăng ký `'base_v2'` (92 màu V2) — **không** đưa palette `'industrial'` vào bundle runtime khi chưa có sprite thật.
-
-### 2. Danh sách tệp thêm / sửa
-*(Lưu ý: container không có kho `.git` nên không xuất được `git diff --stat`; liệt kê đầy đủ trực tiếp.)*
-
-- **Sửa:**
-  - `src/ui/components/civilization/spriteData.ts`: thêm `'indexed-v3'`, `paletteId`, `BASE_V2_ORDERED_HEXES`, `ERA_PALETTES_V3`, `V3_TRANSPARENT_TOKEN`/`V3_SHADOW_TOKEN`, API đọc pixel thống nhất (`isIndexedV3Sprite`, `getIndexedV3Palette`, `getSpriteRowPixelCount`, `getSpritePixelToken`, `resolveSpriteTokenColor`, `getSpritePixelColor`, `iterateSpritePixels`, `convertV2MatrixToIndexedV3`), mở rộng `isTransparentOrShadowPixel`, `isOpaqueStructurePixel`, `validatePixelSpriteData` (kèm `paletteRegistry`, `allowShadowAnyRow`).
-  - `src/ui/components/civilization/PixelSprite.tsx`: hỗ trợ `indexed-v3` trong `computeSpriteRects` và `PixelSprite` (bao gồm `hideGroundShadow` bỏ `'01'`, `paletteRegistry`), giữ nguyên nhánh nhanh cho `tiny_town`/`v2`.
-  - `src/core/visuals/buildingAnimations.ts`: hỗ trợ `indexed-v3` trong `validateSpriteAnimationDef` (cấm ghi/ghi đè `'01'`, kiểm độ dài chẵn & dải màu) và `computeAnimationFrameRects`.
-  - `src/ui/components/civilization/shadowRenderer.ts`: hỗ trợ `indexed-v3` (gồm `paletteId` trong `cacheKey`).
-  - `src/ui/components/civilization/buildingRenderMath.ts`: `hitTestBuildingAtMapPixel` đọc token qua `getSpritePixelToken` + `isOpaqueStructurePixel`.
-  - `src/ui/components/civilization/constructionGenerator.ts`: hỗ trợ sinh 4 giai đoạn thi công `indexed-v3` giữ nguyên `paletteId` và token map `base_v2`.
-  - `tools/lib/vectorRenderers.ts`: `rasterizePixelMatrix` hỗ trợ `indexed-v3` + `paletteRegistry`.
-  - `tools/export-sprites.ts`: cập nhật `licenseNote` nhận diện `indexed-v3:<paletteId>`.
-  - `tools/png-to-matrix.ts`: xuất `convertPngToIndexedV3Sprite` và thêm cờ CLI `--palette-id <id> --input <png> --sprite-id <id>` (báo cáo nghiêm ngặt pixel ngoài palette & bóng sai hàng, không tự lượng tử hoá).
-  - `docs/reports_archive/INDEX.md`: ghi nhận `report_p8_24_beta_era_cap_lift.md` và trỏ `respond.md` sang `P8.25`.
-- **Tạo mới:**
-  - `docs/sprites/INDEXED_V3_FORMAT.md`: đặc tả đầy đủ, bảng `02`–`5d` khớp 100% runtime, ví dụ `8×8`, quy tắc append-only, giới hạn và mẫu `*_matrices.md` cho artist/Claude.
-  - `docs/design_era_7_industrial.md`: khảo sát & đề xuất thiết kế Era 7 (tiếng Việt).
-  - `__tests__/core/indexedV3FormatP825.test.ts`: `5` ca test (inheritance `92`/`162`, round-trip `65/65`, validator edge cases, sprite mẫu `16×20` test-only qua render/SSR/shadow/hit-test/animation/construction/PNG, khóa baseline `<rect>`).
-  - `docs/reports/report_p8_24_beta_era_cap_lift.md`: bản xoay vòng nguyên văn báo cáo P8.24.
-
-### 3. Bằng chứng round-trip & `<rect>`
-- **Round-trip `v2 → indexed-v3 → RGBA → SHA-256`:** **`65/65` sprite khớp tuyệt đối** (Stone `5` + Bronze `8` + Iron `10` + Classical `12` + Medieval `14` + Renaissance `16`). Khớp cả `computeSpriteRects` (default & `hideGroundShadow`) và `getSpriteShadowMaskMetrics`.
-- **`<rect>` trước / sau:**
-  - Mặc định: **`38,849`** tổng / **`597.68`** trung bình / **`1,329`** max (`bronze_line_council_l1`) — **0 thay đổi**.
-  - `hideGroundShadow: true`: **`38,704`** tổng / **`595.45`** trung bình — **0 thay đổi**.
-- **Sprite mẫu `16×20` test-only (`test_p825_indexed_v3_16x20`):** dùng 4 màu ngoài V2 (`#6b2c24`, `#c9a24b`, `#3d6870`, `#d8e8a8`), `overflowTop: 4`, hàng bóng `01` ở `y=19`; pass trọn vòng validate → SSR `PixelSprite` (giữ/ẩn `'01'`) → shadow metrics → hit-test (ăn pixel vùng overflow, trượt góc trong suốt) → animation frame-delta (chặn ghi/ghi đè `'01'`) → 4 giai đoạn thi công → rasterize PNG & `convertPngToIndexedV3Sprite`.
+| Mốc | Tệp test | Ca test (`node:test`) | `tsc --noEmit` | `simulatePacing` | `dist/` (production) | Dòng công trình | Band (Final / Placeholder) | Awards | EN/VI Keys | Schema | `RELEASE_MAX_ERA` |
+|---|---:|---:|---|---|---|---|---|---:|---:|---|---|
+| **P7.6 (Era 6)** | `176` | `1,011/1,011` | `0` lỗi | `10/10 +0.0%` | — | `16` | `65` (`23` / `42`) | `24` | — | `v14 / civ v9` | `'CLASSICAL'` |
+| **P8.25** | `231` | `1,269/1,269` | `0` lỗi | `10/10 +0.0%` | `40` tệp / `2,512,158 B` | `16` | `65` (`65` / `0`) | `24` | `1,610` | `v14 / civ v9` | `'RENAISSANCE'` |
+| **P-Era7-1** | **`233`** | **`1,274/1,274` (`+5`)** | **`0` lỗi** | **`10/10` (Era 1–8 `+0.0%`)** | **`40` tệp / `2,567,236 B`** | **`18`** | **`83` (`65` / `18`)** | **`26`** | **`1,687`** | **`v14 / civ v9`** | **`'RENAISSANCE'`** |
 
 ---
 
-## Phần B — Khảo sát & Đề xuất Thiết kế Era 7 (`INDUSTRIAL`)
+## 2. Chặng 0 & Xác nhận quyết định đã duyệt (`docs/design_era_7_industrial.md` §5–§6)
 
-Tài liệu đầy đủ tại **`docs/design_era_7_industrial.md`** (thuần tài liệu, chưa sửa code gameplay):
-- **Thực trạng repo:** `INDUSTRIAL` đã có enum (idx `6`), `ERA_BAND_WIDTHS = 11` (`upgradeCap = 50`), `coinBonusCap = 10.0 (+1000%)`, `feeCoins = 58,000` / `minFocusMinutes = 10,200`, `PATH_UNIT_COST = 14`, i18n tên Era EN/VI; **thiếu** `implemented: true`, catalog cấp 11 cho 16 dòng + 2 dòng mới, sprite/lights/animation, 3 villager Era 7, skin đường đi và nhãn công trình.
-- **Đề xuất 18 slot** (~1760–1870 Cách mạng Công nghiệp Anh/châu Âu): 16 dòng kế thừa giữ nguyên footprint + 2 dòng mới (`line_rail_depot` `3×2`, `line_conservatory` `2×2`). Kích thước bội số 8, `overflowTop <= 32`.
-- **Palette `industrial` dự kiến:** kế thừa `02`–`5d` + ~31 màu mới từ `5e`–`7c` (gạch đỏ nhà máy, gang/thép, đồng thau, đá khói/than, kính nhà kính/hơi nước, ánh đèn gas).
-- **6 quyết định chờ chủ dự án duyệt (đều có khuyến nghị A/B):**
-  - **Q1:** 1 bộ skin riêng cho Era 7 *(khuyến nghị A)* vs gộp đôi Era 7+8.
-  - **Q2:** Chủ đề lịch sử ~1760–1870 *(khuyến nghị A)* vs Steampunk.
-  - **Q3:** +2 dòng mới (`line_rail_depot`, `line_conservatory`, tổng 18) *(khuyến nghị A)* vs giữ 16.
-  - **Q4:** Đường lát đá cuội xám + đèn ga *(khuyến nghị A)* vs đường ray chạy thật.
-  - **Q5:** 3 vai trò Villager `engineer`, `machinist`, `industrialist` *(khuyến nghị A)*.
-  - **Q6:** Giữ `RELEASE_MAX_ERA = 'RENAISSANCE'` trong lúc làm Era 7 *(khuyến nghị A)*.
-- **Lộ trình tách nhỏ:** `P-Era7-1` (dữ liệu/palette/kinh tế/i18n) → `P-Era7-2` (18 sprite `indexed-v3`/lights/animation/hash) → `P-Era7-3` (villager/path/QA/beta.3).
+- **Q1:** Band skin riêng `INDUSTRIAL` (`18` slot).
+- **Q2:** Chủ đề Cách mạng Công nghiệp Anh/châu Âu `~1760–1870` (gạch đỏ, gang thép, hơi nước).
+- **Q3:** **`+2` dòng mới** (`line_rail_depot` `3×2` `lim=1`, `line_conservatory` `2×2` `lim=2`) → **`18` dòng tổng**.
+- **Q4:** `path_industrial` để **`P-Era7-3`** (`pathSprites.ts` không đụng; tạm dùng skin đường Renaissance).
+- **Q5:** 3 vai trò dân Era 7: **`engineer`, `foreman`, `industrialist`** (không dùng `machinist`).
+- **Q6:** Giữ nguyên **`RELEASE_MAX_ERA = 'RENAISSANCE'`** suốt quá trình triển khai Era 7.
+- **`ERA_PALETTES_V3.industrial`:** **Chưa đăng ký** ở P-Era7-1 (để `P-Era7-2` cùng 18 sprite thật).
+- **Ghi chú môi trường:** container không có kho `.git` và không có Chromium/Playwright nên không chạy `git diff --stat` hay browser capture.
 
 ---
 
-## Kết quả build, test & pacing
+## 3. Tóm tắt `18` dòng công trình & Đề xuất kinh tế `2` dòng mới (chờ chủ dự án duyệt)
+
+Toàn bộ `16` dòng kế thừa được nối thêm band `INDUSTRIAL` (`+11` cấp, `line_council` `+1` lên `Lv.6`), giữ nguyên 100% chi phí, giới hạn, hiệu ứng và thời gian Era 1–6 (đã xác minh `real_cost_drops = 0` trên cả `18` dòng thật).
+
+### Bảng đề xuất kinh tế `2` dòng mới (theo khung `Windmill / Keep / Printing Press / Observatory`)
+
+| Dòng mới | Footprint | `buildLimit` | `maxLv` (Era 7) | `baseCost` | `mult` | Tổng nâng `Lv.1→11` | Place job (`crew / sec`) | Hiệu ứng tối đa tại `Lv.11` |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| **`line_rail_depot`** *(Ga tàu hơi nước)* | `3×2` | `1` | `11` | **`420 C`** | **`1.04`** | **`5,244 C`** | `3` / `18,000s` (`5h`) | `COIN_BONUS +10.0%`, `ALL_JOB_TIME -1.0%`, `BUILD_TIME -0.8%` |
+| **`line_conservatory`** *(Nhà kính Pha lê)* | `2×2` | `2` | `11` | **`360 C`** | **`1.04`** | **`4,495 C`** | `2` / `16,800s` (`4h40m`) | `COIN_BONUS +10.5%`, `LAND_COST -1.0%`, `EXPAND_TIME -0.8%` |
+
+*(So với Era 5–6: `line_windmill` `220C` / `2×2` `lim=2`, `line_keep` `280C` / `3×3` `lim=1`, `line_printing_press` `280C` / `2×2` `lim=2` `16,800s`, `line_observatory` `340C` / `3×3` `lim=1` `18,000s`.)*
+
+---
+
+## 4. Dân làng Era 5 / Era 6 / Era 7 (`VILLAGER_ERA_REGISTRY`)
+
+| Era | Dwelling band | Slots | Giá cơ sở & Hệ số | Vai trò (`maxPerRole = 4`) | Guild Synergy |
+|---|---|---:|---|---|---|
+| **Era 5 `MEDIEVAL`** | `Lv.23–30` | `10` | `180 × 1.12^n` | `knight`, `scribe`, `master_carpenter` | `+15%` |
+| **Era 6 `RENAISSANCE`** | `Lv.31–39` | `10` | `230 × 1.10^n` | `banker`, `humanist`, `inventor` | `+20%` |
+| **Era 7 `INDUSTRIAL`** | **`Lv.40–50`** | **`12`** | **`290 × 1.09^n`** | **`engineer`, `foreman`, `industrialist`** | **`+25%`** |
+
+Buff `INDUSTRIAL`: `industrialist` (`+5%/dân`, trần `+20%` CoinBonus), `foreman` (`-5%/dân`, trần `-20%` phí tuyển dân), `engineer` (`-5%/dân`, trần `-20%` thời gian mọi job). Tạm tái sử dụng sprite sheet `mason.png` / `smith.png` / `merchant.png` kèm `cssFilter`.
+
+---
+
+## 5. Mô phỏng `scripts/simulateEra7.ts` (Era 5 vs Era 6 vs Era 7)
+
+| Era | Width | Lines | `UpgrGross` | `NewPlace` | `VillSlots` | `VillCost` | `CoinCap` | `RawCoin` | `FeeOut` | `MaxJobM` | `EstDays@2h` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `MEDIEVAL` | `8` | `14` | `118,325` | `720` | `10` | `3,159` | `+625%` | `+1,392%` | `32,000` | `345m` | `49.4d` |
+| `RENAISSANCE` | `9` | `16` | `215,607` | `900` | `10` | `3,664` | `+800%` | `+2,372%` | `58,000` | `360m` | `67.1d` |
+| **`INDUSTRIAL`** | **`11`** | **`18`** | **`406,399`** | **`1,140`** | **`12`** | **`5,841`** | **`+1,000%`** | **`+3,973%`** | **`92,500`** | **`360m`** | **`92.1d`** |
+
+- **`Industrial` max single-level step ratio:** `1.042x`.
+- **Ước tính mid-era (`2h/d`):** `3,382 C/ngày`, net cần `311,591 C` (`~92.1d`).
+- **Ghi chú `scripts/simulatePacing.ts`:** `ALL 10 TRANSITIONS WITHIN TOLERANCE: PASS` (`Era 1–8 +0.0%`, `Era 9 -0.7%`, `Era 10 +1.8%`, `RetireDip = 0%`). Dòng `All Monotonic: NO` & `Total lines modeled: 28` chỉ xảy ra do script ngoại suy cũ đã chứa sẵn một bản giả `line_rail_depot` (`baseCost: 520`) bên cạnh `line_rail_depot` thật (`baseCost: 420`) vừa thêm vào `UNIFIED_BUILDING_LINES`; kiểm tra trực tiếp cả `18` dòng thật xác nhận **`0` tụt giá**.
+
+---
+
+## 6. Hành vi Production vs QA Build (`RELEASE_MAX_ERA = 'RENAISSANCE'`)
+
+- **Production (`npm run build`):** `GET_ERA_ADVANCE_STATUS` tại `RENAISSANCE` trả `nextEra: 'INDUSTRIAL'`, `cappedByRelease: true`, `releaseMaxEra: 'RENAISSANCE'`, `eligible: false`, `feeCoins: 0`. Gọi thẳng `ADVANCE_ERA` bị từ chối với `ERA_NOT_AVAILABLE_YET` (`{ targetEra: 'INDUSTRIAL', maxEra: 'RENAISSANCE' }`), không trừ Coin hay đổi trạng thái.
+- **QA (`VITE_ERA_ADVANCE=true npm run build`):** Bỏ cap phát hành → tiến `RENAISSANCE → INDUSTRIAL` thành công (SW & mock), đặt/nâng `line_rail_depot` & `line_conservatory`, tuyển 3 vai trò dân Era 7, mở `industrial_magnate` / `industrial_titan`. `INDUSTRIAL → ELECTRIC` vẫn bị chặn `ERA_TARGET_INVALID`.
+
+---
+
+## 7. Danh sách tệp thêm / sửa
+
+*(Container không có `.git` nên liệt kê trực tiếp.)*
+
+- **Core & Storage:** `src/core/civilization/{buildingTypes,constants,jobs,villager,eraRules,villagerBuffs,civilizationBonusHelper,buildingCatalog}.ts`, `src/core/awards/{awardsCatalog,awardsEngine}.ts`, `src/storage/migrations/migrationRunner.ts` (giữ nguyên `v14 / civ v9`).
+- **UI & Theme:** `src/ui/components/civilization/{spriteRegistry,BuildingCatalogPanel,BuildingDetailsModal,EraAdvanceModal,SpriteGallery}.tsx`, `src/ui/components/RewardHelpModal.tsx`, `src/ui/theme/eraAccent.ts`, `src/ui/utils/buildingI18n.ts`.
+- **Dev QA:** `src/dev/{devTypes,devBackgroundService,devSimulatorPlugin,devStateHelpers}.ts`, `src/dev/DevGodModePanel.tsx`.
+- **i18n:** `src/i18n/locales/{en,vi}.ts` (`1,687 / 1,687` khóa parity, bao gồm vá `line_dwelling.description` VI và `help.coinBonusBody` EN/VI → `18` dòng / `Lv.40–50`).
+- **Scripts & Docs:** `scripts/simulateEra7.ts` *(mới, sửa `'BUILDING'` type)*, `docs/design_era_7_industrial.md`, `docs/design_numbers.json`, `PROJECT_STATUS.md`, `docs/ROADMAP.md`, `docs/OPEN_ITEMS.md`, `docs/MILESTONE_DIGEST.md`, `docs/test_inventory.md`, `docs/reports/report_p8_25_indexed_v3_era7_survey.md` *(xoay vòng từ `respond.md`)*, `docs/reports_archive/INDEX.md`, `respond.md`.
+- **Tests mới:** `__tests__/core/industrialEra7.test.ts` (`+3` ca), `__tests__/ui/industrialEra7Ui.test.ts` (`+2` ca).
+- **Tests cũ đồng bộ sang trạng thái Era 7** *(giữ nguyên 100% khóa hash & Golden Baseline Era 1–6)*: `bronzeBuildings5c2c1`, `betaEraCapP818`, `betaEraLiftP824`, `bronzeVillagers5c2c2`, `buildingCatalog`, `classicalEra5c1`, `designNumbersSync5c2c1c`, `era5bMultiEraFramework`, `eraRules`, `ironAgeCore5c3`, `jobs`, `medievalEra5c2`, `pace2bEraPacing`, `renaissanceEra5c3`, `unifiedLinesEra3a`, `villager`, `spriteExport`, `bronzeStardewP86`, `classicalEra5c1Ui`, `classicalStardewP88`, `constructionGenerator`, `eraAccentP810`, `eraAssets5g2`, `ironStardewP87`, `medievalEra5c2Ui`, `medievalStardewP819`, `renaissanceEra5c3Ui`, `renaissanceStardewP83`, `spriteBatch1Art2`.
+
+---
+
+## 8. Kết quả kiểm định
 
 - `compile_applet`: **Build succeeded**.
 - `lint_applet` (`tsc --noEmit`): **`0` lỗi**.
-- Full test suite: **`231` tệp, `1,269/1,269 PASS`, `0` fail, `0` skipped** (`224.4s`).
-- `npx tsx scripts/simulatePacing.ts`: **`ALL 10 TRANSITIONS WITHIN TOLERANCE: PASS` (`10/10 +0.0%`)**.
-- `npm run clean && npm run build`: **`dist/` `40` tệp / `2,512,158 B`** (chênh `+2,723 B` so với P8.24).
-- Giới hạn môi trường: container không có `.git` và không có Chromium/Playwright (không chạy browser capture hay `git diff --stat`).
+- `npm test`: **`233` tệp, `1,274 / 1,274 PASS`, `0` fail, `0` cancelled, `0` skipped**.
+- `VITE_ERA_ADVANCE=true npm run build`: **PASS (`1.21s`)**.
+- `npm run clean && npm run build` (production): **`dist/` `40` tệp / `2,567,236 B`**, quét rò rỉ (`GOD MODE`, `DEV_MEET_ERA_REQUIREMENTS`, `DEV_RECRUIT_FREE`, `VITE_ERA_ADVANCE`, `*.map`, `*.pem`, `*.key`, `BEGIN ... PRIVATE KEY`) = **`0` hits**.
+- `npm run package:beta`: **Bỏ qua** theo ràng buộc header không đụng `keys/`, `*.pem`, `release/`.
 
-## Bất biến được giữ nguyên
+---
 
-- Kinh tế/pacing (`10/10 +0.0%`), schema (`v14 / civ v9`), manifest & quyền, `RELEASE_MAX_ERA` (`'RENAISSANCE'`), 65 sprite cũ & SHA-256, hit-test, không dependency mới, không `eval`, không đăng ký nội dung Era 7 vào catalog runtime.
+## 9. Bất biến được bảo toàn
+
+- Kinh tế Era 1–6 (`simulatePacing` `10/10` trong tolerance, Era 1–8 `+0.0%`), schema (`v14 / civ v9`), manifest/`version_name` (`1.0.0-beta.2`, `5` quyền), `RELEASE_MAX_ERA = 'RENAISSANCE'`, `65` hash sprite Era 1–6, hit-test, `<rect>` baseline, shaders, `MapLightingOverlay`, `pathSprites.ts`, `ERA_PALETTES_V3` chưa có `'industrial'`.
+
+---
+
+## 10. Bước tiếp theo & Checklist kiểm tay QA
+
+- **`P-Era7-2`:** Đăng ký `ERA_PALETTES_V3.industrial`, vẽ & tích hợp `18` sprite `indexed-v3` thật + ánh sáng + animation khói/lửa/hơi nước + khóa hash mới.
+- **`P-Era7-3`:** `path_industrial`, sprite dân thật cho `engineer` / `foreman` / `industrialist`, dọn dòng ngoại suy trùng trong `scripts/simulatePacing.ts`, chuẩn bị nâng trần `beta.3`.
+- **Kiểm tay nhanh (chủ dự án):**
+  1. Bản production: mở `EraAdvanceModal` tại `RENAISSANCE` → hiện thông báo giới hạn beta, không có nút xác nhận/trừ Coin.
+  2. Bản QA (`VITE_ERA_ADVANCE=true`): chạy preset `industrial_ready` → nâng lên `INDUSTRIAL`, kiểm tra tab `Công Nghiệp` (`7` tab) trong Shop, đặt `line_rail_depot` & `line_conservatory`, mở `line_dwelling` `Lv.40–50`, tuyển đủ 3 vai trò dân kiểm tra Guild `+25%`, mở `SpriteGallery` mục `7h` & `18` placeholder, kiểm tra đổi ngôn ngữ EN/VI và Dark/Light mode.

@@ -12,6 +12,7 @@ import {
   isIronVillagerRole,
   isMedievalVillagerRole,
   isRenaissanceVillagerRole,
+  isIndustrialVillagerRole,
   isVillagerRole,
 } from '../../ui/components/civilization/spriteRegistry.ts';
 import {
@@ -51,6 +52,13 @@ import {
   RENAISSANCE_VILLAGER_HUMANIST_RECRUIT_DISCOUNT_RATE,
   RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_CAP,
   RENAISSANCE_VILLAGER_INVENTOR_TIME_DISCOUNT_RATE,
+  INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_CAP,
+  INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_RATE,
+  INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_CAP,
+  INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_RATE,
+  INDUSTRIAL_VILLAGER_GUILD_COIN_BONUS,
+  INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_CAP,
+  INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_RATE,
   VILLAGER_COMPLETE_TRIBE_COIN_BONUS,
   VILLAGER_CRAFTER_COIN_BONUS_CAP,
   VILLAGER_CRAFTER_COIN_BONUS_RATE,
@@ -144,6 +152,26 @@ export interface RenaissanceVillagerBuffSummary {
   readonly humanistAtCap: boolean;
   readonly inventorAllJobTimeDiscountRate: number;
   readonly inventorAtCap: boolean;
+}
+
+export interface IndustrialVillagerRoleCounts {
+  readonly engineer: number;
+  readonly foreman: number;
+  readonly industrialist: number;
+  readonly total: number;
+}
+
+export interface IndustrialVillagerBuffSummary {
+  readonly industrialCounts: IndustrialVillagerRoleCounts;
+  readonly industrialistCoinBonus: number;
+  readonly industrialistAtCap: boolean;
+  readonly hasIndustrialGuild: boolean;
+  readonly industrialGuildCoinBonus: number;
+  readonly totalCoinBonus: number;
+  readonly foremanRecruitDiscountRate: number;
+  readonly foremanAtCap: boolean;
+  readonly engineerAllJobTimeDiscountRate: number;
+  readonly engineerAtCap: boolean;
 }
 
 export interface VillagerBuffSummary {
@@ -438,6 +466,40 @@ export function getRenaissanceVillagerRoleCounts(
 }
 
 /**
+ * Counts valid Industrial Era villagers with active buffs by role from unified `villagers[]`.
+ */
+export function getIndustrialVillagerRoleCounts(
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
+): IndustrialVillagerRoleCounts {
+  let engineer = 0;
+  let foreman = 0;
+  let industrialist = 0;
+
+  if (Array.isArray(villagers)) {
+    for (const v of villagers) {
+      if (!v || typeof v !== 'object') continue;
+      if (resolveVillagerEra(v) !== 'INDUSTRIAL' || !isIndustrialVillagerRole(v.role)) continue;
+      if (!isVillagerBuffActive(v, completedFocusMinutes)) continue;
+      if (v.role === 'engineer') {
+        engineer += 1;
+      } else if (v.role === 'foreman') {
+        foreman += 1;
+      } else if (v.role === 'industrialist') {
+        industrialist += 1;
+      }
+    }
+  }
+
+  return {
+    engineer,
+    foreman,
+    industrialist,
+    total: engineer + foreman + industrialist,
+  };
+}
+
+/**
  * Checks whether the village has at least 1 elder, 1 crafter, and 1 woodworker with active buffs.
  */
 export function hasCompleteTribeSynergy(
@@ -521,6 +583,21 @@ export function hasRenaissanceGuildSynergy(
     renaissanceCounts.banker >= 1 &&
     renaissanceCounts.humanist >= 1 &&
     renaissanceCounts.inventor >= 1
+  );
+}
+
+/**
+ * Checks whether the settlement has at least 1 engineer, 1 foreman, and 1 industrialist with active buffs.
+ */
+export function hasIndustrialGuildSynergy(
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
+): boolean {
+  const industrialCounts = getIndustrialVillagerRoleCounts(villagers, completedFocusMinutes);
+  return (
+    industrialCounts.engineer >= 1 &&
+    industrialCounts.foreman >= 1 &&
+    industrialCounts.industrialist >= 1
   );
 }
 
@@ -767,6 +844,51 @@ export function getRenaissanceVillagerBuffSummary(
 }
 
 /**
+ * Computes Industrial Era villager buffs & Guild (+25%) cleanly without altering VillagerBuffSummary keys.
+ * NOTE: engineer reduces all job durations (ALL_JOB_TIME_REDUCTION).
+ */
+export function getIndustrialVillagerBuffSummary(
+  villagers: readonly VillagerCountInput[] | null | undefined,
+  completedFocusMinutes?: number
+): IndustrialVillagerBuffSummary {
+  const industrialCounts = getIndustrialVillagerRoleCounts(villagers, completedFocusMinutes);
+  const industrialistCoinBonus = Math.min(
+    INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_CAP,
+    roundRate(industrialCounts.industrialist * INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_RATE)
+  );
+  const hasIndustrialGuild =
+    industrialCounts.engineer >= 1 &&
+    industrialCounts.foreman >= 1 &&
+    industrialCounts.industrialist >= 1;
+  const industrialGuildCoinBonus = hasIndustrialGuild
+    ? INDUSTRIAL_VILLAGER_GUILD_COIN_BONUS
+    : 0;
+  const foremanRecruitDiscountRate = Math.min(
+    INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_CAP,
+    roundRate(industrialCounts.foreman * INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_RATE)
+  );
+  const engineerAllJobTimeDiscountRate = Math.min(
+    INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_CAP,
+    roundRate(industrialCounts.engineer * INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_RATE)
+  );
+
+  return {
+    industrialCounts,
+    industrialistCoinBonus,
+    industrialistAtCap:
+      industrialistCoinBonus >= INDUSTRIAL_VILLAGER_INDUSTRIALIST_COIN_BONUS_CAP,
+    hasIndustrialGuild,
+    industrialGuildCoinBonus,
+    totalCoinBonus: roundRate(industrialistCoinBonus + industrialGuildCoinBonus),
+    foremanRecruitDiscountRate,
+    foremanAtCap: foremanRecruitDiscountRate >= INDUSTRIAL_VILLAGER_FOREMAN_RECRUIT_DISCOUNT_CAP,
+    engineerAllJobTimeDiscountRate,
+    engineerAtCap:
+      engineerAllJobTimeDiscountRate >= INDUSTRIAL_VILLAGER_ENGINEER_TIME_DISCOUNT_CAP,
+  };
+}
+
+/**
  * Extracts additive CoinBonus descriptors from unified `villagers[]` (+ optional Founder).
  */
 export function extractVillagerCoinBonuses(
@@ -786,6 +908,7 @@ export function extractVillagerCoinBonuses(
   const classicalSummary = getClassicalVillagerBuffSummary(villagers, completedFocusMinutes);
   const medievalSummary = getMedievalVillagerBuffSummary(villagers, completedFocusMinutes);
   const renaissanceSummary = getRenaissanceVillagerBuffSummary(villagers, completedFocusMinutes);
+  const industrialSummary = getIndustrialVillagerBuffSummary(villagers, completedFocusMinutes);
   const bonuses: CoinBonus[] = [];
 
   if (summary.crafterCoinBonus > 0) {
@@ -881,6 +1004,22 @@ export function extractVillagerCoinBonuses(
       id: 'villager:renaissanceGuild',
       source: 'OTHER',
       rate: renaissanceSummary.renaissanceGuildCoinBonus,
+    });
+  }
+
+  if (industrialSummary.industrialistCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:industrialist',
+      source: 'OTHER',
+      rate: industrialSummary.industrialistCoinBonus,
+    });
+  }
+
+  if (industrialSummary.industrialGuildCoinBonus > 0) {
+    bonuses.push({
+      id: 'villager:industrialGuild',
+      source: 'OTHER',
+      rate: industrialSummary.industrialGuildCoinBonus,
     });
   }
 

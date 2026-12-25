@@ -232,8 +232,8 @@ test('P8.6 Registry Wiring & Legacy Preservation: all 8 Bronze bands resolve Sta
 
 test('P8.6 Construction Stages: all 8 Bronze V2 sprites generate 4 v2 stages and descriptor totals equal 64 generated / 0 hand_drawn / 1 instant', () => {
   const descriptors = listBandConstructionDescriptors();
-  assert.equal(descriptors.length, 65);
-  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 64);
+  assert.equal(descriptors.length, 83);
+  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 82);
   assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 0);
   assert.equal(descriptors.filter((d) => d.mode === 'instant').length, 1);
 
@@ -445,7 +445,7 @@ test('P8.6 Historical Bronze Names, EN/VI Parity, UI Scale & Gallery Showcase, a
   }
 
   // Footprints & Building line count remain untouched
-  assert.equal(UNIFIED_BUILDING_LINES.length, 16);
+  assert.equal(UNIFIED_BUILDING_LINES.length, 18);
 
   // SpriteGallery renders Bronze Stardew scale comparison showcase
   const galleryHtml = renderToString(

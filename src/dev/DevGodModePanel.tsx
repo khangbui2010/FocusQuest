@@ -17,6 +17,8 @@ import {
   MedievalVillagerRole,
   RENAISSANCE_VILLAGER_ROLES,
   RenaissanceVillagerRole,
+  INDUSTRIAL_VILLAGER_ROLES,
+  IndustrialVillagerRole,
   VILLAGER_ROLES,
   VillagerRole,
 } from '../ui/components/civilization/spriteRegistry.ts';
@@ -60,6 +62,8 @@ const PRESET_BUTTONS: ReadonlyArray<{ id: DevPresetId; label: string }> = [
   { id: 'medieval_started', label: 'Medieval Start' },
   { id: 'renaissance_ready', label: 'Renaissance Ready' },
   { id: 'renaissance_started', label: 'Renaissance Start' },
+  { id: 'industrial_ready', label: 'Industrial Ready' },
+  { id: 'industrial_started', label: 'Industrial Start' },
   { id: 'full_jobs', label: 'Full Jobs (4+2)' },
   { id: 'late_stone', label: 'Late Stone Max' },
 ];
@@ -342,6 +346,7 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
   const classicalVillagers = getVillagersForEra(allVillagers, 'CLASSICAL');
   const medievalVillagers = getVillagersForEra(allVillagers, 'MEDIEVAL');
   const renaissanceVillagers = getVillagersForEra(allVillagers, 'RENAISSANCE');
+  const industrialVillagers = getVillagersForEra(allVillagers, 'INDUSTRIAL');
   const totalCrewCount =
     allVillagers.length +
     (snapshot?.civ.founderRole && !snapshot?.civ.founderRetired ? 1 : 0);
@@ -414,7 +419,8 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                   {ironVillagers.length > 0 ? `+${ironVillagers.length}I` : ''}
                   {classicalVillagers.length > 0 ? `+${classicalVillagers.length}C` : ''}
                   {medievalVillagers.length > 0 ? `+${medievalVillagers.length}M` : ''}
-                  {renaissanceVillagers.length > 0 ? `+${renaissanceVillagers.length}R` : ''}) ·{' '}
+                  {renaissanceVillagers.length > 0 ? `+${renaissanceVillagers.length}R` : ''}
+                  {industrialVillagers.length > 0 ? `+${industrialVillagers.length}D` : ''}) ·{' '}
                   {snapshot.civ.grid.chunks.length}ch
                 </div>
               </div>
@@ -440,8 +446,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 <div className="text-slate-400">Era ({snapshot.civ.era})</div>
                 <div
                   className={`font-mono font-bold ${
-                    snapshot.civ.era === 'RENAISSANCE'
-                      ? 'text-rose-300'
+                    snapshot.civ.era === 'INDUSTRIAL'
+                      ? 'text-orange-300'
+                      : snapshot.civ.era === 'RENAISSANCE'
+                      ? eraEval?.eligible
+                        ? 'text-emerald-300'
+                        : 'text-rose-300'
                       : snapshot.civ.era === 'MEDIEVAL'
                       ? eraEval?.eligible
                         ? 'text-emerald-300'
@@ -461,8 +471,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                       : 'text-slate-400'
                   }`}
                 >
-                  {snapshot.civ.era === 'RENAISSANCE'
-                    ? 'Renaissance'
+                  {snapshot.civ.era === 'INDUSTRIAL'
+                    ? 'Industrial'
+                    : snapshot.civ.era === 'RENAISSANCE'
+                    ? eraEval?.eligible
+                      ? 'Renaissance · Industrial Ready'
+                      : 'Renaissance'
                     : snapshot.civ.era === 'MEDIEVAL'
                     ? eraEval?.eligible
                       ? 'Medieval · Renaissance Ready'
@@ -915,6 +929,19 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 </button>
               ))}
             </div>
+            <div className="grid grid-cols-3 gap-1">
+              {INDUSTRIAL_VILLAGER_ROLES.map((role: IndustrialVillagerRole) => (
+                <button
+                  key={role}
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void runAction(`Recruit ${role}`, 'DEV_RECRUIT_FREE', { role })}
+                  className="rounded bg-slate-800 hover:bg-orange-800/60 py-1 text-[10px] font-medium capitalize text-orange-200 cursor-pointer"
+                >
+                  +{role}
+                </button>
+              ))}
+            </div>
           </section>
 
           {/* 5. Era Readiness & Web Preview Switch */}
@@ -922,7 +949,9 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[11px] text-slate-300 uppercase tracking-wider">
                 Era Readiness (
-                {snapshot?.civ.era === 'RENAISSANCE'
+                {snapshot?.civ.era === 'INDUSTRIAL'
+                  ? 'Industrial'
+                  : snapshot?.civ.era === 'RENAISSANCE'
                   ? 'Renaissance'
                   : snapshot?.civ.era === 'MEDIEVAL'
                   ? 'Medieval'
@@ -937,8 +966,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
               </span>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                  snapshot?.civ.era === 'RENAISSANCE'
-                    ? 'bg-rose-900 text-rose-200'
+                  snapshot?.civ.era === 'INDUSTRIAL'
+                    ? 'bg-orange-900 text-orange-200'
+                    : snapshot?.civ.era === 'RENAISSANCE'
+                    ? eraEval?.eligible
+                      ? 'bg-emerald-900 text-emerald-200'
+                      : 'bg-rose-900 text-rose-200'
                     : snapshot?.civ.era === 'MEDIEVAL'
                     ? eraEval?.eligible
                       ? 'bg-emerald-900 text-emerald-200'
@@ -960,8 +993,12 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                {snapshot?.civ.era === 'RENAISSANCE'
-                  ? 'Era: RENAISSANCE'
+                {snapshot?.civ.era === 'INDUSTRIAL'
+                  ? 'Era: INDUSTRIAL'
+                  : snapshot?.civ.era === 'RENAISSANCE'
+                  ? eraEval?.eligible
+                    ? 'Industrial Ready: YES'
+                    : 'Era: RENAISSANCE'
                   : snapshot?.civ.era === 'MEDIEVAL'
                   ? eraEval?.eligible
                     ? 'Renaissance Ready: YES'
@@ -1048,6 +1085,19 @@ const DevGodModePanelInner: React.FC<DevGodModePanelProps> = ({
                 className="w-full rounded bg-rose-800 hover:bg-rose-700 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
               >
                 Meet Medieval → Renaissance Requirements (stays Medieval)
+              </button>
+              <button
+                type="button"
+                data-testid="dev-meet-industrial-era-requirements"
+                disabled={busyAction !== null}
+                onClick={() =>
+                  void runAction('Meet Renaissance → Industrial requirements', 'DEV_MEET_ERA_REQUIREMENTS', {
+                    targetEra: 'INDUSTRIAL',
+                  })
+                }
+                className="w-full rounded bg-orange-800 hover:bg-orange-700 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+              >
+                Meet Renaissance → Industrial Requirements (stays Renaissance)
               </button>
             </div>
             <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800/80">

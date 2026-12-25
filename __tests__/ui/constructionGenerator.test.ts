@@ -142,8 +142,9 @@ test('ART-3 Registry Integration: all 12 Batch 1 slots (including Bronze/Iron li
     });
   }
 
-  // All 65/65 building skin bands now have final sprites (0 placeholders remain)
-  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 0);
+  // All 65/65 Era 1-6 building skin bands have final sprites; 18 Industrial placeholders remain
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.length, 18);
+  assert.equal(PLACEHOLDER_BUILDING_SKINS.filter((p) => p.bandId !== 'INDUSTRIAL').length, 0);
   for (const ph of PLACEHOLDER_BUILDING_SKINS) {
     const line = UNIFIED_BUILDING_LINES.find((l) => l.id === ph.lineId);
     assert.ok(line);
@@ -203,8 +204,8 @@ test('ART-3 Band Coverage & UI Callers: 65 SkinBands audit (64 generated / 0 han
   const { SpriteGallery } = await import('../../src/ui/components/civilization/SpriteGallery.tsx');
 
   const descriptors = listBandConstructionDescriptors();
-  assert.equal(descriptors.length, 65);
-  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 64);
+  assert.equal(descriptors.length, 83);
+  assert.equal(descriptors.filter((d) => d.mode === 'generated').length, 82);
   assert.equal(descriptors.filter((d) => d.mode === 'hand_drawn').length, 0);
   assert.equal(descriptors.filter((d) => d.mode === 'instant').length, 1);
   for (const d of descriptors) {

@@ -51,6 +51,7 @@ test('5C-3 UI & i18n: Renaissance building bands, new lines (printing_press/obse
     assert.ok(getLocalizedEraName(locale, 'RENAISSANCE').length > 0);
 
     for (const def of ALL_BUILDING_DEFINITIONS) {
+      if (def.era === 'INDUSTRIAL') continue;
       const renaissanceBand = def.skinBands?.find((b) => b.era === 'RENAISSANCE');
       assert.ok(renaissanceBand, `${def.id} missing RENAISSANCE skinBand`);
       const name = getLocalizedBuildingName(locale, def, undefined, renaissanceBand!.minLevel);
@@ -286,8 +287,8 @@ test('5C-3 UI: EraAdvanceModal (Medieval->Renaissance, Renaissance success & Ind
         renaissanceSuccessHtml.includes(VI_MESSAGES['civ.era.successRenaissance'])
     );
     assert.ok(
-      renaissanceSuccessHtml.includes(EN_MESSAGES['civ.era.industrialComingLater']) ||
-        renaissanceSuccessHtml.includes(VI_MESSAGES['civ.era.industrialComingLater'])
+      renaissanceSuccessHtml.includes(EN_MESSAGES['civ.era.industrialNowAvailable']) ||
+        renaissanceSuccessHtml.includes(VI_MESSAGES['civ.era.industrialNowAvailable'])
     );
     assertNoRawI18nKeys(renaissanceSuccessHtml, `EraAdvanceModal(RenaissanceSuccess:${locale})`);
 
@@ -322,7 +323,7 @@ test('5C-3 UI: EraAdvanceModal (Medieval->Renaissance, Renaissance success & Ind
       React.createElement(RewardHelpModal, { isOpen: true, onClose: () => {} })
     );
     assert.ok(helpHtml.includes('800%'));
-    assert.ok(helpHtml.includes('16'));
+    assert.ok(helpHtml.includes('18'));
     assert.ok(helpHtml.includes(locale === 'en' ? 'Banker' : 'Chủ ngân hàng'));
     assert.ok(helpHtml.includes(locale === 'en' ? 'Humanist' : 'Học giả nhân văn'));
     assert.ok(helpHtml.includes(locale === 'en' ? 'Inventor' : 'Nhà phát minh'));
@@ -410,7 +411,7 @@ test('5C-3 DevTools & State Migration: renaissance_ready, renaissance_started, D
     version: 1,
     exportedAt: fixedNow,
     economy: ready.economy,
-    civilization: { ...started.civ, era: 'INDUSTRIAL' },
+    civilization: { ...started.civ, era: 'ELECTRIC' },
     quests: started.questState,
     dailyStats: started.dailyStats,
   });

@@ -282,6 +282,29 @@ export function getRenaissanceVillagerSheetUrl(role: string): string | null {
   return RENAISSANCE_VILLAGER_SHEETS[role];
 }
 
+export const INDUSTRIAL_VILLAGER_ROLES = ['engineer', 'foreman', 'industrialist'] as const;
+export type IndustrialVillagerRole = (typeof INDUSTRIAL_VILLAGER_ROLES)[number];
+
+export const INDUSTRIAL_VILLAGER_SHEETS: Readonly<Record<IndustrialVillagerRole, string>> = Object.freeze({
+  engineer: '/assets/sprites/villagers/mason.png',
+  foreman: '/assets/sprites/villagers/smith.png',
+  industrialist: '/assets/sprites/villagers/merchant.png',
+});
+
+export function isIndustrialVillagerRole(role: unknown): role is IndustrialVillagerRole {
+  return (
+    typeof role === 'string' &&
+    (INDUSTRIAL_VILLAGER_ROLES as readonly string[]).includes(role)
+  );
+}
+
+export function getIndustrialVillagerSheetUrl(role: string): string | null {
+  if (!isIndustrialVillagerRole(role)) {
+    return null;
+  }
+  return INDUSTRIAL_VILLAGER_SHEETS[role];
+}
+
 export const ALL_VILLAGER_ROLES = [
   ...VILLAGER_ROLES,
   ...BRONZE_VILLAGER_ROLES,
@@ -289,6 +312,7 @@ export const ALL_VILLAGER_ROLES = [
   ...CLASSICAL_VILLAGER_ROLES,
   ...MEDIEVAL_VILLAGER_ROLES,
   ...RENAISSANCE_VILLAGER_ROLES,
+  ...INDUSTRIAL_VILLAGER_ROLES,
 ] as const;
 export type AnyVillagerRole = (typeof ALL_VILLAGER_ROLES)[number];
 
@@ -304,6 +328,7 @@ export const VILLAGER_ROLES_BY_ERA: Readonly<Record<CivilizationEra, readonly An
     map.CLASSICAL = CLASSICAL_VILLAGER_ROLES;
     map.MEDIEVAL = MEDIEVAL_VILLAGER_ROLES;
     map.RENAISSANCE = RENAISSANCE_VILLAGER_ROLES;
+    map.INDUSTRIAL = INDUSTRIAL_VILLAGER_ROLES;
     return Object.freeze(map as Record<CivilizationEra, readonly AnyVillagerRole[]>);
   })();
 
@@ -314,6 +339,7 @@ export function getVillagerRoleEra(role: unknown): CivilizationEra | null {
   if (isClassicalVillagerRole(role)) return 'CLASSICAL';
   if (isMedievalVillagerRole(role)) return 'MEDIEVAL';
   if (isRenaissanceVillagerRole(role)) return 'RENAISSANCE';
+  if (isIndustrialVillagerRole(role)) return 'INDUSTRIAL';
   return null;
 }
 
@@ -403,6 +429,19 @@ export const VILLAGER_VISUAL_REGISTRY: Readonly<
       ])
     )
   ),
+  INDUSTRIAL: Object.freeze(
+    Object.fromEntries(
+      INDUSTRIAL_VILLAGER_ROLES.map((role) => [
+        role,
+        Object.freeze({
+          era: 'INDUSTRIAL' as const,
+          role,
+          sheetUrl: INDUSTRIAL_VILLAGER_SHEETS[role],
+          cssFilter: 'sepia(0.36) hue-rotate(-24deg) saturate(0.92) contrast(1.12)',
+        }),
+      ])
+    )
+  ),
 });
 
 export function getVillagerVisualSpec(
@@ -429,7 +468,8 @@ export function isAnyVillagerRole(role: unknown): role is AnyVillagerRole {
     isIronVillagerRole(role) ||
     isClassicalVillagerRole(role) ||
     isMedievalVillagerRole(role) ||
-    isRenaissanceVillagerRole(role)
+    isRenaissanceVillagerRole(role) ||
+    isIndustrialVillagerRole(role)
   );
 }
 
@@ -441,7 +481,8 @@ export function getAnyVillagerSheetUrl(role: string): string | null {
     getIronVillagerSheetUrl(role) ??
     getClassicalVillagerSheetUrl(role) ??
     getMedievalVillagerSheetUrl(role) ??
-    getRenaissanceVillagerSheetUrl(role)
+    getRenaissanceVillagerSheetUrl(role) ??
+    getIndustrialVillagerSheetUrl(role)
   );
 }
 
@@ -496,7 +537,8 @@ export type BuildingSpriteBand =
   | 'IRON'
   | 'CLASSICAL'
   | 'MEDIEVAL'
-  | 'RENAISSANCE';
+  | 'RENAISSANCE'
+  | 'INDUSTRIAL';
 
 export interface LineSpriteResolution {
   readonly lineId: string;
@@ -612,6 +654,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Granary',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 40,
+      maxLevel: 50,
+      slotKey: 'line_provisions:INDUSTRIAL',
+      spriteId: 'renaissance_line_provisions_l31_39',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Nhà máy xay hơi nước',
+      expectedNameEn: 'Steam Grain Mill',
+      constructionMode: 'generated',
+    },
   ],
   line_dwelling: [
     {
@@ -684,6 +738,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 3 },
       expectedNameVi: 'Dinh thự palazzo',
       expectedNameEn: 'Palazzo',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 40,
+      maxLevel: 50,
+      slotKey: 'line_dwelling:INDUSTRIAL',
+      spriteId: 'renaissance_line_dwelling_l31_39',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Dãy nhà phố Victoria',
+      expectedNameEn: 'Victorian Rowhouse',
       constructionMode: 'generated',
     },
   ],
@@ -760,6 +826,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Renaissance Library',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 40,
+      maxLevel: 50,
+      slotKey: 'line_wisdom:INDUSTRIAL',
+      spriteId: 'renaissance_line_wisdom_l31_39',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Viện Cơ học',
+      expectedNameEn: "Mechanics' Institute",
+      constructionMode: 'generated',
+    },
   ],
   line_hearth: [
     {
@@ -831,6 +909,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 1, height: 1 },
       expectedNameVi: 'Cột đèn đồng',
       expectedNameEn: 'Bronze Lantern Column',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 40,
+      maxLevel: 50,
+      slotKey: 'line_hearth:INDUSTRIAL',
+      spriteId: 'renaissance_line_hearth_l31_39',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Cột đèn khí đốt',
+      expectedNameEn: 'Gas Streetlamp',
       constructionMode: 'generated',
     },
   ],
@@ -907,6 +997,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Obelisk',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 40,
+      maxLevel: 50,
+      slotKey: 'line_monument:INDUSTRIAL',
+      spriteId: 'renaissance_line_monument_l31_39',
+      isPlaceholder: true,
+      footprint: { width: 1, height: 1 },
+      expectedNameVi: 'Tháp đồng hồ gang',
+      expectedNameEn: 'Iron Clock Tower',
+      constructionMode: 'generated',
+    },
   ],
   line_survey: [
     {
@@ -967,6 +1069,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Tháp chuông',
       expectedNameEn: 'Campanile',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 35,
+      maxLevel: 45,
+      slotKey: 'line_survey:INDUSTRIAL',
+      spriteId: 'renaissance_line_survey_l26_34',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Tháp nước trắc địa',
+      expectedNameEn: 'Survey Water Tower',
       constructionMode: 'generated',
     },
   ],
@@ -1031,6 +1145,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Glassworks & Foundry',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 35,
+      maxLevel: 45,
+      slotKey: 'line_workshop:INDUSTRIAL',
+      spriteId: 'renaissance_line_workshop_l26_34',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Xưởng rèn hơi nước',
+      expectedNameEn: 'Ironworks & Steam Forge',
+      constructionMode: 'generated',
+    },
   ],
   line_council: [
     {
@@ -1093,6 +1219,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Palazzo Comunale',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 6,
+      maxLevel: 6,
+      slotKey: 'line_council:INDUSTRIAL',
+      spriteId: 'renaissance_line_council_l5',
+      isPlaceholder: true,
+      footprint: { width: 4, height: 3 },
+      expectedNameVi: 'Tòa thị chính & Sở giao dịch',
+      expectedNameEn: 'Town Hall & Exchange',
+      constructionMode: 'generated',
+    },
   ],
   line_aqueduct: [
     {
@@ -1141,6 +1279,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 3, height: 2 },
       expectedNameVi: 'Đài phun nước lớn',
       expectedNameEn: 'Grand Fountain',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 30,
+      maxLevel: 40,
+      slotKey: 'line_aqueduct:INDUSTRIAL',
+      spriteId: 'renaissance_line_aqueduct_l21_29',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Trạm bơm hơi nước',
+      expectedNameEn: 'Pumping Station',
       constructionMode: 'generated',
     },
   ],
@@ -1193,6 +1343,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Dutch Guildhall',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 30,
+      maxLevel: 40,
+      slotKey: 'line_guildhouse:INDUSTRIAL',
+      spriteId: 'renaissance_line_guildhouse_l21_29',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Phòng Thương mại',
+      expectedNameEn: 'Chamber of Commerce',
+      constructionMode: 'generated',
+    },
   ],
   line_amphitheater: [
     {
@@ -1229,6 +1391,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 3 },
       expectedNameVi: 'Nhà hát gỗ',
       expectedNameEn: 'Playhouse',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 25,
+      maxLevel: 35,
+      slotKey: 'line_amphitheater:INDUSTRIAL',
+      spriteId: 'renaissance_line_amphitheater_l16_24',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 3 },
+      expectedNameVi: 'Nhà hát Nhạc kịch',
+      expectedNameEn: 'Music Hall',
       constructionMode: 'generated',
     },
   ],
@@ -1269,6 +1443,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'University College',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 25,
+      maxLevel: 35,
+      slotKey: 'line_academy:INDUSTRIAL',
+      spriteId: 'renaissance_line_academy_l16_24',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Trường Bách khoa',
+      expectedNameEn: 'Polytechnic College',
+      constructionMode: 'generated',
+    },
   ],
   line_windmill: [
     {
@@ -1293,6 +1479,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Cối xay gió tháp',
       expectedNameEn: 'Tower Mill',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 18,
+      maxLevel: 28,
+      slotKey: 'line_windmill:INDUSTRIAL',
+      spriteId: 'renaissance_line_windmill_l9_17',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Nhà máy dệt hơi nước',
+      expectedNameEn: 'Textile Cotton Mill',
       constructionMode: 'generated',
     },
   ],
@@ -1321,6 +1519,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Bastioned Fortress',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 18,
+      maxLevel: 28,
+      slotKey: 'line_keep:INDUSTRIAL',
+      spriteId: 'renaissance_line_keep_l9_17',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Kho vũ khí Pháo đài',
+      expectedNameEn: 'Armory Citadel',
+      constructionMode: 'generated',
+    },
   ],
   line_printing_press: [
     {
@@ -1333,6 +1543,18 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       footprint: { width: 2, height: 2 },
       expectedNameVi: 'Nhà in',
       expectedNameEn: 'Printing Press',
+      constructionMode: 'generated',
+    },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 10,
+      maxLevel: 20,
+      slotKey: 'line_printing_press:INDUSTRIAL',
+      spriteId: 'renaissance_line_printing_press_l1_9',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Nhà in máy xoay',
+      expectedNameEn: 'Rotary Press House',
       constructionMode: 'generated',
     },
   ],
@@ -1349,12 +1571,52 @@ const UNIFIED_LINE_SPRITE_BANDS: Readonly<Record<string, readonly LineBandSprite
       expectedNameEn: 'Observatory',
       constructionMode: 'generated',
     },
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 10,
+      maxLevel: 20,
+      slotKey: 'line_observatory:INDUSTRIAL',
+      spriteId: 'renaissance_line_observatory_l1_9',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 3 },
+      expectedNameVi: 'Đài thiên văn Hoàng gia',
+      expectedNameEn: 'Royal Observatory',
+      constructionMode: 'generated',
+    },
+  ],
+  line_rail_depot: [
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 1,
+      maxLevel: 11,
+      slotKey: 'line_rail_depot:INDUSTRIAL',
+      spriteId: 'renaissance_line_workshop_l26_34',
+      isPlaceholder: true,
+      footprint: { width: 3, height: 2 },
+      expectedNameVi: 'Ga tàu hơi nước',
+      expectedNameEn: 'Steam Rail Depot',
+      constructionMode: 'generated',
+    },
+  ],
+  line_conservatory: [
+    {
+      bandId: 'INDUSTRIAL',
+      minLevel: 1,
+      maxLevel: 11,
+      slotKey: 'line_conservatory:INDUSTRIAL',
+      spriteId: 'renaissance_line_printing_press_l1_9',
+      isPlaceholder: true,
+      footprint: { width: 2, height: 2 },
+      expectedNameVi: 'Nhà kính Pha lê',
+      expectedNameEn: 'Crystal Conservatory',
+      constructionMode: 'generated',
+    },
   ],
 };
 
 /**
- * Documented manifest of remaining placeholder skin slots (0 remaining after P8.3 / ART-9;
- * all 65/65 SkinBands across Eras 1–6 now have dedicated Stardew V2 pixel art).
+ * Documented manifest of remaining placeholder skin slots (18 Industrial Era 7 placeholders
+ * awaiting dedicated indexed-v3 pixel art in P-Era7-2; 0 placeholders across Eras 1–6).
  */
 export const PLACEHOLDER_BUILDING_SKINS: readonly PlaceholderBuildingSkinSpec[] = Object.freeze(
   Object.entries(UNIFIED_LINE_SPRITE_BANDS).flatMap(([lineId, bands]) =>

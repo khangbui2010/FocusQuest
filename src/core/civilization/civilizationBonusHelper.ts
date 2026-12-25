@@ -48,6 +48,7 @@ import {
   getClassicalVillagerBuffSummary,
   getMedievalVillagerBuffSummary,
   getRenaissanceVillagerBuffSummary,
+  getIndustrialVillagerBuffSummary,
   getVillagerBuffSummary,
 } from './villagerBuffs.ts';
 import {
@@ -308,22 +309,28 @@ export function getCivilizationEffectSummary(state: {
   const cVSummary = getClassicalVillagerBuffSummary(state.villagers, state.completedFocusMinutes);
   const mVSummary = getMedievalVillagerBuffSummary(state.villagers, state.completedFocusMinutes);
   const rVSummary = getRenaissanceVillagerBuffSummary(state.villagers, state.completedFocusMinutes);
+  const iVSummary = getIndustrialVillagerBuffSummary(state.villagers, state.completedFocusMinutes);
   const vCoinTotal = roundRate(
     vSummary.totalCoinBonus +
       cVSummary.totalCoinBonus +
       mVSummary.totalCoinBonus +
-      rVSummary.totalCoinBonus
+      rVSummary.totalCoinBonus +
+      iVSummary.totalCoinBonus
   );
   const vUpgradeTotal = roundRate(vSummary.upgradeDiscountRate + cVSummary.oratorUpgradeDiscountRate);
   const vBuildCostTotal = roundRate(vSummary.placeDiscountRate + mVSummary.scribeBuildDiscountRate);
   const vRecruitTotal = roundRate(
-    vSummary.recruitDiscountRate + rVSummary.humanistRecruitDiscountRate
+    vSummary.recruitDiscountRate +
+      rVSummary.humanistRecruitDiscountRate +
+      iVSummary.foremanRecruitDiscountRate
   );
   const vUpgradeTimeTotal = roundRate(
     vSummary.constructionTimeDiscountRate + mVSummary.masterCarpenterUpgradeTimeDiscountRate
   );
   const vAllJobTimeTotal = roundRate(
-    cVSummary.legionAllJobTimeDiscountRate + rVSummary.inventorAllJobTimeDiscountRate
+    cVSummary.legionAllJobTimeDiscountRate +
+      rVSummary.inventorAllJobTimeDiscountRate +
+      iVSummary.engineerAllJobTimeDiscountRate
   );
 
   const o4Caps = ERA_O4_LANE_CAPS[era];
