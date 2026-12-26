@@ -39,7 +39,9 @@ const notificationsAdapter = new ChromeNotificationsAdapter();
 const badgeAdapter = new ChromeBadgeAdapter();
 const dnrAdapter = new ChromeDNRAdapter();
 const tabsAdapter = new ChromeTabsAdapter();
-const blockingCoordinator = new BlockingCoordinator(dnrAdapter, tabsAdapter);
+const blockingCoordinator = new BlockingCoordinator(dnrAdapter, tabsAdapter, {
+  extensionId: typeof chrome !== 'undefined' ? chrome.runtime?.id : undefined,
+});
 const civilizationCoordinator = new CivilizationCoordinator(storageManager);
 const offscreenAdapter = new ChromeOffscreenAdapter();
 const musicCoordinator = new MusicCoordinator(storageManager, offscreenAdapter);

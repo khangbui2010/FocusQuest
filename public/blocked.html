@@ -78,6 +78,19 @@
       background: #0369a1;
       color: #e0f2fe;
     }
+    .return-host {
+      margin: 14px 0 0;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #64748b;
+      word-break: break-word;
+    }
+    html.dark .return-host {
+      color: #94a3b8;
+    }
+    .return-host[hidden] {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -86,6 +99,7 @@
     <h1 id="blocked-title">Focus Quest Active</h1>
     <p id="blocked-desc">This website is not on your active Focus Profile's allowlist. Keep your focus steady and conquer your mission!</p>
     <div id="blocked-badge" class="badge">Allowlist-Only Protection</div>
+    <p id="blocked-return-host" class="return-host" hidden></p>
   </div>
   <script type="module" src="blocked.js"></script>
 </body>

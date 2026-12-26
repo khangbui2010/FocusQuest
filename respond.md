@@ -1,41 +1,29 @@
-PHASE 9.2 — Ambience Tier B: Real recordings (rain, wind, campfire)
+PHASE 10.1 — Blocked-tab auto-return on unblock
 
-Detailed report: `docs/reports/report_p9_2_ambience_real_recordings.md`
-Asset packaging guide: `docs/AMBIENCE_ASSETS.md`
+Detailed report: `docs/reports/report_p10_1_blocked_tab_return.md`
+Real-Chrome QA plan: `docs/QA_BLOCKED_TAB_RETURN.md`
 
 ## What Changed
-- `rain`, `wind`, and `campfire` now stream real CC0 / CC-BY Ogg/Opus recordings from `https://khangbui2010.github.io/FocusQuest-LOFI-archive/ambience/v1/` with Cache Storage (`fq-ambience-v1`), SHA-256 verification, version-based cleanup, and lazy per-channel loading.
-- `white`, `pink`, `brown`, `fan`, and `ocean` stay on P9.1 Web Audio synth; `ocean` automatically switches to streaming when added to `ambience.json`.
-- Any manifest, network, size, hash, or decode failure silently falls back **that channel only** to P9.1 synth (`synth_fallback`) with **no popup error** (`AMBIENCE_ERROR` only emitted on Web Audio failure).
-- Added static offline Ambience Credits in `SettingsModal` → Credits (mandatory CC BY 3.0 attribution for `wind` by InspectorJ + AntumDeluge always visible offline), subtle `HD` indicator on streamed channels in `AmbienceMixerSection`, symmetric EN/VI i18n keys, and privacy-safe Tier B fields in the `ambience:` diagnostics block (zero URLs).
-- Added `scripts/verify-ambience-assets.mjs` (`npm run verify:ambience`, Node ≥ 22 built-ins only, supports `--base <url>`).
-- Unchanged: `public/manifest.json` (`1.0.0-beta.2`, 5 permissions + existing `host_permissions`), schema (`v14 / civ v9`), `AMBIENCE_KINDS`, `AmbienceState`, lofi `<audio>`, `MusicCoordinator`, Era 7, sprites, and economy.
+- Added pure URL helper module `src/core/blocking/blockedReturn.ts` carrying original `http://`/`https://` URLs verbatim in `blocked.html?u=<originalUrl>` (no `URLSearchParams`, first `?u=` marker, max length `8192`, strict rejection of non-`http(s)` / nested `blocked.html` / wrong extension ID / control chars).
+- Updated `BlockingCoordinator` (`src/background/blockingCoordinator.ts`, `src/chrome/dnrAdapter.ts`, `src/background/index.ts`) to use DNR `regexSubstitution` (`chrome-extension://<id>/blocked.html?u=\0`) with immediate fallback to legacy `extensionPath` if `updateDynamicRules` throws; JS redirects also append `?u=`.
+- On every unblock transition (`isWebsiteBlockingActive(session) === false`: `COMPLETED`, `ABANDONED`, `INTERRUPTED`, `IDLE`, `PAUSED`, Pomodoro `BREAK`, and startup recovery with no session), `syncBlocking(false, null)` strictly runs **`clearBlockingRules` → `restoreBlockedTabs`** (`120ms` stagger, `50`-tab cap, partial-failure safe, idempotent, cancels mid-pass on new blocking intent).
+- Updated `public/blocked.html` & `src/blocked/blocked.ts` to show only the attempted `hostname` via `textContent` under the badge (`blocked.attemptedHost`, EN/VI parity), and added privacy-safe `blocking:` counts/enum (zero URLs/hostnames) to `errorRingBuffer.ts` diagnostics via `GET_BLOCKING_DIAGNOSTICS`.
+- Updated `ARCHITECTURE.md` §4 and added `docs/QA_BLOCKED_TAB_RETURN.md` (8 real-Chrome QA cases).
 
-## Memory Budget & Cap Decision
-- 3 streamed mono 48 kHz buffers (shared across layers): `rain` `2.03 MiB` + `wind` `8.97 MiB` + `campfire` `2.36 MiB` = **`13.36 MiB`**.
-- 5 synth buffers @ 44.1 kHz: `white/pink/brown/fan` `6.73 MiB` + `ocean` `4.04 MiB` = **`10.77 MiB`**.
-- Simultaneous 8-channel total = **`24.13 MiB`** (`> 24 MiB` old cap by `0.13 MiB`) → raised `AMBIENCE_MAX_BUFFER_MEMORY_BYTES` from `24 MiB` to **`32 MiB`** (`+7.87 MiB` headroom for Opus padding or future `ocean.ogg`).
+## Verification
+- `compile_applet` / `lint_applet` (`tsc --noEmit`): **Pass, 0 errors**
+- `npm test`: **1,320 / 1,320 pass, 0 fail** (includes 20 new P10.1 tests)
+- `npx tsx scripts/simulatePacing.ts`: **ALL 10 TRANSITIONS WITHIN TOLERANCE: PASS** (`+0.0%` Era 1–8)
+- `npm run clean && npm run build`: **42 files / 2,640,606 B**, **0 audio files**
+- `dist/manifest.json`: `version: "1.0.0"`, `version_name: "1.0.0-beta.2"`, **5 permissions unchanged** (`["storage","alarms","notifications","declarativeNetRequest","offscreen"]`); schema unchanged (`v14 / civ v9`).
 
-## Diagnostics & Error Codes
-- `assetManifest`: `ok` | `cached` | `unavailable`
-- `assetVersion`: token | `none`
-- `decodedBytes`: integer bytes (counted once per `AudioBuffer`, not × layers)
-- `channelSources`: `kind:stream|synth|synth_fallback`
-- `channelErrors`: `kind:asset_fetch_failed|asset_hash_mismatch|asset_decode_failed|asset_too_large|manifest_invalid`
+## New P10.1 Test Files
+| File | Tests | Result |
+| --- | --- | --- |
+| `__tests__/core/blockedReturnP101.test.ts` | 7 | Pass |
+| `__tests__/background/blockingAutoReturnP101.test.ts` | 9 | Pass |
+| `__tests__/ui/blockedPageP101.test.ts` | 4 | Pass |
 
-## Verification Summary
-- `tsc --noEmit`: **PASS** (0 errors)
-- `vite build` (clean): **PASS** (`3.40s`)
-- `node --check scripts/verify-ambience-assets.mjs`: **PASS** (not run against network in container)
-- `scripts/simulatePacing.ts`: **PASS** (`10/10` within tolerance, Era 1–8 `+0.0%`)
-- Tests: full `npm test` `1,299/1,300` pass → fixed `creditsSettingsP89.test.ts` to scope CC0-only `Attribution Required` absence check to `settings-credits-music-group` → re-ran `creditsSettingsP89.test.ts` **`5/5` PASS**; P9.1+P9.2 ambience suites **`26/26` PASS**; i18n static guards **`13/13` PASS**.
-- `dist/` vs P9.1 (`42` files / `2,618,678 B`): **`42` files / `2,635,402 B` (`+16,724 B`)**
-- Audio files: **`0`** (`src/`), **`0`** (`public/`), **`0`** (`dist/`); leak scan: **`0`** hits.
-
-## Chrome Real-Device Listening Checklist
-- (a) Quality & blend with lofi across `rain`, `wind`, `campfire`
-- (b) Seamless loop & organic 2-layer drift over 3–4 min (no clicks or phasing)
-- (c) Offline warm cache (`cached`) & cold cache silent synth fallback (`synth_fallback`, no popup error)
-- (d) `Only while Focus` fade-out/resume & clean offscreen close when session ends
-- (e) Offline Settings → Credits shows `wind` CC BY 3.0 badge + links; diagnostics show safe enums with no URLs
-- (f) Run `npm run verify:ambience` locally after uploading files to `FocusQuest-LOFI-archive/docs/ambience/v1/`
+## Known Limitations & Real-Chrome Check
+- `POST` submissions and in-memory SPA state reload as a fresh `GET`; URLs `> 8192` chars stay on `blocked.html` (`skipped`); cap is `50` tabs/pass; pre-P10.1 `blocked.html` tabs without `?u=` stay put.
+- **Not verifiable in this container:** live Chromium `declarativeNetRequest` `regexSubstitution` redirect to `chrome-extension://<id>/blocked.html?u=\0`. Please run **`docs/QA_BLOCKED_TAB_RETURN.md` Case 1** in Chrome for Testing to confirm `redirectMode: regex_substitution` (or clean fallback to `extension_path`).

@@ -3,9 +3,32 @@ import { ITabsAdapter, ChromeTab } from '../chrome/tabsAdapter.ts';
 import { FocusProfile } from '../types/profiles.ts';
 import { SessionSnapshot } from '../types/session.ts';
 import { DomainNormalizer } from '../core/profiles/domainNormalizer.ts';
+import {
+  BLOCKED_REDIRECT_REGEX_FILTER,
+  BLOCKED_RETURN_USE_REGEX_SUBSTITUTION,
+  BlockingDiagnosticSnapshot,
+  BlockingRedirectMode,
+  BlockingRestoreCounts,
+  buildBlockedPageUrl,
+  isOwnBlockedPageUrl,
+  parseBlockedReturnUrl,
+} from '../core/blocking/blockedReturn.ts';
 
 export const FOCUS_BLOCK_RULE_BASE_ID = 20000;
 export const BLOCKED_PAGE_PATH = '/blocked.html';
+export const RESTORE_STAGGER_MS = 120;
+export const MAX_RESTORE_TABS_PER_PASS = 50;
+
+export interface BlockingCoordinatorOptions {
+  readonly extensionId?: string;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly nowFn?: () => number;
+  readonly useRegexSubstitution?: boolean;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 export const EXEMPT_URL_SCHEMES = [
   'file:',
   'view-source:',
@@ -51,11 +74,41 @@ export class BlockingCoordinator {
    * installed in Chrome.
    */
   private blockingQueue: Promise<void> = Promise.resolve();
+  private readonly extensionId?: string;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly nowFn: () => number;
+  private readonly useRegexSubstitution: boolean;
+  private redirectMode: BlockingRedirectMode = 'none';
+  private lastRestore: BlockingRestoreCounts = { restored: 0, skipped: 0, failed: 0 };
+  private lastRestoreAt: number | null = null;
 
   constructor(
     private dnr: IDNRAdapter,
-    private tabs?: ITabsAdapter
-  ) {}
+    private tabs?: ITabsAdapter,
+    options?: BlockingCoordinatorOptions
+  ) {
+    this.extensionId =
+      options && 'extensionId' in options
+        ? options.extensionId || undefined
+        : typeof chrome !== 'undefined' && chrome.runtime?.id
+          ? chrome.runtime.id
+          : undefined;
+    this.sleep = options?.sleep ?? defaultSleep;
+    this.nowFn = options?.nowFn ?? (() => Date.now());
+    this.useRegexSubstitution =
+      options?.useRegexSubstitution ?? BLOCKED_RETURN_USE_REGEX_SUBSTITUTION;
+  }
+
+  /**
+   * Privacy-safe blocking diagnostics (enums & counts only — never URLs or hostnames).
+   */
+  getDiagnostics(): BlockingDiagnosticSnapshot {
+    return {
+      redirectMode: this.redirectMode,
+      lastRestore: { ...this.lastRestore },
+      lastRestoreAt: this.lastRestoreAt,
+    };
+  }
 
   private beginBlockingSync(shouldBlock: boolean): number {
     this.blockingIntentVersion += 1;
@@ -99,7 +152,11 @@ export class BlockingCoordinator {
       return;
     }
 
+    // Strict ordering: remove blocking rules FIRST so restored tabs aren't caught again.
     await this.clearBlockingRules(version);
+    if (this.isIntentVersionCurrent(version) && !this.desiredBlocking) {
+      await this.restoreBlockedTabs(version);
+    }
   }
 
   /**
@@ -134,11 +191,9 @@ export class BlockingCoordinator {
     const existingRuleIds = existingRules.map((r) => r.id);
 
     const excludedDomains = this.extractExcludedDomains(profile.allowedDomains);
+    const excludedField = excludedDomains.length > 0 ? excludedDomains : undefined;
 
-    // Build the primary blocking rule
-    // Priority: 1
-    // Condition: All main_frame HTTP/HTTPS web navigations EXCEPT allowed domains
-    const blockRule: DNRRule = {
+    const buildLegacyRule = (): DNRRule => ({
       id: FOCUS_BLOCK_RULE_BASE_ID,
       priority: 1,
       action: {
@@ -150,15 +205,52 @@ export class BlockingCoordinator {
       condition: {
         urlFilter: '|http*', // Match http:// and https:// URLs
         resourceTypes: ['main_frame'],
-        // Exclude allowed domains from being blocked
-        excludedRequestDomains: excludedDomains.length > 0 ? excludedDomains : undefined,
+        excludedRequestDomains: excludedField,
       },
-    };
+    });
+
+    const shouldTryRegex = Boolean(this.useRegexSubstitution && this.extensionId);
+    if (shouldTryRegex && this.extensionId) {
+      const regexRule: DNRRule = {
+        id: FOCUS_BLOCK_RULE_BASE_ID,
+        priority: 1,
+        action: {
+          type: 'redirect',
+          redirect: {
+            regexSubstitution: `chrome-extension://${this.extensionId}/blocked.html?u=\\0`,
+          },
+        },
+        condition: {
+          regexFilter: BLOCKED_REDIRECT_REGEX_FILTER,
+          resourceTypes: ['main_frame'],
+          excludedRequestDomains: excludedField,
+        },
+      };
+
+      try {
+        await this.dnr.updateDynamicRules({
+          removeRuleIds: existingRuleIds,
+          addRules: [regexRule],
+        });
+        this.redirectMode = 'regex_substitution';
+        return;
+      } catch {
+        // Fallback immediately to extensionPath rule if Chrome rejects regexSubstitution
+        if (intentVersion !== undefined && !this.isIntentVersionCurrent(intentVersion)) return;
+        await this.dnr.updateDynamicRules({
+          removeRuleIds: existingRuleIds,
+          addRules: [buildLegacyRule()],
+        });
+        this.redirectMode = 'extension_path';
+        return;
+      }
+    }
 
     await this.dnr.updateDynamicRules({
       removeRuleIds: existingRuleIds,
-      addRules: [blockRule],
+      addRules: [buildLegacyRule()],
     });
+    this.redirectMode = 'extension_path';
   }
 
   /**
@@ -190,6 +282,9 @@ export class BlockingCoordinator {
       await this.redirectAlreadyOpenBlockedTabs(activeProfile);
     } else {
       await this.clearBlockingRules();
+      if (!this.desiredBlocking) {
+        await this.restoreBlockedTabs();
+      }
     }
   }
 
@@ -228,7 +323,7 @@ export class BlockingCoordinator {
     try {
       const openTabs = await this.tabs.query({});
       let redirectedCount = 0;
-      const targetBlockedUrl =
+      const legacyBlockedUrl =
         typeof chrome !== 'undefined' && chrome.runtime?.getURL
           ? chrome.runtime.getURL('blocked.html')
           : BLOCKED_PAGE_PATH;
@@ -251,6 +346,9 @@ export class BlockingCoordinator {
 
         const isAllowed = DomainNormalizer.isUrlAllowed(tab.url, profile.allowedDomains);
         if (!isAllowed) {
+          const targetBlockedUrl = this.extensionId
+            ? buildBlockedPageUrl(this.extensionId, tab.url)
+            : legacyBlockedUrl;
           await this.tabs.update(tab.id, { url: targetBlockedUrl });
           redirectedCount++;
         }
@@ -260,6 +358,78 @@ export class BlockingCoordinator {
       console.warn('BlockingCoordinator: safe warning during redirectAlreadyOpenBlockedTabs:', err);
       return 0;
     }
+  }
+
+  /**
+   * Restore any tabs currently sitting on this extension's `blocked.html?u=<url>` page
+   * back to their original http/https URL. Idempotent when no blocked tabs exist.
+   * Stops immediately if a newer blocking intent supersedes this pass.
+   */
+  async restoreBlockedTabs(intentVersion?: number): Promise<BlockingRestoreCounts> {
+    if (!this.tabs || !this.extensionId) {
+      return { restored: 0, skipped: 0, failed: 0 };
+    }
+    const shouldStop = (): boolean =>
+      intentVersion !== undefined &&
+      (!this.isIntentVersionCurrent(intentVersion) || this.desiredBlocking);
+
+    if (shouldStop()) {
+      return { restored: 0, skipped: 0, failed: 0 };
+    }
+
+    let restored = 0;
+    let skipped = 0;
+    let failed = 0;
+
+    try {
+      const openTabs = await this.tabs.query({});
+      if (shouldStop()) {
+        return { restored: 0, skipped: 0, failed: 0 };
+      }
+
+      let attempted = 0;
+      for (const tab of openTabs) {
+        if (shouldStop() || this.desiredBlocking) {
+          break;
+        }
+        if (!tab.id || !tab.url) continue;
+        if (!isOwnBlockedPageUrl(tab.url, this.extensionId)) continue;
+
+        const targetUrl = parseBlockedReturnUrl(tab.url, this.extensionId);
+        if (!targetUrl) {
+          skipped++;
+          continue;
+        }
+
+        if (attempted >= MAX_RESTORE_TABS_PER_PASS) {
+          break;
+        }
+
+        if (attempted > 0 && RESTORE_STAGGER_MS > 0) {
+          await this.sleep(RESTORE_STAGGER_MS);
+          if (shouldStop() || this.desiredBlocking) {
+            break;
+          }
+        }
+
+        attempted++;
+        try {
+          await this.tabs.update(tab.id, { url: targetUrl });
+          restored++;
+        } catch {
+          failed++;
+        }
+      }
+    } catch {
+      // Non-fatal query error; keep counts observed so far
+    }
+
+    if (restored > 0 || skipped > 0 || failed > 0) {
+      this.lastRestore = { restored, skipped, failed };
+      this.lastRestoreAt = this.nowFn();
+    }
+
+    return { restored, skipped, failed };
   }
 
   /**
@@ -288,8 +458,9 @@ export class BlockingCoordinator {
 
     const isAllowed = DomainNormalizer.isUrlAllowed(url, activeProfile.allowedDomains);
     if (!isAllowed) {
-      const targetBlockedUrl =
-        typeof chrome !== 'undefined' && chrome.runtime?.getURL
+      const targetBlockedUrl = this.extensionId
+        ? buildBlockedPageUrl(this.extensionId, url)
+        : typeof chrome !== 'undefined' && chrome.runtime?.getURL
           ? chrome.runtime.getURL('blocked.html')
           : BLOCKED_PAGE_PATH;
       await this.tabs.update(tabId, { url: targetBlockedUrl });

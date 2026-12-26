@@ -1528,6 +1528,7 @@ export const VI_MESSAGES: Record<TranslationKey, string> = {
   'blocked.heading': 'Focus Quest Đang Hoạt Động',
   'blocked.description': 'Trang web này không nằm trong danh sách cho phép của Hồ sơ Tập trung hiện tại. Hãy giữ vững nhịp tập trung và hoàn thành mục tiêu!',
   'blocked.badge': 'Chế độ Chỉ Cho Phép (Allowlist)',
+  'blocked.attemptedHost': 'Trang bạn định mở: {host}',
 
   'preview.badge': 'Xem trước Tương tác · Tiện ích Manifest V3',
   'preview.title': 'Focus Quest Extension',

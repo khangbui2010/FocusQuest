@@ -162,18 +162,33 @@ Các action được hỗ trợ:
 
 ---
 
-## 4. DeclarativeNetRequest (DNR) Blocking Coordinator
+## 4. DeclarativeNetRequest (DNR) Blocking Coordinator & Blocked-Tab Auto-Return (P10.1)
 
-### 4.1. Quy tắc Sinh Dynamic Rules
-- **Rule ID cơ sở:** `FOCUS_BLOCK_RULE_BASE_ID = 20000`.
-- **Condition:** Chặn điều hướng `main_frame` với `urlFilter: "|http*"` (tất cả các trang web ngoài HTTP/HTTPS).
-- **Excluded Domains:** Trích xuất từ `activeProfile.allowedDomains`. Ví dụ `['wikipedia.org', '*.github.com']` -> `excludedRequestDomains: ['wikipedia.org', 'github.com']`.
-- **Allowlist rỗng (`allowedDomains: []`):** Chặn toàn bộ web bên ngoài (`excludedRequestDomains: undefined`).
-- **Action:** Chuyển hướng (`redirect`) sang `extensionPath: "/blocked.html"`.
+### 4.1. Quy tắc Sinh Dynamic Rules & Định dạng `?u=`
+- **Rule ID cơ sở:** `FOCUS_BLOCK_RULE_BASE_ID = 20000`, `priority: 1`, `resourceTypes: ['main_frame']`.
+- **Excluded Domains:** Trích xuất từ `activeProfile.allowedDomains`. Ví dụ `['wikipedia.org', '*.github.com']` -> `excludedRequestDomains: ['wikipedia.org', 'github.com']`. Allowlist rỗng (`allowedDomains: []`) chặn toàn bộ web bên ngoài (`excludedRequestDomains: undefined`).
+- **Chế độ mặc định (`regex_substitution`):** Khi có `extensionId` và `useRegexSubstitution !== false`, sinh rule dùng `regexFilter: '^https?://.+$'` (không kèm `urlFilter`) và `redirect.regexSubstitution: 'chrome-extension://<extensionId>/blocked.html?u=\\0'` để giữ nguyên URL gốc ngay trong URL của tab bị chặn (**0 ghi storage, 0 permission mới**).
+- **Dự phòng tự động (`extension_path`):** Nếu `updateDynamicRules` ném lỗi với `regexSubstitution`, `BlockingCoordinator` lập tức thử lại với rule cũ (`urlFilter: '|http*'`, `redirect.extensionPath: '/blocked.html'`) và ghi nhận `redirectMode: 'extension_path'` (không crash, các tab được JS chuyển hướng bởi `redirectAlreadyOpenBlockedTabs`/`handleTabUpdate` vẫn mang `?u=`).
+- **Định dạng & an toàn URL (`src/core/blocking/blockedReturn.ts`):**
+  - `buildBlockedPageUrl(extensionId, originalUrl)` nối nguyên văn `?u=<originalUrl>` (bỏ `?u=` nếu URL không hợp lệ hoặc dài `> 8192` ký tự).
+  - `parseBlockedReturnUrl(href, extensionId)` cắt mọi thứ sau `?u=` **đầu tiên** (không dùng `URLSearchParams` để bảo toàn `?`, `&`, `#fragment`, `%`), kiểm soát chặt chỉ chấp nhận `http:`/`https:`, có hostname, không ký tự điều khiển/khoảng trắng biên, dài `<= 8192`, không lồng `blocked.html` và trả về `new URL(...).href`.
+  - Trang `public/blocked.html` (`src/blocked/blocked.ts`) chỉ hiển thị `hostname` (qua `textContent`) dưới huy hiệu trạng thái; tuyệt đối không hiển thị đường dẫn/query và không tự điều hướng.
 
-### 4.2. Ranh giới & Giới hạn Kỹ thuật của Trình duyệt (DNR Boundaries)
+### 4.2. Thứ tự Tắt Chặn & Khôi Phục Tab (`restoreBlockedTabs`)
+- Khi `isWebsiteBlockingActive(session) === false` (`COMPLETED`, `ABANDONED`, `INTERRUPTED`, `IDLE`, `PAUSED`, Pomodoro `BREAK`, hoặc khởi động lại khi không còn phiên), `BlockingCoordinator.syncBlocking(false, null)` thực hiện nghiêm ngặt:
+  1. **`clearBlockingRules(version)` trước** để gỡ sạch DNR rule, đảm bảo tab vừa khôi phục không bị chặn lại.
+  2. Kiểm tra lại `intentVersion` vẫn hiện hành và `!desiredBlocking`, sau đó mới chạy **`restoreBlockedTabs(version)`**.
+- `restoreBlockedTabs` chỉ tác động lên tab đang ở đúng `chrome-extension://<extensionId>/blocked.html?u=...`, bỏ qua (`skipped++`) các tab thiếu hoặc hỏng `?u=` (không gọi `tabs.update`), giãn cách `RESTORE_STAGGER_MS = 120ms`, giới hạn `MAX_RESTORE_TABS_PER_PASS = 50` tab/lượt, bắt lỗi từng tab (`failed++`) để không làm dừng cả lượt, dừng ngay giữa lượt nếu có intent chặn mới, và chỉ cập nhật `lastRestore`/`lastRestoreAt` khi có ít nhất 1 tab `restored | skipped | failed`.
+- Chẩn đoán (`GET_BLOCKING_DIAGNOSTICS` → `errorRingBuffer.ts`) chỉ xuất enum và số đếm (`redirectMode`, `lastRestore: restored/skipped/failed`, `lastRestoreAt`), tuyệt đối không chứa URL hay hostname.
+
+### 4.3. Ranh giới & Giới hạn Kỹ thuật (DNR Boundaries & §2.6 Known Limitations)
 1. **Các trang bảo vệ của Chrome:** Chrome tuyệt đối cấm extension can thiệp vào `chrome://*`, `chrome-extension://*`, `about:*` và Chrome Web Store (`chromewebstore.google.com`).
 2. **Sub-resources & LOFI Streaming Non-Interference:** Cơ chế chặn chỉ áp dụng nghiêm ngặt cho `resourceTypes: ['main_frame']` (chỉ chặn điều hướng tab). Yêu cầu `fetch(LOFI_CATALOG_URL)` từ Background Service Worker và luồng `<audio>` HTTPS từ Offscreen Document thuộc `xmlhttprequest`/`media` trong context extension (`chrome-extension://*`), hoàn toàn **không bao giờ bị DNR chặn** ngay cả khi Allowlist của người dùng đang rỗng (`allowedDomains: []`).
+3. **Giới hạn đã biết (Known Limitations):**
+   - Không có quyền `tabs`/`history`, các tab `POST` form hoặc trạng thái SPA trong bộ nhớ khi quay lại sẽ tải lại như `GET` mới tới URL đã lưu.
+   - URL dài hơn `8192` ký tự sẽ bị cắt bỏ `?u=` và ở lại `blocked.html` (đếm vào `skipped`).
+   - Giới hạn khôi phục tối đa `50` tab mỗi lượt; nếu Chrome thật từ chối `regexSubstitution` khi chuyển hướng trực tiếp ở tầng network, hệ thống tự hạ về `extension_path` (xem `docs/QA_BLOCKED_TAB_RETURN.md` Ca 1 để xác minh trên Chrome for Testing).
+   - Các tab `blocked.html` mở trước khi cập nhật lên P10.1 (không có `?u=`) sẽ giữ nguyên và không tự điều hướng.
 
 ---
 

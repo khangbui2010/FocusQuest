@@ -91,7 +91,8 @@ export type MessageAction =
   | 'EXPORT_SAVE'
   | 'IMPORT_SAVE'
   | 'UNDO_IMPORT_SAVE'
-  | 'GET_BACKUP_INFO';
+  | 'GET_BACKUP_INFO'
+  | 'GET_BLOCKING_DIAGNOSTICS';
 
 export interface StartSessionPayload {
   mode: SessionMode;
@@ -483,7 +484,8 @@ export type ExtensionMessage =
   | { action: 'EXPORT_SAVE' }
   | { action: 'IMPORT_SAVE'; payload: ImportSavePayload }
   | { action: 'UNDO_IMPORT_SAVE' }
-  | { action: 'GET_BACKUP_INFO' };
+  | { action: 'GET_BACKUP_INFO' }
+  | { action: 'GET_BLOCKING_DIAGNOSTICS' };
 
 export type { GetAwardsStateResponseData, MarkAwardsSeenPayload, MarkAwardsSeenResponseData };
 

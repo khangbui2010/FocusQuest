@@ -5,6 +5,7 @@
 
 import type { GraphicsDiagnosticSnapshot, ShadowEffectLevel } from '../graphics/graphicsSettings.ts';
 import { AMBIENCE_KINDS, type AmbienceDiagnosticSnapshot } from '../../types/ambience.ts';
+import type { BlockingDiagnosticSnapshot } from '../blocking/blockedReturn.ts';
 
 export const MAX_DIAGNOSTIC_ERRORS = 20;
 
@@ -27,6 +28,7 @@ export interface DiagnosticReportInput {
   readonly recentErrors?: readonly DiagnosticErrorEntry[];
   readonly graphics?: GraphicsDiagnosticSnapshot;
   readonly ambience?: AmbienceDiagnosticSnapshot;
+  readonly blocking?: BlockingDiagnosticSnapshot;
 }
 
 const errorBuffer: DiagnosticErrorEntry[] = [];
@@ -250,6 +252,27 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
         lines.push(`  channelErrors: ${pairs.join(',')}`);
       }
     }
+  }
+
+  if (input.blocking) {
+    const b = input.blocking;
+    const safeMode =
+      b.redirectMode === 'regex_substitution' ||
+      b.redirectMode === 'extension_path' ||
+      b.redirectMode === 'none'
+        ? b.redirectMode
+        : 'none';
+    const int = (v: number): number => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+    const lastRestoreAt =
+      typeof b.lastRestoreAt === 'number' && Number.isFinite(b.lastRestoreAt) && b.lastRestoreAt >= 0
+        ? String(Math.floor(b.lastRestoreAt))
+        : 'none';
+    lines.push('blocking:');
+    lines.push(`  redirectMode: ${safeMode}`);
+    lines.push(
+      `  lastRestore: restored=${int(b.lastRestore.restored)} skipped=${int(b.lastRestore.skipped)} failed=${int(b.lastRestore.failed)}`
+    );
+    lines.push(`  lastRestoreAt: ${lastRestoreAt}`);
   }
 
   lines.push(`Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`);

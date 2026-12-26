@@ -95,6 +95,7 @@ import {
 } from '../../core/audio/ambience/index.ts';
 import { AmbienceAudioEngine, createAmbienceAudioEngine } from '../../offscreen/ambienceEngine.ts';
 import { isWebsiteBlockingActive } from '../../background/blockingCoordinator.ts';
+import type { BlockingDiagnosticSnapshot } from '../../core/blocking/blockedReturn.ts';
 import { FocusProfile } from '../../types/profiles.ts';
 import { SessionSnapshot } from '../../types/session.ts';
 import { PlayerEconomy } from '../../types/economy.ts';
@@ -4985,6 +4986,17 @@ function simulateMessageResponse<T>(message: ExtensionMessage): MessageResponse<
       return makeMusicResponse<T>();
     }
 
+    case 'GET_BLOCKING_DIAGNOSTICS': {
+      return {
+        success: true,
+        data: {
+          redirectMode: 'none',
+          lastRestore: { restored: 0, skipped: 0, failed: 0 },
+          lastRestoreAt: null,
+        } as unknown as T,
+      };
+    }
+
     case 'AMBIENCE_GET_STATE': {
       const intent = deriveAmbienceIntent(mockState.currentSession, mockAmbienceState.onlyWhileFocus);
       const muted = intent === 'mute_pause';
@@ -5579,6 +5591,14 @@ export async function markAwardsSeenClient(
 export async function getBackupInfoClient(): Promise<MessageResponse<BackupInfoResponseData>> {
   return sendExtensionMessage<BackupInfoResponseData>({
     action: 'GET_BACKUP_INFO',
+  });
+}
+
+export async function getBlockingDiagnosticsClient(): Promise<
+  MessageResponse<BlockingDiagnosticSnapshot>
+> {
+  return sendExtensionMessage<BlockingDiagnosticSnapshot>({
+    action: 'GET_BLOCKING_DIAGNOSTICS',
   });
 }
 

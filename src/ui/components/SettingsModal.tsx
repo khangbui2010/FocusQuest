@@ -61,7 +61,10 @@ import {
   buildDiagnosticReportText,
   getRecentDiagnosticErrors,
 } from '../../core/diagnostics/errorRingBuffer.ts';
-import { getBackupInfoClient } from '../services/extensionClient.ts';
+import {
+  getBackupInfoClient,
+  getBlockingDiagnosticsClient,
+} from '../services/extensionClient.ts';
 import { ERA_ADVANCE_UNCAPPED } from '../../core/civilization/constants.ts';
 import { CURRENT_SCHEMA_VERSION } from '../../storage/migrations/migrationRunner.ts';
 import { CURRENT_CIVILIZATION_SCHEMA_VERSION } from '../../core/civilization/civilizationState.ts';
@@ -273,7 +276,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleCopyDiagnostics = async () => {
     setDiagCopyStatus('idle');
     try {
-      const infoRes = await getBackupInfoClient().catch(() => null);
+      const [infoRes, blockingRes] = await Promise.all([
+        getBackupInfoClient().catch(() => null),
+        getBlockingDiagnosticsClient().catch(() => null),
+      ]);
       const info = infoRes?.success ? infoRes.data : undefined;
       const isDev =
         typeof import.meta !== 'undefined' &&
@@ -294,6 +300,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         recentErrors: getRecentDiagnosticErrors(),
         graphics: getGraphicsDiagnostics?.(),
         ambience: getAmbienceDiagnostics?.(),
+        blocking: blockingRes?.success ? blockingRes.data : undefined,
       });
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);

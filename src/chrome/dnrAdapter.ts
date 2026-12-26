@@ -6,6 +6,7 @@ export interface DNRRule {
     redirect?: {
       extensionPath?: string;
       url?: string;
+      regexSubstitution?: string;
     };
   };
   condition: {

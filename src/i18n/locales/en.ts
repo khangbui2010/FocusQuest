@@ -1526,6 +1526,7 @@ export const EN_MESSAGES = {
   'blocked.heading': 'Focus Quest Active',
   'blocked.description': "This website is not on your active Focus Profile's allowlist. Keep your focus steady and conquer your mission!",
   'blocked.badge': 'Allowlist-Only Protection',
+  'blocked.attemptedHost': 'Site you tried to open: {host}',
 
   'preview.badge': 'Interactive Preview · Manifest V3 Extension',
   'preview.title': 'Focus Quest Extension',

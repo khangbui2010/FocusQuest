@@ -458,6 +458,13 @@ export class SessionCoordinator {
   }
 
   /**
+   * Privacy-safe blocking diagnostics snapshot (enums & counts only, no URLs).
+   */
+  getBlockingDiagnostics() {
+    return this.blockingCoordinator.getDiagnostics();
+  }
+
+  /**
    * Get the complete operational state for UI synchronization.
    */
   async getFullState(): Promise<FullSessionStateResponse> {

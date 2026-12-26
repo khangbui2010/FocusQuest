@@ -10,10 +10,29 @@ import {
   subscribeSystemDarkPreference,
   writeCachedThemeMode,
 } from '../core/theme/themeMode.ts';
+import {
+  getReturnHostForDisplay,
+  parseBlockedReturnUrl,
+} from '../core/blocking/blockedReturn.ts';
 
 const READY_FALLBACK_DELAY_MS = 80;
 
-export function applyBlockedTranslations(locale: SupportedLocale, doc: Document): void {
+export function resolveBlockedReturnHost(
+  href: string | undefined,
+  extensionId: string | undefined
+): string | null {
+  if (!href || !extensionId) return null;
+  const parsed = parseBlockedReturnUrl(href, extensionId);
+  if (!parsed) return null;
+  return getReturnHostForDisplay(parsed);
+}
+
+export function applyBlockedTranslations(
+  locale: SupportedLocale,
+  doc: Document,
+  href?: string,
+  extensionId?: string
+): void {
   if (!doc) return;
   if (doc.documentElement) {
     doc.documentElement.lang = locale;
@@ -33,6 +52,20 @@ export function applyBlockedTranslations(locale: SupportedLocale, doc: Document)
   const badgeEl = doc.getElementById('blocked-badge');
   if (badgeEl) {
     badgeEl.textContent = translate(locale, 'blocked.badge');
+  }
+
+  const hostEl = doc.getElementById('blocked-return-host');
+  if (hostEl) {
+    const resolvedHost = resolveBlockedReturnHost(href, extensionId);
+    if (resolvedHost) {
+      hostEl.textContent = translate(locale, 'blocked.attemptedHost', { host: resolvedHost });
+      hostEl.hidden = false;
+      hostEl.removeAttribute?.('hidden');
+    } else {
+      hostEl.textContent = '';
+      hostEl.hidden = true;
+      hostEl.setAttribute?.('hidden', '');
+    }
   }
 }
 
@@ -63,7 +96,11 @@ export interface BlockedStorageLike {
 export function initBlockedPage(
   doc: Document | undefined = typeof document !== 'undefined' ? document : undefined,
   storageApi: BlockedStorageLike | undefined =
-    typeof chrome !== 'undefined' && chrome.storage ? (chrome.storage as BlockedStorageLike) : undefined
+    typeof chrome !== 'undefined' && chrome.storage ? (chrome.storage as BlockedStorageLike) : undefined,
+  pageHref: string | undefined =
+    typeof window !== 'undefined' && window.location ? window.location.href : undefined,
+  extensionId: string | undefined =
+    typeof chrome !== 'undefined' && chrome.runtime ? chrome.runtime.id : undefined
 ): () => void {
   if (!doc) return () => {};
 
@@ -80,7 +117,7 @@ export function initBlockedPage(
     currentThemeMode = sanitizeThemeMode(settings?.themeMode);
     writeCachedThemeMode(currentThemeMode);
     applyThemeToDocument(currentThemeMode, doc);
-    applyBlockedTranslations(locale, doc);
+    applyBlockedTranslations(locale, doc, pageHref, extensionId);
     revealBlockedCard(doc);
     clearTimeout(fallbackTimer);
   };

@@ -1151,6 +1151,11 @@ export class MessageHandler {
           return { success: true, data: info };
         }
 
+        case 'GET_BLOCKING_DIAGNOSTICS': {
+          const blocking = this.sessionCoordinator.getBlockingDiagnostics();
+          return { success: true, data: blocking };
+        }
+
         case 'EXPORT_SAVE': {
           const exported = await this.backupCoordinator.exportSave();
           return { success: true, data: exported };
