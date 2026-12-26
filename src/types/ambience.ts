@@ -1,7 +1,6 @@
 /**
- * Shared types for synthesized background ambience mixer (P9.1).
- * Designed with `sourceKind` so future Tier B streamed/bundled recordings
- * can plug into the same state, coordinator, and UI without breaking changes.
+ * Shared types for background ambience mixer (P9.1 synth + P9.2 Tier B real recordings).
+ * `AMBIENCE_KINDS` and `AmbienceState` stay unchanged (no schema bump).
  */
 
 export const AMBIENCE_KINDS = [
@@ -18,6 +17,57 @@ export const AMBIENCE_KINDS = [
 export type AmbienceKind = (typeof AMBIENCE_KINDS)[number];
 
 export type AmbienceChannelSourceKind = 'synth' | 'stream';
+
+export type AmbienceChannelRuntimeSource = 'synth' | 'stream' | 'synth_fallback';
+
+export type AmbienceAssetManifestStatus = 'ok' | 'cached' | 'unavailable';
+
+export type AmbienceAssetErrorCode =
+  | 'asset_fetch_failed'
+  | 'asset_hash_mismatch'
+  | 'asset_decode_failed'
+  | 'asset_too_large'
+  | 'manifest_invalid';
+
+export type AmbienceAssetLicense =
+  | 'CC0-1.0'
+  | 'CC-BY-3.0'
+  | 'CC-BY-4.0'
+  | 'CC-BY-SA-3.0'
+  | 'CC-BY-SA-4.0';
+
+export interface AmbienceAssetLayer {
+  readonly rate: number;
+  readonly gain: number;
+  readonly startOffsetSec: number;
+}
+
+export interface AmbienceAssetChannelEntry {
+  readonly id: AmbienceKind;
+  readonly file: string;
+  readonly codec: 'ogg-opus';
+  readonly channels: 1 | 2;
+  readonly sampleRate: number;
+  readonly loopStartSec: number;
+  readonly loopEndSec: number;
+  readonly fileDurationSec: number;
+  readonly bytes: number;
+  readonly sha256: string;
+  readonly layers: readonly AmbienceAssetLayer[];
+  readonly title: string;
+  readonly creator: string;
+  readonly license: AmbienceAssetLicense;
+  readonly licenseUrl: string;
+  readonly sourceUrl: string;
+  readonly modified: boolean;
+  readonly attribution: string;
+}
+
+export interface AmbienceAssetManifest {
+  readonly schemaVersion: 1;
+  readonly assetVersion: string;
+  readonly channels: readonly AmbienceAssetChannelEntry[];
+}
 
 export type AmbienceErrorCode =
   | 'context_unavailable'
@@ -84,6 +134,12 @@ export interface AmbienceStatusSnapshot {
   genMsMax: number;
   masterVolume: number;
   lastErrorCode: AmbienceErrorCode | null;
+  /** P9.2 Tier B runtime diagnostics (privacy-safe enums/numbers only). */
+  assetManifest?: AmbienceAssetManifestStatus;
+  assetVersion?: string | null;
+  decodedBytes?: number;
+  channelSources?: Partial<Record<AmbienceKind, AmbienceChannelRuntimeSource>>;
+  channelErrors?: Partial<Record<AmbienceKind, AmbienceAssetErrorCode>>;
 }
 
 export interface AmbienceDiagnosticSnapshot {
@@ -95,6 +151,11 @@ export interface AmbienceDiagnosticSnapshot {
   readonly bufferMemoryKB: number;
   readonly genMsMax: number;
   readonly lastErrorCode: AmbienceErrorCode | null;
+  readonly assetManifest?: AmbienceAssetManifestStatus;
+  readonly assetVersion?: string | null;
+  readonly decodedBytes?: number;
+  readonly channelSources?: Partial<Record<AmbienceKind, AmbienceChannelRuntimeSource>>;
+  readonly channelErrors?: Partial<Record<AmbienceKind, AmbienceAssetErrorCode>>;
 }
 
 export interface AmbienceStateResponseData {

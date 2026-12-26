@@ -204,6 +204,52 @@ export function buildDiagnosticReportText(input: DiagnosticReportInput): string 
     lines.push(`  bufferMemoryKB: ${safeMem}`);
     lines.push(`  genMsMax: ${safeGen}`);
     lines.push(`  lastErrorCode: ${a.lastErrorCode ? sanitizeCodeToken(a.lastErrorCode) : 'none'}`);
+    if (a.assetManifest !== undefined) {
+      const safeManifest =
+        a.assetManifest === 'ok' || a.assetManifest === 'cached' || a.assetManifest === 'unavailable'
+          ? a.assetManifest
+          : 'unavailable';
+      lines.push(`  assetManifest: ${safeManifest}`);
+    }
+    if (a.assetVersion !== undefined) {
+      lines.push(`  assetVersion: ${a.assetVersion ? sanitizeCodeToken(a.assetVersion) : 'none'}`);
+    }
+    if (a.decodedBytes !== undefined) {
+      const safeDecoded =
+        Number.isFinite(a.decodedBytes) && a.decodedBytes >= 0 ? Math.round(a.decodedBytes) : 0;
+      lines.push(`  decodedBytes: ${safeDecoded}`);
+    }
+    if (a.channelSources) {
+      const pairs: string[] = [];
+      for (const kind of AMBIENCE_KINDS) {
+        const src = a.channelSources[kind];
+        if (src === 'stream' || src === 'synth' || src === 'synth_fallback') {
+          pairs.push(`${kind}:${src}`);
+        }
+      }
+      if (pairs.length > 0) {
+        lines.push(`  channelSources: ${pairs.join(',')}`);
+      }
+    }
+    if (a.channelErrors) {
+      const allowedErrs = new Set([
+        'asset_fetch_failed',
+        'asset_hash_mismatch',
+        'asset_decode_failed',
+        'asset_too_large',
+        'manifest_invalid',
+      ]);
+      const pairs: string[] = [];
+      for (const kind of AMBIENCE_KINDS) {
+        const err = a.channelErrors[kind];
+        if (err && allowedErrs.has(err)) {
+          pairs.push(`${kind}:${err}`);
+        }
+      }
+      if (pairs.length > 0) {
+        lines.push(`  channelErrors: ${pairs.join(',')}`);
+      }
+    }
   }
 
   lines.push(`Recent Errors (${errors.length}/${MAX_DIAGNOSTIC_ERRORS}):`);

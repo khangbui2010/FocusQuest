@@ -31,7 +31,7 @@ All buffers are deterministic (`mulberry32` + Box–Muller Gaussian PRNG, zero `
 | `campfire` | 2 | 12 | 0.45 | 0.15 | 4.04 MiB | Warm low rumble bed + sharp resonant wood crackle pops |
 | `fan` | 1 | 10 | 0.40 | 0.15 | 1.68 MiB | Filtered pink/white airflow + subtle blade modulation |
 
-**Peak memory ceiling:** All 8 channels active simultaneously = `23,990,400 B` (`22.88 MiB`), strictly below the enforced `24 MiB` hard cap (`AMBIENCE_MAX_BUFFER_MEMORY_BYTES`). Disabled channels fade out over `0.45 s`, disconnect nodes, and immediately release `AudioBuffer` references.
+**Peak memory ceiling:** All 8 P9.1 synth channels active simultaneously = `23,990,400 B` (`22.88 MiB`). With P9.2 Tier B (3 streamed mono 48 kHz + 5 synth), simultaneous total ≈ `24.13 MiB`, governed by the enforced **`32 MiB`** hard cap (`AMBIENCE_MAX_BUFFER_MEMORY_BYTES`). Disabled channels fade out over `0.45 s`, disconnect nodes, and immediately release `AudioBuffer` references.
 
 ## 3. Session Lifecycle Rule
 Ambience follows `MusicCoordinator`'s session lifecycle rule by default (`deriveAmbienceIntent`):
@@ -50,10 +50,16 @@ Ambience follows `MusicCoordinator`'s session lifecycle rule by default (`derive
 2. Add its `AmbienceChannelSpec` (`sourceKind: 'synth'`, loop duration, RMS target, seed offset, `labelKey`) in `src/core/audio/ambience/presets.ts`.
 3. Add its deterministic generator branch in `src/core/audio/ambience/generators.ts` (`generateSingleChannel`).
 4. Add its icon mapping in `src/ui/components/AmbienceMixerSection.tsx` and symmetric EN/VI keys in `src/i18n/locales/en.ts` & `vi.ts`.
-5. Confirm total simultaneous memory stays ≤ `24 MiB` and add DSP assertions in `__tests__/core/ambienceDspP91.test.ts`.
+5. Confirm total simultaneous memory stays ≤ `32 MiB` and add DSP assertions in `__tests__/core/ambienceDspP91.test.ts`.
 
-## 6. Future Tier B Upgrade Path (Real Recordings / Streams)
-`AmbienceChannelSpec.sourceKind` already supports `'synth' | 'stream'`. To plug in real CC0/CC-BY ambience loops later without breaking state, coordinator, or UI:
-- Host normalized loop files externally (same pattern as the lofi archive, zero extension bloat) and add `url`, `creator`, `license`, and `licenseUrl` metadata fields.
-- Route `'stream'` channels inside `ambienceEngine.ts` via `<audio loop>` or `MediaElementAudioSourceNode` into the same `masterGain -> limiter` bus.
-- Surface creator/license entries inside `SettingsModal` Credits (`isAttributionRequired`) following the existing lofi credits workflow.
+## 6. Tier B Real Recordings (Implemented in P9.2)
+`rain`, `wind`, and `campfire` now stream real CC0 / CC-BY Ogg/Opus recordings from `https://khangbui2010.github.io/FocusQuest-LOFI-archive/ambience/v1/` (`ambience.json`, `rain.ogg`, `wind.ogg`, `campfire.ogg`, `CREDITS.md`). The remaining 5 channels (`white`, `pink`, `brown`, `fan`, `ocean`) stay on P9.1 Web Audio synth, and `ocean` switches automatically to streaming purely by adding an `ocean` entry to `ambience.json`.
+
+- **Zero bundled audio:** Extension `src/`, `public/`, and `dist/` contain **0 audio files**.
+- **Strict manifest & integrity:** `src/core/audio/ambience/manifest.ts` validates schema, safe relative `.ogg` filename, `codec: 'ogg-opus'`, `bytes ≤ 2 MiB`, `fileDurationSec ≤ 120 s`, 64-hex `sha256`, 1–3 layers with `rate ∈ [0.9, 1.1]`, distinct layer rates on loops `< 30 s`, allowed CC0/CC-BY licenses, and `https://` URLs. Invalid entries are skipped individually without breaking healthy siblings.
+- **Caching & silent fallback:** `src/core/audio/ambience/assetLoader.ts` loads `ambience.json` network-first (8 s timeout, `no-store`, Cache Storage fallback) and audio files cache-first under `fq-ambience-v1` with SHA-256 verification, evicting corrupt cache entries and cleaning up stale entries on `assetVersion` bumps. Any fetch, size, hash, or decode failure silently falls back **that channel only** to P9.1 synth (`channelSources[kind] = 'synth_fallback'`) with no popup error banner.
+- **Layered looping graph:** Streamed channels decode **one** `AudioBuffer` per channel and drive 1–3 `AudioBufferSourceNode`s with `loopStart`/`loopEnd`, per-layer `playbackRate`, `startOffsetSec`, and `layerGain` into the existing `channelGain -> masterGain -> DynamicsCompressorNode -> destination` bus.
+- **Memory cap:** Simultaneous 8-channel budget (3 streamed mono 48 kHz = ~13.36 MiB + 5 synth @ 44.1 kHz = ~10.77 MiB) = **`24.13 MiB`**. `AMBIENCE_MAX_BUFFER_MEMORY_BYTES` is raised from `24 MiB` → **`32 MiB`** (`+7.87 MiB` headroom for Opus padding or a future `ocean.ogg` stream).
+- **Offline Credits:** `src/data/ambienceCredits.ts` stores static attribution (including mandatory CC BY 3.0 credits for `wind`) rendered in `SettingsModal` even offline.
+- **Asset packaging & verification:** See `docs/AMBIENCE_ASSETS.md` and run `npm run verify:ambience` (supports `--base <url>`).
+

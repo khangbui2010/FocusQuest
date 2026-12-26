@@ -1,16 +1,21 @@
 /**
- * Web Audio mixing graph for synthesized background ambience (P9.1).
+ * Web Audio mixing graph for background ambience (P9.1 synth + P9.2 Tier B real recordings).
  *
  * Graph topology:
- *   [AudioBufferSourceNode (loop)] -> [Channel GainNode] -> [Master GainNode] -> [DynamicsCompressorNode] -> [destination]
+ *   Streamed (1..3 layers sharing 1 decoded AudioBuffer):
+ *     [AudioBufferSourceNode (loop/loopStart/loopEnd/rate)] -> [Layer GainNode] ─┐
+ *   Synthesized / fallback:                                                        ├──> [Channel GainNode] -> [Master GainNode] -> [DynamicsCompressorNode] -> [destination]
+ *     [AudioBufferSourceNode (loop)] ──────────────────────────────────────────────┘
  *
  * Lofi music continues to play through `<audio id="lofi-audio">` untouched.
- * All Web Audio interfaces are abstracted so Node.js unit tests can drive this
- * controller directly with a fake AudioContext.
+ * All Web Audio and asset-loading interfaces are abstracted so Node.js unit tests
+ * can drive this controller directly with fakes and zero network access.
  */
 
 import {
   AMBIENCE_KINDS,
+  AmbienceAssetErrorCode,
+  AmbienceChannelRuntimeSource,
   AmbienceContextState,
   AmbienceErrorCode,
   AmbienceKind,
@@ -20,13 +25,16 @@ import {
   OffscreenAmbienceEvent,
 } from '../types/ambience.ts';
 import {
+  AMBIENCE_CHANNEL_SPECS,
   AMBIENCE_DEFAULT_SAMPLE_RATE,
   AMBIENCE_FADE_IN_SEC,
   AMBIENCE_FADE_OUT_SEC,
   AMBIENCE_MAX_BUFFER_MEMORY_BYTES,
   AMBIENCE_PEAK_CEILING,
   AMBIENCE_VOLUME_RAMP_SEC,
+  AmbienceAssetLoader,
   clampAmbienceVolume,
+  createAmbienceAssetLoader,
   createDefaultAmbienceState,
   estimateAmbienceBufferBytes,
   generateAmbienceBufferAsync,
@@ -71,7 +79,10 @@ export interface AudioBufferLike {
 export interface AudioBufferSourceNodeLike extends AudioNodeLike {
   buffer: AudioBufferLike | null;
   loop: boolean;
-  start(when?: number): void;
+  loopStart?: number;
+  loopEnd?: number;
+  playbackRate?: AudioParamLike;
+  start(when?: number, offset?: number): void;
   stop(when?: number): void;
 }
 
@@ -84,12 +95,14 @@ export interface AudioContextLike {
   createBufferSource(): AudioBufferSourceNodeLike;
   createGain(): GainNodeLike;
   createDynamicsCompressor(): DynamicsCompressorNodeLike;
+  decodeAudioData?(audioData: ArrayBuffer): Promise<AudioBufferLike>;
   resume(): Promise<void>;
   close(): Promise<void>;
 }
 
 export interface AmbienceEngineOptions {
   readonly createAudioContext?: () => AudioContextLike | null;
+  readonly assetLoader?: AmbienceAssetLoader;
   readonly generateBuffer?: (
     kind: AmbienceKind,
     seed: number,
@@ -120,7 +133,9 @@ export interface AmbienceAudioEngine {
 
 interface ActiveChannelHandle {
   kind: AmbienceKind;
-  source: AudioBufferSourceNodeLike;
+  runtimeSource: AmbienceChannelRuntimeSource;
+  sources: AudioBufferSourceNodeLike[];
+  layerGains: GainNodeLike[];
   gain: GainNodeLike;
   bufferBytes: number;
   buffer: AudioBufferLike | null;
@@ -206,6 +221,8 @@ export function createAmbienceAudioEngine(options: AmbienceEngineOptions = {}): 
     ((kind: AmbienceKind, seed: number, sr: number) =>
       generateAmbienceBufferAsync(kind, { seed, sampleRate: sr }));
 
+  const assetLoader = options.assetLoader ?? createAmbienceAssetLoader();
+
   let ctx: AudioContextLike | null = null;
   let masterGain: GainNodeLike | null = null;
   let limiter: DynamicsCompressorNodeLike | null = null;
@@ -216,6 +233,8 @@ export function createAmbienceAudioEngine(options: AmbienceEngineOptions = {}): 
   let stateGeneration = 0;
 
   const activeHandles = new Map<AmbienceKind, ActiveChannelHandle>();
+  const channelSources: Partial<Record<AmbienceKind, AmbienceChannelRuntimeSource>> = {};
+  const channelErrors: Partial<Record<AmbienceKind, AmbienceAssetErrorCode>> = {};
 
   const emitError = (code: AmbienceErrorCode, message: string) => {
     lastErrorCode = code;
@@ -235,6 +254,16 @@ export function createAmbienceAudioEngine(options: AmbienceEngineOptions = {}): 
     return total;
   };
 
+  const getDecodedStreamBytes = (): number => {
+    let total = 0;
+    for (const handle of activeHandles.values()) {
+      if (handle.runtimeSource === 'stream') {
+        total += handle.bufferBytes;
+      }
+    }
+    return total;
+  };
+
   const getContextState = (): AmbienceContextState => {
     if (!ctx) return 'unavailable';
     if (ctx.state === 'running' || ctx.state === 'suspended' || ctx.state === 'closed') {
@@ -243,18 +272,26 @@ export function createAmbienceAudioEngine(options: AmbienceEngineOptions = {}): 
     return 'unavailable';
   };
 
-  const getStatus = (): AmbienceStatusSnapshot => ({
-    enabled: currentState.enabled,
-    activeKinds: [...activeHandles.entries()]
-      .filter(([, h]) => !h.stopping)
-      .map(([kind]) => kind),
-    mutedForSession,
-    contextState: getContextState(),
-    bufferMemoryKB: Math.round(getTotalBufferBytes() / 1024),
-    genMsMax: Math.round(genMsMax * 100) / 100,
-    masterVolume: Math.round(currentState.masterVolume * 100) / 100,
-    lastErrorCode,
-  });
+  const getStatus = (): AmbienceStatusSnapshot => {
+    const manifestStatus = assetLoader.getManifestStatus();
+    return {
+      enabled: currentState.enabled,
+      activeKinds: [...activeHandles.entries()]
+        .filter(([, h]) => !h.stopping)
+        .map(([kind]) => kind),
+      mutedForSession,
+      contextState: getContextState(),
+      bufferMemoryKB: Math.round(getTotalBufferBytes() / 1024),
+      genMsMax: Math.round(genMsMax * 100) / 100,
+      masterVolume: Math.round(currentState.masterVolume * 100) / 100,
+      lastErrorCode,
+      assetManifest: manifestStatus.status,
+      assetVersion: manifestStatus.version,
+      decodedBytes: getDecodedStreamBytes(),
+      channelSources: { ...channelSources },
+      channelErrors: { ...channelErrors },
+    };
+  };
 
   const ensureGraph = async (): Promise<AudioContextLike | null> => {
     if (!ctx || ctx.state === 'closed') {
@@ -301,22 +338,33 @@ export function createAmbienceAudioEngine(options: AmbienceEngineOptions = {}): 
       handle.cleanupCancel();
       handle.cleanupCancel = null;
     }
-    try {
-      handle.source.stop(0);
-    } catch {
-      // Source may already be stopped
+    for (const source of handle.sources) {
+      try {
+        source.stop(0);
+      } catch {
+        // Source may already be stopped
+      }
+      try {
+        source.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+      source.buffer = null;
     }
-    try {
-      handle.source.disconnect();
-    } catch {
-      // Ignore disconnect errors
+    for (const layerGain of handle.layerGains) {
+      try {
+        layerGain.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
     }
     try {
       handle.gain.disconnect();
     } catch {
       // Ignore disconnect errors
     }
-    handle.source.buffer = null;
+    handle.sources = [];
+    handle.layerGains = [];
     handle.buffer = null;
     handle.bufferBytes = 0;
     if (activeHandles.get(kind) === handle) {
@@ -454,6 +502,115 @@ export function createAmbienceAudioEngine(options: AmbienceEngineOptions = {}): 
         destroyHandleImmediate(kind, existing);
       }
 
+      const spec = AMBIENCE_CHANNEL_SPECS[kind];
+      const shouldTryStream =
+        spec.sourceKind === 'stream' ||
+        kind === 'ocean' ||
+        assetLoader.getChannelEntry(kind) !== null;
+      let fellBackToSynth = false;
+
+      if (shouldTryStream) {
+        let assetResult;
+        try {
+          assetResult = await assetLoader.loadChannelAsset(kind);
+        } catch {
+          assetResult = {
+            ok: false,
+            bytes: null,
+            entry: null,
+            fromCache: false,
+            errorCode: 'asset_fetch_failed' as AmbienceAssetErrorCode,
+          };
+        }
+
+        if (gen !== stateGeneration || !ctx || ctx.state === 'closed' || !masterGain) {
+          return { success: true, data: getStatus() };
+        }
+
+        if (assetResult.ok && assetResult.bytes && assetResult.entry) {
+          const entry = assetResult.entry;
+          if (typeof activeCtx.decodeAudioData === 'function') {
+            let decoded: AudioBufferLike | null = null;
+            try {
+              decoded = await activeCtx.decodeAudioData(assetResult.bytes);
+            } catch {
+              channelErrors[kind] = 'asset_decode_failed';
+              fellBackToSynth = true;
+            }
+
+            if (gen !== stateGeneration || !ctx || ctx !== activeCtx || !masterGain) {
+              return { success: true, data: getStatus() };
+            }
+
+            if (decoded) {
+              const decodedBytes = Math.max(0, decoded.length * decoded.numberOfChannels * 4);
+              if (getTotalBufferBytes() + decodedBytes > maxMemoryBytes) {
+                emitError(
+                  'memory_limit',
+                  `Ambience buffer memory cap (${Math.round(maxMemoryBytes / 1024 / 1024)} MB) reached.`
+                );
+                continue;
+              }
+
+              const gain = activeCtx.createGain();
+              gain.gain.setValueAtTime(0, activeCtx.currentTime);
+              rampGain(gain.gain, targetVol, activeCtx.currentTime, fadeInSec);
+              gain.connect(masterGain);
+
+              const sources: AudioBufferSourceNodeLike[] = [];
+              const layerGains: GainNodeLike[] = [];
+
+              for (const layer of entry.layers) {
+                const source = activeCtx.createBufferSource();
+                source.buffer = decoded;
+                source.loop = true;
+                source.loopStart = entry.loopStartSec;
+                source.loopEnd = entry.loopEndSec;
+                if (source.playbackRate) {
+                  source.playbackRate.value = layer.rate;
+                  if (typeof source.playbackRate.setValueAtTime === 'function') {
+                    source.playbackRate.setValueAtTime(layer.rate, activeCtx.currentTime);
+                  }
+                }
+
+                const layerGain = activeCtx.createGain();
+                layerGain.gain.value = layer.gain;
+                layerGain.gain.setValueAtTime(layer.gain, activeCtx.currentTime);
+
+                source.connect(layerGain);
+                layerGain.connect(gain);
+                source.start(activeCtx.currentTime, layer.startOffsetSec);
+
+                sources.push(source);
+                layerGains.push(layerGain);
+              }
+
+              delete channelErrors[kind];
+              channelSources[kind] = 'stream';
+              activeHandles.set(kind, {
+                kind,
+                runtimeSource: 'stream',
+                sources,
+                layerGains,
+                gain,
+                bufferBytes: decodedBytes,
+                buffer: decoded,
+                seed,
+                cleanupCancel: null,
+                stopping: false,
+              });
+              continue;
+            }
+          } else {
+            channelErrors[kind] = 'asset_decode_failed';
+            fellBackToSynth = true;
+          }
+        } else if (spec.sourceKind === 'stream' || assetResult.errorCode) {
+          channelErrors[kind] = assetResult.errorCode ?? 'asset_fetch_failed';
+          fellBackToSynth = true;
+        }
+      }
+
       const estimatedBytes = estimateAmbienceBufferBytes(kind, sampleRate);
       if (getTotalBufferBytes() + estimatedBytes > maxMemoryBytes) {
         emitError(
@@ -515,9 +672,19 @@ export function createAmbienceAudioEngine(options: AmbienceEngineOptions = {}): 
       gain.connect(masterGain);
       source.start(activeCtx.currentTime);
 
+      const runtimeSource: AmbienceChannelRuntimeSource = fellBackToSynth
+        ? 'synth_fallback'
+        : 'synth';
+      if (!fellBackToSynth) {
+        delete channelErrors[kind];
+      }
+      channelSources[kind] = runtimeSource;
+
       activeHandles.set(kind, {
         kind,
-        source,
+        runtimeSource,
+        sources: [source],
+        layerGains: [],
         gain,
         bufferBytes: generated.byteLength,
         buffer: audioBuffer,

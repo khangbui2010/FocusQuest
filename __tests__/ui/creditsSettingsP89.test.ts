@@ -179,9 +179,14 @@ test('P8.9 SettingsModal Music Credits: lists all 14 catalog tracks grouped by c
       })
     )
   );
-  assert.ok(cc0OnlyHtml.includes('7 tracks'));
-  assert.ok(cc0OnlyHtml.includes('CC0-1.0'));
-  assert.equal(cc0OnlyHtml.includes('Attribution Required'), false);
+  const musicGroupSlice = cc0OnlyHtml.slice(
+    cc0OnlyHtml.indexOf('data-testid="settings-credits-music-group"'),
+    cc0OnlyHtml.indexOf('data-testid="settings-credits-ambience-group"')
+  );
+  assert.ok(musicGroupSlice.includes('7 tracks'));
+  assert.ok(musicGroupSlice.includes('CC0-1.0'));
+  assert.equal(musicGroupSlice.includes('Attribution Required'), false);
+  assert.ok(cc0OnlyHtml.includes('data-testid="settings-credits-ambience-attribution-badge-wind"'));
 
   // VI rendering check
   const htmlVi = renderToString(

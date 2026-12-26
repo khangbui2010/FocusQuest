@@ -55,6 +55,7 @@ import {
   isAttributionRequired,
   isValidHttpsUrl,
 } from '../../data/musicCatalog.ts';
+import { AMBIENCE_CREDITS } from '../../data/ambienceCredits.ts';
 
 import {
   buildDiagnosticReportText,
@@ -1099,6 +1100,111 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   })}
                 </div>
               )}
+            </section>
+
+            {/* Ambience Recordings Credits Group (static offline) */}
+            <section
+              data-testid="settings-credits-ambience-group"
+              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                  <span>{t('settings.credits.ambienceHeading')}</span>
+                </h3>
+                <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                  {t('settings.credits.ambienceCount', { count: AMBIENCE_CREDITS.length })}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                {t('settings.credits.ambienceDesc')}
+              </p>
+
+              <ul className="space-y-2">
+                {AMBIENCE_CREDITS.map((entry) => (
+                  <li
+                    key={entry.id}
+                    data-testid={`settings-credits-ambience-${entry.id}`}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-800 dark:text-slate-100 leading-tight break-words">
+                          {entry.title}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 break-words">
+                          <span>{`${t('settings.credits.creatorLabel')}: ${entry.creator}`}</span>
+                          {entry.loopAuthor && (
+                            <span>{` · ${t('settings.credits.loopAuthorLabel')}: ${entry.loopAuthor}`}</span>
+                          )}
+                        </div>
+                      </div>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-[10px] font-mono font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+                        {entry.license}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {entry.attributionRequired && (
+                        <span
+                          data-testid={`settings-credits-ambience-attribution-badge-${entry.id}`}
+                          className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 border border-amber-300/70 dark:border-amber-700/60 text-[10px] font-semibold text-amber-800 dark:text-amber-200 shrink-0"
+                        >
+                          {t('settings.credits.attributionRequired')}
+                        </span>
+                      )}
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {entry.modified
+                          ? t('settings.credits.modifiedYes')
+                          : t('settings.credits.modifiedNo')}
+                      </span>
+                    </div>
+
+                    <p
+                      data-testid={`settings-credits-ambience-attribution-text-${entry.id}`}
+                      className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed break-words"
+                    >
+                      {entry.attribution}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-3 text-[10px]">
+                      {isValidHttpsUrl(entry.sourceUrl) && (
+                        <a
+                          href={entry.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 hover:underline"
+                        >
+                          <span>{t('settings.credits.sourceLink')}</span>
+                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                        </a>
+                      )}
+                      {entry.loopSourceUrl && isValidHttpsUrl(entry.loopSourceUrl) && (
+                        <a
+                          href={entry.loopSourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 hover:underline"
+                        >
+                          <span>{t('settings.credits.loopSourceLink')}</span>
+                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                        </a>
+                      )}
+                      {isValidHttpsUrl(entry.licenseUrl) && (
+                        <a
+                          href={entry.licenseUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-300 hover:underline"
+                        >
+                          <span>{t('settings.credits.licenseLink')}</span>
+                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </section>
 
             {/* Pixel Art & Assets Group */}

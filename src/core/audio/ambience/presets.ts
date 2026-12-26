@@ -1,10 +1,18 @@
 /**
  * Ambience channel specs, quick presets, state sanitization, validation, and session intent rules (P9.1).
  *
- * Memory budget math at 44,100 Hz float32:
- *   - 4 mono noise/fan channels × 10 s × 4 B = 7,056,000 B (6.73 MiB)
- *   - 4 stereo nature channels × 12 s × 2 × 4 B = 16,934,400 B (16.15 MiB)
- *   - Even with ALL 8 channels active simultaneously: 23,990,400 B (22.88 MiB) <= 24 MiB cap!
+ * Memory budget math (P9.2 Tier B — 3 streamed + 5 synth active simultaneously):
+ *   - 3 streamed mono 48 kHz float32 buffers (one decoded AudioBuffer per channel, shared across layers):
+ *       * rain     (11.0663 s × 48,000 × 4 B) ≈  2,124,730 B ( 2.03 MiB)
+ *       * wind     (49.0000 s × 48,000 × 4 B) ≈  9,408,000 B ( 8.97 MiB)
+ *       * campfire (12.9000 s × 48,000 × 4 B) ≈  2,476,800 B ( 2.36 MiB)
+ *       Subtotal streamed = 14,009,530 B (13.36 MiB)
+ *   - 5 synth buffers @ 44,100 Hz float32:
+ *       * white/pink/brown/fan (4 × 10 s mono) = 7,056,000 B ( 6.73 MiB)
+ *       * ocean (12 s stereo)                  = 4,233,600 B ( 4.04 MiB)
+ *       Subtotal synth    = 11,289,600 B (10.77 MiB)
+ *   - Simultaneous 8-channel total ≈ 25,299,130 B (24.13 MiB) — exceeds 24 MiB by 0.13 MiB!
+ *   - Cap set to 32 MiB (33,554,432 B) leaving +7.87 MiB headroom for Opus padding / future ocean stream.
  */
 
 import {
@@ -24,8 +32,8 @@ export const AMBIENCE_DEFAULT_SEED = 20260901;
 export const AMBIENCE_DEFAULT_MASTER_VOLUME = 0.5;
 /** Hard peak ceiling: -1.0 dBFS = 10^(-1/20) */
 export const AMBIENCE_PEAK_CEILING = 0.89125;
-/** Hard total PCM buffer ceiling: 24 MiB */
-export const AMBIENCE_MAX_BUFFER_MEMORY_BYTES = 24 * 1024 * 1024;
+/** Hard total PCM buffer ceiling: 32 MiB (covers 3 streamed 48 kHz + 5 synth channels = ~24.13 MiB + headroom) */
+export const AMBIENCE_MAX_BUFFER_MEMORY_BYTES = 32 * 1024 * 1024;
 /** Fade duration for smooth click-free transitions */
 export const AMBIENCE_FADE_IN_SEC = 0.45;
 export const AMBIENCE_FADE_OUT_SEC = 0.45;
@@ -84,7 +92,7 @@ export const AMBIENCE_CHANNEL_SPECS: Readonly<Record<AmbienceKind, AmbienceChann
     },
     rain: {
       id: 'rain',
-      sourceKind: 'synth',
+      sourceKind: 'stream',
       channels: 2,
       loopSeconds: 12,
       crossfadeSeconds: 0.5,
@@ -95,7 +103,7 @@ export const AMBIENCE_CHANNEL_SPECS: Readonly<Record<AmbienceKind, AmbienceChann
     },
     wind: {
       id: 'wind',
-      sourceKind: 'synth',
+      sourceKind: 'stream',
       channels: 2,
       loopSeconds: 12,
       crossfadeSeconds: 0.5,
@@ -117,7 +125,7 @@ export const AMBIENCE_CHANNEL_SPECS: Readonly<Record<AmbienceKind, AmbienceChann
     },
     campfire: {
       id: 'campfire',
-      sourceKind: 'synth',
+      sourceKind: 'stream',
       channels: 2,
       loopSeconds: 12,
       crossfadeSeconds: 0.45,

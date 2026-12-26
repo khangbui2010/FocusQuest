@@ -333,6 +333,7 @@ export const AmbienceMixerSection: React.FC<AmbienceMixerSectionProps> = ({
                 const Icon = CHANNEL_ICONS[kind];
                 const label = getChannelLabel(kind);
                 const isChannelActive = ambienceState.enabled && cfg.on;
+                const isStreamedNow = ambienceStatus?.channelSources?.[kind] === 'stream';
                 return (
                   <div
                     key={kind}
@@ -348,6 +349,7 @@ export const AmbienceMixerSection: React.FC<AmbienceMixerSectionProps> = ({
                       data-testid={`ambience-channel-toggle-${kind}`}
                       aria-pressed={cfg.on}
                       aria-label={t('ambience.channelToggleAria', { name: label })}
+                      title={isStreamedNow ? t('ambience.realRecordingTooltip') : undefined}
                       onClick={() => handleToggleChannel(kind)}
                       className={`min-h-[36px] min-w-[116px] px-2 rounded-md flex items-center gap-1.5 text-left text-[11px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer shrink-0 ${
                         cfg.on
@@ -357,6 +359,18 @@ export const AmbienceMixerSection: React.FC<AmbienceMixerSectionProps> = ({
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">{label}</span>
+                      {isStreamedNow && (
+                        <span
+                          data-testid={`ambience-channel-real-${kind}`}
+                          className={`ml-auto text-[9px] font-mono leading-none px-1 py-0.5 rounded shrink-0 ${
+                            cfg.on
+                              ? 'bg-white/20 text-indigo-50'
+                              : 'bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300'
+                          }`}
+                        >
+                          {t('ambience.realRecordingBadge')}
+                        </span>
+                      )}
                     </button>
 
                     <input

@@ -1886,6 +1886,11 @@ export const App: React.FC<AppProps> = ({
       bufferMemoryKB: ambienceStatus?.bufferMemoryKB ?? 0,
       genMsMax: ambienceStatus?.genMsMax ?? 0,
       lastErrorCode: ambienceState.lastErrorCode ?? ambienceStatus?.lastErrorCode ?? null,
+      assetManifest: ambienceStatus?.assetManifest,
+      assetVersion: ambienceStatus?.assetVersion,
+      decodedBytes: ambienceStatus?.decodedBytes,
+      channelSources: ambienceStatus?.channelSources,
+      channelErrors: ambienceStatus?.channelErrors,
     };
   }, [ambienceState, ambienceStatus]);
 
